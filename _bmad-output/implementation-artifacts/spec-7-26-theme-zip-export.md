@@ -411,8 +411,8 @@ ABSENT\|7\.26's\|no \`frozen_at\` write" apps/web packages tools`):
 Real-infra verifier (read-only, a subagent: production's catalogue, grants, freeze trigger and bucket through the pooler in rolled-back
 transactions, `NoSuchKey` signed for real, T1's theme list, the export compiled and checked by both real pinned gscans) — then walk
 step 126 on the Review's deployment, on the owner's in-session go (Verification). The Dev head never deployed (CI's keyboard gate red
-on DW-406, untouched code), so the Review push is the first to reach production. Two questions for the owner (open), two items
-deferred, the rest dismissed with reasons below. Each patch is Spec Change Log "Review".*
+on DW-406, untouched code), so the Review push is the first to reach production. Three questions for the owner (open), three items
+deferred (DW-411 to DW-413), the rest dismissed with reasons below. Each patch is Spec Change Log "Review".*
 
 - [x] [Review][Patch] The export window polled BACK TO BACK when its first read failed (`view` still null, so every retry was at
   0 ms) — a 502 or a dropped network hammered the route [`components/editor/export-dialog.tsx` THE READ]
@@ -443,17 +443,24 @@ deferred, the rest dismissed with reasons below. Each patch is Spec Change Log "
   7.28's card did not know; it gains a dated line naming the sentence and its scan exemption (R-195) [`epics.md` Story 7.28]
 - [x] [Review][Patch] Two `EXPORT_WORDS` entries nothing reads (`starting`, `editsUnsent`) — dead words in an R-170 list [`lib/deploy.ts`]
 - [x] [Review][Patch] Verification gaps: Take over and export's reload never ran to its end (walk 126e now presses it and the reader's
-  window runs to done); B15's several-projects menu was a source match only (walk 126c links a second project and opens it by the
-  keyboard); the window's 423 sentence, its routing way out and its checker failure (journey 7.26 (h)); the export's freeze failing
+  window runs to done); B15's several-projects menu was a source match only (walk 126c tried a second project on T1 — the database
+  refused it, which is Question 3, and the sub-step now proves that refusal and the one link); the window's 423 sentence, its routing way out and its checker failure (journey 7.26 (h)); the export's freeze failing
   twice (`deploy-run`); the orphan Download's row description (walk 126h)
 - [ ] [Review][Decision] One action, three names — "Download theme" (S4d, S8a′, the window), "Export theme zip" (B15) and "export"
   (D8g's words, the budget's sentence) — against R-170. Question 1.
 - [ ] [Review][Decision] On a phone the editor never mounts (R-201), so B15's Export theme zip opens D4f's "The editor needs a bigger
   screen." and nothing downloads; the spec never decided a phone. Question 2.
+- [ ] [Review][Decision] **B15's several-projects menu can never be drawn** — walk 126c's run 1: a second project's link to T1 was refused
+  (`projects_linked_site_id_key`, DW-69: one project per site), so the I/O row "B15, several → a menu of both by name" and the Design
+  Notes' "two or more projects on one site is Pro-only" rest on a state the schema forbids; `sites/export-menu.tsx` and `exportDoor`'s
+  `links` branch are unreachable. Removing a file this session did not create is the owner's (CLAUDE.md). Question 3.
 - [x] [Review][Defer] Deleting a project leaves every object under `deploy-artifacts/{projectId}/` (its versions, live copies and now its
   export) unnamed and undrained, the account purge included [`projects/actions.ts` `deleteProject`] — deferred, pre-existing since 7.18a (DW-411)
 - [x] [Review][Defer] Ship it ▾ draws none of S4d's dividers (`:383`, `:386`); the Kit's `Menu` has no separator row [`kit/select.tsx`] —
   deferred, pre-existing in the Kit, History's included (DW-412)
+- [x] [Review][Defer] Journey 7.23a (d)'s Re-activate settled while every action was held — CI on `99f96e54` and 3 of 110 locally, 0 of 75
+  at 7.25's head, the drawer's press unchanged [`tools/keyboard/journey.spec.mjs` `holdActions`] — deferred, an intermittent test-side
+  hold, the product path green 40 of 40 traced (DW-413)
 
 Also recorded: DW-406's third sighting (CI run 46054590709 on the Dev head); the wizard's own poll keeps its 0 ms retry before its first
 answer, noted beside it (`deploy-wizard.tsx`, its `tick` is not reset per job, so the export window's guard does not transplant as is).
@@ -577,7 +584,7 @@ every section partial, in deploys and exports alike.
 
 ## Questions for the owner
 
-Both raised at the Review (2026-11-29). Neither stops the Review's live test; each is a small change inside this story once ruled.
+All three raised at the Review (2026-11-29). None stops the Review's live test; each is a small change inside this story once ruled.
 
 ### Question 1 — One name for downloading the theme?
 
@@ -613,6 +620,22 @@ bigger screen."
 2. Keep it as built — on a phone it opens "The editor needs a bigger screen.", which says to use a laptop or tablet.
 3. Let a phone download the theme — a Download theme row under the phone page's "What works here". New work: a phone has no edit
    lock today, so this is its own story.
+
+**Ruled:** _(awaiting the owner)_
+
+### Question 3 — Remove the Sites page's project menu, which can never appear?
+
+The plan said a Pro account could link two projects to one Ghost site, so the Preview-only box's **Export theme zip** was built
+to open a small menu naming each project when there are several. But the database lets only one project link a site (a rule
+from Story 3.9, DW-69): the Review's live test tried to link a second project to T1 and the database refused it. So that menu
+can never be shown to anyone; the box always has one Export theme zip for the one project, or none.
+
+**Example:** you have "Blog" linked to blog.example.com and create "Blog v2". Linking "Blog v2" to the same site is refused, so the
+Sites card only ever offers "Blog"'s Export theme zip.
+
+1. **Remove the menu — the file that draws it and its test — and note in the plan that a site has at most one project. Nothing
+   anyone can see changes. (RECOMMENDED)**
+2. Keep it for a future where one site may have several projects (it costs nothing now, but is code that is never run).
 
 **Ruled:** _(awaiting the owner)_
 
@@ -679,7 +702,8 @@ You sign in only as that account.
     (`1.0.0`, `2.0.0`, the one path), `frozen_at` on the promoted key, its key change refused `42501`. The zip read: name,
     version, `locales/en.json`, README's sections, `con-2.hbs`.
   - **126b:** the zip `POST`ed to T1's `themes/upload/` → 200 `inflozo-{slug}`, never activated; `DELETE themes/{name}/` →
-    204; Casper active. The control: a zip with `package.json` removed is refused 422.
+    204; Casper active. The control: a zip with `package.json` removed is refused 422. *(Wrong about Ghost — the Review's run 1:
+    that zip is ACCEPTED, 200; the control is now a fatal `index.hbs`, 422. MEASUREMENTS §93.)*
   - **126c:** B15 on the Sites page — the row, the reason, the body sentence; Export theme zip → the editor → a third
     `exports` row.
   - **126d:** S8a′ in the wizard; its Download theme opens the window.
@@ -758,6 +782,30 @@ You sign in only as that account.
   the Re-activate's `aria-busy` read null with every action held), `rls` green, `deploy` skipped. Not this story's path (the drawer's
   press is unchanged; `deploy-history.tsx` moved one import): locally 3 of 110 at this head and 0 of 75 at 7.25's, intermittent under
   load — DW-413, owned by Story 15.1. The next Review push re-runs CI (the token cannot re-run a job).
+
+- **CI on `e43a13a1`** (the second Review push): `check` (keyboard, `pnpm check`, build, traces), `rls` and `deploy` green; Vercel
+  `dpl_7qVW9YHDDjbEFsEDuYbzwsTmLrq3` READY at `e43a13a1`, the first deployment of 7.26.
+- **Walk step 126 on production and T1** (the owner's in-session go, 2026-11-29: "1. Go"), a cut copy (steps 1–5 and 126) from a
+  worktree at `e43a13a1`, keys read in process by name:
+  - **Run 1 — 55 PASS, 2 FAIL.** 126b: Ghost took the export (200, never activated, deleted 204) but the control, the zip with
+    `package.json` removed, was ACCEPTED (200), not refused — the spec's control was wrong about Ghost (MEASUREMENTS §93), and its
+    upload stayed until the step's `finally` deleted it. 126c (review): a second project's link to T1 was refused by the database, so
+    the menu never drew (Question 3). Every other row passed, the take-over to export included; T1 back on casper, the account deleted.
+  - **The walk patched:** 126b's control is the same zip with a fatal `index.hbs` (an unclosed `{{#foreach}}`, MEASUREMENTS' executed
+    422); 126c (review) now proves the refusal (409 `23505`) and that the door stays one link.
+  - **Run 2 — 57 PASS, 0 FAIL** (the patched walk cut into the same worktree, its app modules the deployed ones): 126a two exports
+    `done` with `site_id` null, `exports` 1.0.0 and 2.0.0 at `{project}/export.zip`, "Show the button" frozen and its rename refused
+    42501, the second zip `inflozo-export-test@2.0.0` with `locales/en.json`, README's five sections and `…/con-2.hbs`; 126b 200 →
+    204, the control 422, T1 clean; 126c B15 as drawn (the greyed Ship it's fill `rgb(231, 226, 219)`), Export theme zip → the editor,
+    `?export` gone, a third row `3.0.0`; the second link refused 23505; 126d S8a′; 126e D8g in export words, then Take over and export
+    running to done in the reader; 126g 423, no row; 126h the gone sentence, the URL unmoved, the row's description kept; 126f the
+    budget's export sentence ("…export again in 59 minutes"), no job; finally T1 on casper with `routes.yaml` byte for byte, the
+    account and every object gone, users and projects counted back, zero CSP violations.
+  - **Vercel:** `deploy: compile budget reached { … minutes: 59 }` on the export POST (the CLI's logs, token in the child's env); the
+    request rows and production's `stage_timings` are MEASUREMENTS §93's dated note (compiling ~0.5 s, both gscans and quality 0.45–0.75 s).
+- **The verification gaps the Review closed, each now run:** take over and export (126e), the one-project door (126c), the greyed
+  fill (126c), the row's description (126h) on production; the window's 423/401/routing/checker endings (journey (h)); the freeze
+  failing and `cancel()` (unit).
 
 **The I/O matrix, row by row → the check that ran:**
 - Export, holder → `deploy-run` "7.26 the export, clean" (both gscans, `replace`, the row, the freeze over the emitted keys, done);

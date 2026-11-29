@@ -541,8 +541,9 @@ export const PREVIEW_COPY = {
 export const exportAsk = (projectId: string): string => `/projects/${projectId}?export=1`
 
 /** STORY 7.26 — B15's EXPORT CONTROL for the projects that link the site (`projects.linked_site_id`): none → no control (nothing to
- *  export from this card); one → a link to its editor with the export asked; several — Pro only, Free holds one project — one link
- *  per project by its name, in a menu (`sites/export-menu.tsx`) */
+ *  export from this card); one → a link to its editor with the export asked; several → one link per project by its name, in a menu
+ *  (`sites/export-menu.tsx`). Story 7.26's Review: SEVERAL NEVER HAPPENS — `projects_linked_site_id_key` (DW-69) lets one project link
+ *  a site (walk 126c: a second link refused 23505), so the menu is unreachable; whether it goes is the spec's Question 3 */
 export type ExportDoor = { href: string } | { links: readonly { id: string; name: string; href: string }[] } | null
 export function exportDoor(projects: readonly { id: string; name: string }[]): ExportDoor {
   if (projects.length === 0) return null

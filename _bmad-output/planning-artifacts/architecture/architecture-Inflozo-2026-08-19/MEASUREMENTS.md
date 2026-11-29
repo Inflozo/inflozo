@@ -8623,7 +8623,27 @@ session's scratchpad (read-only; nothing sent to any Ghost), then `grep` over ea
   names. Ghost(Pro)'s refusal in Ghost Admin is the same `customThemes` limit (EXPERIENCE.md:771), which is why S8a′ says "not in
   Ghost Admin" either.
 - **What this does NOT say.** Nothing was uploaded here. Walk step 126b — the export's own zip POSTed to T1's `themes/upload/` with the
-  Admin key (200 `inflozo-{slug}`, never activated, then deleted; a zip with no `package.json` refused 422 as the control) — and the
+  Admin key (200 `inflozo-{slug}`, never activated, then deleted; a zip with no `package.json` refused 422 as the control — *wrong about Ghost: accepted, 200; the note of 2026-11-29 below*) — and the
   compile's and both gscans' times from that export's `stage_timings` (`compiling.ms`, `checking.ms` — both gscans and the quality gate
   run inside `checking`) are the main session's, on the owner's in-session go, and are appended here as a dated note when walk 126
   runs. The Ghost 5 half of 126b waits for DW-326's pass at Story 15.7 (R-238); the export's own gscan 4.49.7 pass is its local stand-in.
+
+**Walk step 126 on production and T1 · executed · 2026-11-29 (Story 7.26's Review, on the owner's in-session go).** Deployment
+`dpl_7qVW9YHDDjbEFsEDuYbzwsTmLrq3`, built from `e43a13a1`; a cut copy of the walk (steps 1–5 and 126) from a worktree at that sha,
+keys read in process by name. Run 2: **57 PASS, 0 FAIL**.
+- **Ghost 6.58.0 takes the export (126b):** the product's second zip POSTed to T1's `themes/upload/` with the Admin key → **200
+  `inflozo-export-test`**, not activated (casper stayed live); `DELETE themes/inflozo-export-test/` → **204**, gone.
+- **A zip with `package.json` removed is ACCEPTED (run 1: 200), not refused.** The spec's control was a hypothesis, and Ghost
+  disproved it: gscan reports a missing `package.json` as an error, and Ghost's upload refuses only FATAL results (§5473's
+  `inflozo-probe-gate-fatal`, and the 2026-08 row "a fatal gscan error (unclosed `{{#foreach}}`) → 422"). Run 1 left that upload on T1
+  until its `finally` deleted it. Run 2's control is the same zip with `index.hbs` an unclosed `{{#foreach}}` → **422**, nothing left.
+  So: our gate (which blocks on every gscan error) is stricter than Ghost, and a theme Inflozo passes is one Ghost takes.
+- **The timings, from production's `deploy_jobs.stage_timings` (pooler read during run 2):** `compiling` 503 ms and 534 ms (the zip
+  320,393 and 320,365 bytes); `checking` — gscan 4.49.7, gscan 6.4.2 and the quality gate together — 745 ms and 450 ms; 1 distinct
+  warning (`page_switch_unused`, the seeded fixture's known one). Vercel's request rows (the CLI's `request-logs`): an export POST
+  answered 202 in 0.8–2.3 s while its function ran on for 1.3–1.8 s hot and 3.4 s prewarmed (the work in `after()`); each poll
+  0.5–2.7 s; each signed download 0.7–0.8 s; the 423 in 0.6 s and the 429 in 0.5 s.
+- **Vercel's log line for the budget refusal:** `deploy: compile budget reached { user: '<the throwaway account>', minutes: 59 }` on
+  `POST /projects/<id>/export` (run 1: `minutes: 58`) — R-295's line, unchanged for the export.
+- **The Ghost 5 half** still waits for DW-326's pass at Story 15.7 (R-238); the export's own gscan 4.49.7 pass is its stand-in.
+

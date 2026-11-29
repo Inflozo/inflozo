@@ -513,7 +513,7 @@
 // T1 with a project "Export test" and a promoted setting: (a) the export twice through Ship it ▾ — two `deploy_jobs` rows with no
 // site, `exports` 1.0.0 and 2.0.0 at `{project}/export.zip`, the setting frozen (its key change refused 42501), the second zip's name,
 // version, `locales/en.json`, README's sections and a layer renamed `Con` at `con-2.hbs`; (b) that zip uploaded to T1 → 200, never
-// activated, deleted (no package.json → 422, the control); (c) B15 on Sites and its Export theme zip; (d) S8a′'s Download theme;
+// activated, deleted (a fatal index.hbs → 422, the control); (c) B15 on Sites and its Export theme zip; (d) S8a′'s Download theme;
 // (e) a reader's D8g in export words; (g) a lockless POST's 423; (h) an orphan Download's gone sentence; (f) last, the budget's 429
 // in the export's words. `STEP126_PLANT=<address>` is Deploy's plant instead.
 // Story 7.12 also RE-EXPECTS STEP 52: the rail's Theme settings and Translations are drawn, and only Credits and the rail's
@@ -17888,12 +17888,13 @@ async function main() {
            `inflozo-export-test` at `2.0.0`, `locales/en.json`, README's sections in order (Scripts, Styles, Install, Style Pack and
            fonts, Changing this theme), and a section partial `…/con-2.hbs`, never `con.hbs`.
        (b) GHOST TAKES IT: the second zip POSTed to T1's `themes/upload/` with the Admin key → 200 `inflozo-export-test`, never
-           activated; `DELETE themes/inflozo-export-test/` → 204; the live theme unchanged. The control: the same zip with
-           `package.json` removed is refused 422. The Ghost 5 half waits for DW-326 (R-238).
+           activated; `DELETE themes/inflozo-export-test/` → 204; the live theme unchanged. The control: the same zip with a fatal
+           `index.hbs` (an unclosed `{{#foreach}}`) is refused 422 — a zip with `package.json` removed is ACCEPTED (the Review's run 1).
+           The Ghost 5 half waits for DW-326 (R-238).
        (c) B15 ON THE SITES PAGE: T1's record marked Preview-only (`probe`) — the body's export sentence, Export theme zip in ink,
            Re-check plan, the greyed Ship it with its reason under it; Export theme zip → the editor with the export asked, `?export`
-           gone from the address, the window running, a third `exports` row; then (the Review) a second project linked to T1 turns it
-           into a menu naming both, opened by the keyboard, and that project is deleted.
+           gone from the address, the window running, a third `exports` row; then (the Review) a second project's link to T1 is refused
+           23505 (one project per site, DW-69) and the door stays one link; that project is deleted.
        (d) S8a′: Ship it → Destination's Preview-only block (its sentence, Download theme, the plans link, no Run checks); its
            Download theme closes the wizard and opens the export window.
        (e) A SECOND SESSION READING ALONG: its Ship it ▾ → Download theme opens D8g in export words, Wait focused; then (the Review)
@@ -18156,13 +18157,15 @@ async function main() {
             const listed = await themes126()
             const del = await staff126('DELETE', `themes/${encodeURIComponent(NAME126)}/`)
             const after = await themes126()
-            const bare = { ...zip }
-            delete bare['package.json']
+            // the control: the same zip with a FATAL gscan error — `index.hbs` an unclosed `{{#foreach}}` (MEASUREMENTS' executed 422).
+            // NOT "package.json removed": Ghost 6.58.0 ACCEPTED that zip (200) on the Review's first run — gscan's missing-package rule is
+            // an error, never fatal, and Ghost refuses only a fatal (MEASUREMENTS §93)
+            const bare = { ...zip, 'index.hbs': '{{#foreach posts}}<p>{{title}}</p>' }
             const ctl = new FormData()
             ctl.append('file', new Blob([ZIP126.zipTheme(bare)], { type: 'application/zip' }), `${NAME126}.zip`)
             const refused = await ghost126(ENV126.GHOST6_ADMIN_API_KEY, 'POST', 'themes/upload/', ctl)
             const end = await themes126()
-            check(`step 126b — Ghost takes the export: POST themes/upload/ → 200 ${NAME126}, never activated (${prev126} live); DELETE → 204, gone; the control, the same zip with no package.json, refused 422`,
+            check(`step 126b — Ghost takes the export: POST themes/upload/ → 200 ${NAME126}, never activated (${prev126} live); DELETE → 204, gone; the control, the same zip with a fatal index.hbs (an unclosed {{#foreach}}), refused 422`,
               up.status === 200 && up.body?.themes?.[0]?.name === NAME126 && up.body.themes[0].active !== true && listed?.find((t) => t.active)?.name === prev126 &&
               del.status === 204 && named126(after).length === 0 && refused.status === 422 && named126(end).length === 0 && end?.find((t) => t.active)?.name === prev126,
               JSON.stringify({ up: [up.status, up.body?.themes?.[0]?.name ?? null], del: del.status, control: refused.status, t1: named126(end) }))
@@ -18198,27 +18201,19 @@ async function main() {
           check('step 126c — Export theme zip opened the editor with the export asked: `?export` gone from the address, the window ran to done, the zip saved, and a third exports row',
             !addressC.searchParams.has('export') && third.job?.stage === 'done' && third.name === `${NAME126}.zip` && (await exportsRows126(E)).length === 3,
             JSON.stringify({ address: addressC.pathname + addressC.search, stage: third.job?.stage, name: third.name, rows: (await exportsRows126(E)).map((r) => r.version) }))
-          // Story 7.26's review — SEVERAL projects linking the site (Pro holds more than one): Export theme zip opens a menu naming each,
-          // one link per project to its editor with the export asked; reached by the keyboard. The second project is deleted after
+          // Story 7.26's review — ONE PROJECT PER SITE: a second project cannot link T1 (`projects_linked_site_id_key`, DW-69's unique
+          // index), so B15's several-projects menu can never be drawn (Question 3) and the door stays one link. The project is deleted after
           {
             const two = await seed({ email: E.email, name: 'Export test 2' })
             if (!two?.created) throw new Error('step 126c: the second project was not seeded')
             try {
-              await call('/rest/v1', `/projects?id=eq.${two.id}`, { method: 'PATCH', body: JSON.stringify({ linked_site_id: E.site }) })
+              const second = await call('/rest/v1', `/projects?id=eq.${two.id}`, { method: 'PATCH', body: JSON.stringify({ linked_site_id: E.site }) })
               await handBack126(E.pg, E.project)
               await E.pg.goto(at('/sites'), { waitUntil: 'load' })
-              const trigger = E.pg.locator(`#export-zip-${E.site}`)
-              const tag = await trigger.evaluate((b) => `${b.tagName}:${b.textContent}`).catch(() => null)
-              await trigger.focus()
-              await E.pg.keyboard.press('Enter')
-              const menu = E.pg.locator(`#export-menu-${E.site}`)
-              const opened = await until126(() => menu.evaluate((m) => m.matches(':popover-open')).catch(() => false), (v) => v === true, 10000)
-              const links = await menu.locator('a').evaluateAll((as) => as.map((a) => ({ name: a.textContent, href: a.getAttribute('href') })))
-              await E.pg.keyboard.press('Escape')
-              const want = [{ name: 'Export test', href: PR126.exportAsk(E.project) }, { name: 'Export test 2', href: PR126.exportAsk(two.id) }]
-              const sorted = [...links].sort((x, y) => x.name.localeCompare(y.name))
-              check('step 126c (review) — two projects on the site: Export theme zip is a button opening a menu by the keyboard, one link per project by its name, each to its editor with the export asked',
-                tag === `BUTTON:${PR126.PREVIEW_COPY.exportZip}` && opened === true && JSON.stringify(sorted) === JSON.stringify(want), JSON.stringify({ tag, opened, links }))
+              const door = await E.pg.locator(`#export-zip-${E.site}`).evaluate((b) => ({ tag: b.tagName, text: b.textContent, href: b.getAttribute('href') })).catch(() => null)
+              check('step 126c (review) — one project per site: linking a second project to T1 is refused 23505 (the unique index), and B15\'s Export theme zip stays the one link, to "Export test"',
+                second.status === 409 && second.body?.code === '23505' && door?.tag === 'A' && door.text === PR126.PREVIEW_COPY.exportZip && door.href === PR126.exportAsk(E.project),
+                JSON.stringify({ patch: [second.status, second.body?.code ?? null], door }))
             } finally {
               await call('/rest/v1', `/projects?id=eq.${two.id}`, { method: 'DELETE' })
             }
