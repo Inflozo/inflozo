@@ -842,7 +842,7 @@ const onNarrowTouch = (change: () => void) => {
 }
 
 /** STORY 7.18a — D8g's "Take over and ship", kept in THIS tab across the take-over's reload (the tab's own store). STORY 7.26 — and
- *  "Take over and export": `mode: 'export'` opens the export window on the way back instead of the wizard */
+ *  "Take over and download" (R-297's words): `mode: 'export'` opens the export window on the way back instead of the wizard */
 const SHIP_AFTER = 'inflozo:ship-after-takeover'
 
 /** R-202's rule, LIVE — `useSyncExternalStore` over `matchMedia(COMPACT)`, so a window crossing 1280 (or a zoom) re-renders
@@ -2614,9 +2614,9 @@ function EditorShell({
     setWizard((was) => ({ mode, n: (was?.n ?? 0) + 1 }))
   }
   /* STORY 7.26 — THE EXPORT (FR-J12), ONE HANDLER FOR ITS THREE DOORS (R-141): Ship it ▾'s Download theme (S4d), S8a′'s Download
-   * theme (the wizard closes first) and B15's Export theme zip, which opens this editor at `?export` (read once on mount, then
+   * theme (the wizard closes first) and B15's Download theme (R-297's one name), which opens this editor at `?export` (read once on mount, then
    * removed from the address). The export needs the edit lock as Run checks does, so a session READING ALONG meets D8g in export
-   * words first (`LOCK_COPY.export*`), opened on Wait; **Take over and export** is the same take-over, its ask kept in this tab's
+   * words first (`LOCK_COPY.export*`, R-297: "Take over to download your theme?"), opened on Wait; **Take over and download** is the same take-over, its ask kept in this tab's
    * store across the reload (`SHIP_AFTER`, `mode: 'export'`). A holder opens the window (`components/editor/export-dialog.tsx`),
    * which flushes, then starts. Close returns focus to Ship it. */
   const exportTakeover = useRef<HTMLDialogElement>(null)
@@ -2647,7 +2647,7 @@ function EditorShell({
       setShipOpening(true)
       tabStore()?.setItem(SHIP_AFTER, JSON.stringify({ project: project.id, mode: shipAsked.current }))
     })
-  /** STORY 7.26 — D8g's **Take over and export**: the same take-over, the export asked on the way back */
+  /** STORY 7.26 — D8g's **Take over and download**: the same take-over, the export asked on the way back */
   const takeOverToExport = () =>
     void takeOver(exportTakeover, () => {
       setShipOpening(true)
@@ -2740,7 +2740,7 @@ function EditorShell({
     setWizard({ mode: asked.mode === 'upload' ? 'upload' : 'activate', n: 1 })
     // mount only — the ask is one reload's
   }, [])
-  /** STORY 7.26 — B15's Export theme zip opens this editor at `?export`: read once on mount and taken out of the address at once, so
+  /** STORY 7.26 — B15's Download theme opens this editor at `?export`: read once on mount and taken out of the address at once, so
    *  a reload or Back never exports again */
   useEffect(() => {
     const url = new URL(window.location.href)

@@ -12756,7 +12756,7 @@ test('7.26 · (b) reading along, Download theme opens D8g in export words on Wai
   await expect(exportWindow(page)).toHaveCount(0)
   // the ship's D8g is not this one: its words never show
   await expect(page.locator('dialog:has(#editor-ship-takeover-title)')).toBeHidden()
-  // asked again, Take over and export: the harness's lock route reaches no database, so the take-over is refused and said
+  // asked again, Take over and download (R-297): the harness's lock route reaches no database, so the take-over is refused and said
   await openExportRow(page)
   await expect(d8g).toBeVisible()
   const was = await said(page)
@@ -12769,7 +12769,7 @@ test('7.26 · (b) reading along, Download theme opens D8g in export words on Wai
   expect(sent, 'nothing exported').toEqual([])
 })
 
-test('7.26 · (c) the compile budget reached (429): the export\'s own sentence — the budget\'s first, then when it can export again — in the window, said politely; nothing polled', async ({ page }) => {
+test('7.26 · (c) the compile budget reached (429): the export\'s own sentence — the budget\'s first, then when the theme can be downloaded again — in the window, said politely; nothing polled', async ({ page }) => {
   await page.setExtraHTTPHeaders({ 'x-inflozo-harness-ship': 'full' })
   const words = EW.budget(12)
   expect(words.startsWith(DEPLOY.BUDGET_FIRST)).toBe(true)

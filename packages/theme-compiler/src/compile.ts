@@ -322,7 +322,8 @@ const packSection = (packName: string, pairing: string): string[] => {
  *  The fingerprint scans remove `before` and `after` from that one line and still read the name between them. */
 export const README_MARK = {
   before: 'This theme was built in Inflozo from the project “',
-  after: '”. To change it, edit that project in Inflozo and export it again, or ship it from there. Inflozo builds the theme from the project, so edits made to these files by hand are not read back.',
+  // R-297 (the owner, 2026-11-29): the action is "download your theme", never "export"
+  after: '”. To change it, edit that project in Inflozo and download its theme again, or ship it from there. Inflozo builds the theme from the project, so edits made to these files by hand are not read back.',
 } as const
 const changingSection = (description: string): string[] => ['## Changing this theme', '', `${README_MARK.before}${oneLine(description)}${README_MARK.after}`, '']
 

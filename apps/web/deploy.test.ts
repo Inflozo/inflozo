@@ -14,6 +14,7 @@ import {
   ACCOUNT_COMPILES_PER_HOUR, HOUR_MS, overLimit, SITE_DEPLOYS_PER_HOUR,
   BUDGET_FIRST, EXPORT_WORDS, exportDownloadPath, exportHref, exportPath,
 } from './lib/deploy.ts'
+import { LOCK_COPY } from './lib/lock.ts'
 import { KEYS } from './lib/connect-rule.ts'
 import { keysPath } from './lib/connect-rule.ts'
 import { REFUSED_COPY } from './lib/journal.ts'
@@ -769,8 +770,8 @@ test('7.26 — the export\'s one object and its two addresses', () => {
 test('7.26 (R-170) — the words: the two budget sentences share their first (`BUDGET_FIRST`, from the constant) and part at when; EXPORT_WORDS as the spec writes them, its rows S8b\'s own; S8a′\'s sentence; `compile_budget` said in the export\'s words when it asks', () => {
   assert.equal(BUDGET_FIRST, `Your account has built ${ACCOUNT_COMPILES_PER_HOUR} themes in the last hour, the most Inflozo builds in an hour.`)
   assert.ok(DEPLOY_WORDS.budget(3).startsWith(`${BUDGET_FIRST} `) && EXPORT_WORDS.budget(3).startsWith(`${BUDGET_FIRST} `))
-  assert.equal(EXPORT_WORDS.budget(12), 'Your account has built 60 themes in the last hour, the most Inflozo builds in an hour. You can export again in 12 minutes.')
-  assert.equal(EXPORT_WORDS.budget(1), 'Your account has built 60 themes in the last hour, the most Inflozo builds in an hour. You can export again in 1 minute.')
+  assert.equal(EXPORT_WORDS.budget(12), 'Your account has built 60 themes in the last hour, the most Inflozo builds in an hour. You can download your theme again in 12 minutes.')
+  assert.equal(EXPORT_WORDS.budget(1), 'Your account has built 60 themes in the last hour, the most Inflozo builds in an hour. You can download your theme again in 1 minute.')
   const lib = readFileSync('lib/deploy.ts', 'utf8')
   const exportWords = lib.slice(lib.indexOf('export const EXPORT_WORDS = {'), lib.indexOf('} as const', lib.indexOf('export const EXPORT_WORDS = {')))
   assert.doesNotMatch(exportWords, /60 themes|Compiling your theme|Ghost will love it/, 'derived from the constants and S8b\'s own rows, never restated')
@@ -789,4 +790,9 @@ test('7.26 (R-170) — the words: the two budget sentences share their first (`B
   assert.equal(DEPLOY_WORDS.previewOnly, "This site's Ghost(Pro) plan doesn't accept custom themes at all — not over the API, and not in Ghost Admin. Download your theme — it installs on a self-hosted Ghost, or on a Ghost(Pro) plan that allows custom themes.")
   assert.deepEqual(deployError('compile_budget', { host: '', minutes: 7, for: 'export' }), { code: 'compile_budget', message: EXPORT_WORDS.budget(7) })
   assert.deepEqual(deployError('compile_budget', { host: '', minutes: 7 }), { code: 'compile_budget', message: DEPLOY_WORDS.budget(7) }, 'the control: Run checks\' words')
+  // R-297 (the owner, 2026-11-29): ONE NAME for the action — the ▾ row's "Download theme" — in D8g and the budget, never "export"
+  assert.equal(LOCK_COPY.exportTitle, 'Take over to download your theme?')
+  assert.equal(LOCK_COPY.exportBody, 'Downloading your theme needs the edit lock, and your other session is holding it.')
+  assert.equal(LOCK_COPY.exportConfirm, 'Take over and download')
+  assert.doesNotMatch(JSON.stringify([LOCK_COPY.exportTitle, LOCK_COPY.exportBody, LOCK_COPY.exportConfirm, EXPORT_WORDS.budget(3), EXPORT_WORDS.ready, EXPORT_WORDS.body, EXPORT_WORDS.row]), /export/i)
 })

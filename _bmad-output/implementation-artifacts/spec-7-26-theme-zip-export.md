@@ -14,7 +14,7 @@ context: ['{project-root}/_bmad-output/implementation-artifacts/epic-7-context.m
 You can now download any project's theme as a zip, on any plan and with or without a connected site, from Ship it's menu
 (**Download theme**), and install it on any Ghost yourself. A small window builds and checks the theme, then your browser
 downloads `inflozo-{project}.zip`, whose README says how to install it, which Style Pack and fonts it uses, and where to change it.
-A site whose Ghost(Pro) plan refuses custom themes now offers **Export theme zip** on its Sites card and **Download theme** in Ship
+A site whose Ghost(Pro) plan refuses custom themes now offers **Download theme** on its Sites card and in Ship
 it, and once a theme has been shipped or exported, its Theme settings keys lock so Ghost keeps their values.
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
@@ -72,6 +72,10 @@ it, and once a theme has been shipped or exported, its Theme settings keys lock 
 - **And** export requires the edit lock, and from a read-only session it first prompts a take-over
   - The route answers 423 without this tab's fresh lock (`holdsLock`); the editor opens D8g in export words first.
 - **And** the exported theme includes the `locales/` files — by construction (Story 7.12's compile); checked on the real zip.
+- *(Renegotiated by the owner at the Review, 2026-11-29: **R-297** — the action has one name, the ▾ row's **Download theme**, on
+  B15's button, in D8g, in the budget's sentence, in B15's body and in README; **R-298** — B15's Download theme is not drawn on a
+  phone; **R-299** — one project per site (`projects_linked_site_id_key`), so the "several" row below cannot occur and its menu is
+  removed. The words in this block are as approved at Create; Design Notes' Words carry the rulings.)*
 - **And** B15's Preview-only card gains the frame's **Export theme zip** beside **Re-check plan** and a greyed **Ship it** with
   its reason, `PREVIEW_COPY.body` regains its export sentence, and `probe-rule.test.ts`'s absence assertion flips in the same
   change (DW-60) — as written (Design Notes, B15).
@@ -323,7 +327,7 @@ it, and once a theme has been shipped or exported, its Theme settings keys lock 
 - [x] `apps/web/lib/probe-rule.ts` -- `PREVIEW_COPY.body` with its export clause, `exportZip`, `shipBlocked`; the comment's two
   departures rewritten as built.
 - [x] `apps/web/app/(app)/app/(authed)/sites/site-notices.tsx` -- B15's control row (Always); the header rewritten.
-- [x] `apps/web/app/(app)/app/(authed)/sites/export-menu.tsx` (new, client) -- the several-projects popover, lifted from
+- [x] `apps/web/app/(app)/app/(authed)/sites/export-menu.tsx` *(removed at the Review by R-299: one project per site)* (new, client) -- the several-projects popover, lifted from
   `site-menu.tsx`.
 - [x] `apps/web/app/(app)/app/(authed)/sites/(list)/page.tsx`:
   - the projects read gains `id, name` (the tally unchanged);
@@ -343,7 +347,7 @@ it, and once a theme has been shipped or exported, its Theme settings keys lock 
   - **the export route's source:** `holdsLock` → 423 before `compileBudget`, which comes before `startExport(`, and `json(429`;
   - **the download's source:** `signedAnswer`, `signInAnswer`, `NoSuchKey`;
   - **the words:** the two budget sentences share their first; `EXPORT_WORDS` derive from the constants.
-- [x] `apps/web/probe-rule.test.ts` -- the flip: the body says it exports a theme zip, `exportZip` is "Export theme zip", and
+- [x] `apps/web/probe-rule.test.ts` *(words moved by R-297: the body says "download your theme", and no PREVIEW_COPY word says "export")* -- the flip: the body says it exports a theme zip, `exportZip` is "Export theme zip", and
   "Creator" stays absent.
 - [x] `apps/web/busy.test.ts` -- D8g's export confirm busy, the window's Download again busy (`SignedDownload`'s).
 - [x] `apps/web/b15-export.test.ts` (new) -- B15's export control: one → the link, two → the menu's two links, none → absent;
@@ -411,7 +415,8 @@ ABSENT\|7\.26's\|no \`frozen_at\` write" apps/web packages tools`):
 Real-infra verifier (read-only, a subagent: production's catalogue, grants, freeze trigger and bucket through the pooler in rolled-back
 transactions, `NoSuchKey` signed for real, T1's theme list, the export compiled and checked by both real pinned gscans) — then walk
 step 126 on the Review's deployment, on the owner's in-session go (Verification). The Dev head never deployed (CI's keyboard gate red
-on DW-406, untouched code), so the Review push is the first to reach production. Three questions for the owner (open), three items
+on DW-406, untouched code), so the Review push is the first to reach production. Three questions for the owner (ruled R-297 to
+R-299, built), three items
 deferred (DW-411 to DW-413), the rest dismissed with reasons below. Each patch is Spec Change Log "Review".*
 
 - [x] [Review][Patch] The export window polled BACK TO BACK when its first read failed (`view` still null, so every retry was at
@@ -446,14 +451,15 @@ deferred (DW-411 to DW-413), the rest dismissed with reasons below. Each patch i
   window runs to done); B15's several-projects menu was a source match only (walk 126c tried a second project on T1 — the database
   refused it, which is Question 3, and the sub-step now proves that refusal and the one link); the window's 423 sentence, its routing way out and its checker failure (journey 7.26 (h)); the export's freeze failing
   twice (`deploy-run`); the orphan Download's row description (walk 126h)
-- [ ] [Review][Decision] One action, three names — "Download theme" (S4d, S8a′, the window), "Export theme zip" (B15) and "export"
-  (D8g's words, the budget's sentence) — against R-170. Question 1.
-- [ ] [Review][Decision] On a phone the editor never mounts (R-201), so B15's Export theme zip opens D4f's "The editor needs a bigger
-  screen." and nothing downloads; the spec never decided a phone. Question 2.
-- [ ] [Review][Decision] **B15's several-projects menu can never be drawn** — walk 126c's run 1: a second project's link to T1 was refused
+- [x] [Review][Decision] One action, three names — "Download theme" (S4d, S8a′, the window), "Export theme zip" (B15) and "export"
+  (D8g's words, the budget's sentence) — against R-170. Question 1, ruled option 1 (R-297): "Download theme" everywhere, built.
+- [x] [Review][Decision] On a phone the editor never mounts (R-201), so B15's Export theme zip opens D4f's "The editor needs a bigger
+  screen." and nothing downloads; the spec never decided a phone. Question 2, ruled option 1 (R-298): hidden on a phone, built.
+- [x] [Review][Decision] **B15's several-projects menu can never be drawn** — walk 126c's run 1: a second project's link to T1 was refused
   (`projects_linked_site_id_key`, DW-69: one project per site), so the I/O row "B15, several → a menu of both by name" and the Design
   Notes' "two or more projects on one site is Pro-only" rest on a state the schema forbids; `sites/export-menu.tsx` and `exportDoor`'s
-  `links` branch are unreachable. Removing a file this session did not create is the owner's (CLAUDE.md). Question 3.
+  `links` branch are unreachable. Removing a file this session did not create is the owner's (CLAUDE.md). Question 3, ruled
+  option 1 (R-299): the menu, its branch and its test removed.
 - [x] [Review][Defer] Deleting a project leaves every object under `deploy-artifacts/{projectId}/` (its versions, live copies and now its
   export) unnamed and undrained, the account purge included [`projects/actions.ts` `deleteProject`] — deferred, pre-existing since 7.18a (DW-411)
 - [x] [Review][Defer] Ship it ▾ draws none of S4d's dividers (`:383`, `:386`); the Kit's `Menu` has no separator row [`kit/select.tsx`] —
@@ -526,6 +532,16 @@ Story 7.26's Review (2026-11-29) — the patches above, none of them a frozen de
 - **`cancel()` answers false for a row with no site.**
 - **`SignedDownload` takes `end`** (the button and its sentence at the column's end) for the Sites page's row.
 
+The owner's rulings at the Review (2026-11-29), each renegotiating frozen words or rows (noted in the frozen block):
+- **R-297 — one name, "Download theme".** B15's button reads `EXPORT_WORDS.row` (`PREVIEW_COPY.exportZip` is gone); `PREVIEW_COPY.body`
+  ends "…and download your theme whenever you want."; D8g reads "Take over to download your theme?" / "Downloading your theme needs
+  the edit lock, and your other session is holding it." / "Take over and download"; `EXPORT_WORDS.budget` ends "You can download your
+  theme again in {n}."; README's Changing this theme says "download its theme again". Code names (`EXPORT_WORDS`, `exportTitle`,
+  `/export`, `?export`) are not words a customer reads and stay.
+- **R-298 — B15's Download theme is `phone:hidden`** (`globals.css`' `phone` variant, `lib/floor.ts`' `PHONE`, the editor's own floor).
+- **R-299 — one project per site.** `exportDoor` takes the one linked project (or none); the Sites page hands each card its project;
+  `sites/export-menu.tsx` and its test removed; the I/O row "B15, several" cannot occur.
+
 ## Design Notes
 
 **Why both gscans, always.** The theme declares `engines.ghost: ">=5.0.0"` (Story 7.2), and an exported zip goes to whichever
@@ -559,17 +575,20 @@ every section partial, in deploys and exports alike.
 - `EXPORT_WORDS.ready`: "Your theme is downloading. The README inside says how to install it."; `again`: "Download again".
 - `EXPORT_WORDS.infrastructure`: "Something went wrong on our side while building your theme. Try again."
 - **The budget.** `BUDGET_FIRST` is "Your account has built 60 themes in the last hour, the most Inflozo builds in an hour."
-  `DEPLOY_WORDS.budget` follows it with "You can run checks again in {n}.", and `EXPORT_WORDS.budget` with "You can export
-  again in {n}."
-- `LOCK_COPY.exportTitle`: "Take over to export?"; `exportBody`: "Exporting needs the edit lock, and your other session is
-  holding it."; `exportConfirm`: "Take over and export".
+  `DEPLOY_WORDS.budget` follows it with "You can run checks again in {n}.", and `EXPORT_WORDS.budget` with "You can download
+  your theme again in {n}." *(R-297; at Create: "You can export again in {n}.")*
+- `LOCK_COPY.exportTitle`: "Take over to download your theme?"; `exportBody`: "Downloading your theme needs the edit lock, and your
+  other session is holding it."; `exportConfirm`: "Take over and download". *(R-297; at Create: "Take over to export?", "Exporting
+  needs the edit lock, …", "Take over and export".)*
 - `DEPLOY_WORDS.previewOnly` (S8a′): "This site's Ghost(Pro) plan doesn't accept custom themes at all — not over the API, and not
   in Ghost Admin. Download your theme — it installs on a self-hosted Ghost, or on a Ghost(Pro) plan that allows custom themes."
   Beside it: Download theme, and `DEPLOY_WORDS.plans` → `GHOST_PLANS_HELP`, in a new tab.
 - **B15.**
   - `PREVIEW_COPY.body`: "Ghost restricts theme uploads on this plan, so we cannot deploy to this site. You can design and
-    preview everything here, and export a theme zip whenever you want."
-  - `exportZip`: "Export theme zip"; the greyed button reads `DEPLOY_WORDS.ship`.
+    preview everything here, and download your theme whenever you want." *(R-297; at Create: "…and export a theme zip whenever you
+    want.")*
+  - The button reads `EXPORT_WORDS.row`, "Download theme" (R-297; `exportZip`, "Export theme zip", is gone), hidden on a phone
+    (`phone:hidden`, R-298); the greyed button reads `DEPLOY_WORDS.ship`.
   - `shipBlocked`: "This site's plan doesn't accept custom themes, so Inflozo can't ship to it."
 - **README** — headings and sentences; the Admin path is checked in 6.58.0's and 5.130.6's admin source at Dev, and corrected
   to what both carry:
@@ -577,14 +596,15 @@ every section partial, in deploys and exports alike.
     "Activate it when Ghost asks, or later from the same list."
   - `## Style Pack and fonts`: "- Style Pack: {packName}" · "- Fonts: {heading} for headings, {body} for text".
   - `## Changing this theme`: "This theme was built in Inflozo from the project “{description}”. To change it, edit that project
-    in Inflozo and export it again, or ship it from there. Inflozo builds the theme from the project, so edits made to these
-    files by hand are not read back."
+    in Inflozo and download its theme again, or ship it from there. Inflozo builds the theme from the project, so edits made to
+    these files by hand are not read back." *(R-297; at Create: "…and export it again, …")*
   - "Where to re-import" is read both ways: where the zip goes back in (the install steps) and where the design lives (the
     project). Both are one sentence, so neither reading is guessed away.
 
 ## Questions for the owner
 
-All three raised at the Review (2026-11-29). None stops the Review's live test; each is a small change inside this story once ruled.
+All three raised at the Review (2026-11-29) and ruled the same day — "1, 1, 1" — as R-297, R-298 and R-299, built inside this story
+(Spec Change Log, "the rulings"). None is open.
 
 ### Question 1 — One name for downloading the theme?
 
@@ -604,7 +624,7 @@ minutes." You asked for one name per thing in R-170 (Story 5.14, "Anonymous" and
    box and the limit.
 3. "Export theme" everywhere — the ▾ row, the window's title and the Sites button read Export theme.
 
-**Ruled:** _(awaiting the owner)_
+**Ruled: option 1 (owner, 2026-11-29) — R-297.** *"1"*, which is *"‘Download theme’ everywhere."*
 
 ### Question 2 — On a phone, what should the Sites page's Export theme zip do?
 
@@ -621,7 +641,7 @@ bigger screen."
 3. Let a phone download the theme — a Download theme row under the phone page's "What works here". New work: a phone has no edit
    lock today, so this is its own story.
 
-**Ruled:** _(awaiting the owner)_
+**Ruled: option 1 (owner, 2026-11-29) — R-298.** *"1"*, which is *"Hide Export theme zip on phones, as the editor's Download theme already is."*
 
 ### Question 3 — Remove the Sites page's project menu, which can never appear?
 
@@ -637,7 +657,7 @@ Sites card only ever offers "Blog"'s Export theme zip.
    anyone can see changes. (RECOMMENDED)**
 2. Keep it for a future where one site may have several projects (it costs nothing now, but is code that is never run).
 
-**Ruled:** _(awaiting the owner)_
+**Ruled: option 1 (owner, 2026-11-29) — R-299.** *"1"*, which is *"Remove the menu file and its test. Nothing anyone sees changes."*
 
 ## Owner's manual test
 
@@ -665,15 +685,15 @@ You sign in only as that account.
 4. **URL:** `https://app.inflozo.com/projects/{export-test-id}/settings`. **Screen:** Theme settings. **Do:** look at "Show the
    button". **See:** "Key frozen since" with today's date, and its name no longer editable.
 5. **URL:** the editor URL from step 2, in a **second** window. **Do:** in the second window, open **Ship it ▾ → Download
-   theme**. **See:** "Take over to export?", "Exporting needs the edit lock, and your other session is holding it.", with **Wait**
-   already focused. **Do:** press **Wait** — the box closes. Ask again and press **Take over and export**. **See:** the second
+   theme**. **See:** "Take over to download your theme?", "Downloading your theme needs the edit lock, and your other session is
+   holding it.", with **Wait** already focused. **Do:** press **Wait** — the box closes. Ask again and press **Take over and download**. **See:** the second
    window reloads and its Download theme window runs; the first window now says you are reading along.
 6. **URL:** `https://app.inflozo.com/sites`. **Screen:** Sites. **See:**
-   - on T1's card, the blue Preview-only box, saying "…You can design and preview everything here, and export a theme zip
+   - on T1's card, the blue Preview-only box, saying "…You can design and preview everything here, and download your theme
      whenever you want.";
-   - under it **Export theme zip** (dark), **Re-check plan**, and on the right a pale **Ship it** with "This site's plan doesn't
+   - under it **Download theme** (dark), **Re-check plan**, and on the right a pale **Ship it** with "This site's plan doesn't
      accept custom themes, so Inflozo can't ship to it." under it.
-   **Do:** press **Export theme zip**. **See:** the editor of "Export test" opens and the Download theme window runs; the new
+   **Do:** press **Download theme**. **See:** the editor of "Export test" opens and the Download theme window runs; the new
    zip's `package.json` says `"version": "2.0.0"`.
 7. **URL:** the editor URL. **Do:** press **Ship it**. **See:**
    - the T1 card with its **Preview-only** pill;
@@ -684,6 +704,8 @@ You sign in only as that account.
 8. **URL:** `https://app.inflozo.com/sites`. **Screen:** Sites, "Original themes from disconnected sites". **Do:** press that
    row's **Download**. **See:** "This file is no longer kept, so there's nothing to download." under it, and the Sites page still
    there.
+9. **On your phone:** `https://app.inflozo.com/sites`, signed in as the same address. **See:** T1's Preview-only box with **Re-check
+   plan** and the pale **Ship it** with its sentence, and **no Download theme** — a phone never opens the editor (R-298).
 
 ## Verification
 
@@ -807,6 +829,11 @@ You sign in only as that account.
   fill (126c), the row's description (126h) on production; the window's 423/401/routing/checker endings (journey (h)); the freeze
   failing and `cancel()` (unit).
 
+- **The rulings' build (R-297 to R-299), locally (Node 24.18.1):** `pnpm check` exit 0 (`apps/web` 1225, `theme-compiler` 227 — the
+  new words held in `deploy.test.ts`, `probe-rule.test.ts`, `b15-export.test.ts` and `compile.test.ts`, the menu's absence in
+  `b15-export.test.ts`); `run-keyboard-gate.sh -g "7\.26|7\.23b|7\.18a"` 58 passed (D8g's and the budget's words are read from the
+  lists). On production: walk 126 again, on the owner's second in-session go (2026-11-29) — below.
+
 **The I/O matrix, row by row → the check that ran:**
 - Export, holder → `deploy-run` "7.26 the export, clean" (both gscans, `replace`, the row, the freeze over the emitted keys, done);
   journey 7.26 (a) (the window's rows, the follow, `inflozo-pilot-sections.zip`); walk 126a.
@@ -824,6 +851,6 @@ You sign in only as that account.
 - Download gone / signed out / signing fails → journey 7.26 (f); `signed-download.test.ts` (the one follower, unchanged); walk 126h.
 - Layer named `con` → `slug.test.ts` and `compile.test.ts` "DW-336"; walk 126a.
 - Ship it accepted → `deploy-run` "7.26 Ship it stamps" (after the bind, before the ending; a failed stamp leaves the ending).
-- B15, one / several / none → `b15-export.test.ts`; walk 126c.
+- B15, one / several / none → `b15-export.test.ts`; walk 126c. *(R-299: "several" cannot occur — walk 126c proves a second link refused 23505; R-298: walk 126c's iPhone 13 read.)*
 - S8a′ / S8a′ refused plan → journey 7.26 (e), the floor's S8a′ row, journeys 7.18a and 7.18b (R-270) re-expected; walk 126d.
 - Sites original theme → `busy.test.ts` "Story 7.26" (the Sites page's `SignedDownload`); walk 126h.

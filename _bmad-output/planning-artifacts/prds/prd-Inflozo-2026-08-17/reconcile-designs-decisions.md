@@ -6379,6 +6379,60 @@ build; it happens only when two deploys reach one site at the same moment and th
   - ✅ `epic-7-context.md`;
   - ✅ the code — nothing changes (`run.ts`' `underLock`, `deploy-wizard.tsx`' `lockWaited`, as built and walked).
 
+**R-297 — downloading the theme has one name, "Download theme", everywhere.** Story 7.26's Review, Question 1, ruled **option 1**
+(owner, 2026-11-29): *"1"*, which is *"'Download theme' everywhere. The Sites button reads Download theme; the lock box reads 'Take
+over to download your theme?', 'Downloading your theme needs the edit lock, and your other session is holding it.' and Take over and
+download; the limit ends 'You can download your theme again in 12 minutes.'; and the Preview-only box ends '…and download your theme
+whenever you want.' (RECOMMENDED)"*
+
+- **Why it was a question.** The frames name one action three ways — S4d's and S8a′'s **Download theme**, B15's **Export theme zip**,
+  and D8g's caption "Export" — and Story 7.26 built them as drawn, so a press of Download theme met "Take over to export?". R-170
+  asks for one name per thing; B15's words were in the story's frozen criteria, so the change was the owner's.
+- **The rule.** The ▾ row's words, `EXPORT_WORDS.row`, everywhere a customer reads the action: B15's button, D8g's three lines
+  (`LOCK_COPY.exportTitle`/`exportBody`/`exportConfirm`), `EXPORT_WORDS.budget`, `PREVIEW_COPY.body` and README's Changing this theme
+  ("download its theme again"). Code names (`EXPORT_WORDS`, the `/export` route, `?export`) are not read by a customer and stay.
+- **Declined.** Option 2, the frames' mixed words as built; option 3, "Export theme" everywhere.
+- Targets:
+  - ✅ this entry;
+  - ✅ Story 7.26's spec (Question 1's Ruled line, the frozen block's dated note, Design Notes' Words, the owner's manual test);
+  - ✅ `epics.md` Story 7.26's card and Story 12.4's D4e line; `prd.md` FR-J12; `EXPERIENCE.md`'s Edit Lock, Preview-Only Notice and
+    Theme Export rows; `epic-7-context.md`;
+  - ✅ the code — `lib/lock.ts`, `lib/deploy.ts`, `lib/probe-rule.ts`, `sites/site-notices.tsx`, `packages/theme-compiler/src/compile.ts`'s
+    `README_MARK`, with `deploy.test.ts`, `probe-rule.test.ts`, `b15-export.test.ts` and `compile.test.ts` (Story 7.26's Review).
+
+**R-298 — B15's Download theme is not drawn on a phone.** Story 7.26's Review, Question 2, ruled **option 1** (owner, 2026-11-29):
+*"1"*, which is *"Hide Export theme zip on phones, as the editor's Download theme already is. The box's sentence and Re-check plan
+stay. (RECOMMENDED)"*
+
+- **Why it was a question.** A phone never mounts the editor (R-201), and the download runs in the editor (it needs the edit lock),
+  so on a phone B15's button led to D4f's "The editor needs a bigger screen." and nothing downloaded. The spec never decided a phone.
+- **The rule.** The button carries `phone:hidden` — `globals.css`' `phone` variant, `lib/floor.ts`' `PHONE` verbatim, the editor's own
+  floor. Re-check plan, the greyed Ship it and its reason stay.
+- **Declined.** Option 2, keep the button and let D4f explain; option 3, a phone download (no phone holds an edit lock today — its
+  own story).
+- Targets:
+  - ✅ this entry;
+  - ✅ Story 7.26's spec (Question 2's Ruled line, the frozen block's note, Words, the owner's manual test's phone step);
+  - ✅ `epics.md` Story 7.26's card; `prd.md` FR-J12; `EXPERIENCE.md`'s Preview-Only Notice row;
+  - ✅ the code (`sites/site-notices.tsx`), and walk step 126c's iPhone 13 read (Story 7.26's Review).
+
+**R-299 — a Ghost site is linked by one project at most, so B15 has no several-projects menu.** Story 7.26's Review, Question 3,
+ruled **option 1** (owner, 2026-11-29): *"1"*, which is *"Remove the menu — the file that draws it and its test — and note in the plan
+that a site has at most one project. Nothing anyone can see changes. (RECOMMENDED)"*
+
+- **Why it was a question.** Story 7.26's plan assumed a Pro account could link several projects to one site and built a menu for
+  that case. `projects_linked_site_id_key` (DW-69, Story 3.9) allows one: walk 126c's second link on production was refused `23505`.
+  The menu could never be drawn, and removing a file the session had not created is the owner's (CLAUDE.md).
+- **The rule.** `exportDoor` takes the one linked project or none; the Sites page hands each card its project;
+  `sites/export-menu.tsx` and its test are gone. Any later surface that lists "the projects on a site" lists one.
+- **Declined.** Option 2, keep the menu for a future where one site may hold several projects.
+- Targets:
+  - ✅ this entry;
+  - ✅ Story 7.26's spec (Question 3's Ruled line, the frozen block's note on the "several" row, the Spec Change Log);
+  - ✅ `epics.md` Story 7.26's card; `EXPERIENCE.md`'s Preview-Only Notice row;
+  - ✅ the code (`lib/probe-rule.ts`' `exportDoor`, `sites/site-notices.tsx`, `sites/(list)/page.tsx`, `b15-export.test.ts`) and walk
+    step 126c's refusal check (Story 7.26's Review).
+
 ## B · Approved decisions superseded by this session
 
 Standing rule: D1–D39 were settled on 2026-08-24 and are not reopened — **except** where step 4a

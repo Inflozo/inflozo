@@ -493,7 +493,8 @@ export const EXPORT_WORDS = {
   ready: 'Your theme is downloading. The README inside says how to install it.',
   again: 'Download again',
   infrastructure: 'Something went wrong on our side while building your theme. Try again.',
-  budget: (minutes: number) => `${BUDGET_FIRST} You can export again in ${inMinutes(minutes)}.`,
+  /** R-297 (the owner, 2026-11-29): one name for the action — "download your theme", never "export" */
+  budget: (minutes: number) => `${BUDGET_FIRST} You can download your theme again in ${inMinutes(minutes)}.`,
   close: DEPLOY_WORDS.close,
   /** the polite region's lines (UX-DR12): each stage entered is said */
   sayCompiling: DEPLOY_WORDS.sayCompiling,

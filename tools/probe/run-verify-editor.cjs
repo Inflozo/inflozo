@@ -513,7 +513,7 @@
 // T1 with a project "Export test" and a promoted setting: (a) the export twice through Ship it ▾ — two `deploy_jobs` rows with no
 // site, `exports` 1.0.0 and 2.0.0 at `{project}/export.zip`, the setting frozen (its key change refused 42501), the second zip's name,
 // version, `locales/en.json`, README's sections and a layer renamed `Con` at `con-2.hbs`; (b) that zip uploaded to T1 → 200, never
-// activated, deleted (a fatal index.hbs → 422, the control); (c) B15 on Sites and its Export theme zip; (d) S8a′'s Download theme;
+// activated, deleted (a fatal index.hbs → 422, the control); (c) B15 on Sites and its Download theme; (d) S8a′'s Download theme;
 // (e) a reader's D8g in export words; (g) a lockless POST's 423; (h) an orphan Download's gone sentence; (f) last, the budget's 429
 // in the export's words. `STEP126_PLANT=<address>` is Deploy's plant instead.
 // Story 7.12 also RE-EXPECTS STEP 52: the rail's Theme settings and Translations are drawn, and only Credits and the rail's
@@ -17891,8 +17891,8 @@ async function main() {
            activated; `DELETE themes/inflozo-export-test/` → 204; the live theme unchanged. The control: the same zip with a fatal
            `index.hbs` (an unclosed `{{#foreach}}`) is refused 422 — a zip with `package.json` removed is ACCEPTED (the Review's run 1).
            The Ghost 5 half waits for DW-326 (R-238).
-       (c) B15 ON THE SITES PAGE: T1's record marked Preview-only (`probe`) — the body's export sentence, Export theme zip in ink,
-           Re-check plan, the greyed Ship it with its reason under it; Export theme zip → the editor with the export asked, `?export`
+       (c) B15 ON THE SITES PAGE: T1's record marked Preview-only (`probe`) — the body's download sentence, Download theme in ink
+           (R-297), Re-check plan, the greyed Ship it with its reason under it; Download theme → the editor with the download asked, `?export`
            gone from the address, the window running, a third `exports` row; then (the Review) a second project's link to T1 is refused
            23505 (one project per site, DW-69) and the door stays one link; that project is deleted.
        (d) S8a′: Ship it → Destination's Preview-only block (its sentence, Download theme, the plans link, no Run checks); its
@@ -18171,7 +18171,7 @@ async function main() {
               JSON.stringify({ up: [up.status, up.body?.themes?.[0]?.name ?? null], del: del.status, control: refused.status, t1: named126(end) }))
           }
 
-          // ── 126c — B15 on the Sites page, and its Export theme zip ──
+          // ── 126c — B15 on the Sites page, and its Download theme (the frame's Export theme zip, R-297) ──
           await call('/rest/v1', `/sites?id=eq.${E.site}`, { method: 'PATCH', body: JSON.stringify({ capability: 'preview_only', capability_source: 'probe' }) })
           await handBack126(E.pg, E.project)
           await E.pg.goto(at('/sites'), { waitUntil: 'load' })
@@ -18185,8 +18185,8 @@ async function main() {
               reason: document.getElementById(`ship-blocked-${site}-reason`)?.textContent ?? null,
             }
           }, E.site)
-          check(`step 126c — B15 on Sites as the frame draws it: the body's export sentence, Export theme zip in ink linking ${E.project}'s editor with the export asked, Re-check plan, and the greyed Ship it with "${PR126.PREVIEW_COPY.shipBlocked}" under it`,
-            b15.body.includes(PR126.PREVIEW_COPY.body) && b15.body.includes(PR126.PREVIEW_COPY.recheck) && b15.exportZip?.text === PR126.PREVIEW_COPY.exportZip && b15.exportZip.href === PR126.exportAsk(E.project) &&
+          check(`step 126c — B15 on Sites as the frame draws it: the body's download sentence, Download theme in ink (R-297) linking ${E.project}'s editor with the export asked, Re-check plan, and the greyed Ship it with "${PR126.PREVIEW_COPY.shipBlocked}" under it`,
+            b15.body.includes(PR126.PREVIEW_COPY.body) && b15.body.includes(PR126.PREVIEW_COPY.recheck) && b15.exportZip?.text === EW126.row && b15.exportZip.href === PR126.exportAsk(E.project) &&
             b15.exportZip.bg === 'rgb(28, 27, 26)' && b15.ship?.disabled === 'true' && b15.ship.described === `ship-blocked-${E.site}-reason` && b15.reason === PR126.PREVIEW_COPY.shipBlocked &&
             // the frame's greyed fill (`--color-line`), never the secondary variant's white (Story 7.26's review)
             b15.ship.bg === 'rgb(231, 226, 219)',
@@ -18198,11 +18198,29 @@ async function main() {
           const third = await ran126(E, wasC, savedC)
           const addressC = new URL(E.pg.url())
           await closeWin126(E.pg)
-          check('step 126c — Export theme zip opened the editor with the export asked: `?export` gone from the address, the window ran to done, the zip saved, and a third exports row',
+          check('step 126c — B15\'s Download theme opened the editor with the download asked: `?export` gone from the address, the window ran to done, the zip saved, and a third exports row',
             !addressC.searchParams.has('export') && third.job?.stage === 'done' && third.name === `${NAME126}.zip` && (await exportsRows126(E)).length === 3,
             JSON.stringify({ address: addressC.pathname + addressC.search, stage: third.job?.stage, name: third.name, rows: (await exportsRows126(E)).map((r) => r.version) }))
+          // R-298 (the owner, 2026-11-29) — ON A PHONE the editor never opens, so B15's Download theme is not drawn there (`phone:hidden`,
+          // the editor's own floor), while Re-check plan and the greyed Ship it with its reason stay. A page load only
+          {
+            const phoneCtx = steadyRequests(await browser.newContext({ ...devices['iPhone 13'] }))
+            ctxs126.push(phoneCtx)
+            await recorder(phoneCtx, csp126)
+            const phonePg = steady(await phoneCtx.newPage())
+            await phonePg.goto(await magic(E.email), { waitUntil: 'load' })
+            await phonePg.goto(at('/sites'), { waitUntil: 'load' })
+            const onPhone = await phonePg.evaluate((site) => {
+              const door = document.getElementById(`export-zip-${site}`)
+              const ship = document.getElementById(`ship-blocked-${site}`)
+              return { coarse: matchMedia('(pointer: coarse)').matches, door: door === null ? 'absent' : getComputedStyle(door).display, ship: ship === null ? null : getComputedStyle(ship).display, reason: document.getElementById(`ship-blocked-${site}-reason`)?.textContent ?? null }
+            }, E.site)
+            check('step 126c (R-298) — on an iPhone 13 the Sites card\'s Download theme is not drawn (the editor never opens on a phone); the greyed Ship it and its reason stay',
+              onPhone.coarse && onPhone.door === 'none' && onPhone.ship !== null && onPhone.ship !== 'none' && onPhone.reason === PR126.PREVIEW_COPY.shipBlocked, JSON.stringify(onPhone))
+            await phoneCtx.close().catch(() => {})
+          }
           // Story 7.26's review — ONE PROJECT PER SITE: a second project cannot link T1 (`projects_linked_site_id_key`, DW-69's unique
-          // index), so B15's several-projects menu can never be drawn (Question 3) and the door stays one link. The project is deleted after
+          // index), so B15's several-projects menu could never be drawn and is gone (R-299); the door stays one link. The project is deleted after
           {
             const two = await seed({ email: E.email, name: 'Export test 2' })
             if (!two?.created) throw new Error('step 126c: the second project was not seeded')
@@ -18211,8 +18229,8 @@ async function main() {
               await handBack126(E.pg, E.project)
               await E.pg.goto(at('/sites'), { waitUntil: 'load' })
               const door = await E.pg.locator(`#export-zip-${E.site}`).evaluate((b) => ({ tag: b.tagName, text: b.textContent, href: b.getAttribute('href') })).catch(() => null)
-              check('step 126c (review) — one project per site: linking a second project to T1 is refused 23505 (the unique index), and B15\'s Export theme zip stays the one link, to "Export test"',
-                second.status === 409 && second.body?.code === '23505' && door?.tag === 'A' && door.text === PR126.PREVIEW_COPY.exportZip && door.href === PR126.exportAsk(E.project),
+              check('step 126c (review) — one project per site: linking a second project to T1 is refused 23505 (the unique index), and B15\'s Download theme stays the one link, to "Export test"',
+                second.status === 409 && second.body?.code === '23505' && door?.tag === 'A' && door.text === EW126.row && door.href === PR126.exportAsk(E.project),
                 JSON.stringify({ patch: [second.status, second.body?.code ?? null], door }))
             } finally {
               await call('/rest/v1', `/projects?id=eq.${two.id}`, { method: 'DELETE' })

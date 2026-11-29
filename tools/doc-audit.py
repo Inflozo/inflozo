@@ -1039,8 +1039,8 @@ DOCS = [
     "plan-question drive the only two questions FR-C8 allows, each seeded on the fixture's own "
     'row through the service role because no Ghost and no Ghost(Pro) plan can produce them here '
     '(⛔ §4 T4); and preview-notice reads B15 off the deployed card at 1440, 834 and 390 — the '
-    'chip on the STATE line beside Connected (DW-57), Ship it greyed with its reason and Export theme '
-    'zip only when a project links the site (Story 7.26, DW-60) — then presses Re-check plan and watches a self-hosted Ghost '
+    'chip on the STATE line beside Connected (DW-57), Ship it greyed with its reason and Download theme '
+    'only when a project links the site (Story 7.26, DW-60, R-297) — then presses Re-check plan and watches a self-hosted Ghost '
     'clear itself back to full. The review of 2026-09-08 added ownership, which forges a SECOND '
     "account's site id into a notice form and proves the row does not move: the four new actions "
     'write under the service role, so one .eq(user_id) inside the action is the whole guard '

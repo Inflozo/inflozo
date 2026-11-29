@@ -1,47 +1,41 @@
-// Story 7.26 (DW-60) — B15's control row as the frame draws it (`B Missing Surfaces.dc.html:1219-1225`): Export theme zip for the
-// projects that link the site — one → a link to its editor with the export asked, several → a menu of their links by name, none →
-// no control — Re-check plan, and a greyed Ship it with its reason under it (P0-0). The rule is `lib/probe-rule.ts`' `exportDoor`;
-// the card is a server render with server actions (`site-notices.tsx`), so its wiring is read from its source, `deploy.test.ts`' way.
+// Story 7.26 (DW-60) — B15's control row as the frame draws it (`B Missing Surfaces.dc.html:1219-1225`): the frame's Export theme zip,
+// reading Download theme (R-297, one name), for the project that links the site — a link to its editor with the download asked, none
+// when no project links it (one project per site, R-299) and hidden on a phone (R-298) — Re-check plan, and a greyed Ship it with its
+// reason under it (P0-0). The rule is `lib/probe-rule.ts`' `exportDoor`; the card is a server render with server actions
+// (`site-notices.tsx`), so its wiring is read from its source, `deploy.test.ts`' way.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { greyedProps, reason } from './components/kit/greyed.ts'
-import { DEPLOY_WORDS } from './lib/deploy.ts'
+import { DEPLOY_WORDS, EXPORT_WORDS } from './lib/deploy.ts'
 import { exportAsk, exportDoor, PREVIEW_COPY } from './lib/probe-rule.ts'
 
-const A = { id: '00000000-0000-4000-8000-0000000000a1', name: 'Field Notes' }
-const B = { id: '00000000-0000-4000-8000-0000000000b2', name: 'Night Shift' }
+const A = { id: '00000000-0000-4000-8000-0000000000a1' }
 const NOTICES = readFileSync('app/(app)/app/(authed)/sites/site-notices.tsx', 'utf8')
-const MENU = readFileSync('app/(app)/app/(authed)/sites/export-menu.tsx', 'utf8')
 const SITES = readFileSync('app/(app)/app/(authed)/sites/(list)/page.tsx', 'utf8')
 
-test('the door: none → no control; one → its editor with the export asked; two → a menu of both, each by its name', () => {
-  assert.equal(exportDoor([]), null)
-  assert.deepEqual(exportDoor([A]), { href: `/projects/${A.id}?export=1` })
-  assert.deepEqual(exportDoor([A, B]), { links: [{ id: A.id, name: A.name, href: exportAsk(A.id) }, { id: B.id, name: B.name, href: exportAsk(B.id) }] })
+test('the door: no project → no control; the one project → its editor with the download asked', () => {
+  assert.equal(exportDoor(undefined), null)
+  assert.deepEqual(exportDoor(A), { href: `/projects/${A.id}?export=1` })
   assert.equal(exportAsk(A.id), `/projects/${A.id}?export=1`)
 })
 
-test('the card draws the door: one project is an ink-primary link with the frame\'s words, several the menu, none nothing — and the menu is one plain link per project', () => {
-  const row = NOTICES.slice(NOTICES.indexOf('const door = exportDoor(projects)'), NOTICES.indexOf('{recheckFailed ? ('))
-  assert.match(row, /\{door === null \? null : 'href' in door \? \(\s+<a id=\{`export-zip-\$\{siteId\}`\} href=\{door\.href\} className=\{buttonClasses\('primary', 36\)\}>\s+\{PREVIEW_COPY\.exportZip\}/)
-  assert.match(row, /<ExportMenu siteId=\{siteId\} links=\{door\.links\} \/>/)
-  // Re-check plan stays, after the export
-  assert.ok(row.indexOf('PREVIEW_COPY.exportZip') < row.indexOf('PREVIEW_COPY.recheck'))
-  assert.match(MENU, /\{links\.map\(\(link\) => \(\s+<a key=\{link\.id\} href=\{link\.href\}/)
-  assert.match(MENU, /<span className="min-w-0 truncate">\{link\.name\}<\/span>/)
-  assert.match(MENU, /popover="auto"/)
-  assert.match(MENU, /onKeyDown=\{arrowKeys\}/)
-  assert.match(MENU, /\{PREVIEW_COPY\.exportZip\}/)
-  // the Sites page hands each card the projects that link it, its tally unchanged
-  assert.match(SITES, /supabase\.from\('projects'\)\.select\('id, name, linked_site_id'\)/)
+test('the card draws the door: an ink-primary link in the ▾ row\'s own words (R-297), hidden on a phone (R-298), before Re-check plan; no several-projects menu (R-299)', () => {
+  const row = NOTICES.slice(NOTICES.indexOf('const door = exportDoor(project)'), NOTICES.indexOf('{recheckFailed ? ('))
+  assert.match(row, /\{door === null \? null : \(\s+<a id=\{`export-zip-\$\{siteId\}`\} href=\{door\.href\} className=\{`\$\{buttonClasses\('primary', 36\)\} phone:hidden`\}>\s+\{EXPORT_WORDS\.row\}/)
+  assert.equal(EXPORT_WORDS.row, 'Download theme')
+  assert.ok(row.indexOf('EXPORT_WORDS.row') < row.indexOf('PREVIEW_COPY.recheck'))
+  assert.doesNotMatch(NOTICES, /ExportMenu|export-menu/)
+  assert.equal(existsSync('app/(app)/app/(authed)/sites/export-menu.tsx'), false, 'R-299: the menu is gone')
+  // the Sites page hands each card the one project that links it, its tally unchanged
+  assert.match(SITES, /supabase\.from\('projects'\)\.select\('id, linked_site_id'\)/)
   assert.match(SITES, /const linked = projectCounts\(projects \?\? \[\]\)/)
-  assert.match(SITES, /<SiteNotices site=\{site\} recheckFailed=\{recheckedId === site\.id\} projects=\{linking\.get\(site\.id\) \?\? \[\]\} \/>/)
+  assert.match(SITES, /<SiteNotices site=\{site\} recheckFailed=\{recheckedId === site\.id\} project=\{linking\.get\(site\.id\)\} \/>/)
 })
 
 test('the greyed Ship it: P0-0\'s attributes and its reason id, the sentence under it, the button\'s own word — focusable, never `disabled`', () => {
-  const row = NOTICES.slice(NOTICES.indexOf('const door = exportDoor(projects)'), NOTICES.indexOf('{recheckFailed ? ('))
+  const row = NOTICES.slice(NOTICES.indexOf('const door = exportDoor(project)'), NOTICES.indexOf('{recheckFailed ? ('))
   assert.match(row, /const ship = `ship-blocked-\$\{siteId\}`/)
   assert.match(row, /const blocked = \{ reason: PREVIEW_COPY\.shipBlocked \}/)
   assert.match(row, /<button type="button" id=\{ship\} \{\.\.\.greyedProps\(ship, blocked\)\}/)

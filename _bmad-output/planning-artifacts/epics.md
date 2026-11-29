@@ -4781,6 +4781,11 @@ mirrors deploy gating exactly**
 **And** the exported theme includes the `locales/` files.
 **And** B15's Preview-only card gains the frame's **Export theme zip** beside **Re-check plan** and a greyed **Ship it** with its reason, `PREVIEW_COPY.body` regains its export sentence, and `probe-rule.test.ts`'s absence assertion flips in the same change (DW-60).
 
+**And** *(the owner's rulings at Story 7.26's Review, 2026-11-29)* **R-297**: the action has one name, the ▾ row's **Download theme** —
+on B15's button (the frame's Export theme zip), in D8g, in the budget's sentence, in B15's body and in README; **R-298**: B15's
+Download theme is not drawn on a phone; **R-299**: one project per site (`projects_linked_site_id_key`, DW-69), so B15 offers the one
+linked project's download and no several-projects menu.
+
 **FRs:** FR-J12. · **Frame:** `S8 Deploy.dc.html` S8a · S8e (Ship it ▾), and `S8 Deploy.dc.html` S8a′ where the destination is Preview-only and export replaces deploy. · **Owner test:** yes.
 **And** *(DW-336 — from Story 7.1's review, 2026-10-06)* a layer named `con`, `nul`, `aux`, `prn`, `com1`… slugs
 to a partial file Windows cannot extract from the zip; the export suffixes such a slug, or the download states that
@@ -4795,7 +4800,8 @@ said beside the button, never in place of the page; the Backup step's Theme row 
 **And** *(Story 7.25's Dev, 2026-11-27 — R-295)* the export runs on a `deploy_jobs` row with `site_id` null — the same compile
 pipeline, one job row per export — and asks `compileBudget` (`apps/web/server/deploy/run.ts`) first, so an account's exports and
 its Run checks share R-295's one budget (`ACCOUNT_COMPILES_PER_HOUR`, `apps/web/lib/deploy.ts`); `exports` rows are never what
-the budget counts. A refused export says `DEPLOY_WORDS.budget`'s first sentence, with when it can export again.
+the budget counts. A refused export says `DEPLOY_WORDS.budget`'s first sentence, with when it can export again *(R-297: "You can
+download your theme again in {n}.")*.
 **And** *(given an owner by Story 7.25's Review, 2026-11-27)* a project's job rows are deleted with the project
 (`deploy_jobs.project_id … on delete cascade`), so deleting projects frees budget: decide whether the budget counts a row that
 outlives its project (a per-account counter, or `on delete set null`) — a Schema change, asked of the owner if it costs the
@@ -9525,7 +9531,7 @@ cap — so on a downgraded account it would prune past Free's 3 today. This stor
 the cap (no prune at all while over it, or every version kept and the newest replacing nothing) and changes the one rule in
 `lib/retention.ts`' `prunable`, with its own test; the database's `pin_version` cap stays the plan's N−1
 
-**And** *(given an owner by Story 7.26's Create, 2026-11-27)* D4e's **Export theme zip** reaches Story 7.26's export, whose route answers 423 unless the session holds a fresh edit lock (D8g's take-over from a session reading along). A read-only project over the cap must still export, so this story's Create settles which holds: its session still takes the edit lock (editing greyed by the plan, not by the lock), or the export door accepts a plan-locked project without one.
+**And** *(given an owner by Story 7.26's Create, 2026-11-27)* D4e's **Export theme zip** (reading **Download theme**, R-297) reaches Story 7.26's export, whose route answers 423 unless the session holds a fresh edit lock (D8g's take-over from a session reading along). A read-only project over the cap must still export, so this story's Create settles which holds: its session still takes the edit lock (editing greyed by the plan, not by the lock), or the export door accepts a plan-locked project without one.
 
 **FRs:** FR-L3 (the downgrade rules). · **Frame:** `D4 Dashboard Sheets and Blocks.dc.html` D4c · D4d · D4e. ·
 **Owner test:** yes.

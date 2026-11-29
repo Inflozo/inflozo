@@ -1235,7 +1235,7 @@ const SCRIPTS_LINE = "- `assets/js/main.js` is this theme's own code: a small ru
 const MIDDLE = (project = 'Field Notes', pack = 'Paper', fonts = 'Fraunces for headings, Inter for text') =>
   '## Install\n\n1. In Ghost Admin, open Settings → Theme → Change theme.\n2. Choose Upload theme and pick this zip.\n3. Activate it when Ghost asks, or later from the same list.\n\n' +
   `## Style Pack and fonts\n\n- Style Pack: ${pack}\n- Fonts: ${fonts}\n\n` +
-  `## Changing this theme\n\nThis theme was built in Inflozo from the project “${project}”. To change it, edit that project in Inflozo and export it again, or ship it from there. Inflozo builds the theme from the project, so edits made to these files by hand are not read back.\n`
+  `## Changing this theme\n\nThis theme was built in Inflozo from the project “${project}”. To change it, edit that project in Inflozo and download its theme again, or ship it from there. Inflozo builds the theme from the project, so edits made to these files by hand are not read back.\n`
 
 test('(7.5) no module declared: main.js is bundle([]) — core alone; one defer tag after the stylesheet; README is the Scripts section alone; no cards.js, licence or cards tag', () => {
   const { files } = build(project(), { pageTwo: projectTwo() })

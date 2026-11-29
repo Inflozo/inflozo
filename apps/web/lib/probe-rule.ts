@@ -509,9 +509,10 @@ function allowlistOf(limit: unknown): string[] | null {
  *
  * STORY 7.26 (DW-60) — THE FRAME AS DRAWN, ITS TWO DEPARTURES ENDED. B15 shipped without the frame's **Export theme zip** and its
  * greyed **Ship it**, and with the body's export half cut, because neither path existed yet (UX-DR3). Both exist now, so the
- * control row is the frame's: **Export theme zip** (ink primary — `exportZip`, the export's door for this card's linked project,
- * which opens its editor with the export asked), Re-check plan, and **Ship it** greyed with its reason under it (P0-0,
- * `shipBlocked`); the body promises the export again. The rest is the frame: the sky panel, the cause attributed to GHOST
+ * control row is the frame's: its Export theme zip (ink primary, the door for this card's linked project, which opens its editor
+ * with the download asked) reading **Download theme** — the ▾ row's `EXPORT_WORDS.row`, the action's one name (R-297, the owner,
+ * 2026-11-29) — and not drawn on a phone (R-298); Re-check plan; and **Ship it** greyed with its reason under it (P0-0,
+ * `shipBlocked`); the body promises the download again. The rest is the frame: the sky panel, the cause attributed to GHOST
  * rather than to us, the two named routes out.
  *
  * "PUBLISHER OR HIGHER", never "Creator" (EXPERIENCE.md:628 — the A9 correction of 2026-09-04).
@@ -521,35 +522,29 @@ function allowlistOf(limit: unknown): string[] | null {
 export const PREVIEW_COPY = {
   chip: 'Preview-only',
   title: 'This site’s Ghost(Pro) plan does not allow custom themes',
-  body: 'Ghost restricts theme uploads on this plan, so we cannot deploy to this site. You can design and preview everything here, and export a theme zip whenever you want.',
+  /** R-297 (the owner, 2026-11-29): the action's one name — the frame's "export a theme zip" reads "download your theme" */
+  body: 'Ghost restricts theme uploads on this plan, so we cannot deploy to this site. You can design and preview everything here, and download your theme whenever you want.',
   clearsTitle: 'What clears this',
   clears: [
     'Upgrade the site to Ghost(Pro) Publisher or higher, then re-check here',
     'Or move the site to self-hosted Ghost, where theme upload is always available',
   ],
   recheck: 'Re-check plan',
-  /** STORY 7.26 — the frame's primary (`:1221`): the export, for the linked project (or a menu of them when several link the site) */
-  exportZip: 'Export theme zip',
   /** STORY 7.26 — the reason under the frame's greyed Ship it (P0-0; the button says `DEPLOY_WORDS.ship`) */
   shipBlocked: "This site's plan doesn't accept custom themes, so Inflozo can't ship to it.",
   /** The banner the card shows when a re-check could not reach Ghost. */
   recheckFailed: 'We couldn’t re-check that plan just now. Try again in a moment.',
 } as const
 
-/** STORY 7.26 — where B15's Export theme zip goes: the project's editor with the export asked (`?export`, which the editor reads once
+/** STORY 7.26 — where B15's Download theme goes (the frame's Export theme zip, R-297): the project's editor with the export asked (`?export`, which the editor reads once
  *  on mount and removes) — the export needs the edit lock, which lives in the editor, so it is never built from the Sites page */
 export const exportAsk = (projectId: string): string => `/projects/${projectId}?export=1`
 
-/** STORY 7.26 — B15's EXPORT CONTROL for the projects that link the site (`projects.linked_site_id`): none → no control (nothing to
- *  export from this card); one → a link to its editor with the export asked; several → one link per project by its name, in a menu
- *  (`sites/export-menu.tsx`). Story 7.26's Review: SEVERAL NEVER HAPPENS — `projects_linked_site_id_key` (DW-69) lets one project link
- *  a site (walk 126c: a second link refused 23505), so the menu is unreachable; whether it goes is the spec's Question 3 */
-export type ExportDoor = { href: string } | { links: readonly { id: string; name: string; href: string }[] } | null
-export function exportDoor(projects: readonly { id: string; name: string }[]): ExportDoor {
-  if (projects.length === 0) return null
-  if (projects.length === 1) return { href: exportAsk((projects[0] as { id: string }).id) }
-  return { links: projects.map((p) => ({ id: p.id, name: p.name, href: exportAsk(p.id) })) }
-}
+/** STORY 7.26 — B15's DOWNLOAD THEME for the project that links the site (`projects.linked_site_id`): none → no control (nothing to
+ *  download from this card); else a link to its editor with the download asked. ONE PROJECT PER SITE — `projects_linked_site_id_key`
+ *  (DW-69; walk 126c: a second link refused 23505) — so the Dev's several-projects menu was unreachable and is gone (R-299, the
+ *  owner, 2026-11-29). The button's words are the ▾ row's, `EXPORT_WORDS.row` (R-297) */
+export const exportDoor = (project: { id: string } | undefined): { href: string } | null => (project === undefined ? null : { href: exportAsk(project.id) })
 
 /**
  * THE ONE-TIME NOTICE. It merely TELLS, so it keeps the Banner's sentence and one button rather

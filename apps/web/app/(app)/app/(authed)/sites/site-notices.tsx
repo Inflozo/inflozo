@@ -7,11 +7,10 @@ import { Submit } from '@/components/kit/submit'
 import { RoutesFallback } from '@/components/routes-fallback'
 import { hostOf } from '@/lib/connect-rule'
 import { adminAt, membersNotice, PAYWALL_WORDS } from '@/lib/paywall'
-import { DEPLOY_WORDS } from '@/lib/deploy'
+import { DEPLOY_WORDS, EXPORT_WORDS } from '@/lib/deploy'
 import { exportDoor, INJECTION_COPY, PLAN_COPY, PORTAL_ANSWERS, PORTAL_COPY, PREVIEW_COPY, storedMembers } from '@/lib/probe-rule'
 import { isFallback } from '@/lib/routes-upload'
 import { answerPlan, answerPortal, dismissInjectionNotice, recheckPlan } from './actions'
-import { ExportMenu } from './export-menu'
 
 /* ───────── STORY 3.3 — the four blocks the probes put on a Sites card, in this order: the
    one-time code-injection notice, the plan question, the Portal question, and B15's Preview-Only
@@ -36,11 +35,12 @@ import { ExportMenu } from './export-menu'
 
    B15 IS NOT A BANNER. The frame draws it as its own bordered block with a sky panel inside it,
    an uppercase "What clears this" and a bottom control row above a rule, and that is what is built
-   here — from the frame. STORY 7.26 (DW-60) built its control row as drawn (`:1219-1225`): **Export
-   theme zip** in ink (the export's door — a link to the linked project's editor with the export
-   asked, a menu of them when several link the site, absent when none does), **Re-check plan**, and
-   at the right **Ship it** GREYED with its reason under it (P0-0) — the plan, not Inflozo, is what
-   refuses the ship. `PREVIEW_COPY` in `lib/probe-rule.ts` holds every sentence, so the harness reads
+   here — from the frame. STORY 7.26 (DW-60) built its control row as drawn (`:1219-1225`): the
+   frame's Export theme zip in ink, reading **Download theme** — the ▾ row's name (R-297, the owner,
+   2026-11-29: one name everywhere) — a link to the linked project's editor with the download asked,
+   absent when no project links the site (one project per site, R-299) and on a phone, where the
+   editor never opens (R-298); **Re-check plan**; and at the right **Ship it** GREYED with its
+   reason under it (P0-0) — the plan, not Inflozo, is what refuses the ship. `PREVIEW_COPY` in `lib/probe-rule.ts` holds every sentence, so the harness reads
    the app's own words rather than retyping them.
 
    DW-57 BINDS THE CHIP, NOT THIS FILE (its rule is at the top of `(list)/page.tsx`): the sky
@@ -141,11 +141,11 @@ function Ask({
   )
 }
 
-export function SiteNotices({ site, recheckFailed, projects = [] }: {
+export function SiteNotices({ site, recheckFailed, project }: {
   site: NoticeSite
   recheckFailed?: boolean
-  /** STORY 7.26 — the projects that link this site, for B15's Export theme zip */
-  projects?: readonly { id: string; name: string }[]
+  /** STORY 7.26 — the project that links this site (at most one, R-299), for B15's Download theme */
+  project?: { id: string }
 }) {
   const settings = site.site_settings ?? {}
   // The notice shows while the FACT is true and the COLUMN is null — one is what Ghost says, the
@@ -206,7 +206,7 @@ export function SiteNotices({ site, recheckFailed, projects = [] }: {
         </Ask>
       ) : null}
 
-      {preview ? <PreviewOnly siteId={site.id} recheckFailed={recheckFailed} projects={projects} /> : null}
+      {preview ? <PreviewOnly siteId={site.id} recheckFailed={recheckFailed} project={project} /> : null}
 
       {members.length > 0 && url ? (
         <Banner kind="info">
@@ -233,10 +233,10 @@ export function SiteNotices({ site, recheckFailed, projects = [] }: {
   )
 }
 
-/** B15, from the frame: the sky panel with its glyph, What clears this 1 and 2, and the control row — Export theme zip, Re-check
+/** B15, from the frame: the sky panel with its glyph, What clears this 1 and 2, and the control row — Download theme, Re-check
  *  plan and the greyed Ship it (Story 7.26). */
-function PreviewOnly({ siteId, recheckFailed, projects }: { siteId: string; recheckFailed?: boolean; projects: readonly { id: string; name: string }[] }) {
-  const door = exportDoor(projects)
+function PreviewOnly({ siteId, recheckFailed, project }: { siteId: string; recheckFailed?: boolean; project?: { id: string } }) {
+  const door = exportDoor(project)
   const ship = `ship-blocked-${siteId}`
   const blocked = { reason: PREVIEW_COPY.shipBlocked }
   return (
@@ -294,17 +294,16 @@ function PreviewOnly({ siteId, recheckFailed, projects }: { siteId: string; rech
         </ol>
       </div>
 
-      {/* The frame's control row above its rule (`:1219-1225`), as drawn since Story 7.26 (DW-60): Export theme zip in ink — a
-          link to the linked project's editor with the export asked, a menu when several link the site, absent when none does —
-          then Re-check plan, and at the right the greyed Ship it with its reason under it (P0-0: focusable, never `disabled`). */}
+      {/* The frame's control row above its rule (`:1219-1225`), as drawn since Story 7.26 (DW-60): Download theme in ink (R-297) — a
+          link to the linked project's editor with the download asked, absent when none links the site and on a phone (R-298:
+          `phone:hidden`, the editor's own floor) — then Re-check plan, and at the right the greyed Ship it with its reason under it
+          (P0-0: focusable, never `disabled`). */}
       <div className="flex flex-col gap-2 border-t border-line pt-[14px]">
         <div className="flex flex-wrap items-start gap-[10px]">
-          {door === null ? null : 'href' in door ? (
-            <a id={`export-zip-${siteId}`} href={door.href} className={buttonClasses('primary', 36)}>
-              {PREVIEW_COPY.exportZip}
+          {door === null ? null : (
+            <a id={`export-zip-${siteId}`} href={door.href} className={`${buttonClasses('primary', 36)} phone:hidden`}>
+              {EXPORT_WORDS.row}
             </a>
-          ) : (
-            <ExportMenu siteId={siteId} links={door.links} />
           )}
           <form action={recheckPlan}>
             <SiteField id={siteId} />

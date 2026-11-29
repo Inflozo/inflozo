@@ -264,8 +264,8 @@ export default async function Sites({
         .order('created_at', { ascending: false }),
       // FR-B5: at most one site per project, so the card's "n projects" is a tally of this column.
       // Since Story 3.9 that is a partial unique index and not only a sentence (DW-69).
-      // Story 7.26 — and each project's id and name, for B15's Export theme zip (the tally is unchanged)
-      supabase.from('projects').select('id, name, linked_site_id'),
+      // Story 7.26 — and each project's id, for B15's Download theme (the tally is unchanged)
+      supabase.from('projects').select('id, linked_site_id'),
       /* STORY 3.7 — THE OPEN `site_health` ROWS, ONE READ FOR THE WHOLE LIST. `sites.health` says
          WHETHER a connection needs attention; this says WHY and SINCE WHEN, which is the record of
          the transition AD-25 requires this epic to write anyway — so the card's caption costs one
@@ -299,11 +299,8 @@ export default async function Sites({
   // (review, 2026-09-08). Logged without the id: logs carry no user content.
   if (projectsError) console.error('sites: projects read failed', { code: projectsError.code })
   const linked = projectCounts(projects ?? [])
-  /** Story 7.26 — the projects that link each site, by name: B15's Export theme zip (one link, or a menu of several) */
-  const linking = new Map<string, { id: string; name: string }[]>()
-  for (const p of (projects ?? []) as { id: string; name: string; linked_site_id: string | null }[]) {
-    if (p.linked_site_id) linking.set(p.linked_site_id, [...(linking.get(p.linked_site_id) ?? []), { id: p.id, name: p.name }])
-  }
+  /** Story 7.26 — the project that links each site (at most one, `projects_linked_site_id_key` — R-299): B15's Download theme */
+  const linking = new Map((projects ?? []).flatMap((p: { id: string; linked_site_id: string | null }) => (p.linked_site_id ? [[p.linked_site_id, { id: p.id }] as const] : [])))
   /* A FAILED NOTICE READ IS NOT A SITE WITH NO REASON, and it is not a reason to fail the list
      either: `sites.health` is the state and it came out of its own read, so an unhealthy card still
      wears its badge and simply says nothing under it. Logged without an id — logs carry no user
@@ -607,7 +604,7 @@ export default async function Sites({
                         {movedOld === 'live' ? KEYS.movedStillConnected : KEYS.movedDomains(ORPHAN_SNAPSHOT_DAYS)}
                       </Banner>
                     ) : null}
-                    <SiteNotices site={site} recheckFailed={recheckedId === site.id} projects={linking.get(site.id) ?? []} />
+                    <SiteNotices site={site} recheckFailed={recheckedId === site.id} project={linking.get(site.id)} />
                   </article>
                 )
               })}

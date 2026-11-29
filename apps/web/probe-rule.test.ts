@@ -204,16 +204,16 @@ test('the flag off is the production seed: a Ghost(Pro) site is judged by nothin
 
 // ── B15's copy, and the two rules that bind it.
 
-test('B15 says Publisher or higher, never Creator — and, since Story 7.26 (DW-60), offers the export the frame draws: the body promises a theme zip, Export theme zip is its control, and the greyed Ship it says why', () => {
+test('B15 says Publisher or higher, never Creator — and, since Story 7.26 (DW-60), offers the download the frame draws: the body promises it in the action\'s one name (R-297), and the greyed Ship it says why', () => {
   const words = JSON.stringify([PREVIEW_COPY, PLAN_COPY])
   assert.match(PREVIEW_COPY.clears[0], /Publisher or higher/)
   // EXPERIENCE.md:628 — the A9 correction of 2026-09-04. "Creator" is the wording it replaced.
   assert.doesNotMatch(words, /Creator/i)
   assert.match(PREVIEW_COPY.clears[1], /self-hosted/)
   // FLIPPED by Story 7.26 (DW-60): the export exists, so the frame's body sentence and its control are back
-  assert.equal(PREVIEW_COPY.body, 'Ghost restricts theme uploads on this plan, so we cannot deploy to this site. You can design and preview everything here, and export a theme zip whenever you want.')
-  assert.match(PREVIEW_COPY.body, /export a theme zip/)
-  assert.equal(PREVIEW_COPY.exportZip, 'Export theme zip')
+  assert.equal(PREVIEW_COPY.body, 'Ghost restricts theme uploads on this plan, so we cannot deploy to this site. You can design and preview everything here, and download your theme whenever you want.')
+  // R-297 (the owner, 2026-11-29): one name for the action — never "export" in what the customer reads
+  assert.doesNotMatch(JSON.stringify(PREVIEW_COPY), /export/i)
   assert.equal(PREVIEW_COPY.shipBlocked, "This site's plan doesn't accept custom themes, so Inflozo can't ship to it.")
   assert.equal(PREVIEW_COPY.chip, 'Preview-only')
   assert.equal(PREVIEW_COPY.recheck, 'Re-check plan')

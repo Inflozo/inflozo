@@ -297,11 +297,12 @@ export const LOCK_COPY = {
   shipTitle: 'Take over to ship?',
   shipBody: 'Shipping needs the edit lock, and your other session is holding it.',
   shipConfirm: 'Take over and ship',
-  /** STORY 7.26 — D8g in export words: its own caption (`:489`) names Export. The export needs the edit lock as Run checks does
-   *  (FR-J12), and a session reading along meets this first, opened on Wait */
-  exportTitle: 'Take over to export?',
-  exportBody: 'Exporting needs the edit lock, and your other session is holding it.',
-  exportConfirm: 'Take over and export',
+  /** STORY 7.26 — D8g for the theme download (its own caption `:489` names Export; R-297, the owner, 2026-11-29: one name, the ▾
+   *  row's "Download theme", everywhere). The download needs the edit lock as Run checks does (FR-J12), and a session reading along
+   *  meets this first, opened on Wait */
+  exportTitle: 'Take over to download your theme?',
+  exportBody: 'Downloading your theme needs the edit lock, and your other session is holding it.',
+  exportConfirm: 'Take over and download',
   /** the displaced session, announced assertively. "**This** session", not "that": it is read BY the session it is
    *  about, so one pronoun makes the sentence true from where it is read (R-189's routine judgement). */
   displaced: (n: number) => `This session had ${edits(n)}; they were not included.`,
