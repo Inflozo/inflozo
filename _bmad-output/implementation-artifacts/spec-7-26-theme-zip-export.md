@@ -834,6 +834,14 @@ You sign in only as that account.
   `b15-export.test.ts`); `run-keyboard-gate.sh -g "7\.26|7\.23b|7\.18a"` 58 passed (D8g's and the budget's words are read from the
   lists). On production: walk 126 again, on the owner's second in-session go (2026-11-29) — below.
 
+- **Walk 126 run 3 on the rulings' build** (the owner's second go, "1. Go"): CI green on `f41ffa83`,
+  `dpl_CaJ1rZDbq13FR4STMbLci4fUyibv` READY — **58 PASS, 0 FAIL**. R-297 on production: B15's button reads "Download theme", D8g "Take
+  over to download your theme?", the budget "…You can download your theme again in 59 minutes." (Vercel: `deploy: compile budget
+  reached { … minutes: 59 }` on that POST); R-298: on an iPhone 13 (coarse pointer) the Sites card's Download theme computes
+  `display: none` while the greyed Ship it and its reason stay; R-299: a second project's link to T1 refused 409 `23505`, the door one
+  link. Every row of runs 1–2 held again (two exports, the freeze and its 42501, the zip's contents, Ghost's 200/204 and the control's
+  422, S8a′, the take-over to done, 423, the orphan's gone sentence); T1 back on casper, the account and its objects gone.
+
 **The I/O matrix, row by row → the check that ran:**
 - Export, holder → `deploy-run` "7.26 the export, clean" (both gscans, `replace`, the row, the freeze over the emitted keys, done);
   journey 7.26 (a) (the window's rows, the follow, `inflozo-pilot-sections.zip`); walk 126a.

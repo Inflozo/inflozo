@@ -6398,7 +6398,8 @@ whenever you want.' (RECOMMENDED)"*
   - ✅ `epics.md` Story 7.26's card and Story 12.4's D4e line; `prd.md` FR-J12; `EXPERIENCE.md`'s Edit Lock, Preview-Only Notice and
     Theme Export rows; `epic-7-context.md`;
   - ✅ the code — `lib/lock.ts`, `lib/deploy.ts`, `lib/probe-rule.ts`, `sites/site-notices.tsx`, `packages/theme-compiler/src/compile.ts`'s
-    `README_MARK`, with `deploy.test.ts`, `probe-rule.test.ts`, `b15-export.test.ts` and `compile.test.ts` (Story 7.26's Review).
+    `README_MARK`, with `deploy.test.ts`, `probe-rule.test.ts`, `b15-export.test.ts` and `compile.test.ts` (Story 7.26's Review);
+    walk 126 run 3 on production read B15's button, D8g and the budget's sentence in these words (2026-11-29).
 
 **R-298 — B15's Download theme is not drawn on a phone.** Story 7.26's Review, Question 2, ruled **option 1** (owner, 2026-11-29):
 *"1"*, which is *"Hide Export theme zip on phones, as the editor's Download theme already is. The box's sentence and Re-check plan
@@ -6414,7 +6415,8 @@ stay. (RECOMMENDED)"*
   - ✅ this entry;
   - ✅ Story 7.26's spec (Question 2's Ruled line, the frozen block's note, Words, the owner's manual test's phone step);
   - ✅ `epics.md` Story 7.26's card; `prd.md` FR-J12; `EXPERIENCE.md`'s Preview-Only Notice row;
-  - ✅ the code (`sites/site-notices.tsx`), and walk step 126c's iPhone 13 read (Story 7.26's Review).
+  - ✅ the code (`sites/site-notices.tsx`), and walk step 126c's iPhone 13 read — `display: none` on production (Story 7.26's Review,
+    run 3, 2026-11-29).
 
 **R-299 — a Ghost site is linked by one project at most, so B15 has no several-projects menu.** Story 7.26's Review, Question 3,
 ruled **option 1** (owner, 2026-11-29): *"1"*, which is *"Remove the menu — the file that draws it and its test — and note in the plan
@@ -6431,7 +6433,7 @@ that a site has at most one project. Nothing anyone can see changes. (RECOMMENDE
   - ✅ Story 7.26's spec (Question 3's Ruled line, the frozen block's note on the "several" row, the Spec Change Log);
   - ✅ `epics.md` Story 7.26's card; `EXPERIENCE.md`'s Preview-Only Notice row;
   - ✅ the code (`lib/probe-rule.ts`' `exportDoor`, `sites/site-notices.tsx`, `sites/(list)/page.tsx`, `b15-export.test.ts`) and walk
-    step 126c's refusal check (Story 7.26's Review).
+    step 126c's refusal check — 409 `23505` on production (Story 7.26's Review, runs 2 and 3).
 
 ## B · Approved decisions superseded by this session
 

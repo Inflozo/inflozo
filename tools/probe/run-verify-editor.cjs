@@ -18268,7 +18268,7 @@ async function main() {
               const d = t?.closest('dialog')
               return d?.open ? { title: t.textContent, body: d.textContent, focused: document.activeElement?.textContent?.trim() ?? null } : null
             }).catch(() => null), (v) => v !== null, 20000)
-            check(`step 126e — the reader's Download theme opens D8g in export words ("${LK126.LOCK_COPY.exportTitle}"), on Wait; no export started`,
+            check(`step 126e — the reader's Download theme opens D8g in the download's words, R-297 ("${LK126.LOCK_COPY.exportTitle}"), on Wait; no export started`,
               d8g?.title === LK126.LOCK_COPY.exportTitle && (d8g.body ?? '').includes(LK126.LOCK_COPY.exportBody) && (d8g.body ?? '').includes(LK126.LOCK_COPY.exportConfirm) && d8g.focused === LK126.LOCK_COPY.wait &&
               (await reader.locator('dialog#export-window').count()) === 0,
               JSON.stringify({ title: d8g?.title ?? null, focused: d8g?.focused ?? null }))
@@ -18278,7 +18278,7 @@ async function main() {
             const savedE = reader.waitForEvent('download', { timeout: 330000 }).catch(() => null)
             await reader.getByRole('button', { name: LK126.LOCK_COPY.exportConfirm, exact: true }).click()
             const fifth = await ran126({ ...E, pg: reader }, wasE, savedE)
-            check('step 126e (review) — Take over and export: the reader took the lock, reloaded, and its export window ran to done on its own, the zip saved under the export\'s name',
+            check('step 126e (review) — Take over and download: the reader took the lock, reloaded, and its export window ran to done on its own, the zip saved under the export\'s name',
               fifth.job?.stage === 'done' && fifth.job.site_id === null && fifth.name === `${NAME126}.zip` && fifth.win?.at === 'done',
               JSON.stringify({ stage: fifth.job?.stage, error: fifth.job?.error ?? null, name: fifth.name, win: fifth.win }))
             await closeWin126(reader)
