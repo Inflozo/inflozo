@@ -11124,3 +11124,21 @@ owner: Story 15.1 (the frame-parity pass) — a `divider` flag on `MenuItem` dra
 location: `apps/web/components/kit/select.tsx` (`Menu`, `MenuItem`), `apps/web/components/editor/deploy-wizard.tsx` (`ShipButton`)
 reason: pre-existing in the Kit (History's divider was never drawn either); a Kit change that every menu's keyboard journeys would
   re-run, out of this story's export.
+
+### DW-413: the keyboard journey 7.23a (d) now and then sees Re-activate's press settle while every action is held
+
+plain: One automatic keyboard test of the History drawer's Re-activate failed once on GitHub's machine and three times in 110 runs on
+  this machine: the button said "Activating…" and then, a moment later, "Re-activate v3" again, though the test was holding every
+  request. A red test publishes nothing, so each sighting costs a re-run, never a bad deploy.
+status: open
+severity: low
+origin: Story 7.26's Review (2026-11-29): CI run 46275521377 on `99f96e54` — `check` failed at `pnpm keyboard`, 415 passed and
+  `journey.spec.mjs:11450` failed (`aria-busy` read null 14 times, the button named "Re-activate v3" again). Locally (Node 24.18.1,
+  `run-keyboard-gate.sh -g "7\.23a · \(d\)"`): 1 of 5, 0 of 10, 2 of 25, 0 of 30 and 0 of 40 at the Review head; 0 of 10, 0 of 25 and
+  0 of 40 at Story 7.25's head `05b4752e` (one unrelated canvas-load failure there). Not significant either way (3 of 110 against 0 of
+  75), and no path of the drawer's press changed in 7.26 (`deploy-history.tsx` moved one import); the drawer's `act` settling early
+  means the press's request was not the one `holdActions` held.
+owner: Story 15.1 (the E2E suite) — keep the trace (`--trace retain-on-failure`, uploaded on failure) and read which request the press
+  sent and when it settled; then hold the press's own request by its body (the deploy id, as 7.23c (e) does) rather than every action.
+location: `tools/keyboard/journey.spec.mjs` (7.23a (d), `holdActions`)
+reason: intermittent under load on both heads' harness, a test-side hold; the product path is unchanged and green 40 of 40 traced.

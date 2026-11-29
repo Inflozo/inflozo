@@ -754,6 +754,11 @@ You sign in only as that account.
   (the routing link removed: `toHaveAttribute` failed), the file restored and `cmp`-checked.
 - `node --check tools/probe/run-verify-editor.cjs` and `run-verify-ghost-admin.py`'s parse -- clean.
 
+- **CI on the Review head `99f96e54`:** run 46275521377 — `check` failed at `pnpm keyboard` on journey 7.23a (d) alone (415 passed;
+  the Re-activate's `aria-busy` read null with every action held), `rls` green, `deploy` skipped. Not this story's path (the drawer's
+  press is unchanged; `deploy-history.tsx` moved one import): locally 3 of 110 at this head and 0 of 75 at 7.25's, intermittent under
+  load — DW-413, owned by Story 15.1. The next Review push re-runs CI (the token cannot re-run a job).
+
 **The I/O matrix, row by row → the check that ran:**
 - Export, holder → `deploy-run` "7.26 the export, clean" (both gscans, `replace`, the row, the freeze over the emitted keys, done);
   journey 7.26 (a) (the window's rows, the follow, `inflozo-pilot-sections.zip`); walk 126a.

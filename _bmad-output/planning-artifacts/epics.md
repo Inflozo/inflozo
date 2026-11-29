@@ -10007,6 +10007,8 @@ one error code (DW-410)
 only objects a `deploys` row names) nor the account purge (which drains only the projects still standing) leaves them behind (DW-411)
 **And** *(given an owner by Story 7.26's Review, 2026-11-29)* Ship it's ▾ menu draws S4d's two dividers (`S4 Editor.dc.html:383`
 before Download theme, `:386` before History) through a separator row in the Kit's `Menu` that the arrow keys skip (DW-412)
+**And** *(given an owner by Story 7.26's Review, 2026-11-29)* journey 7.23a (d)'s Re-activate, which now and then settled while every
+action was held (once in CI, 3 of 110 locally), is read from a kept trace and holds the press's own request by its deploy id (DW-413)
 
 **Owner test:** none (automated). · **Verification:** production stack, T1–T3 (R-82).
 
