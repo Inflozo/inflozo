@@ -492,8 +492,6 @@ export const EXPORT_WORDS = {
   checkedMeta: (warnings: number) => DEPLOY_WORDS.checkedMeta(0, warnings),
   ready: 'Your theme is downloading. The README inside says how to install it.',
   again: 'Download again',
-  starting: DEPLOY_WORDS.starting,
-  editsUnsent: DEPLOY_WORDS.editsUnsent,
   infrastructure: 'Something went wrong on our side while building your theme. Try again.',
   budget: (minutes: number) => `${BUDGET_FIRST} You can export again in ${inMinutes(minutes)}.`,
   close: DEPLOY_WORDS.close,

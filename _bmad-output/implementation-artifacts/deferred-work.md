@@ -11000,6 +11000,9 @@ origin: Story 7.24's Review (2026-11-27): CI run 45941413602 on the Dev head `96
   **Second sighting, Story 7.24's Deploy (2026-11-27):** CI run 45965505901 on `31103d2a` (a spec-and-board-only push), the same
   line `journey.spec.mjs:12344` ("inactive" 34 times, 16.0 s), 399 passed; `deploy` skipped, harmlessly (nothing to publish). CI
   keeps no trace for the keyboard gate (the run has no artifacts), so the next sighting's trace needs an upload step first.
+  **Third sighting, Story 7.26's Dev (2026-11-27):** CI run 46054590709 on `92db97e9`, the same line (`journey.spec.mjs:12349` after
+  7.26's lines, "inactive" 34 times), 414 passed; `deploy` skipped, so the Dev head never reached production and the Review push
+  was the first to deploy. Story 7.26 touches nothing on that path (it moved `SignedDownload`'s import in `deploy-history.tsx`).
 owner: Story 15.1 (the E2E suite). The test's second half re-opens the card and presses Roll back with a new History header set
   just before the press; a slow CI machine may let the re-read land before the header or the press land before the confirm's
   Cancel is focused. Next sighting: keep the trace, and wait for the confirm's check to end and Cancel to hold focus again after
@@ -11088,3 +11091,36 @@ owner: Story 15.1 (the E2E suite's wizard pass) — key the S8d′ landing on "t
 location: `apps/web/components/editor/deploy-wizard.tsx` (`lockWaited`, `reactivateRefused`, `failedAt`)
 reason: pre-existing for the whole class; the row does not say which press it came from, and inferring it from timings is
   what produced the class.
+
+### DW-411: deleting a project leaves its theme files in storage
+
+plain: When a customer deletes a project, the theme zips Inflozo stored for it (each checked version, the live-theme copies and,
+  since Story 7.26, its last exported zip) stay in our storage, and the account's later deletion does not find them either.
+  Nobody can download them (their records are gone), but they take space and outlive the customer's wish.
+status: open
+severity: low
+origin: Story 7.26's Review (2026-11-29), the Edge Case Hunter. `deleteProject` (`projects/actions.ts`) deletes the row only; the
+  `deploys` and `exports` rows go with it by cascade, so nothing names `deploy-artifacts/{projectId}/…` any more; the nightly sweep
+  touches only objects a `deploys` row names (`lib/artifact-sweep.ts`), and the account purge drains the prefixes of the projects
+  that still exist (`purge-rule.ts`' `prefixesFor(userId, projectIds)`). Pre-existing since Story 7.18a's artefacts; 7.26's one
+  `{projectId}/export.zip` joins the class.
+owner: Story 15.1 (the retention pass) — `deleteProject` drains `deploy-artifacts/{projectId}/` (`lib/storage-drain.ts`' `drainPrefix`,
+  the purge's walker) after the row is gone, best effort and logged; or the sweep lists top-level prefixes with no project row.
+location: `apps/web/app/(app)/app/(authed)/projects/actions.ts` (`deleteProject`), `apps/web/app/api/cron/purge-accounts/purge-rule.ts`
+reason: pre-existing for every stored artefact, unreachable by anyone (no row names them), and the fix is a storage walk with its own
+  failure handling, not a line in this story's export.
+
+### DW-412: Ship it's ▾ menu draws none of S4d's dividers
+
+plain: The frame draws a thin line in the Ship it menu between "Deploy only" and "Download theme", and another before "History";
+  the menu draws its rows with no lines between them.
+status: open
+severity: low
+origin: Story 7.26's Review (2026-11-29), the Acceptance Auditor: `S4 Editor.dc.html:383` and `:386` draw 1px dividers; the Kit's
+  `Menu` (`components/kit/select.tsx`) has no separator row, so neither Story 7.22's History row nor 7.26's Download theme row got
+  one. The rows' words, glyphs, captions and order match S4d.
+owner: Story 15.1 (the frame-parity pass) — a `divider` flag on `MenuItem` drawing a `role="separator"` hairline the arrow keys skip
+  (`lib/menu.ts`' `arrowKeys` walks only links and enabled buttons, its `ROWS`), set on Download theme's and History's rows.
+location: `apps/web/components/kit/select.tsx` (`Menu`, `MenuItem`), `apps/web/components/editor/deploy-wizard.tsx` (`ShipButton`)
+reason: pre-existing in the Kit (History's divider was never drawn either); a Kit change that every menu's keyboard journeys would
+  re-run, out of this story's export.

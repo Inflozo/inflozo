@@ -157,7 +157,9 @@ export type CompileInput = {
   /** the pack's pairing (`D1` …, Appendix D §D.c) — `pack.fonts` must be its `pairingFonts` (Story 7.4) */
   pairing: string
   /** STORY 7.26 (DW-346) — the pack's own name as the customer sees it (`enginePackOf`'s `name`: a preset's, or the project's own
-   *  record's), for README's "Style Pack and fonts". Put on one line; refused when it carries a C0 character (AD-36) */
+   *  record's), for README's "Style Pack and fonts". Put on one line, every control character a space (`oneLine`), so no C0
+   *  character reaches UserText's markers (AD-36) — never refused: an own pack's name is only trimmed where it is saved, and a
+   *  refusal here failed every compile of the project (Story 7.26's review) */
   packName: string
   /** a font-pool file's bytes, by its path under `packages/library/fonts/` (`files/<file>`, a family's `licenceFile`),
    *  read by the shell (AD-1): the core reads no file */
@@ -972,8 +974,6 @@ export function compileTheme(doc: RuntimeDocument, input: CompileInput): Compile
   noC0('a string', Object.values(input.strings ?? {}))
   noC0('an asset URL', Object.values(input.assets))
   noC0('the routes file', input.routes == null ? [] : [input.routes], ROUTES_C0)
-  // Story 7.26 — the pack's name reaches README (a customer may name an own pack)
-  noC0("the Style Pack's name", [input.packName])
   // Story 7.10 — the settings, judged before anything renders, over every stored doc: each page 1, then each page 2
   const storedDocs = [
     ...Object.keys(input.templates).sort(byCode).map((f) => input.templates[f] as ProjectDoc),

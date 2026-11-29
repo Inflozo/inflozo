@@ -1468,6 +1468,10 @@ function EditorShell({
   /** the generation this session ACQUIRED at, or null when it has never held the lock — or gave it away, which is
    *  not being displaced. AD-15's take-over test compares the row's generation against this and nothing else. */
   const heldGeneration = useRef<number | null>(null)
+  /** STORY 7.26 — the lock ANSWERED on this load (`land`), which an export asked before it (`exportAsked`) waits for: the server's row this tab held before (a leave's stamp, stale ten seconds
+   *  later) makes the first paint a holder with a generation, and an export POSTed before the first beat met a 423 (Story 7.26's
+   *  review) */
+  const lockLanded = useRef(false)
   /** the REQUEST this holder has already ANSWERED or let expire — `LockRow.request`, its session AND its moment,
    *  never the session alone, or the same tab asking again would be swallowed for good. Without it B5b would come
    *  straight back on the next beat: Keep editing clears the columns, but the expiry deliberately does not — the
@@ -2398,6 +2402,7 @@ function EditorShell({
     // `null` is "the server was not reached" — offline, a 5xx, a stall. A lock that cannot be heard from is not a
     // lock that was lost: change nothing and ask again on the next beat.
     if (answer === null) return
+    lockLanded.current = true
     const was = latest.current.lock
     const { row, held: mine } = answer
 
@@ -2747,7 +2752,7 @@ function EditorShell({
   }, [])
   /** …and the ask is answered once the lock is settled: this session acquired it (`heldGeneration`), or reads along (D8g) */
   useEffect(() => {
-    if (!exportAsked.current || (lock.holder && heldGeneration.current === null)) return
+    if (!exportAsked.current || !lockLanded.current || (lock.holder && heldGeneration.current === null)) return
     exportAsked.current = false
     openExport()
   }, [lock])

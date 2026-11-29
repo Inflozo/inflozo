@@ -579,7 +579,8 @@ export function DeployWizard({
 
   // THE READ: once a second while the row moves, or until it has moved past where a press found it.
   // ponytail: a route that never answers is asked again each second for as long as the wizard is open; add a ceiling if
-  // that ever costs more than one request a second
+  // that ever costs more than one request a second. Before the FIRST answer a failed read is asked again at once (`view` is
+  // still null); the export window waits a second there (Story 7.26's review) — the same guard here needs `tick` reset per job
   useEffect(() => {
     if (job === null) return
     if (view !== null && waitFor.current !== null && standing(view) !== waitFor.current) {

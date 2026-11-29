@@ -996,7 +996,8 @@ export async function cancel(a: { jobId: string; userId: string }, io: DeployIo)
       }
       continue
     }
-    if (job === null || !CANCELLABLE.includes(job.stage)) return false
+    // Story 7.26: an export's row (no site) has no Cancel (the spec's Never) — and is never a deploy door's, as `firstRead` says
+    if (job === null || job.site_id === null || !CANCELLABLE.includes(job.stage)) return false
     if (await twice(io, 'cancel', () => io.jobs.claim(job.id, job.user_id, job.stage, { cancel_requested: true }))) return true
   }
   return false

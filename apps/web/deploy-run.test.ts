@@ -1912,6 +1912,31 @@ test('7.26 infrastructure: storage failing twice fails the export in its own wor
   assert.equal(s.jobs.get(stuck.id)?.stage, 'failed')
 })
 
+test('7.26 (review) the freeze failing twice fails the export in its own words — FR-Q2 never lets a zip go out unfrozen; retried once first', async () => {
+  const w = world({ files: EMITTED, settings: STORED(), freeze: [new Error('db'), new Error('db')] })
+  const job = await exporting(w)
+  assert.equal(job.stage, 'failed')
+  assert.deepEqual(job.error, { code: 'deploy_infrastructure', message: EXPORT_WORDS.infrastructure })
+  assert.equal(w.settings.find((r) => r.key === 'show_button')?.frozen_at, null)
+  const once = world({ files: EMITTED, settings: STORED(), freeze: [new Error('db')] })
+  assert.equal((await exporting(once)).stage, 'done', 'the control: one failure is retried')
+  assert.equal(typeof once.settings.find((r) => r.key === 'show_button')?.frozen_at, 'string')
+})
+
+test('7.26 (review) no Cancel moves an export\'s row: the deploy door\'s `cancel` answers false and writes nothing, at every stage it could cancel; a deploy\'s row at the same stage is still cancelled (the control)', async () => {
+  const w = world({})
+  const exp = await startExport({ projectId: P, userId: U }, w.io)
+  for (const stage of ['queued', 'compiling', 'checking'] as const) {
+    w.jobs.set(exp.id, { ...(w.jobs.get(exp.id) as JobRow), stage, cancel_requested: false })
+    assert.equal(await cancel({ jobId: exp.id, userId: U }, w.io), false, stage)
+    assert.equal(w.jobs.get(exp.id)?.cancel_requested, false, `${stage}: nothing written`)
+  }
+  const dep = await start({ projectId: P, siteId: S, userId: U }, w.io)
+  w.jobs.set(dep.id, { ...(w.jobs.get(dep.id) as JobRow), stage: 'checking', cancel_requested: false })
+  assert.equal(await cancel({ jobId: dep.id, userId: U }, w.io), true)
+  assert.equal(w.jobs.get(dep.id)?.cancel_requested, true)
+})
+
 test('7.26 Ship it stamps FR-Q2\'s freeze at the upload Ghost accepts — after the bind, before the ending, over the shipped keys; a stamp that fails twice is logged and the ending is untouched', async () => {
   const w = world({ files: EMITTED, settings: STORED(), siteBound: false, snapshot: [{ ok: true, id: 's', theme: 'casper', version: '5', bytes: 1 } as Snapshot] })
   const job = await begin(w)

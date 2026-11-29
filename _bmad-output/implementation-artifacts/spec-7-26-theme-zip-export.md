@@ -2,9 +2,9 @@
 title: 'Story 7.26 — Theme ZIP export'
 type: 'feature'
 created: '2026-11-27'
-status: 'in-progress'
+status: 'in-review'
 owner_test: pending
-review_loop_iteration: 0
+review_loop_iteration: 1
 baseline_commit: '0e06d9b3e78fa041efa6566f42c2ebeff64aa521'
 context: ['{project-root}/_bmad-output/implementation-artifacts/epic-7-context.md', '{project-root}/_bmad-output/implementation-artifacts/spec-7-25-rate-limits-the-compile-budget-and-the-advisory-lock.md']
 ---
@@ -281,7 +281,7 @@ it, and once a theme has been shipped or exported, its Theme settings keys lock 
 - [x] `packages/theme-compiler/src/slug.ts` -- `RESERVED` (Windows' device names, Design Notes) taken in `claim`, with DW-336
   in its comment.
 - [x] `packages/theme-compiler/src/compile.ts` -- `CompileInput.packName`; README's three sections (Design Notes, Words) between
-  Styles and Routes, the names on one line; `noC0` over `packName`.
+  Styles and Routes, the names on one line; `noC0` over `packName` *(withdrawn at the Review: `oneLine` covers it — Spec Change Log)*.
 - [x] Every `compileTheme` caller hands `packName` (Code Map's grep).
 - [x] `apps/web/lib/style-pack.ts` -- `enginePackOf` answers the record's `name`.
 
@@ -405,6 +405,79 @@ ABSENT\|7\.26's\|no \`frozen_at\` write" apps/web packages tools`):
   - a POST without the lock → 423;
   - the Sites page's orphan Download with its object gone → the gone sentence, the page unmoved.
 
+### Review Findings
+
+*Story 7.26's Review (2026-11-29): five layers — Blind Hunter, Edge Case Hunter, Verification Gap, Acceptance Auditor and the
+Real-infra verifier (read-only, a subagent: production's catalogue, grants, freeze trigger and bucket through the pooler in rolled-back
+transactions, `NoSuchKey` signed for real, T1's theme list, the export compiled and checked by both real pinned gscans) — then walk
+step 126 on the Review's deployment, on the owner's in-session go (Verification). The Dev head never deployed (CI's keyboard gate red
+on DW-406, untouched code), so the Review push is the first to reach production. Two questions for the owner (open), two items
+deferred, the rest dismissed with reasons below. Each patch is Spec Change Log "Review".*
+
+- [x] [Review][Patch] The export window polled BACK TO BACK when its first read failed (`view` still null, so every retry was at
+  0 ms) — a 502 or a dropped network hammered the route [`components/editor/export-dialog.tsx` THE READ]
+- [x] [Review][Patch] A signed-out tab was told "Something went wrong on our side" by the POST, and its GET polled a 401 for ever;
+  both now say the window's Download's own signed-out sentence (`SIGNED_WORDS.signedOut`) [`export-dialog.tsx`]
+- [x] [Review][Patch] An unreadable routing ended the window with no way out: its envelope carries the words and no address, and the
+  window drew a link only with both — Pre-flight's block gives Start again on Routes & Templates for the same envelope [`export-dialog.tsx`]
+- [x] [Review][Patch] A pinned checker that could not run (`theme_check_failed`) was drawn as its own words — "nothing was sent to your
+  site", for an export with no site — and its detail named the gscan pins; said now as the export's infrastructure, the wizard's rule
+  for the same finding [`export-dialog.tsx`]
+- [x] [Review][Patch] **`?export` raced the first beat.** A tab leaving the editor stamps its row stale ten seconds later (`leaveStamp`),
+  and B15's Export theme zip came back to an editor whose first paint claimed that row (a holder WITH a generation), so the export
+  opened at once and its POST met a 423 before the first beat re-took the lock. The ask now waits for this load's first answer
+  (`lockLanded`) [`editor.tsx`]
+- [x] [Review][Patch] The deploy door's `cancel()` accepted an export's row — it wrote `cancel_requested` and answered "cancelled" for an
+  export it never stops; the route's 404 was the only guard, held by a source match [`server/deploy/run.ts` `cancel` · `deploy-run.test.ts`]
+- [x] [Review][Patch] **A tab in an own Style Pack's name failed EVERY compile of its project** — Run checks, Ship it and the export, as
+  "our fault": `noC0` refused `packName`, and the pack editor only trims. `oneLine` already turns every control character into a
+  space, so nothing reaches UserText's markers; the refusal is gone [`packages/theme-compiler/src/compile.ts` · `compile.test.ts`]
+- [x] [Review][Patch] B15's greyed Ship it was the secondary variant with the frame's grey laid over it — two fills, two borders and two
+  inks settled by the stylesheet's order, not the class list's; spelled whole now, and walk 126c reads its computed fill [`site-notices.tsx`]
+- [x] [Review][Patch] The Sites page's orphan Download jumped to the left of its own column when its sentence appeared (`self-start` beat
+  the caller's `items-end`); `SignedDownload` takes `end` [`components/signed-download.tsx` · `sites/(list)/page.tsx`]
+- [x] [Review][Patch] `run-verify-ghost-admin.py` still asserted B15's Export theme zip and Ship it ABSENT ("neither path exists until E11
+  and E7"), so its next run would go red; and `doc-audit.py`'s catalogue line said the same. Flipped to the frame's row: Ship it greyed
+  with its reason, Export theme zip exactly when a project links the site [`tools/probe/run-verify-ghost-admin.py` · `tools/doc-audit.py`]
+- [x] [Review][Patch] README's builder sentence (`README_MARK`) is on every theme, and FR-J15 lets a Pro project turn credits off — Story
+  7.28's card did not know; it gains a dated line naming the sentence and its scan exemption (R-195) [`epics.md` Story 7.28]
+- [x] [Review][Patch] Two `EXPORT_WORDS` entries nothing reads (`starting`, `editsUnsent`) — dead words in an R-170 list [`lib/deploy.ts`]
+- [x] [Review][Patch] Verification gaps: Take over and export's reload never ran to its end (walk 126e now presses it and the reader's
+  window runs to done); B15's several-projects menu was a source match only (walk 126c links a second project and opens it by the
+  keyboard); the window's 423 sentence, its routing way out and its checker failure (journey 7.26 (h)); the export's freeze failing
+  twice (`deploy-run`); the orphan Download's row description (walk 126h)
+- [ ] [Review][Decision] One action, three names — "Download theme" (S4d, S8a′, the window), "Export theme zip" (B15) and "export"
+  (D8g's words, the budget's sentence) — against R-170. Question 1.
+- [ ] [Review][Decision] On a phone the editor never mounts (R-201), so B15's Export theme zip opens D4f's "The editor needs a bigger
+  screen." and nothing downloads; the spec never decided a phone. Question 2.
+- [x] [Review][Defer] Deleting a project leaves every object under `deploy-artifacts/{projectId}/` (its versions, live copies and now its
+  export) unnamed and undrained, the account purge included [`projects/actions.ts` `deleteProject`] — deferred, pre-existing since 7.18a (DW-411)
+- [x] [Review][Defer] Ship it ▾ draws none of S4d's dividers (`:383`, `:386`); the Kit's `Menu` has no separator row [`kit/select.tsx`] —
+  deferred, pre-existing in the Kit, History's included (DW-412)
+
+Also recorded: DW-406's third sighting (CI run 46054590709 on the Dev head); the wizard's own poll keeps its 0 ms retry before its first
+answer, noted beside it (`deploy-wizard.tsx`, its `tick` is not reset per job, so the export window's guard does not transplant as is).
+
+Dismissed, each with its reason: the POST's 15 s timeout firing after the insert (the POST is one count and one insert, answered in well
+under a second); a window closed before done leaving the zip reachable only by another export (the spec's Never: no export list —
+the download serves the newest); the freeze failing after the put and the row (the spec's step 5 order — the job fails, the next export
+freezes); two exports at once and their equal versions (the spec's ponytail note; no unique index, rows ordered by `created_at`); the
+download's name derived from the slug (`projects.slug` is frozen); `artifact_path` written and never read (the schema's record of the one
+object); an export named `inflozo-{slug}` beside a site's suffixed bound name (the spec's name rule and Design Notes); B15's body promising
+an export on a site no project links (every project exports from its own editor); the plan refusal worded three ways and S8a′'s "not over
+the API, and not in Ghost Admin" (the spec's Words, from the frames; EXPERIENCE.md:771 read in source); `compile_failed`'s detail on the
+wire (the wizard's envelope since 7.18a; never drawn); the poll reading the row twice (two keyed reads a second); "0 errors" written,
+not counted (an export ends done only unblocked, and a verdict is blocked exactly when it has an error); no Try again in the window (the
+frame draws none; Close, then the ▾ row); the freeze not named in the window's lead (the spec's Words); no backfill of keys shipped
+before this story (pre-launch, test accounts only — each project's next ship stamps them); Markdown characters in a name (README is the
+customer's own text file); the Install section on deployed themes too (one compile for both, the spec); `ExportMenu`'s popover unlabelled
+and its client import (`site-menu.tsx`'s own shape; the button names it); `check-traces.mjs` running each checker per route (seconds in
+CI); the exports read unordered (a maximum, in no hash); a key renamed while its export compiles (one job seconds wide, Ship it's race
+too); a deleted site's job reading as an export (sites are disconnected, never deleted, while their rows matter, and such a row is at
+rest); a lost insert answer inserting twice (`twice`'s class since 7.18a); the lock unreachable at mount (the export opens when the lock
+answers, as it was asked); `holdsLock`'s read error answered 423 (the deploy route's rule since 7.18a); tests "missing" from the core
+patch (they are in the full diff).
+
 ## Spec Change Log
 
 Story 7.26's Dev (2026-11-27) — routine calls, none of them a frozen decision moved:
@@ -435,6 +508,16 @@ Story 7.26's Dev (2026-11-27) — routine calls, none of them a frozen decision 
   the card's wiring is read from its source (a server render with server actions).
 - **Walk step 126's promoted setting is planted with the service key** in step 104's row shape (Latest Post's Primary action, "Show
   the button") rather than through the Promote form — the owner's test's setting, the same row.
+
+Story 7.26's Review (2026-11-29) — the patches above, none of them a frozen decision moved:
+- **`packName` is never refused** — the Dev's `noC0` over it is withdrawn: `oneLine` folds every control character to a space before README
+  passes UserText, and an own pack's name is only trimmed where it is saved, so the refusal failed every compile of such a project.
+- **The window's endings:** a 401 says `SIGNED_WORDS.signedOut`; `routes_unreadable` links Start again on Routes & Templates
+  (`resetRoutingPath`); a `theme_check_failed` finding is said as `EXPORT_WORDS.infrastructure`; a failed read is asked again a second
+  later, never at once.
+- **`?export` and the take-over's kept ask wait for this load's first lock answer** (`lockLanded`), not only for a generation.
+- **`cancel()` answers false for a row with no site.**
+- **`SignedDownload` takes `end`** (the button and its sentence at the column's end) for the Sites page's row.
 
 ## Design Notes
 
@@ -491,6 +574,47 @@ every section partial, in deploys and exports alike.
     files by hand are not read back."
   - "Where to re-import" is read both ways: where the zip goes back in (the install steps) and where the design lives (the
     project). Both are one sentence, so neither reading is guessed away.
+
+## Questions for the owner
+
+Both raised at the Review (2026-11-29). Neither stops the Review's live test; each is a small change inside this story once ruled.
+
+### Question 1 — One name for downloading the theme?
+
+The same action has three names today. In the editor it is **Download theme** (Ship it's ▾ menu, the Ship it window on a
+Preview-only site, and the window's title). On the Sites page's Preview-only box it is **Export theme zip**. And the words around it
+say "export": when another window holds the editing lock the box asks **"Take over to export?"** ("Exporting needs the edit lock, and
+your other session is holding it.", button **Take over and export**), and the hourly limit says "…You can export again in 12
+minutes." You asked for one name per thing in R-170 (Story 5.14, "Anonymous" and "Logged out user").
+
+**Example:** in a second window you press **Download theme** and are asked **"Take over to export?"**.
+
+1. **"Download theme" everywhere. The Sites button reads Download theme; the lock box reads "Take over to download your theme?",
+   "Downloading your theme needs the edit lock, and your other session is holding it." and Take over and download; the limit
+   ends "You can download your theme again in 12 minutes."; and the Preview-only box ends "…and download your theme whenever you
+   want." (RECOMMENDED)**
+2. Keep it as built — the frames' own words: Download theme in the editor, Export theme zip on the Sites page, "export" in the lock
+   box and the limit.
+3. "Export theme" everywhere — the ▾ row, the window's title and the Sites button read Export theme.
+
+**Ruled:** _(awaiting the owner)_
+
+### Question 2 — On a phone, what should the Sites page's Export theme zip do?
+
+Inflozo never opens the editor on a phone; it shows "The editor needs a bigger screen. … Open this project on a laptop or tablet."
+instead. The theme download runs inside the editor, because it needs the editing lock. So on a phone, the Preview-only box's
+**Export theme zip** opens that page and nothing downloads. (Ship it's Download theme is never on a phone, since the editor isn't.)
+
+**Example:** you open Sites on your phone, see the Preview-only box, press **Export theme zip** — and land on "The editor needs a
+bigger screen."
+
+1. **Hide Export theme zip on a phone, as the editor's Download theme already is. The box's sentence and Re-check plan stay.
+   (RECOMMENDED)**
+2. Keep it as built — on a phone it opens "The editor needs a bigger screen.", which says to use a laptop or tablet.
+3. Let a phone download the theme — a Download theme row under the phone page's "What works here". New work: a phone has no edit
+   lock today, so this is its own story.
+
+**Ruled:** _(awaiting the owner)_
 
 ## Owner's manual test
 
@@ -604,6 +728,31 @@ You sign in only as that account.
 - `cd tools/stress && npm install && node build.js && node gate.js theme` — the stress fixture compiles through the runtime's own
   adapter, never `compileTheme` (no `packName` reaches it, nothing of this story changes it), and its `node_modules` is root-owned.
 - CI and the Vercel deployment of the Dev head (read at Review — R-81's push is the main session's).
+
+**Executed — Review (2026-11-29):**
+- CI on the Dev head `92db97e9` (`GITHUB_TOKEN`, read in process): run 46054590709 — `check` failed at `pnpm keyboard` on journey 7.23c (e)
+  alone (DW-406's third sighting, 414 passed), `rls` green, `deploy` skipped; Vercel's newest production deployment stayed 7.25's
+  (`dpl_2i84DREdEZDfTGEaqN1JqwAJiuSe`, `05b4752e`). So nothing of 7.26 was live before the Review push.
+- **The Real-infra verifier (read-only, a subagent; keys read in process by name):** production's catalogue through
+  `SUPABASE_DB_POOLER_URL` — `exports`' six columns NOT NULL with their defaults, `deploy_jobs.site_id` nullable, `custom_settings.frozen_at`
+  nullable, `job_stage` holding every stage the export writes; the control, a made-up column, reported missing. The grants: `service_role`
+  inserts `exports` and `deploy_jobs` and updates `frozen_at`; `authenticated` reads `exports` (policy `exports_owner_read`) and may neither
+  insert it nor stamp `frozen_at` (42501). `guard_custom_setting_freeze()`'s body equals the migration's. In ONE rolled-back transaction:
+  a job with `site_id` null moved queued → done, an `exports` insert landed (its bad-column control 42703), the spec's freeze statement
+  stamped once and then changed 0 rows, a key change after it and a re-null were refused 42501, an unfrozen key change allowed (the
+  control); 0 rows left after. `deploy-artifacts` exists, private, no policy (a made-up bucket the control). Signing a missing
+  `{uuid}/export.zip` answered `NoSuchKey` (status 400) — the download route's 404 — and an existing object signed (the control). T1's
+  `GET themes/` with the staff token: 200, `casper` active, no `inflozo-export-test*` (a forged token 401, the control). The export's own
+  path run locally on a pilot (`compileTheme` → `zipTheme` → both pinned gscans → `qualityGate`): `inflozo-export-test@2.0.0`,
+  `locales/en.json`, `…/con-2.hbs` and no `con.*`, README's Scripts · Styles · Install · Style Pack and fonts · Changing this theme (then
+  Routes when a routes file is handed), gscan 4.49.7 and 6.4.2 each 0 errors with `page_switch_unused`'s one warning, quality 0/0; the
+  controls: no `package.json` blocked by both gscans, a zip without `en.json` read as without it.
+- `pnpm check` (Node 24.18.1) -- exit 0 in 1m13s: `apps/web` 1225 pass (the Review's two `deploy-run` tests among them),
+  `packages/theme-compiler` 227, lint and typecheck clean. `cancel()`'s guard seen red under its planted reversion (the test 0/1), restored.
+- `bash tools/keyboard/run-keyboard-gate.sh -g "7\.26|7\.23b" --repeat-each 2` -- 52 passed (3.1m): every 7.26 journey and floor row and
+  7.23b's signed Downloads (`SignedDownload` moved and given `end`), journey 7.26 (h) included; (h) seen red under a planted reversion
+  (the routing link removed: `toHaveAttribute` failed), the file restored and `cmp`-checked.
+- `node --check tools/probe/run-verify-editor.cjs` and `run-verify-ghost-admin.py`'s parse -- clean.
 
 **The I/O matrix, row by row → the check that ran:**
 - Export, holder → `deploy-run` "7.26 the export, clean" (both gscans, `replace`, the row, the freeze over the emitted keys, done);

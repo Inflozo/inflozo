@@ -313,7 +313,9 @@ function PreviewOnly({ siteId, recheckFailed, projects }: { siteId: string; rech
             </Submit>
           </form>
           <span className="ml-auto flex max-w-[260px] flex-col items-end gap-[5px] text-right">
-            <button type="button" id={ship} {...greyedProps(ship, blocked)} className={`${buttonClasses('secondary', 36)} cursor-not-allowed border-0 bg-line text-ink-soft-aa opacity-45`}>
+            {/* the frame's greyed fill (`:1223`), spelled whole: a variant's own fill, border and ink beside these would be settled by
+                the stylesheet's order, not this list's (Story 7.26's review) */}
+            <button type="button" id={ship} {...greyedProps(ship, blocked)} className={`inline-flex h-9 cursor-not-allowed items-center justify-center rounded bg-line px-4 text-ui-dense font-semibold text-ink-soft-aa opacity-45 ${ring}`}>
               {DEPLOY_WORDS.ship}
             </button>
             {reason(ship, blocked)}

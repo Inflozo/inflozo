@@ -12837,6 +12837,41 @@ test('7.26 · (g) unsent edits: the window flushes first, and work the flush can
   expect(sent, 'no export was asked for').toEqual([])
 })
 
+test('7.26 (review) · (h) the window\'s other endings: a 423 says the lock\'s sentence and a 401 the signed-out one (never "our side"); an unreadable routing ends on its way out, Start again on Routes & Templates; a checker that could not answer is said as the export\'s own infrastructure, never its pin or "your site"', async ({ page }) => {
+  await page.setExtraHTTPHeaders({ 'x-inflozo-harness-ship': 'full' })
+  await open(page)
+  const closeWindow = async () => {
+    await page.locator('#export-close').focus()
+    await page.keyboard.press('Enter')
+    await expect(exportWindow(page)).toHaveCount(0)
+    await page.unrouteAll()
+  }
+  for (const [status, words] of [[423, LOCK.LOCK_COPY.reading], [401, SIGNED.SIGNED_WORDS.signedOut]]) {
+    const { polled } = await plantExport(page, EXPORTED, { status, body: {} })
+    await openExportRow(page)
+    await expect(page.locator('#export-refused'), String(status)).toHaveText(words, { timeout: 15_000 })
+    expect(polled, `${status}: no job, nothing polled`).toEqual([])
+    await closeWindow()
+  }
+  // an unreadable routing: Pre-flight's own way out, at its prefixed address
+  await plantExport(page, [exportViewOf('compiling', { compiling: { at: AT } }), exportViewOf('failed', { compiling: { at: AT } }, DEPLOY.deployError('routes_unreadable', { host: '' }))])
+  await openExportRow(page)
+  await expect(exportWindow(page)).toHaveAttribute('data-export-window', 'failed', { timeout: 15_000 })
+  await expect(exportWindow(page).locator('[data-export-failed]')).toContainText(DW.routesUnreadable)
+  const out = exportWindow(page).getByRole('link', { name: DW.routesStartAgain })
+  await expect(out).toHaveAttribute('href', `/app${ROUTES_LIB.resetRoutingPath(HARNESS_PROJECT_ID)}`)
+  await closeWindow()
+  // a pinned checker that could not run (its pin moved): ours, in the export's words — never "nothing was sent to your site", never the pin
+  const pinned = VERDICT.failed(6, '6.4.2', { installed: '6.4.3', pinned: '6.4.2' }).errors[0]
+  await plantExport(page, [...EXPORT_RUN, exportViewOf('failed', { compiling: TIMED.compiling, checking: { ...TIMED.checking, warnings: 0 } }, pinned)])
+  await openExportRow(page)
+  await expect(exportWindow(page)).toHaveAttribute('data-export-window', 'failed', { timeout: 15_000 })
+  await expect(exportWindow(page).locator('[data-export-failed]')).toHaveText(EW.infrastructure)
+  await expect(exportWindow(page)).not.toContainText(pinned.message)
+  await expect(exportWindow(page)).not.toContainText('6.4.3')
+  await closeWindow()
+})
+
 test('7.26 · (f) DW-405: the export\'s download answered 404 — the gone sentence under Download again, no ready line, the editor where it was; Download again then downloads once the file is there', async ({ page }) => {
   await page.setExtraHTTPHeaders({ 'x-inflozo-harness-ship': 'full' })
   await plantExport(page, EXPORTED)

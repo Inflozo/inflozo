@@ -2133,14 +2133,15 @@ test('(7.26, DW-336) a layer named Con compiles to con-2.hbs and is invoked by t
   assert.ok(Object.values(files).some((body) => body.includes(`{{> "${name}"}}`)), `${name} is invoked`)
 })
 
-test('(7.26) each name on one line: a project or pack name carrying line breaks, tabs or runs of spaces is put on one line, so no name opens a heading or a list in README; a C0 character in the pack\'s name is refused (AD-36)', () => {
+test('(7.26) each name on one line: a project or pack name carrying line breaks, tabs or runs of spaces is put on one line, so no name opens a heading or a list in README, and no control character reaches it (AD-36)', () => {
   const readme = build({}, { theme: { ...THEME, description: 'Field\n## Owned\r\n  notes' }, packName: 'My\n- pack  name' }).files['README.md'] as string
   assert.ok(readme.includes('- Style Pack: My - pack name\n'), readme)
   assert.ok(readme.includes('from the project “Field ## Owned notes”. To change it'), readme)
   assert.ok(!readme.split('\n').includes('## Owned'), 'no heading opened by a name')
   // the description's control characters never reach UserText's markers: one space each
   assert.ok(String(build({}, { theme: { ...THEME, description: 'a\u0003b\u0004c' } }).files['README.md']).includes('project “a b c”'))
-  assert.throws(() => build({}, { packName: 'Pa\u0003per' }), /the Style Pack's name carries a control character/)
+  // …and the pack's: one space each, never a refusal (an own pack's name is only trimmed where it is saved — Story 7.26's review)
+  assert.ok(String(build({}, { packName: 'Pa\u0003per\tNight' }).files['README.md']).includes('- Style Pack: Pa per Night\n'))
 })
 
 test('(7.17, AD-36) README\'s routes sink: a hostile file stays inside the indented code block or is refused; the legitimate file comes back byte for byte once the indent is taken off', () => {

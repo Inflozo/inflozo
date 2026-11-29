@@ -15,8 +15,11 @@ import { followSigned, followsHere, SIGNED_WORDS } from '@/lib/signed-download'
  *  STORY 7.26 (DW-405) — MOVED HERE from the wizard, so the Sites page imports no wizard: the export window's Download again and
  *  the Sites page's original-theme Download (at 32, its row's height) follow the same way. `onFollowed` tells the caller how a
  *  follow ended (null: the zip is on its way) — the export window says its ready line only then. */
-export function SignedDownload({ id, href, label, size = 40, className = '', describedBy, onFollowed }: {
+export function SignedDownload({ id, href, label, size = 40, className = '', end = false, describedBy, onFollowed }: {
   id: string; href: string; label: string; size?: 40 | 32 | 28; className?: string
+  /** the button and its sentence at the END of the column — a row whose Download sits at its right (the Sites page's), so the
+   *  sentence appearing under it never moves the button */
+  end?: boolean
   /** what else describes the link — the Sites page's row, so a list of Downloads tells one from the next (WCAG 2.4.4) */
   describedBy?: string
   onFollowed?: (said: string | null) => void
@@ -43,14 +46,14 @@ export function SignedDownload({ id, href, label, size = 40, className = '', des
             onFollowed?.(words)
           })
         }}
-        className={`self-start ${buttonClasses('secondary', size)}`}
+        className={`${end ? 'self-end' : 'self-start'} ${buttonClasses('secondary', size)}`}
       >
         <BusyLabel pending={out} busy={SIGNED_WORDS.preparing}>
           <Download size={size === 40 ? 13 : 12} />
           {label}
         </BusyLabel>
       </a>
-      <span id={`${id}-said`} role="status" data-signed-said className="text-[11.5px] leading-[1.5] text-danger-text empty:absolute [text-wrap:pretty]">{said}</span>
+      <span id={`${id}-said`} role="status" data-signed-said className={`text-[11.5px] leading-[1.5] text-danger-text empty:absolute [text-wrap:pretty] ${end ? 'text-right' : ''}`}>{said}</span>
     </span>
   )
 }

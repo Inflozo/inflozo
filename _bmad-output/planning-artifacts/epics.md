@@ -4861,6 +4861,11 @@ Pro-gated, **locked on for Free with the reason shown**, "Credits stay on with t
 `default.hbs`'s footer region**
 **And** what the credit *says* is not a question: `credit.*` is a locked catalog namespace on both plans
 **And** the toggle matches D6a Pro and D6b Free greyed with its reason (UX-DR3).
+**And** *(given an owner by Story 7.26's Review, 2026-11-29)* README already names the builder in one sentence, Story 7.26's
+"Changing this theme" ("This theme was built in Inflozo from the project “…” …", `README_MARK` in
+`packages/theme-compiler/src/compile.ts`, exempted from the fingerprint scans as a named mark). A Pro project with credits off
+must carry no builder's name anywhere, so this story decides that sentence's form with the credit off (worded without the name,
+or the section dropped) and takes `README_MARK`'s exemption out of the scans for such a project.
 
 **FRs:** FR-J15. · **Frame:** `D6 Theme Settings Completed.dc.html` D6a · D6b. · **Owner test:** yes.
 
@@ -9997,6 +10002,11 @@ request rows for the `history` route at the stop — a slow or missing answer re
 shipping stage — a lock not taken at all, a deploy read failing twice — lands on S8d′ titled by the press, never "Checking failed"
 for a check that passed or "Uploading to Ghost failed" for a Re-activate: the landing keyed on which press claimed the row, not on
 one error code (DW-410)
+**And** *(given an owner by Story 7.26's Review, 2026-11-29)* deleting a project drains its objects in `deploy-artifacts/{projectId}/`
+— every stored version, the live copies and its one export — best effort and logged, so neither the nightly sweep (which touches
+only objects a `deploys` row names) nor the account purge (which drains only the projects still standing) leaves them behind (DW-411)
+**And** *(given an owner by Story 7.26's Review, 2026-11-29)* Ship it's ▾ menu draws S4d's two dividers (`S4 Editor.dc.html:383`
+before Download theme, `:386` before History) through a separator row in the Kit's `Menu` that the arrow keys skip (DW-412)
 
 **Owner test:** none (automated). · **Verification:** production stack, T1–T3 (R-82).
 

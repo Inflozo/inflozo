@@ -193,7 +193,8 @@ function OriginalThemes({
             label={ORPHANS.download}
             size={32}
             describedBy={`${SECTION_ID}-${row.id}`}
-            className="ml-auto shrink-0 items-end"
+            className="ml-auto max-w-[260px] shrink-0"
+            end
           />
         </div>
       ))}

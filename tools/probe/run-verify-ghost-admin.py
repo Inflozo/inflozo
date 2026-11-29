@@ -481,8 +481,9 @@ list gone stale — the sibling harness's own note):
                  EITHER ACTION IS POSTED" and only the page had ever been asked
   preview-notice  B15 (`B Missing Surfaces.dc.html:1188-1225`) on the deployed card: its sky panel
                  and cause sentence, "What clears this" with both routes out (Publisher or higher,
-                 and self-hosted), and Export theme zip / Ship it ABSENT because neither path
-                 exists in any epic (UX-DR3, DW-60). The chip is on the card's STATE line at 1440,
+                 and self-hosted), and since Story 7.26 (DW-60) the frame's control row: Ship it
+                 greyed with its reason under it, and Export theme zip exactly when a project links
+                 the site (absent when none does). The chip is on the card's STATE line at 1440,
                  834 and 390 — below the metadata pills, above "Checked …" — and BESIDE
                  "Connected" wherever the card can hold both, which at 834 it cannot: the shell's
                  220px sidebar and the three-column grid leave about 139px, against 78 for
@@ -848,6 +849,9 @@ def app_text():
         " preview_clears: PREVIEW_COPY.clears,"
         " preview_recheck: PREVIEW_COPY.recheck,"
         " preview_recheck_failed: PREVIEW_COPY.recheckFailed,"
+        # STORY 7.26 (DW-60) — B15's control row as the frame draws it
+        " preview_export_zip: PREVIEW_COPY.exportZip,"
+        " preview_ship_blocked: PREVIEW_COPY.shipBlocked,"
         # STORY 3.4 — S2c's every sentence, and the two the frame does not draw (the card's offer
         # and the caption under the button, which is the owner's Question 1 ruling in words).
         " brand_title: BRAND_COPY.title,"
@@ -5135,7 +5139,10 @@ const shoot = async (page, name) => {
     const b15 = await t1Card.innerText()
     const said = (text) => b15.toLowerCase().includes(text.toLowerCase())
     const clears = SAY.preview_clears.every((line) => said(line))
-    const absent = !/Export theme zip|Ship it/i.test(b15)
+    // Story 7.26 (DW-60): the frame's control row — Ship it greyed with its reason, and Export theme zip exactly when a
+    // project links this site (`exportDoor`: absent when none does)
+    const linkedHere = (await projectsOf()).filter((r) => r.linked_site_id === t1SiteId).length
+    const row = said(SAY.preview_ship_blocked) && /Ship it/.test(b15) && said(SAY.preview_export_zip) === (linkedHere > 0)
     // Re-check plan: the same probe, re-run, on a site that is really self-hosted.
     await page.getByRole('button', { name: SAY.preview_recheck }).first().click()
     const cleared = (await until(async () => {
@@ -5143,12 +5150,13 @@ const shoot = async (page, name) => {
       return row.capability === 'full' ? row : null
     })) || {}
     step('preview-notice',
-      placed && said(SAY.preview_title) && said(SAY.preview_clears_title) && clears && absent
+      placed && said(SAY.preview_title) && said(SAY.preview_clears_title) && clears && row
       && cleared.capability === 'full' && cleared.capability_source === 'probe',
       `B15 on the deployed card: the sky panel's own cause sentence = ${said(SAY.preview_title)}, ` +
       `${JSON.stringify(SAY.preview_clears_title)} with ` +
-      `both routes out present = ${clears} (Publisher or higher, and self-hosted), and Export theme zip / ` +
-      `Ship it ABSENT = ${absent} (UX-DR3 — neither path exists until E11 and E7). The chip was on the STATE ` +
+      `both routes out present = ${clears} (Publisher or higher, and self-hosted), and the control row as drawn ` +
+      `= ${row} (Ship it greyed with its reason; Export theme zip ${linkedHere > 0 ? 'present' : 'absent'}, ${linkedHere} ` +
+      `project(s) linking the site — Story 7.26, DW-60). The chip was on the STATE ` +
       `line at every width, and beside Connected wherever the card could hold both — ${widths.join(' | ')}. ` +
       `Then Re-check plan re-ran the probe and a self-hosted Ghost cleared itself: capability ` +
       `${cleared.capability}, source ${cleared.capability_source}`)

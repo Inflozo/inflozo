@@ -10,9 +10,11 @@ import { closeOnBackdrop, wideTitle } from '@/components/kit/dialog'
 import { ring } from '@/components/kit/greyed'
 import { X } from '@/components/kit/icons'
 import { SignedDownload } from '@/components/signed-download'
-import { DEPLOY_WORDS as W, EXPORT_WORDS as E, exportDownloadPath, exportHref, isMoving, STAGE_NAMES, type DeployError, type ExportView, type Stage } from '@/lib/deploy'
+import { CHECK_FAILED, DEPLOY_WORDS as W, EXPORT_WORDS as E, exportDownloadPath, exportHref, isMoving, STAGE_NAMES, type DeployError, type ExportView, type Stage } from '@/lib/deploy'
 import { LOCK_COPY } from '@/lib/lock'
 import { useSaid } from '@/lib/renders'
+import { resetRoutingPath } from '@/lib/routes'
+import { SIGNED_WORDS } from '@/lib/signed-download'
 
 /* ───────── STORY 7.26 — THE EXPORT WINDOW (FR-J12). Undrawn: extrapolated from S8's 520px modal and S8b's rows
  * (`S8 Deploy.dc.html:89-99`), in the wizard's own components and tokens — `StageRow`, `ResultChip`, S8d′'s failed row and panel,
@@ -77,7 +79,8 @@ export function ExportDialog({ projectId, prefix, session, flush, onClose }: {
       const body = (await answer.json().catch(() => null)) as { code?: unknown; message?: unknown } | null
       return refuse(body?.code === 'compile_budget' && typeof body.message === 'string' && body.message !== '' ? body.message : E.infrastructure)
     }
-    refuse(answer?.status === 423 ? LOCK_COPY.reading : E.infrastructure)
+    // a signed-out tab is told so (the window's Download's own sentence), never that it is our fault
+    refuse(answer?.status === 423 ? LOCK_COPY.reading : answer?.status === 401 ? SIGNED_WORDS.signedOut : E.infrastructure)
   }
 
   useEffect(() => {
@@ -105,11 +108,13 @@ export function ExportDialog({ projectId, prefix, session, flush, onClose }: {
         if (!alive.current) return
         if (answer.ok) return setView((await answer.json()) as ExportView)
         if (answer.status === 404) return refuse(E.infrastructure)
+        if (answer.status === 401) return refuse(SIGNED_WORDS.signedOut)
       } catch {
         // not reached: asked again on the next turn
       }
       if (alive.current) setTick((n) => n + 1)
-    }, view === null ? 0 : 1000)
+      // the first read at once; every later one — a re-read after a failed one included — a second apart, never back to back
+    }, view === null && tick === 0 ? 0 : 1000)
     return () => clearTimeout(timer)
   }, [job, view, tick])
 
@@ -117,6 +122,14 @@ export function ExportDialog({ projectId, prefix, session, flush, onClose }: {
   const timings = view?.job.timings ?? {}
   const error = view?.job.error ?? null
   const failedAt = timings.checking !== undefined ? 'checking' : 'compiling'
+  // a checker that could not answer is ours (its words name a site and its detail a pin), said as the export's infrastructure —
+  // the wizard's rule for the same finding
+  const failure = stage !== 'failed' ? null : error === null || (isFinding(error) && error.code === CHECK_FAILED) ? ({ code: 'deploy_infrastructure', message: E.infrastructure } as DeployError) : error
+  // the way out, as Pre-flight's block gives it: an unreadable routing's Start again (its envelope carries the words, not the
+  // address), else the envelope's own link
+  const link = failure === null || isFinding(failure) ? null
+    : failure.code === 'routes_unreadable' ? { words: W.routesStartAgain, href: resetRoutingPath(projectId) }
+    : failure.action !== undefined && failure.href !== undefined ? { words: failure.action, href: failure.href } : null
 
   // the zip, followed once the export is done — Download again pressed for the customer, so its "Preparing…" and its sentence are
   // the one Download's
@@ -138,7 +151,7 @@ export function ExportDialog({ projectId, prefix, session, flush, onClose }: {
     }
     if (stage === 'failed' && !heard.current.has('failed')) {
       heard.current.add('failed')
-      fresh.push(W.stageFailed(STAGE_NAMES[failedAt]), (error as DeployError | Finding | null)?.message ?? E.infrastructure)
+      fresh.push(W.stageFailed(STAGE_NAMES[failedAt]), failure?.message ?? E.infrastructure)
     }
     if (fresh.length > 0) say(fresh.join(' '))
   }, [startsKey, stage])
@@ -161,8 +174,6 @@ export function ExportDialog({ projectId, prefix, session, flush, onClose }: {
     ) : stage === 'failed' || refused !== null ? null : (
       <StageRow tone={stage === 'checking' ? 'running' : 'pending'} label={E.checkingRow} />
     )
-  const failure = stage === 'failed' ? (error ?? { code: 'deploy_infrastructure', message: E.infrastructure }) : null
-  const link = failure !== null && !isFinding(failure) && failure.action !== undefined && failure.href !== undefined ? { words: failure.action, href: failure.href } : null
   const close = () => dialog.current?.close()
 
   return (

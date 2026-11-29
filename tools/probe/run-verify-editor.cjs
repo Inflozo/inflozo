@@ -17892,13 +17892,15 @@ async function main() {
            `package.json` removed is refused 422. The Ghost 5 half waits for DW-326 (R-238).
        (c) B15 ON THE SITES PAGE: T1's record marked Preview-only (`probe`) — the body's export sentence, Export theme zip in ink,
            Re-check plan, the greyed Ship it with its reason under it; Export theme zip → the editor with the export asked, `?export`
-           gone from the address, the window running, a third `exports` row.
+           gone from the address, the window running, a third `exports` row; then (the Review) a second project linked to T1 turns it
+           into a menu naming both, opened by the keyboard, and that project is deleted.
        (d) S8a′: Ship it → Destination's Preview-only block (its sentence, Download theme, the plans link, no Run checks); its
            Download theme closes the wizard and opens the export window.
-       (e) A SECOND SESSION READING ALONG: its Ship it ▾ → Download theme opens D8g in export words, Wait focused.
+       (e) A SECOND SESSION READING ALONG: its Ship it ▾ → Download theme opens D8g in export words, Wait focused; then (the Review)
+           Take over and export — it reloads and its export window runs to done on its own, and it hands back.
        (g) A POST with a session that holds no lock → 423, no row.
        (h) DW-405 on Sites: a disconnected site's original theme planted with no object — its Download says the gone sentence under
-           it and the URL stays.
+           it and the URL stays, and stays described by its row (the Review).
        (f) LAST, R-295's budget: E's jobs planted up to 60 in the hour (the service key) → the export window says
            `EXPORT_WORDS.budget` with its minutes, no job inserted; Vercel's `deploy: compile budget reached` line noted for the main
            session.
@@ -18176,13 +18178,15 @@ async function main() {
             return {
               body: document.querySelector(`#preview-${site}`)?.closest('section')?.textContent ?? '',
               exportZip: button === null ? null : { text: button.textContent, href: button.getAttribute('href'), bg: getComputedStyle(button).backgroundColor },
-              ship: ship === null ? null : { text: ship.textContent, disabled: ship.getAttribute('aria-disabled'), described: ship.getAttribute('aria-describedby') },
+              ship: ship === null ? null : { text: ship.textContent, disabled: ship.getAttribute('aria-disabled'), described: ship.getAttribute('aria-describedby'), bg: getComputedStyle(ship).backgroundColor },
               reason: document.getElementById(`ship-blocked-${site}-reason`)?.textContent ?? null,
             }
           }, E.site)
           check(`step 126c — B15 on Sites as the frame draws it: the body's export sentence, Export theme zip in ink linking ${E.project}'s editor with the export asked, Re-check plan, and the greyed Ship it with "${PR126.PREVIEW_COPY.shipBlocked}" under it`,
             b15.body.includes(PR126.PREVIEW_COPY.body) && b15.body.includes(PR126.PREVIEW_COPY.recheck) && b15.exportZip?.text === PR126.PREVIEW_COPY.exportZip && b15.exportZip.href === PR126.exportAsk(E.project) &&
-            b15.exportZip.bg === 'rgb(28, 27, 26)' && b15.ship?.disabled === 'true' && b15.ship.described === `ship-blocked-${E.site}-reason` && b15.reason === PR126.PREVIEW_COPY.shipBlocked,
+            b15.exportZip.bg === 'rgb(28, 27, 26)' && b15.ship?.disabled === 'true' && b15.ship.described === `ship-blocked-${E.site}-reason` && b15.reason === PR126.PREVIEW_COPY.shipBlocked &&
+            // the frame's greyed fill (`--color-line`), never the secondary variant's white (Story 7.26's review)
+            b15.ship.bg === 'rgb(231, 226, 219)',
             JSON.stringify({ ...b15, body: b15.body.slice(0, 80) }))
           const wasC = (await exportJobs126(E)).map((j) => j.id)
           const savedC = E.pg.waitForEvent('download', { timeout: 330000 }).catch(() => null)
@@ -18194,6 +18198,31 @@ async function main() {
           check('step 126c — Export theme zip opened the editor with the export asked: `?export` gone from the address, the window ran to done, the zip saved, and a third exports row',
             !addressC.searchParams.has('export') && third.job?.stage === 'done' && third.name === `${NAME126}.zip` && (await exportsRows126(E)).length === 3,
             JSON.stringify({ address: addressC.pathname + addressC.search, stage: third.job?.stage, name: third.name, rows: (await exportsRows126(E)).map((r) => r.version) }))
+          // Story 7.26's review — SEVERAL projects linking the site (Pro holds more than one): Export theme zip opens a menu naming each,
+          // one link per project to its editor with the export asked; reached by the keyboard. The second project is deleted after
+          {
+            const two = await seed({ email: E.email, name: 'Export test 2' })
+            if (!two?.created) throw new Error('step 126c: the second project was not seeded')
+            try {
+              await call('/rest/v1', `/projects?id=eq.${two.id}`, { method: 'PATCH', body: JSON.stringify({ linked_site_id: E.site }) })
+              await handBack126(E.pg, E.project)
+              await E.pg.goto(at('/sites'), { waitUntil: 'load' })
+              const trigger = E.pg.locator(`#export-zip-${E.site}`)
+              const tag = await trigger.evaluate((b) => `${b.tagName}:${b.textContent}`).catch(() => null)
+              await trigger.focus()
+              await E.pg.keyboard.press('Enter')
+              const menu = E.pg.locator(`#export-menu-${E.site}`)
+              const opened = await until126(() => menu.evaluate((m) => m.matches(':popover-open')).catch(() => false), (v) => v === true, 10000)
+              const links = await menu.locator('a').evaluateAll((as) => as.map((a) => ({ name: a.textContent, href: a.getAttribute('href') })))
+              await E.pg.keyboard.press('Escape')
+              const want = [{ name: 'Export test', href: PR126.exportAsk(E.project) }, { name: 'Export test 2', href: PR126.exportAsk(two.id) }]
+              const sorted = [...links].sort((x, y) => x.name.localeCompare(y.name))
+              check('step 126c (review) — two projects on the site: Export theme zip is a button opening a menu by the keyboard, one link per project by its name, each to its editor with the export asked',
+                tag === `BUTTON:${PR126.PREVIEW_COPY.exportZip}` && opened === true && JSON.stringify(sorted) === JSON.stringify(want), JSON.stringify({ tag, opened, links }))
+            } finally {
+              await call('/rest/v1', `/projects?id=eq.${two.id}`, { method: 'DELETE' })
+            }
+          }
 
           // ── 126d — S8a′ in the wizard, its Download theme opening the window ──
           await editor126(E.pg, E.project)
@@ -18230,7 +18259,17 @@ async function main() {
               d8g?.title === LK126.LOCK_COPY.exportTitle && (d8g.body ?? '').includes(LK126.LOCK_COPY.exportBody) && (d8g.body ?? '').includes(LK126.LOCK_COPY.exportConfirm) && d8g.focused === LK126.LOCK_COPY.wait &&
               (await reader.locator('dialog#export-window').count()) === 0,
               JSON.stringify({ title: d8g?.title ?? null, focused: d8g?.focused ?? null }))
-            await reader.keyboard.press('Escape').catch(() => {})
+            // Story 7.26's review — …and Take over and export: the reader takes the lock, reloads, and its export window runs to done
+            // (the take-over's kept ask, `mode: 'export'`), the zip saved; then it hands back, so E's editor holds again below
+            const wasE = (await exportJobs126(E)).map((j) => j.id)
+            const savedE = reader.waitForEvent('download', { timeout: 330000 }).catch(() => null)
+            await reader.getByRole('button', { name: LK126.LOCK_COPY.exportConfirm, exact: true }).click()
+            const fifth = await ran126({ ...E, pg: reader }, wasE, savedE)
+            check('step 126e (review) — Take over and export: the reader took the lock, reloaded, and its export window ran to done on its own, the zip saved under the export\'s name',
+              fifth.job?.stage === 'done' && fifth.job.site_id === null && fifth.name === `${NAME126}.zip` && fifth.win?.at === 'done',
+              JSON.stringify({ stage: fifth.job?.stage, error: fifth.job?.error ?? null, name: fifth.name, win: fifth.win }))
+            await closeWin126(reader)
+            await handBack126(reader, E.project)
             await reader.goto('about:blank').catch(() => {})
           }
 
@@ -18252,10 +18291,14 @@ async function main() {
             await E.pg.goto(at('/sites'), { waitUntil: 'load' })
             const url = E.pg.url()
             const id = `${OR126.SECTION_ID}-${orphan.id}-download`
+            const describedBefore = await E.pg.locator(`#${id}`).getAttribute('aria-describedby').catch(() => null)
             await E.pg.locator(`#${id}`).click()
             const said = await until126(() => E.pg.locator(`#${id}-said`).textContent().catch(() => null), (t) => typeof t === 'string' && t !== '', 20000)
-            check(`step 126h — the orphan's Download with its file gone says "${SG126.SIGNED_WORDS.gone}" under it, the Sites page unmoved`,
-              said === SG126.SIGNED_WORDS.gone && E.pg.url() === url, JSON.stringify({ said, url: E.pg.url() === url }))
+            const describedAfter = await E.pg.locator(`#${id}`).getAttribute('aria-describedby').catch(() => null)
+            const rowId = `${OR126.SECTION_ID}-${orphan.id}`
+            check(`step 126h — the orphan's Download with its file gone says "${SG126.SIGNED_WORDS.gone}" under it, the Sites page unmoved; the Download is described by its row before and after (WCAG 2.4.4), and by the sentence once said`,
+              said === SG126.SIGNED_WORDS.gone && E.pg.url() === url && describedBefore === rowId && describedAfter === `${rowId} ${id}-said`,
+              JSON.stringify({ said, url: E.pg.url() === url, describedBefore, describedAfter }))
           }
 
           // ── 126f — LAST: R-295's budget, the export's sentence ──
