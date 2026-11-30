@@ -1,5 +1,5 @@
 ---
-title: 'Story 7.27 — Library updates and the consent step (planned as 7.27a: the library release, its record and the consent step)'
+title: 'Story 7.27a — Library updates and the consent step'
 type: 'feature'
 created: '2026-11-30'
 status: 'ready-for-dev'
@@ -19,11 +19,11 @@ and has **Update and ship** and **Not now**. Nothing is built until you press Up
 Each deploy now records which library release it shipped and which designs were on it. That record is what tells Inflozo there is
 something new for your site, so it never has to guess.
 
-**Dev gate:** Questions 1–3 below must be ruled before Dev. This spec plans the recommended option of each. A different ruling
-changes this spec at the Record, before Dev:
-- Question 1 decides what this story contains;
-- Question 2 decides which library changes ask for consent;
-- Question 3 decides whether the library's first real release, with something to test, ships here.
+**No question is open.** The owner ruled Questions 1–3 option 1 on 2026-11-30 (R-300, R-301, R-302), which is what this spec
+planned:
+- Story 7.27 is two stories, and this is 7.27a;
+- only changes that reach the site ask;
+- DW-348 is the library's first release.
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
 
@@ -310,8 +310,8 @@ changes this spec at the Record, before Dev:
 
   Add it to the root `test` chain after `check-catalog.mjs`, and give it a row in `tools/doc-audit.py`'s catalogue, then
   `--generate`.
-- [ ] `packages/library/designs/a17/1/index.html` + snapshot -- *(Q3, option 1)* DW-348's attribute. DW-348 closes and Story
-  10.54's card loses it (R-195).
+- [ ] `packages/library/designs/a17/1/index.html` + snapshot -- *(Q3, option 1)* DW-348's attribute. DW-348 closes. Its move
+  out of Story 10.54's card was recorded at the Create (R-302).
 - [ ] `apps/web/server/library-updates.ts`, `apps/web/lib/library-updates.ts` -- the rows and the words (Design Notes). Export
   `inWords`.
 - [ ] `apps/web/server/deploy/run.ts`, `deploy-io.ts` -- the writes; `start({ kind })`; Ship it's refusal; the baseline read.
@@ -405,6 +405,8 @@ release nobody may edit was not edited to hide a change.
 
 ## Questions for the owner
 
+All three were raised at the Create (2026-11-30) and ruled the same day as "1, 1, 1" (R-300, R-301 and R-302). None is open.
+
 ### Question 1 — Split Story 7.27 in two?
 
 The story has two halves, and each could ship alone.
@@ -430,7 +432,8 @@ rules are built next, before any design is actually replaced. No design is repla
    nearest-design fallback (and its puzzle) and the compatibility redeploy's exemption, each criterion word for word. (RECOMMENDED)**
 2. Keep one story: this spec grows to hold both halves before Dev.
 
-**Ruled:** _(awaiting the owner)_
+**Ruled: option 1 (owner, 2026-11-30) — R-300.** *"1, 1, 1"*, which is *"Two stories, done in order."* This spec is 7.27a, renamed
+from 7.27's; Story 7.27b's card in `epics.md` holds the moved criteria word for word.
 
 ### Question 2 — Which library changes need your OK before a redeploy?
 
@@ -446,7 +449,7 @@ does Ship it stop to say "This deploy includes library updates: a new header des
    nothing to approve. (RECOMMENDED)**
 2. Every library change since your last ship, including new designs your site doesn't use, listed every time.
 
-**Ruled:** _(awaiting the owner)_
+**Ruled: option 1 (owner, 2026-11-30) — R-301.** *"1"*, which is *"Only changes that reach your site."*
 
 ### Question 3 — What should the library's first real update be, so you can test this?
 
@@ -465,7 +468,7 @@ lists "Three Up — Author photos now wait until a visitor scrolls near them, so
 2. Ship with no library change. Your test checks only that nothing new appears and that a ship works as before. You first see the
    two screens at the first story that improves a design (Story 10.54 or 10.4).
 
-**Ruled:** _(awaiting the owner)_
+**Ruled: option 1 (owner, 2026-11-30) — R-302.** *"1"*, which is *"Move DW-348 into this story as the library's first update."*
 
 ## Owner's manual test
 

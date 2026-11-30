@@ -1204,7 +1204,9 @@ a sentence and a button: "Three designs in this site were improved since you shi
 right — it is a nudge, and it never blocks.
 
 **The confirm (B14b)** is a **mandatory step before compile proceeds**, whenever the library has
-advanced since this project's last deploy. Each row names the design, **what was actually fixed, in
+advanced since this project's last deploy. *(Story 7.27's Create, 2026-11-30, R-301: "advanced" means a change that reaches this
+project's site — a design it shipped, its Style Pack, or a part every theme carries; a new design elsewhere shows no notice and
+adds no step. Built by Story 7.27a as the Ship it wizard's **Updates** step, last before Check, R-300.)* Each row names the design, **what was actually fixed, in
 the language of the problem it solved** — "Form no longer overflows at 390 when the button label is
 long" — and the version pair. **"Nothing changes until you ship."** Two actions: **Update and ship**
 · **Not now**.

@@ -9652,8 +9652,10 @@ origin: Story 7.6's Create (2026-10-08). "Lazy below the fold" is each design's 
   spec in the design export (the compiler cannot see the fold without making a section's text depend on where it sits,
   which hoisting and one snapshot per design forbid). A17 #1's card picture carries `loading="lazy"`; its author photo
   (`a17-1__photo`, one `img_url:xs` rendition) carries no `loading`, so the browser fetches it eagerly.
-owner: Story 10.54 (A17 — the content model, the stylesheet and designs #1–4), whose card carries this entry with its id.
-location: `packages/library/designs/a17/1/index.html` (`a17-1__photo`) · `epics.md` Story 10.54
+owner: Story 7.27a (Library updates and the consent step), whose card carries this entry with its id, as the library's first
+  release with an entry (R-302, owner, 2026-11-30). *(Story 7.27's Create, 2026-11-30: was "Story 10.54 (A17 — the content
+  model, the stylesheet and designs #1–4)", whose card now points here.)*
+location: `packages/library/designs/a17/1/index.html` (`a17-1__photo`) · `epics.md` Story 7.27a
 reason: A design file is its owning story's (AD-35), so Story 7.6 may not edit it; 10.54 rebuilds A17 #1 against its
   frame and spec and sets the photo's `loading` there.
 

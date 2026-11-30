@@ -162,7 +162,8 @@ development_status:
   7-24-theme-naming-frozen-per-site: done
   7-25-rate-limits-the-compile-budget-and-the-advisory-lock: done
   7-26-theme-zip-export: done
-  7-27-library-updates-and-the-consent-step: ready-for-dev
+  7-27a-library-updates-and-the-consent-step: ready-for-dev
+  7-27b-the-backward-compatibility-contract-and-the-compatibility-redeploy: backlog
   7-28-credits-and-white-label: backlog
   7-29-deploy-time-asset-bundling: backlog
   7-30-the-post-deploy-template-binding-checklist: backlog

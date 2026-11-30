@@ -2942,7 +2942,7 @@ overwritten, routes uploaded automatically, and every theme setting and translat
 > 2. carrying both pinned checkers inside the deploy function, proved on Vercel — **Story 7.18a**;
 > 3. `GET /themes/` without the staff token (`501` on Ghost 5, `403` on Ghost 6) read as one Inflozo code — **Story 7.20a**;
 > 4. a theme setting's key at least two characters long, so gscan's visibility test can read it — **Story 7.10**;
-> 5. a gscan pin moving only as a library release — **Story 7.27**; and re-running the whole library's lane before a
+> 5. a gscan pin moving only as a library release — **Story 7.27a** *(R-300)*; and re-running the whole library's lane before a
 >    pin move lands — **Story 7.33**.
 >
 > **Moved from Story 7.8 by its Question 1 (owner, 2026-10-09), word for word, so none is missed (R-195).**
@@ -3090,6 +3090,20 @@ overwritten, routes uploaded automatically, and every theme setting and translat
 >    **Story 7.23c**;
 > 3. the criteria naming rollback and restore alike — no edit lock, the Pro exit exemption, and R-287's newest accepted
 >    upload — are pasted into **Stories 7.23a and 7.23b** both.
+>
+> **Moved from Story 7.27 by its Question 1 (owner, 2026-11-30, R-300), word for word, so none is missed (R-195).** Story
+> 7.27 is split: **Story 7.27a** builds the library release, its record and the consent step; **Story 7.27b**, straight after
+> it, the backward-compatibility contract and the compatibility redeploy. Every "Story 7.27" this file wrote before
+> 2026-11-30 now names the part that holds its item.
+>
+> 1. the backward-compatibility contract (supersede, never delete; append-only schemas or a migration map; the catalog
+>    inside it), the failed-migration fallback with its visible notice and R-300's finding that "greatest content-schema
+>    overlap" never decides, and the compatibility redeploy's narrow exemption — **Story 7.27b**;
+> 2. the record that distinguishes a compatibility redeploy from a library-update redeploy — pasted into **Stories 7.27a and
+>    7.27b** both.
+>
+> **Moved from Story 10.54 by Story 7.27's Question 3 (owner, 2026-11-30, R-302), word for word (R-195):** A17 #1's author
+> photo taking `loading="lazy"` (DW-348) — **Story 7.27a**, as the library's first release with an entry.
 
 ### Story 7.1: Theme assembly — the mechanism, and the formatting contract
 
@@ -3367,7 +3381,7 @@ other template carries one; Ghost's post labels go on each post's own page only,
 own markup with no Ghost class on a design's element *(Question 1, ruled option 1, owner, 2026-10-08)*. Every `srcset`
 candidate asks Ghost for WebP (`srcsetExpr`, `format="webp"`) on a tag with the design's `sizes`, and the canvas asks a
 linked site's Ghost for the same; `loading` is each design's own attribute (A17 #1's eager author photo is DW-348,
-Story 10.54's), and a fixed-size picture takes one rendition and no `srcset`. `checkGhostMarkup` holds the final text —
+Story 7.27a's — R-302), and a fixed-size picture takes one rendition and no `srcset`. `checkGhostMarkup` holds the final text —
 `{{ghost_head}}` and `{{ghost_foot}}` once each and last in the head and the body, `{{body_class}}` opening `<body>`'s
 class, `{{post_class}}` only in the article, every `srcset` the theme's own with `sizes`, every `data-portal` a page both
 majors' Portal opens (`PORTAL_PAGE`), no `@member` value printed (AD-38) — and `checkChromeText` holds V1 over the tree
@@ -4807,7 +4821,12 @@ download your theme again in {n}.")*.
 outlives its project (a per-account counter, or `on delete set null`) — a Schema change, asked of the owner if it costs the
 customer anything (DW-409)
 
-### Story 7.27: Library updates and the consent step
+### Story 7.27a: Library updates and the consent step
+
+*(Story 7.27 split by its Question 1 — owner, 2026-11-30, **R-300**: this card keeps the library release, its record and the
+consent step; **Story 7.27b**, straight after it, takes the backward-compatibility contract, the failed-migration fallback and
+the compatibility redeploy's exemption, each criterion word for word. The record's compatibility/library-update criterion is in
+both.)*
 
 As a user redeploying a year later,
 I want to be told what changed before it ships,
@@ -4827,27 +4846,69 @@ the variant manifest it shipped** on its deploy row
 **any redeploy includes all library changes since the last deploy**, and there is no way to redeploy without them
 **And** because the update is inseparable from the redeploy, **a mandatory confirm step lists the changes before
 compile proceeds**
+**And** *(R-301, owner, 2026-11-30)* **only a change that reaches the project's site asks**: an entry naming a design in the
+last deploy's variant manifest (or its category), the project's Style Pack, or a part every theme carries; a new or superseded
+design elsewhere shows no notice and adds no confirm step, and the deploy still records the current library version
 **And** **a live site never changes except through a user-initiated redeploy plus this confirmation**, with one
 exemption: the compatibility redeploy, which re-ships a design that already ran — and **that exemption is narrow
 and carries only the compatibility fix**, never a pending library advance, a Style Pack change or an unconfirmed
-design update
+design update *(the exemption's path → Story 7.27b, R-300; until it lands every redeploy a pending release touches asks)*
 **And** the deploy record **distinguishes a compatibility redeploy from a library-update redeploy**, so the two
-cannot be conflated after the fact
+cannot be conflated after the fact *(R-300: in 7.27b too — 7.27a writes `library_update`, 7.27b `compat_redeploy`)*
 **And** the backward-compatibility contract holds: **designs are never deleted, only superseded** — hidden from
 the Picker, placed instances keep rendering — schema changes are append-only or ship a migration map, and the
-string catalog is inside the contract too
+string catalog is inside the contract too *(→ Story 7.27b, R-300)*
 **And** because designs are never deleted, **a placed section can fail to resolve only when a schema migration
 fails**: that case, and only that case, degrades to **the design in the same category sharing the instance's
 `bindingContext` and `compileTarget` with the greatest content-schema overlap**, with a visible notice — **never
-a silent re-render, never a failed load, and no deletion path to build**
+a silent re-render, never a failed load, and no deletion path to build** *(→ Story 7.27b, R-300)*
 **And** user-facing copy about the library is **count-agnostic** — "hundreds of gorgeous sections" — because the
 count moves monthly
 **And** the notice matches B14a and the confirm matches B14b as re-specified.
 **And** *(given an owner by Story 7.7's Create, 2026-10-09)* **a gscan pin moves only as a library release**: a change
 to `GSCAN` (`@inflozo/theme-compiler/gate`) reaches a live site only through its owner's redeploy and this consent
 step — step 5 of the bump procedure in `packages/theme-compiler/fixtures/gscan/README.md`.
+**And** *(moved from Story 10.54 by Story 7.27's Question 3 — owner, 2026-11-30, **R-302**)* A17 #1's author photo
+(`a17-1__photo`) takes its `loading` from the spec — today it loads eagerly inside a card whose picture is `lazy` (DW-348, from
+Story 7.6's Create, 2026-10-08: `loading` is each design's own attribute, since the compiler cannot see the fold) — as
+`loading="lazy"`, the library's first release with an entry, so the owner's test sees the notice and the confirm on a real change.
 
 **FRs:** FR-J14. · **Frame:** `B Missing Surfaces.dc.html` B14a · B14b. · **Owner test:** yes.
+
+### Story 7.27b: The backward-compatibility contract and the compatibility redeploy
+
+*(Split from Story 7.27 by its Question 1 — owner, 2026-11-30, **R-300**. Every criterion below moved here word for word, or
+is pasted from Story 7.27a where it names both redeploys, but the dated finding, which is R-300's own; it runs straight after
+Story 7.27a, whose changelog and deploy record it builds on.)*
+
+As a user whose site was built from designs Inflozo keeps improving,
+I want the library to change without ever breaking a section I placed,
+So that a redeploy a year later still ships the site I designed.
+
+**Acceptance Criteria:**
+
+**Given** a library release after a project's last deploy (Story 7.27a's changelog)
+**When** the project is opened, compiled or redeployed
+**Then** the backward-compatibility contract holds: **designs are never deleted, only superseded** — hidden from
+the Picker, placed instances keep rendering — schema changes are append-only or ship a migration map, and the
+string catalog is inside the contract too
+**And** because designs are never deleted, **a placed section can fail to resolve only when a schema migration
+fails**: that case, and only that case, degrades to **the design in the same category sharing the instance's
+`bindingContext` and `compileTarget` with the greatest content-schema overlap**, with a visible notice — **never
+a silent re-render, never a failed load, and no deletion path to build**
+**And** *(R-300's finding, Story 7.27's Create, 2026-11-30)* `contentSchema` is the category's union, so every design in a
+category has the same content schema and "greatest content-schema overlap" never decides between candidates; this story's
+Create states the tie-break, or asks the owner (R-83) — today an unknown design id fails the editor's load (`read.ts`'
+`docRefusal`) and the compile (`staleDesign`), which is the failed load this criterion forbids
+**And** **a live site never changes except through a user-initiated redeploy plus this confirmation**, with one
+exemption: the compatibility redeploy, which re-ships a design that already ran — and **that exemption is narrow
+and carries only the compatibility fix**, never a pending library advance, a Style Pack change or an unconfirmed
+design update
+**And** the deploy record **distinguishes a compatibility redeploy from a library-update redeploy**, so the two
+cannot be conflated after the fact *(pasted from Story 7.27a, R-300: this story writes `deploys.kind = 'compat_redeploy'`)*
+
+**FRs:** FR-J14 (the contract) · FR-C5 (the compatibility redeploy). · **Frame:** none drawn for the fallback's notice —
+extrapolated at this story's Create from the nearest drawn notice (R-74). · **Owner test:** yes.
 
 ### Story 7.28: Credits and white-label
 
@@ -7263,7 +7324,7 @@ Spec.md`)
 **And** each design **matches its frame** — `A17-<n> <Name>.dc.html` — and the category's `A17-0 Category Proof.dc.html` tokenisation proof, stress frame and roster
 **And** a value another control switches off is greyed on its own with its reason — Three Up's 'Three lines' at Four per row — a per-value dependency the whole-control `disabledBy` cannot express (DW-151); and reading time prints as Ghost's own `{{reading_time}}` does — '1 min read' at 0 and 1 minute — through a translatable catalog form recorded on T1 and T3 first (DW-156).
 **And** the pager's hover underline on a Contrast ground is decided against the frame — today it reads `--accent` on every ground while the focus ring beside it reads the contrast accent (DW-329, from Story 6.5's Review, 2026-10-05); a change is a moved pixel, so it is rebaselined on the owner's approval.
-**And** A17 #1's author photo (`a17-1__photo`) takes its `loading` from the spec — today it loads eagerly inside a card whose picture is `lazy` (DW-348, from Story 7.6's Create, 2026-10-08: `loading` is each design's own attribute, since the compiler cannot see the fold).
+**And** A17 #1's author photo (`a17-1__photo`) takes its `loading` from the spec — today it loads eagerly inside a card whose picture is `lazy` (DW-348, from Story 7.6's Create, 2026-10-08: `loading` is each design's own attribute, since the compiler cannot see the fold) *(→ Story 7.27a, R-302: built there as the library's first release)*.
 
 **FRs:** FR-G1, FR-G4, FR-G5, FR-G6 (for A17). · **Frame:** `A17-<n> <Name>.dc.html` · `A17-0 Category Proof.dc.html`. · **Owner test:** yes. · **Verification:** deployed and rendered on T1 and T3 (R-82).
 

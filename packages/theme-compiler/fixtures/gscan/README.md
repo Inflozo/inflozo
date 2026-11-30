@@ -31,5 +31,5 @@ This is FR-J6's version policy.
    or attributes, or a boundary comment) — gets an entry with a witness, or a sentence beside the table saying why not.
    The gate's test then holds each witness on both checkers.
 4. **Re-run Story 7.33's lane over the whole library** before the pin lands (that story builds it).
-5. **Ship it as a library release** (Story 7.27): a live site moves to the new checker only through its owner's redeploy
+5. **Ship it as a library release** (Story 7.27a, R-300): a live site moves to the new checker only through its owner's redeploy
    and consent.

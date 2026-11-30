@@ -6435,6 +6435,86 @@ that a site has at most one project. Nothing anyone can see changes. (RECOMMENDE
   - ✅ the code (`lib/probe-rule.ts`' `exportDoor`, `sites/site-notices.tsx`, `sites/(list)/page.tsx`, `b15-export.test.ts`) and walk
     step 126c's refusal check — 409 `23505` on production (Story 7.26's Review, runs 2 and 3).
 
+**R-300 — Story 7.27 is two stories, done in order: 7.27a the library release, its record and the consent step; 7.27b the
+backward-compatibility contract and the compatibility redeploy.** Story 7.27's Create, Question 1, ruled **option 1** (owner,
+2026-11-30): *"1, 1, 1"*, which is *"Two stories, done in order: 7.27a is this spec, and 7.27b, straight after, takes the safety
+rules, the fallback (with its puzzle) and the compatibility exemption, word for word. (RECOMMENDED)"*
+
+- **Why it was a question.** The card held two goals that each ship alone:
+  - the consent loop: a library version, the changelog and its guard, the deploy record, B14a and B14b;
+  - the rules for changing the library later: supersede, append-only schemas with migration maps, the nearest-design fallback
+    with its notice, and FR-C5's exempt redeploy.
+
+  The second also carries a finding. `contentSchema` is the category's union, so every design in a category has the same content
+  schema, and "greatest content-schema overlap" can never choose between candidates.
+- **The rule.**
+  - **Story 7.27a** keeps these, and its spec is Story 7.27's, renamed:
+    - the notice and its summary;
+    - "advanced beyond" as a fact;
+    - one live library;
+    - the mandatory confirm;
+    - "a live site never changes except through a user-initiated redeploy plus this confirmation" — with no exemption built yet,
+      so every touching redeploy asks;
+    - count-agnostic copy, B14a and B14b, and the gscan pin.
+  - **Story 7.27b**, straight after it, takes these word for word:
+    - the backward-compatibility contract;
+    - the failed-migration fallback, with the finding above;
+    - the compatibility redeploy's narrow exemption.
+  - "The deploy record distinguishes a compatibility redeploy from a library-update redeploy" is pasted into both. 7.27a writes
+    `library_update` and 7.27b writes `compat_redeploy`.
+- **Declined.** Option 2, one story.
+- **Not re-pointed:** the done ledger entries DW-143 and DW-148 ("owner: Story 7.27"), which name the story as of their dates.
+  Every "Story 7.27" written before 2026-11-30 now names the part that holds its item.
+- Targets:
+  - ✅ this entry;
+  - ✅ Story 7.27a's spec (renamed from 7.27's; Question 1's Ruled line);
+  - ✅ `epics.md`: Stories 7.27a and 7.27b, and Epic 7's preamble;
+  - ✅ `sprint-status.yaml`;
+  - ✅ `epic-7-context.md`;
+  - ✅ the gscan README's step 5.
+
+**R-301 — only a library change that reaches a project's site asks for consent or shows "Updates available".** Story 7.27's
+Create, Question 2, ruled **option 1** (owner, 2026-11-30): *"Only changes that reach your site: an improved design your site
+uses, your Style Pack, or a part every theme carries (its wording, scripts, icons, fonts, Ghost's theme check). A new design
+elsewhere never asks. Your site doesn't change, so there is nothing to approve. (RECOMMENDED)"*
+
+- **Why it was a question.** FR-J14 says the confirm shows "whenever the library has advanced since the project's last deploy".
+  B14a and B14b draw only the site's own designs. Monthly drops of new designs would ask every customer, every month, to approve
+  changes that leave their site as it was, which trains them to click through the one consent that matters.
+- **The rule.** An entry touches a project when it names:
+  - a design in the baseline deploy's variant manifest, or a category holding one;
+  - the project's preset;
+  - a part every theme carries.
+
+  A `new design` or `superseded design` entry touches none. Only touching entries make B14a show, add the Updates step and need
+  the server's consent. A deploy still records the current release either way.
+- **Declined.** Option 2, every change since the last ship, listed every time.
+- Targets:
+  - ✅ this entry;
+  - ✅ Story 7.27a's spec (Question 2's Ruled line);
+  - ✅ `prd.md` FR-J14 (dated note);
+  - ✅ `EXPERIENCE.md` F4 (dated note);
+  - ✅ `epics.md` Story 7.27a's card.
+
+**R-302 — DW-348 is the library's first real release, built by Story 7.27a.** Story 7.27's Create, Question 3, ruled **option 1**
+(owner, 2026-11-30): *"Move DW-348 into this story as the library's first update, so your test shows both screens with a real
+change. Story 10.54 no longer carries it. (RECOMMENDED)"*
+
+- **Why it was a question.** No library unit has changed since the first deploy (git: the last change under `designs/` predates
+  Story 7.18a's Dev). So after 7.27a nothing on production would ever show B14a or B14b, and the owner's test (R-80) could
+  not see either.
+
+  A design file is its owning story's (AD-35), and DW-348 was Story 10.54's. Moving it is R-195's to rule.
+- **The rule.** A17 #1's author photo (`a17-1__photo`) takes `loading="lazy"`, which moves no pixel. That change is release 2 of
+  `packages/library/CHANGELOG.json`, with one `design update` entry naming `a17/1`: "Author photos now wait until a visitor
+  scrolls near them, so long post grids load faster."
+- **Declined.** Option 2, ship with no library change and first see the screens at Story 10.54 or 10.4.
+- Targets:
+  - ✅ this entry;
+  - ✅ Story 7.27a's spec (Question 3's Ruled line);
+  - ✅ DW-348 re-owned to 7.27a;
+  - ✅ `epics.md`: Story 10.54's card, Story 7.6's card and Story 7.27a's card.
+
 ## B · Approved decisions superseded by this session
 
 Standing rule: D1–D39 were settled on 2026-08-24 and are not reopened — **except** where step 4a
