@@ -2,7 +2,8 @@
 title: 'Story 7.27c — The compatibility redeploy'
 type: 'feature'
 created: '2026-11-30'
-status: 'ready-for-dev'
+status: 'in-progress'
+baseline_commit: '12483d79366ba1a8a137d546244c462572234095'
 owner_test: pending
 review_loop_iteration: 0
 context: ['{project-root}/_bmad-output/implementation-artifacts/epic-7-context.md', '{project-root}/_bmad-output/implementation-artifacts/spec-7-27a-library-updates-and-the-consent-step.md', '{project-root}/_bmad-output/implementation-artifacts/spec-7-27b-the-backward-compatibility-contract.md']
@@ -221,7 +222,9 @@ The wizard, its rail and every other step are otherwise S8 as built.
 **Execution:**
 
 *Schema — its own push, first (R-99), then applied on production by hand through the pooler on the owner's in-session go:*
-- [ ] `supabase/migrations/…_deploys_edits_sha256.sql` -- `add column if not exists edits_sha256 text`; `comment on column`
+- [x] `supabase/migrations/…_deploys_edits_sha256.sql` *(Dev: `20261130120000_deploys_edits_sha256.sql`; the control —
+  the migration moved aside and `SCHEMA.sql` at the baseline — exited 3 at the F3 list, `column "edits_sha256" … does not
+  exist`)* -- `add column if not exists edits_sha256 text`; `comment on column`
   naming FR-C5 and this story; no backfill (null is never equal); no grant (AD-8). `SCHEMA.sql` in place; `RLS-TEST.sql` and its
   copy: the protected list gains it, plus one existence assertion. RLS gate green, and red with the migration withheld.
 

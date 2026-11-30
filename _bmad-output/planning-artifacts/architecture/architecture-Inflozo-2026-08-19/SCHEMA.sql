@@ -537,8 +537,13 @@ create table public.deploys (
   preflight     jsonb,
   -- Story 7.23a: when Ghost last accepted this artefact's files — by Ship it's upload or a Roll back's re-upload (a Roll back
   -- updates this row; it never copies it). Orders the History list, retention's "newest" (DW-400) and the drift baseline
-  -- (R-287: the newest upload Ghost accepted); `created_at` stays the Pre-flight's time. Server-written, select-only. LAST.
-  accepted_at   timestamptz
+  -- (R-287: the newest upload Ghost accepted); `created_at` stays the Pre-flight's time. Server-written, select-only.
+  accepted_at   timestamptz,
+  -- Story 7.27c: FR-C5's "no unshipped change" — a sha-256 over the rows the customer edits as this artefact compiled them,
+  -- without the Ghost version, the theme's number or name, or the RTL ack, so it survives app deploys and the Ghost upgrade
+  -- that prompts a compatibility fix (`inputs_sha256` moves with both). Null before 7.27c and never equal. Server-written,
+  -- select-only. LAST.
+  edits_sha256  text
 );
 comment on column public.deploys.preflight is
   'Pre-flight''s compile facts (Story 7.18b): {templates: string[], custom: object, noindex: string[], freeAsks: string[]} — every .hbs file shipped, config.custom as shipped, FR-H2''s feed-guarded contexts, and the files carrying @site.allow_self_signup. Written only by the server; null before 7.18b.';
@@ -546,6 +551,8 @@ comment on column public.deploys.pinned is
   'FR-J7 (Story 7.22): keep this stored version through pruning. At most N−1 of a project''s stored versions are pinned (N = PLANS[plan].history: 10 Pro, 3 Free), pinned ones counted in N. Set only through pin_version(), which counts and pins in one serialized step with the N the server''s plan resolver hands it (AD-28); cleared by a plain server update, never refused.';
 comment on column public.deploys.accepted_at is
   'When Ghost last accepted this artefact''s files (Story 7.23a): written by the server when Ghost accepts a Ship it''s upload or a Roll back''s re-upload. Orders the History list, retention''s newest (DW-400) and the drift baseline (R-287: the newest upload Ghost accepted). Null on a row Ghost never accepted; select-only to the client (AD-8).';
+comment on column public.deploys.edits_sha256 is
+  'FR-C5 (Story 7.27c): SHA-256 over the canonical JSON of the rows the customer edits, as this artefact compiled them (editsHash over editsRead) — never the Ghost version, the theme''s number or name, or the RTL acknowledgement. A redeploy is a compatibility redeploy only while the project''s fingerprint equals its baseline''s. Null before 7.27c, and null is never equal; written only by the server, select-only to the client (AD-8).';
 create index on public.deploys (project_id, site_id, created_at desc);
 create index on public.deploys (site_id, created_at desc) where status = 'live';
 

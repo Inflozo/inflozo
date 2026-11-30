@@ -604,7 +604,7 @@ begin
     ('custom_settings','frozen_at','BOTH'),
     ('deploy_jobs','stage','BOTH'),('deploy_jobs','error','BOTH'),
     ('deploys','pinned','BOTH'),('deploys','quality','BOTH'),('deploys','inputs_sha256','BOTH'),
-    ('deploys','preflight','BOTH'),('deploys','accepted_at','BOTH'),
+    ('deploys','preflight','BOTH'),('deploys','accepted_at','BOTH'),('deploys','edits_sha256','BOTH'),
     ('template_binding_checklist','filename','BOTH')
   ) as v(t,c,verbs)
   cross join lateral (values ('INSERT'),('UPDATE')) as p(priv)
@@ -3610,4 +3610,29 @@ begin
     raise exception 'FAIL (7.23b): authenticated can write site_snapshots.theme_version';
   end if;
   raise notice 'PASS (7.23b): site_snapshots.theme_version is a nullable text with no default, commented and client-unwritable';
+end $$;
+
+-- ============================================================================
+-- Story 7.27c — `deploys.edits_sha256`: FR-C5's fingerprint of what the customer edits, as each artefact compiled it. A
+-- redeploy is a compatibility redeploy only while the project's fingerprint equals its baseline's. Server-written: the F3
+-- list above holds that `authenticated` cannot write it; this block holds that it exists with its shape and its comment.
+-- With the 7.27c migration withheld it fails.
+-- ============================================================================
+do $$
+begin
+  if (select count(*) from information_schema.columns
+       where table_schema = 'public' and table_name = 'deploys' and column_name = 'edits_sha256'
+         and data_type = 'text' and is_nullable = 'YES' and column_default is null) <> 1 then
+    raise exception 'FAIL (7.27c): deploys.edits_sha256 (text, nullable, no default) is missing';
+  end if;
+  if coalesce(col_description('public.deploys'::regclass,
+       (select attnum from pg_attribute where attrelid = 'public.deploys'::regclass and attname = 'edits_sha256')), '')
+     not like '%FR-C5%7.27c%null is never equal%select-only to the client%' then
+    raise exception 'FAIL (7.27c): deploys.edits_sha256''s comment does not name FR-C5, this story, null never equal and AD-8''s select-only';
+  end if;
+  if has_column_privilege('authenticated', 'public.deploys', 'edits_sha256', 'INSERT')
+     or has_column_privilege('authenticated', 'public.deploys', 'edits_sha256', 'UPDATE') then
+    raise exception 'FAIL (7.27c): authenticated can write deploys.edits_sha256';
+  end if;
+  raise notice 'PASS (7.27c): deploys.edits_sha256 is a nullable text with no default, commented and client-unwritable';
 end $$;
