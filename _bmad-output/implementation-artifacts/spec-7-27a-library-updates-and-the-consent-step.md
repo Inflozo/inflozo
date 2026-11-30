@@ -737,5 +737,25 @@ changes. A project linked to a disconnected site shows no box.
   job, which `deploy` needs, is the proof. So a shallow clone now reads what it holds and says so in its line. A run in a local
   depth-1 clone was refused by the session's permissions and not retried another way, so the next push's `deploy` job is the
   proof. In a shallow clone the code takes the same path as Dev's guard, which passed `deploy` on `f88feab3`.
-- **Next:** CI and Vercel on the fixed head, then walk step 127 run 2 on that deployment, on the owner's second in-session go
-  ("1. Go": the same writes, up to two tries), recorded in the next Review commit.
+- **CI on the fixed head, `5a95a87f`:** `check`, `rls`, **`deploy`** and the render matrix all passed. `deploy`'s own log shows the
+  guard on its shallow checkout reading "1 committed changelog(s) read — a SHALLOW clone, so only what it holds", then PASS.
+  **Vercel:** `dpl_9XAbg273fJFTbDe7vr2cCDtC94jB` READY on production, built from `5a95a87f`.
+- **Walk step 127 on that deployment**, on the owner's second in-session go ("1. Go": the same writes, up to two tries), from the
+  worktree moved to `5a95a87f`:
+  - **Run 2: 55 PASS, 1 FAIL.** The B14b check passed now (the `innerText` fix), and so did consent (127c: `library: "2"` posted,
+    live on T1, job and row `library_update` at release 2, `a17/1` on `index.hbs`). Then 127d stopped on a click that timed out
+    after 30 s ("locator.click: Timeout 30000ms exceeded"), with no screenshot. Run 1 had passed that step on the same code path,
+    so the debug copy (`tools/probe-debug/walk127.cjs`, never committed) was made to record the full error, a screenshot and the
+    page's state should it fail again. Cleanup passed: T1 back on casper, `routes.yaml` 130 → 130 bytes, the account deleted.
+  - **Run 3 (the last try): 56 PASS, 0 FAIL.** Every check passed:
+    - the control at release 2 (no block, a 202 `normal` job, cancelled);
+    - B14a with its sentence and the 32-high Review and redeploy, and no button on an iPhone 13;
+    - `?ship` opened the wizard once, on Destination · Updates · Check · Ship · Live;
+    - B14b's title, body, Three Up row with DW-348's line and `v1 → v2`, history line and footnote, with focus on Update and ship;
+    - 409 `library_update` without `library`, with no job inserted, and Not now closing onto Ship it;
+    - Update and ship → live, recorded `library_update` at release 2 with `a17/1` on `index.hbs`;
+    - **127d: no block, then a `normal` ship with no Updates step**;
+    - T1 put back, the account deleted, users and projects counted back, and zero CSP violations.
+  - Run 2's timeout did not recur on the same deployment and the same code, so it is recorded as a transient hold of the walk's
+    browser, the class of the walk's earlier intermittent Playwright timeouts (DW-220, DW-222), not a defect of the story.
+- **Not run at the Review:** the owner's test plant (`STEP127_PLANT`), which is Deploy's, on the owner's go.
