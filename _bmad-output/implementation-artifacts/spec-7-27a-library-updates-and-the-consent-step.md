@@ -579,11 +579,14 @@ lists "Three Up — Author photos now wait until a visitor scrolls near them, so
 
 ## Owner's manual test
 
-**Before you start:** Deploy plants a new Free test account on your go: `{plant address, filled at Deploy}`. It has:
-- a project **"Library test"** (`{project id}`) linked to T1 (`ghost6.inflozo.com`), whose Home has a **Three Up** section;
+**Before you start:** Deploy planted one new Free test account on your go (2026-11-30, about 12:08 PM your time):
+**`umngkmr+library727a@gmail.com`**. It has:
+- a project **"Library test"** (`fb734315-c52d-4c87-9743-c5cb69511a80`) linked to T1 (`ghost6.inflozo.com`), whose Home has a
+  **Three Up** section;
 - that project shipped to T1 once, recorded as release 1 — that is, before the library's first update (Question 3, option 1).
 
-T1 ends on casper; Deploy restores it after your test on your go.
+T1 now shows the **inflozo-library-test** theme instead of casper. When your test is finished, tell Claude, and it puts T1 back on
+casper and removes the test theme. You sign in only as that account.
 
 **Expect this on your own projects too (the Review):** a project you shipped before today may also show the yellow box and a
 **Three Up** row, even if its site has no Three Up. Deploys made before this story did not record which designs they carried, so
@@ -591,12 +594,13 @@ Inflozo assumes every design, the safe side. That project's next ship records it
 changes. A project linked to a disconnected site shows no box.
 
 1. **URL:** `https://app.inflozo.com/sign-in`. **Screen:** Sign in. **Do:** sign in with the plant's address and open the link
-   that arrives. **Type:** `{plant address}`. **See:** Projects, with "Library test".
+   that arrives. **Type:** `umngkmr+library727a@gmail.com`. **See:** Projects, with "Library test".
 2. **URL:** `https://app.inflozo.com/`. **Screen:** Projects. **See:** inside "Library test"'s card, a yellow box with ✦,
    **Updates available**, "One design in this site was improved since you shipped." and a white **Review and redeploy** button.
-3. **On your phone:** the same URL, signed in as the plant. **See:** the yellow box and its sentence, and **no** Review and
+3. **On your phone:** `https://app.inflozo.com/`, signed in as `umngkmr+library727a@gmail.com`. **See:** the yellow box and its sentence, and **no** Review and
    redeploy button.
-4. **Do:** on the computer, press **Review and redeploy**. **See:** the editor of "Library test" opens with the Ship it window on
+4. **URL:** `https://app.inflozo.com/` on the computer. **Do:** press **Review and redeploy**. **See:** the editor of
+   "Library test" (`https://app.inflozo.com/projects/fb734315-c52d-4c87-9743-c5cb69511a80`) opens with the Ship it window on
    Destination (T1), and its steps read Destination · Updates · Check · Ship · Live. **Do:** press **Next**. **See:**
    - **One design has an update**;
    - "Your settings are kept. These are fixes to the designs themselves, so the shapes may shift slightly.";
@@ -607,7 +611,7 @@ changes. A project linked to a disconnected site shows no box.
 6. **Do:** press **Ship it**, then **Next**, then **Update and ship**. **See:** "Starting…", then the checks' rows. **Do:** press
    **Ship it**. **See:** the window reaches **Live**.
 7. **URL:** `https://app.inflozo.com/`. **See:** "Library test"'s card has **no** yellow box.
-8. **URL:** the editor again. **Do:** press **Ship it**. **See:** no Updates step. The steps read Destination · Check · Ship · Live,
+8. **URL:** `https://app.inflozo.com/projects/fb734315-c52d-4c87-9743-c5cb69511a80` (the editor). **Do:** press **Ship it**. **See:** no Updates step. The steps read Destination · Check · Ship · Live,
    and the button on Destination reads **Run checks**. **Do:** close the window.
 
 ## Verification
@@ -759,3 +763,36 @@ changes. A project linked to a disconnected site shows no box.
   - Run 2's timeout did not recur on the same deployment and the same code, so it is recorded as a transient hold of the walk's
     browser, the class of the walk's earlier intermittent Playwright timeouts (DW-220, DW-222), not a defect of the story.
 - **Not run at the Review:** the owner's test plant (`STEP127_PLANT`), which is Deploy's, on the owner's go.
+
+**Executed — Deploy (2026-11-30, Node 24.18.1; keys by their variable names, read in-process, never on argv, no value printed; the
+production and T1 writes on the owner's in-session go, "1. Go (RECOMMENDED)", up to 3 tries, run in the main session):**
+- **Deployment: `dpl_ATQ7jdNQSnbye6RBVG139poDc3ZK`** (`inflozo-qgrzggstg-umangkagathara.vercel.app`), READY, target production,
+  built from `22f53118` (the Review's last commit), aliased to `app.inflozo.com`, `inflozo.com` and `www.inflozo.com` (`VERCEL_TOKEN`,
+  `VERCEL_TEAM_ID`, `VERCEL_PROJECT`, `v6/deployments` and `v13/deployments/{id}`); `https://app.inflozo.com/sign-in` and
+  `https://inflozo.com/` answer 200. CI on `22f53118` green: run 46366759164 (`check`, `rls`, `deploy`), the Render matrix
+  46366759244 green (`GITHUB_TOKEN`, read only). `git diff --stat 5a95a87f 22f53118 -- apps packages tools` is empty, so it serves
+  the same app as `dpl_9XAbg273fJFTbDe7vr2cCDtC94jB` (`5a95a87f`, the Review's fix and the story's last app change; CI run
+  46361760663 and the matrix 46361760753 green), which was live while the plant ran and which it replaced at 06:54 UTC.
+- **Schema: none.** The story has no Schema phase: its columns are in the base migration (Dev's record above), and `git log
+  199f2ec6..22f53118 -- supabase/` is empty, so there is no migration to apply and no RLS gate to re-run (CI's `rls` green on both
+  commits).
+- **Before the plant, read only:** T1's themes with `GHOST6_STAFF_ACCESS_TOKEN` (`GET themes/`, 200): `casper*`, `racer`, `source`,
+  `inflozo-ghost6`, no `inflozo-library-test*`; `routes.yaml` 200, 130 bytes. The plant's own guard checks the address is new.
+- **The owner's test plant** — walk step 127's `STEP127_PLANT=umngkmr+library727a@gmail.com` with `T1_WRITES=1`, as a cut copy
+  (steps 1–5, hand back, then 127, then the walk's `finally`) from a clean detached worktree at `5a95a87f`, the deployment live at the time
+  (`tools/probe/.env` linked in, never copied; the copy never committed, the worktree removed after), the launcher reading
+  `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `VERCEL_TOKEN` and `VERCEL_TEAM_ID` in-process and the step its own `GHOST6_*` keys; the walk
+  confirmed Vercel serving its HEAD before it started:
+  - **Run 1 of 3: 0 FAIL, 44 PASS**, no `stall` note: T1 on `casper` at the start with no `inflozo-library-test*` theme or binding;
+    the plant's account connected T1 through the wizard, "Library test" (`fb734315-c52d-4c87-9743-c5cb69511a80`) seeded with Three
+    Up on Home and linked; the first ship (Deploy & activate, Safety net and Backup answered) live on T1 as `inflozo-library-test`
+    at release 2, `normal`, its manifest naming `a17/1` on `index.hbs`; that row then recorded as release 1 with no manifest, and
+    Projects drew "Updates available", "One design in this site was improved since you shipped." and Review and redeploy (32 high,
+    `?ship=1`); the step-1 throwaways deleted, users 27 → 28 and projects 20 → 21 (one each kept by the plant), zero CSP violations.
+- **Read back afterwards, GET only** (`SUPABASE_SECRET_KEY`, `GHOST6_STAFF_ACCESS_TOKEN`): the account's entitlement `free`, no
+  subscription, its one project "Library test" (slug `library-test`) linked to its connected `https://ghost6.inflozo.com`
+  (capability `full`, Backup confirmed); one `deploys` row — `live`, `normal`, `library_version` `'1'`, `variant_manifest` null,
+  theme `inflozo-library-test`; one `deploy_jobs` row, `normal`, `done`; one binding, `inflozo-library-test`. T1's themes: `casper`,
+  `racer`, `source`, `inflozo-ghost6`, **`inflozo-library-test*`** (live, left on purpose for the owner's test).
+- **Owed after the owner's test, on his go:** T1 put back on `casper`, `inflozo-library-test` deleted, `routes.yaml` read back.
+- **The owner's test (R-80): pending.**
