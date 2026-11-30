@@ -428,23 +428,25 @@ holds the moved criteria word for word, with what this Create found the path nee
 
 ## Owner's manual test
 
-**Before you start:** Deploy plants one new Free test account on your go: **`umngkmr+fallback727b@gmail.com`**. It has a project
-**"Fallback test"**, with no site linked. Its Home holds a section **"Grid"** stored with a design id Inflozo does not have, as an
-older version of the app could leave behind. Planting it takes a direct database write: the app itself refuses to save such a
-section. You sign in only as that account. `<project-id>` is filled in at Deploy.
+**Before you start:** Deploy planted one new Free test account on your go (2026-11-30, about 6:02 PM your time):
+**`umngkmr+fallback727b@gmail.com`**. It has one project, **"Fallback test"** (`d6728da2-23d8-4adf-871a-0b2b70145454`), with no site linked. Its Home
+holds four sections: Hero, **Post Grid — Three Up**, Newsletter, and last, **"Grid"**, stored with a design id Inflozo does not
+have (`a17/99`, Per row Two), as an older version of the app could leave behind. Planting it took a direct database write: the app
+itself refuses to save such a section. You sign in only as that account. When your test is finished, tell Claude, and it deletes
+the account.
 
 1. **URL:** `https://app.inflozo.com/sign-in`. **Screen:** Sign in. **Do:** sign in with the plant's address and open the link that
    arrives. **Type:** `umngkmr+fallback727b@gmail.com`. **See:** Projects, with "Fallback test".
-2. **URL:** `https://app.inflozo.com/projects/<project-id>`. **Screen:** the editor, on Home. **See:**
+2. **URL:** `https://app.inflozo.com/projects/d6728da2-23d8-4adf-871a-0b2b70145454`. **Screen:** the editor, on Home. **See:**
    - the editor opens (before this story it refused to);
-   - the canvas shows **Grid** as **Three Up** post cards;
+   - the canvas shows **Grid**, the last section, as **Three Up** post cards, two per row;
    - at the top of Layers, a grey row: "Grid on Home uses a design Inflozo could not load, so it shows Three Up, the closest one,
      until you change it. Your text is kept."
-3. **Do:** switch the template to **Post** with the switcher at the top. **See:** the same grey row at the top of Layers.
-4. **Do:** switch back to **Home** and press **+** to open the Section Picker. Choose **Post Grids**. **See:** **Three Up** offered
+3. **URL:** `https://app.inflozo.com/projects/d6728da2-23d8-4adf-871a-0b2b70145454`. **Do:** switch the template to **Post** with the switcher at the top. **See:** the same grey row at the top of Layers.
+4. **URL:** `https://app.inflozo.com/projects/d6728da2-23d8-4adf-871a-0b2b70145454`. **Do:** switch back to **Home** and press **+** to open the Section Picker. Choose **Post Grids**. **See:** **Three Up** offered
    as before.
-5. **Do:** close the Picker. Select **Grid** and set **Per row** to **Four**. **See:** four cards per row.
-6. **Do:** press **Ctrl+S** (⌘S on a Mac), wait for "Saved", then reload the page. **See:** no grey row. Grid is Three Up with
+5. **URL:** `https://app.inflozo.com/projects/d6728da2-23d8-4adf-871a-0b2b70145454`. **Do:** close the Picker. Select **Grid** (its row in Layers) and set **Per row** to **Four**. **See:** four cards per row.
+6. **URL:** `https://app.inflozo.com/projects/d6728da2-23d8-4adf-871a-0b2b70145454`. **Do:** press **Ctrl+S** (⌘S on a Mac), wait for "Saved", then reload the page. **See:** no grey row. Grid is Three Up with
    four per row.
 
 ## Owner's test findings
@@ -573,3 +575,30 @@ section. You sign in only as that account. `<project-id>` is filled in at Deploy
   shallow `vercel build` re-ran the new contract check and passed. R-99: no file under `supabase/` and no new `.from(` / `.rpc(`
   in the diff, so production's schema needs nothing. Unauthenticated GETs: `app.inflozo.com/` 307 to `/sign-in`, `inflozo.com`
   200, and `/harness/editor` 404 — the harness's planting header is not reachable on production. No finding.
+
+**Executed — Deploy (2026-11-30, Node 24.18.1; keys by their variable names, read in-process, never on argv, no value printed; the
+production writes on the owner's in-session go, "1. Go, up to 3 tries (RECOMMENDED)", run in the main session):**
+- **Deployment: `dpl_5MCJH92PrxVK5FHuKJBK9uynBPYZ`** (`inflozo-h124hktap-umangkagathara.vercel.app`), READY, target production,
+  built from `182d756f` (the Review's last commit), aliased to `app.inflozo.com`, `inflozo.com` and `www.inflozo.com`
+  (`VERCEL_TOKEN`, `VERCEL_TEAM_ID`, `VERCEL_PROJECT`, `v6/deployments` and `v13/deployments/{id}`); `https://app.inflozo.com/sign-in`
+  and `https://inflozo.com/` answer 200. CI on `182d756f` green: run 46409811193 (`check`, `rls`, `deploy`) and the Render matrix
+  46409811205 (`GITHUB_TOKEN`, read only). `git diff --stat 77fb1eea 182d756f -- apps packages tools supabase` is empty, so it
+  serves the same app as the Review head's `dpl_DG6PTRRvyiTC5ZadB7v4rEY8mp1x`.
+- **Schema: none.** `git log 4a5f5669..182d756f -- supabase/` is empty: no migration to apply, no RLS gate to re-run (CI's `rls`
+  green).
+- **Before the plant, read only** (`SUPABASE_URL`, `SUPABASE_SECRET_KEY`, Auth Admin `GET users`): 28 users, and
+  `umngkmr+fallback727b@gmail.com` not among them.
+- **The owner's test plant** — walk step 128's `STEP128_PLANT=umngkmr+fallback727b@gmail.com` (no T1 write), as a cut copy (steps
+  1–5, hand back, then 128, then the walk's `finally`) from a clean detached worktree at `182d756f` (`tools/probe/.env` linked in,
+  never copied; the copy never committed; the worktree removed after), the launcher reading `SUPABASE_URL`, `SUPABASE_SECRET_KEY`,
+  `VERCEL_TOKEN` and `VERCEL_TEAM_ID` in-process; the walk confirmed `dpl_5MCJH92P…` READY and built from its HEAD before it started:
+  - **Run 1 of 3: 0 FAIL, 43 PASS**, no `stall` note (12:32–12:33 UTC): "Fallback test" (`d6728da2-23d8-4adf-871a-0b2b70145454`)
+    seeded, its Home given "Grid" under `a17/99` at Per row Two by the service key (HTTP 200); 128a: the editor OPENS, the canvas
+    carries `a17/1`'s markup for Grid at Per row Two beside the seed's own Three Up, and Layers opens with `fallbackSentence`'s words,
+    a status; the lock handed back and nothing edited; A and B deleted, users 28 → 29 and projects 21 → 22 (one each kept by the
+    plant), zero CSP violations.
+- **Read back afterwards, GET only** (`SUPABASE_SECRET_KEY`): the account's entitlement `free`, one project "Fallback test" (slug
+  `fallback-test`, `linked_site_id` null), templates `home`, `post`, `site`; Home holds Hero — Latest Post `a4/13`, Post Grid — Three
+  Up `a17/1`, Newsletter — Inline Row `a22/1`, then Grid `a17/99` `{"per-row":"two"}`; no `parkedControls`.
+- **Owed after the owner's test, on his go:** `umngkmr+fallback727b@gmail.com` deleted (its project goes with it).
+- **The owner's test (R-80): pending.**
