@@ -120,6 +120,34 @@ test('a universal newly narrowed, or a narrowing that drops a value, fails; a na
   assert.deepEqual(schemaFailures(THEN, g, 1), [])
 })
 
+test('the Review: a control that took a dark value loses it, a query key goes, or a prop\'s token goes — each fails; growth passes', () => {
+  const s = now()
+  control(s, 'per-row').darkOverride = true
+  const was: LibraryState = { designs: { 'a17/1': structuredClone(design(s)) }, categories: THEN.categories }
+  delete control(s, 'per-row').darkOverride
+  fails(schemaFailures(was, s, 1), /^a17\/1 · per-row: took a dark value at release 1, and per-row takes none now/)
+  // renamed through the map onto a control that takes none: the same; the map dropping it: no dark value is left to keep
+  control(s, 'per-row').name = 'columns'
+  design(s).migrations = [{ control: 'per-row', to: 'columns' }]
+  fails(schemaFailures(was, s, 1), /per-row: took a dark value at release 1, and columns takes none now/)
+  control(s, 'columns').darkOverride = true
+  assert.deepEqual(schemaFailures(was, s, 1), [], 'carried to a control that takes one')
+  const q = now()
+  design(q).dataBindings = { posts: { source: 'posts' } }
+  const held: LibraryState = { designs: { 'a17/1': structuredClone(design(q)) }, categories: THEN.categories }
+  design(q).dataBindings = { feed: { source: 'posts' } }
+  fails(schemaFailures(held, q, 1), /^a17\/1 · dataBindings\.posts — a query at release 1 and gone/)
+  design(q).dataBindings = { posts: { source: 'posts' }, feed: { source: 'posts' } }
+  assert.deepEqual(schemaFailures(held, q, 1), [], 'a query added is growth')
+  const t = now()
+  t.categories['a17']!.props['eyebrow']!.tokens = ['site.title', 'post.title']
+  const tokened: LibraryState = { designs: THEN.designs, categories: structuredClone(t.categories) }
+  t.categories['a17']!.props['eyebrow']!.tokens = ['site.title']
+  fails(schemaFailures(tokened, t, 1), /^a17 · eyebrow: the post\.title token — accepted at release 1 and gone/)
+  t.categories['a17']!.props['eyebrow']!.tokens = ['site.title', 'post.title', 'author.name']
+  assert.deepEqual(schemaFailures(tokened, t, 1), [], 'a token added is growth')
+})
+
 /* ───────── migrateDoc ───────── */
 
 const MAP: ControlMigration[] = [

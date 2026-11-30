@@ -2,9 +2,9 @@
 title: 'Story 7.27b — The backward-compatibility contract'
 type: 'feature'
 created: '2026-11-30'
-status: 'in-progress'
+status: 'in-review'
 owner_test: pending
-review_loop_iteration: 0
+review_loop_iteration: 1
 context: ['{project-root}/_bmad-output/implementation-artifacts/epic-7-context.md', '{project-root}/_bmad-output/implementation-artifacts/spec-7-27a-library-updates-and-the-consent-step.md']
 baseline_commit: '4a5f56691d12932fd1ce442d50d7e2a77de42148'
 ---
@@ -256,6 +256,83 @@ nothing supersedes today.
   dot, the type and the place, as `FeedlessNote` does. Only the words are new.
 - Given every string this story adds, then none states a library total (count-agnostic).
 
+### Review Findings
+
+*Story 7.27b's Review (2026-11-30): five layers — Blind Hunter, Edge Case Hunter, Verification Gap and Acceptance Auditor as
+subagents, and the Real-infra verifier (CI and Vercel read by a subagent; walk step 128 on production in the main session, on the
+owner's in-session go — Verification). No question for the owner; four findings deferred with named owners; the dismissed findings
+and why follow the patches. Each patch is Spec Change Log "Review".*
+
+- [x] [Review][Patch] **A browser's kept copy could redraw a section silently after the app is restored.** The hydrate saves the
+  server's docs to this device's record, so a doc the server drew as the nearest design (unsaved) sat in the record; once the app
+  holds the original design again, the record — equal in revision — was adopted, showing the stand-in with no note and storing it
+  with the next edit. `hydratedDoc`: a kept doc still showing a stand-in the server no longer draws, with nothing owed on that
+  doc, is the server's [`lib/journal.ts` · `editor.tsx` hydrate · `journal.test.ts`]
+- [x] [Review][Patch] **Three more ways a saved setting could be lost passed the guard**: a control losing `darkOverride` (its
+  stored dark value ignored), a `dataBindings` query key going (its stored Source, Count or Order orphaned), a prop losing a
+  `tokens` entry (R-27: it prints as literal text). Each now only grows, or the map drops the control; each red under its
+  reversion [`packages/library/src/contract.ts` · `contract.test.ts`]
+- [x] [Review][Patch] **The guard's history check could pass with nothing compared**: a unit a release recorded that `git show`
+  could not read was left out of the state, and `schemaFailures` skips what a state lacks. An unread unit is now a failure, with
+  a control through the reader's own path; a broken reader planted (the path's prefix dropped) turns the subject red
+  [`tools/check-library-release.mjs` `stateOf`]
+- [x] [Review][Patch] **An unreadable history crashed the guard instead of failing a named check** (the read moved to top level):
+  read once, inside the checks [`tools/check-library-release.mjs`]
+- [x] [Review][Patch] **The paywall's ring would still offer a superseded design** (AC "no Section Picker or ring offers it"):
+  `paywallRing` leaves it out but for the one the canvas holds; latent until A32 [`placement.ts` · `placement.test.ts` · `editor.tsx`]
+- [x] [Review][Patch] **The note's rows were keyed by their sentence**, so two alike sections gave duplicate React keys; they named
+  the layer as it was loaded, not as renamed; and the filter that drops a row when its section is switched or deleted was untested.
+  `fallbackNotes` (pure, keyed by doc and instance, the live layer name, the same empty list when there is nothing to say so Layers
+  gets no new prop on every edit), executed in `library-updates.test.ts` [`lib/library-updates.ts` · `auto-generated.tsx` ·
+  `layers.tsx` · `editor.tsx`]
+- [x] [Review][Patch] **`assembleEntry` passing `migrations` through was tested nowhere**, and every door's map comes from it: a
+  test now assembles a design with a map (red with the line removed) [`validate.test.ts`]
+- [x] [Review][Patch] **`read.ts`' door was held by text loose enough to pass with the resolved doc unused or the fallbacks
+  dropped**: it now asserts `const doc = resolved.doc`, `fallbacks.push(...)`, `fallbacks` in what `editorData` returns, the slice's
+  end marker, and the hydrate's door — each reversion red; paths from `import.meta.dirname` [`read.test.ts`]
+- [x] [Review][Patch] The catalog's placeholder rule would compare nothing if the committed defaults stopped arriving as text (it
+  skips a non-string): the subject check now refuses that; and its message printed `{}` for a key with no placeholders
+  [`tools/check-catalog.mjs`]
+- [x] [Review][Patch] The live-source control had no negative half (the schema and entry rules pass it) [`check-library-release.mjs`]
+- [x] [Review][Patch] `compileInputOf` read every design again for each doc, and `docRefusal` again after it: one map for the
+  project, as `read.ts`' `entries` [`server/deploy/project-input.ts`]
+- [x] [Review][Patch] The note's mount sat between D5a's marker comment and the marker it describes [`layers.tsx`]
+- [x] [Review][Patch] Walk 128's export waited out the download's five and a half minutes after a refused export [`run-verify-editor.cjs`]
+- [x] [Review][Patch] The authoring guide did not say superseding cannot be undone, nor how to rename a control twice; it now does,
+  with the Review's three rules [`docs/section-authoring.md` §6; AD-2's and FR-J14's dated notes]
+- [x] [Review][Defer] A section of a category this app does not know (a rollback past a new kind), or one whose category has no
+  un-superseded design offered on its file, still stops the editor and the compile — the spec's own "Nothing fits" row → DW-414
+  (Story 7.27c's Create, to the owner)
+- [x] [Review][Defer] A paywall design whose id the app does not hold stops the editor (`resolveDoc` skips non-placeable ids) →
+  DW-415 (Story 10.107)
+- [x] [Review][Defer] A map renaming a control a custom setting drives leaves `bound_to.controlKey` naming nothing → DW-416 (Story 9.1)
+- [x] [Review][Defer] A kept copy naming an unknown id is set aside whole, unsent edits included (`vanishedDesign`, pre-existing)
+  → DW-417 (Story 15.1)
+
+**Dismissed, with the reason:**
+- "The compile ships the nearest design with no notice": every ship and export starts in the editor — the card's Review and
+  redeploy opens `?ship=1`, Sites' Download theme opens `?export` — where Layers shows the note; AC 3 asks the compile to succeed.
+- "A kept local copy holding the unknown id is adopted": the hydrate's `vanishedDesign` refuses a record naming an id the server's
+  `entries` lack, so the server's resolved doc wins (the opposite direction was real, and is the first patch).
+- The sentence's "until you change it", and the note lasting until the reload after a save: the spec's words and its Change Log.
+- No way back to the original design after a save in the rollback window: R-205 — it is parked, and the ring's return restores it.
+- `role="status"` on a row present at mount: `FeedlessNote`'s pattern and the spec's; the journey reaches it as a status.
+- The note above D5a's marker: AC 2, "Layers opens with the note".
+- `fallbackPage` printing a raw key: only for a key with no canvas, and `read.ts` skips orphan route docs before resolving.
+- PRD and EXPERIENCE keep the epic's sentence with a dated note after it: the project's propagation convention for live docs.
+- `c.values` may be missing: `ControlDef.values` is required, and the validator holds it.
+- "List items' sub-props are not held": `props` is flat by dotted path (`items[].label`), so each is a prop the rules walk.
+- A shallow clone compares the library with itself: the project's rule — CI's `check` reads the whole history and says so.
+- One `git show` per unit per release: the guard runs in under half a second today.
+- `SUPERSEDED` cannot be handed to the app's callers: the spec's "by construction" — only `offeredOn`, `ringFor` and now
+  `paywallRing` read it, each tested with a set.
+- Totals written in "Executed — Dev": they record what a run printed, as every spec's Verification does.
+- `fallbackSentence` and `FB` as pass-throughs: the spec names `fallbackSentence`; `FB` is the journey's alias.
+- A map's keys reordered asks for a `schema migration` entry: a harmless false ask, one entry.
+- A lowered `max` or `maxChars`: nothing stored is dropped — the limits govern editing (the panel's add, remove and typing), and the renderers never read them.
+- An open tab on the newer bundle after a rollback is refused 422 on save: the spec keeps the sync door as it is; its next load
+  serves the restored app.
+
 ## Spec Change Log
 
 - **2026-11-30, Dev — routine calls, each told to the owner in one line:**
@@ -282,6 +359,18 @@ nothing supersedes today.
     production plants do — run on the owner's go.
   - **`docRefusal`'s other callers are write doors** (the sync route, the routes page's `writeListedStart` and `restoreTemplate`)
     and stay unchanged, so a doc naming an unknown id is still refused where it would be written.
+
+- **2026-11-30, Review — routine calls, each told to the owner in one line:**
+  - **Three more schema rules** beside the Boundaries' list, because each loses a setting a customer saved: a control that took a
+    dark value still does (or its map drops it), a `dataBindings` query key only grows, and a prop's `tokens` only grow.
+  - **A browser's saved copy gives way to the real design**: after the app is restored, a page this browser kept while a section
+    was shown as its nearest design opens on the real design — unless the customer edited that page, whose edit stores the stand-in
+    as a save would.
+  - **The paywall's ring leaves a superseded design out too**, but for the one the paywall holds (latent until A32).
+  - **The note's rows name the layer as it is now** (renamed in the session, the row follows), one row per section even when two
+    read alike.
+  - **A section of a kind this app does not know still stops the editor**, as the spec's "Nothing fits" row says; it is DW-414,
+    for Story 7.27c's Create to put to the owner.
 
 ## Design Notes
 
@@ -443,3 +532,16 @@ section. You sign in only as that account. `<project-id>` is filled in at Deploy
   - **"Edit after the fallback"** (the flush stores `a17/1` and the parked record; the next load has no note): the parking is
     `pilots.test.ts`' and the flush is the ordinary sync of the doc the editor holds. The stored row after ⌘S, and the reload
     with no note, are walk step 128's, at the Review.
+
+**Executed — Review (2026-11-30, Node 24.18.1), before the first Review push:**
+- `pnpm check` on the patched tree -- exit 0: lint, typecheck, every package's tests with 0 failing; `check-library-release`
+  printed its controls caught (the reader's own control among them) and PASS; `check-catalog` its placeholder control and PASS.
+- **Planted reversions, each red on its own test and restored byte for byte:** the three new schema rules (dark value, query key,
+  token), `paywallRing`'s filter, `assembleEntry`'s `migrations` line, `read.ts`' `const doc = resolved.doc` and its
+  `fallbacks.push`, `hydratedDoc`'s rule, and `fallbackNotes`' design test.
+- **The guard's reader, broken on purpose** (`unitJson`'s `git show` path without `packages/library/`): the subject check FAILS,
+  naming each unit it could not read at `f88feab3`. Restored, PASS.
+- `bash tools/keyboard/run-keyboard-gate.sh -g "7\.27b|uses no pointer"` -- 3 passed: journey 7.27b (a), the floor row at 1440,
+  and the pointer-free sentinel.
+- `python3 tools/doc-audit.py --check`, twice -- the first regenerated the story board, the second PASS.
+- **CI on the Dev head `8c784485`:** `rls` and the matrix green; `check` still running when this push was made.

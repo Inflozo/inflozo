@@ -601,6 +601,22 @@ export type Hydration =
 export const hydrationFor = (local: { baseRevision: number } | null, cloudRevision: number): Hydration =>
   local === null ? { kind: 'first' } : local.baseRevision === cloudRevision ? { kind: 'local' } : { kind: 'cloud' }
 
+/** STORY 7.27b's Review — A KEPT DOC STILL SHOWING A STAND-IN THE SERVER NO LONGER DRAWS (FR-J14). A section the server drew as
+ *  the nearest design (`resolveDoc`, an id an older app does not hold) reaches this device's record through the hydrate's own
+ *  save, unsaved. Once the app holds that design again, the server hands the section back on it, while the record — equal in
+ *  revision — still holds the stand-in with the original parked under it. A doc with nothing owed (`pending` holds no stamp for
+ *  it) has nothing of the customer's to keep, so it is the server's: adopting it would redraw the section silently and store the
+ *  stand-in with the next edit. With something owed, the record's stands — the customer edited that doc, as the server's own
+ *  fallback stores it on a save. */
+export const hydratedDoc = (key: string, kept: ProjectDoc, server: ProjectDoc | undefined, journal: Pick<Journal, 'pending'>): ProjectDoc => {
+  if (server === undefined || Object.hasOwn(journal.pending, key)) return kept
+  const standIn = kept.instances.some((i) => {
+    const s = server.instances.find((x) => x.instanceId === i.instanceId)
+    return s !== undefined && s.designId !== i.designId && i.parkedControls?.[s.designId] !== undefined
+  })
+  return standIn ? server : kept
+}
+
 /** STORY 6.3 — THE PACK A HYDRATE OPENS IN, by §AD1.1's rule for the docs: this device's where its record is KEPT (the
  *  revisions agree, or our own flush landed) and holds a pack this build knows; the server's otherwise — a differing
  *  revision, no record, and a record written before 6.3, which holds none. */

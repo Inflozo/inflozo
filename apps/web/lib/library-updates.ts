@@ -15,6 +15,7 @@
 
 import { inWords } from './live-content.ts'
 import { canvasOfPageTwoKey, canvasOfTemplateKey, labelOf, SITE } from './editor.ts'
+import type { Fallback } from './pilots.ts'
 
 /** One row of B14b: a design the site carries (its name, what changed, `v{from} → v{to}`), or anything else the release
  *  touches (a category, the project's Style Pack, a part every theme carries) — its name and what changed, no chip */
@@ -97,4 +98,23 @@ export const fallbackPage = (key: string, names: Readonly<Record<string, string>
   if (paged !== null) return FALLBACK_WORDS.pageTwo(labelOf(paged, names))
   const canvas = canvasOfTemplateKey(key)
   return canvas === null ? key : labelOf(canvas, names)
+}
+
+/** One row of the note: its key (the doc's and the instance's, so two alike sentences are two rows) and its words */
+export type FallbackNoteRow = { id: string; words: string }
+const NO_NOTES: readonly FallbackNoteRow[] = []
+
+/** THE NOTE'S ROWS, from the server's `fallbacks` and the docs the editor holds now: a row while its section still shows the
+ *  design it fell back to (switched or deleted, it goes at once; saved, it goes with the reload, whose read has none), named by
+ *  the layer's name as it stands now. The same empty list when there is nothing to say, so Layers is handed no new prop. */
+export const fallbackNotes = (
+  fallbacks: readonly Fallback[],
+  docs: Readonly<Record<string, { instances: readonly { instanceId: string; designId: string; layerName?: string }[] } | undefined>>,
+  names: Readonly<Record<string, string>> = {},
+): readonly FallbackNoteRow[] => {
+  const rows = fallbacks.flatMap((f) => {
+    const now = docs[f.key]?.instances.find((i) => i.instanceId === f.instanceId && i.designId === f.to)
+    return now === undefined ? [] : [{ id: `${f.key}:${f.instanceId}`, words: fallbackSentence({ layer: now.layerName || f.layer, page: fallbackPage(f.key, names), design: f.design }) }]
+  })
+  return rows.length === 0 ? NO_NOTES : rows
 }

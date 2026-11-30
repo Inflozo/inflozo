@@ -19006,7 +19006,8 @@ async function main() {
         await pg.locator('#editor-ship + button').click()
         await pg.locator('#editor-ship-menu li', { hasText: DEP128.EXPORT_WORDS.row }).locator('button').first().click()
         const status = await answered
-        const file = await saved
+        // a refused or unanswered export saves nothing: never wait out the download's five and a half minutes for it (the Review)
+        const file = status === 202 ? await saved : null
         const bytes = file === null ? null : fs.readFileSync(await file.path())
         if (await pg.locator('dialog#export-window').count().catch(() => 0)) {
           await pg.keyboard.press('Escape').catch(() => {})

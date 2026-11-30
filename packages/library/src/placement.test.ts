@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { byCategory, categoryOf, compilesTo, CONTEXTS_BY_TARGET, isPlaceable, NON_PLACEABLE, offeredOn, placementRefusal, POST_CONTENT, POST_HEADER, ringFor, samePartition } from './placement.ts'
-import { MEMBERSHIP_FILES, ROUTE_TEMPLATE_TARGET, type BindingContext, type Surface } from './vocabulary.ts'
+import { byCategory, categoryOf, compilesTo, CONTEXTS_BY_TARGET, isPlaceable, NON_PLACEABLE, offeredOn, paywallRing, placementRefusal, POST_CONTENT, POST_HEADER, ringFor, samePartition } from './placement.ts'
+import { MEMBERSHIP_FILES, PAYWALL_TARGET, ROUTE_TEMPLATE_TARGET, type BindingContext, type Surface } from './vocabulary.ts'
 import headerDesign from '../designs/a1/1/design.json' with { type: 'json' }
 import heroDesign from '../designs/a4/13/design.json' with { type: 'json' }
 import feedDesign from '../designs/a17/1/design.json' with { type: 'json' }
@@ -244,4 +244,15 @@ test('7.27b: a superseded design leaves every other ring of its category, and st
   assert.deepEqual(ringFor(all, all[0]!, gone).map((e) => e.id), ['a17/1', 'a17/2', 'a17/3'], 'a placed a17/1 keeps itself in its own ring')
   // the control: with nothing superseded, every ring holds all three
   assert.deepEqual(ringFor(all, all[1]!, new Set()).map((e) => e.id), ['a17/1', 'a17/2', 'a17/3'])
+})
+
+test('7.27b\'s Review: the paywall\'s ring leaves a superseded design out too, but for the one the canvas holds', () => {
+  const pay = (id: string) => ({ ...ringDesign(id), compileTarget: [PAYWALL_TARGET] })
+  const all = [pay('a32/1'), pay('a32/2'), ringDesign('a17/1')]
+  const gone = new Set(['a32/1'])
+  assert.deepEqual(paywallRing(all, undefined, gone).map((e) => e.id), ['a32/2'], 'an untouched paywall is never offered it')
+  assert.deepEqual(paywallRing(all, 'a32/1', gone).map((e) => e.id), ['a32/1', 'a32/2'], 'the canvas holding it keeps it')
+  // the control: nothing superseded, both — and the record supersedes nothing today
+  assert.deepEqual(paywallRing(all, undefined, new Set()).map((e) => e.id), ['a32/1', 'a32/2'])
+  assert.deepEqual(paywallRing(all).map((e) => e.id), ['a32/1', 'a32/2'])
 })

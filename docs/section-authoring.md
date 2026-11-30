@@ -2069,7 +2069,8 @@ it. Two things change instead, each held by the same `pnpm check` (`tools/check-
 ["a17/1"], "prose": "…" }` and touch no file: a release of supersede entries alone records **no digest** (`"digests": {}`). The
 Picker and every ring but a placed instance's own then leave it out; a placed instance, synthesis, the compile and the Updates
 step draw it exactly as before, and nobody is asked. The entry names only design ids a release holds (never a category or a
-preset), and its design's version does not move.
+preset), and its design's version does not move. **It cannot be undone:** the set is every such entry in the record, and a
+committed release is never edited — so supersede a design only when its successor is in the Picker.
 
 **Schemas are append-only.** Against the library at the commit that first held each release, the check fails naming the
 design or category, the field and the release when:
@@ -2078,7 +2079,10 @@ design or category, the field and the release when:
 - a content prop path (list items' `items[].x` included) is gone or changes `type`, or a richtext loses a mark — there is **no
   content map**: a prop no design reads any more stays in the category's union, unused;
 - a declared `universals` narrowing loses a value, or a universal undeclared at a release is newly narrowed;
-- a control, or a value one offered, is gone — **unless the design's own map carries it**.
+- a control, or a value one offered, is gone — **unless the design's own map carries it**;
+- *(the Review, 2026-11-30)* a control that took a dark value (`darkOverride`) no longer does, wherever its map carries it —
+  keep it, or drop the control through the map; a `dataBindings` query key is gone (a stored Source, Count or Order lives under
+  it); or a prop loses a `tokens` entry (R-27: a token no longer accepted prints as literal text).
 
 **Writing a control map.** In `design.json`, `migrations` is a list applied in order, each step `{ "control": "<old name>", "to"?:
 "<new name>" | null, "values"?: { "<old>": "<new>" } }`: `to` omitted keeps the name (a re-value), `to: null` drops the control
@@ -2093,7 +2097,8 @@ design or category, the field and the release when:
 The check holds each map **total** — every value any release offered lands on a value the design offers now, or is dropped —
 and **not live**: a re-value's old values are offered no more and its new ones are; a rename's or a drop's old control is no
 longer declared, and a rename's new one is. So applying the map twice changes nothing and it never rewrites a value a customer
-set on the live control. A release in which a design's map changed carries a **`schema migration`** entry naming that design (the
+set on the live control. Renaming a control a second time means editing the first step too: `{ "control": "ratio", "to":
+"frame" }` and `{ "control": "shape", "to": "frame" }`, never a chain through a name that is no longer declared. A release in which a design's map changed carries a **`schema migration`** entry naming that design (the
 map is in `design.json`, so the design's digest moves too). The map runs at every door a stored doc comes in through — the
 editor's read, a copy the customer's browser kept, and the compile's read — on live values, dark overrides and parked records
 alike (`migrateDoc`). A change the rules refuse that a control map cannot carry — a content prop's type, a value transform — is

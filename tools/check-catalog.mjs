@@ -107,6 +107,8 @@ function duplicateFailures(text) {
  *  set (`placeholdersOf`) is the current one's, as a set — a theme deployed with `{count}` passes `count`, and an override
  *  written against it says `{count}`, so a `{n}` there would print a hole. `previous` is [{ commit, keys: { key: en } }],
  *  newest first, so the first commit met holding a key is the last that held it; each key is named once. */
+/** a default's placeholders as the failure names them — `{count} {n}`, or `none` */
+const named = (en) => placeholdersOf(en).map((p) => `{${p}}`).join(' ') || 'none'
 const samePlaceholders = (a, b) => {
   const x = new Set(placeholdersOf(a))
   const y = new Set(placeholdersOf(b))
@@ -120,7 +122,7 @@ function droppedFailures(previous, current, { placeholders = true } = {}) {
     for (const [k, en] of Object.entries(keys)) {
       if (placeholders && !moved.has(k) && Object.hasOwn(current.keys, k) && typeof en === 'string' && !samePlaceholders(en, current.keys[k].en)) {
         moved.add(k)
-        out.push(`${k} — its placeholders were {${placeholdersOf(en).join('} {')}} at ${commit} and are ${placeholdersOf(current.keys[k].en).map((p) => `{${p}}`).join(' ') || 'none'} now; a key's placeholders are fixed at creation, because deployed themes and customers' overrides pass the old names (appendix-h1 S3) — add a new key and supersede this one`)
+        out.push(`${k} — its placeholders were ${named(en)} at ${commit} and are ${named(current.keys[k].en)} now; a key's placeholders are fixed at creation, because deployed themes and customers' overrides pass the old names (appendix-h1 S3) — add a new key and supersede this one`)
       }
       if (seen.has(k)) continue
       seen.add(k)
@@ -271,6 +273,10 @@ check(`every default renders under intl-messageformat ${IMF_VERSION} exactly as 
 })
 check('every key of every committed catalog.json is still in catalog.json — live, retired or superseded (DW-143) — with the placeholders it was created with (Story 7.27b, S3)', () => {
   const previous = committedCatalogs()
+  // the Review: every committed key must arrive with its default as text, or the placeholder rule compares nothing (it skips
+  // a default that is not a string) — a reader that broke would otherwise pass in silence
+  const unread = previous.flatMap(({ commit, keys }) => Object.entries(keys).filter(([, en]) => typeof en !== 'string').map(([k]) => `${k} at ${commit}`))
+  if (unread.length) throw new Error(`a committed key arrived with no default to compare: ${unread.slice(0, 5).join(', ')}`)
   const f = droppedFailures(previous, CATALOG)
   if (f.length) throw new Error(f.join('\n'))
   return `${previous.length} committed catalog(s) read`

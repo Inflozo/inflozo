@@ -4953,6 +4953,12 @@ Pre-flight and Ship it without the lock (`deploy/route.ts`' 423), and no frame d
 each — a database change pushes first as `Schema` (R-99) — and its owner test names how a compatibility fix reaches production
 when none exists before Story 9.1's watch finds one.
 
+**And** *(given an owner by Story 7.27b's Review, 2026-11-30)* this story's Create puts to the owner (R-83) what a project shows
+when a stored section's whole category is unknown to the app (a rollback past a release that added the category), or when every
+design of its category offered on that template is superseded — today `resolveDoc` finds no nearest design and `docRefusal` stops
+the editor, the export and Ship it, the frozen "Nothing fits" row of Story 7.27b — and whether the release guard refuses a release
+that supersedes the last design of a category offered on a file (DW-414)
+
 **FRs:** FR-C5 (the compatibility redeploy). · **Frame:** none drawn — extrapolated at this story's Create from the nearest
 drawn surface (R-74). · **Owner test:** yes.
 
@@ -5477,6 +5483,9 @@ So that I can start using Headers on my own site.
 **And** the checks Story 6.5's Review left to the first story that authors designs against the mode-scoped rule (DW-330, 2026-10-05): the render matrix draws one case for every Background value a design offers, not the default alone, so a wrong token on Surface or Contrast is photographed; and a control that another, mode-scoped control switches off (`disabledBy` naming `bg` or a `darkOverride` control) is either refused by the validator or proven to reach a visitor, asked of the owner if a design needs it (R-83).
 **And** the category stylesheet meets AD-30's authoring rule (`mode-scoped-rule`): a mode-scoped control — Background role, or a design's own `darkOverride` control — is selected on the root alone, each value one rule declaring the root's own custom properties, every value the same set, every other rule reading them, so a dark override reaches a visitor through the token block (DW-195, Story 6.5; `docs/section-authoring.md`).
 **And** the header's skip link lands on **`#site-main`** — the `<main id="site-main">` that Story 7.3's `default.hbs` wraps around `{{{body}}}` alone, once *(Story 7.3, 2026-10-06; DW-150)*.
+**And** *(given an owner by Story 7.27b's Review, 2026-11-30)* before any release ships a control map (`migrations`) that renames
+or drops a control, a custom setting bound to that control (`bound_to.controlKey`) is carried through the map where the settings are
+read, or the release guard refuses the map until it is — so a promoted Ghost setting never silently stops driving its section (DW-416)
 **And** *(moved from Story 7.10 by its Question 4, ruled option 1, owner, 2026-10-10, word for word — R-195)* the owner's test includes the hand test of **promoting a picture** — Story 7.10 builds it and proves it by machine, but no design on a real project takes a picture the customer chooses until A1's authored logo (DW-150), so it cannot run on the live site before this story. It runs on a header from this story that shows its own logo (if none of this story's four prints the authored `logo`, the hand test travels with it to the story that does, word for word), on the real site after this story's Deploy, on a laptop at full width:
 
 | # | URL | Screen | What to do | Dummy data | What you should see |
@@ -8896,6 +8905,10 @@ So that I can start using Paywall on my own site.
 **And** each renders in the NFR-6(a) matrix, compiles into a sample theme passing gscan, holds a screenshot baseline, and passes the FR-G8 Baseline checks in **both CSS and JS**
 **And** each design **matches its frame** — `A32-<n> <Name>.dc.html` — and the category's `A32-0 Category Proof.dc.html` tokenisation proof, stress frame and roster
 
+**And** *(given an owner by Story 7.27b's Review, 2026-11-30)* a stored paywall design id the app does not hold (a rollback past
+one of these designs) opens as the nearest paywall design with FR-J14's note, as a placed section does: `resolveDoc` ranks
+`paywallRing`'s designs for the Paywall canvas's key instead of skipping the non-placeable id, tested with the stand-ins (DW-415)
+
 **FRs:** FR-G1, FR-G4, FR-G5, FR-G6 (for A32). · **Frame:** `A32-<n> <Name>.dc.html` · `A32-0 Category Proof.dc.html`. · **Owner test:** yes. · **Verification:** deployed and rendered on T1 and T3 (R-82).
 
 #### Story 10.108: A32 — designs #2, #6, #7 and #8
@@ -10122,6 +10135,9 @@ only objects a `deploys` row names) nor the account purge (which drains only the
 before Download theme, `:386` before History) through a separator row in the Kit's `Menu` that the arrow keys skip (DW-412)
 **And** *(given an owner by Story 7.26's Review, 2026-11-29)* journey 7.23a (d)'s Re-activate, which now and then settled while every
 action was held (once in CI, 3 of 110 locally), is read from a kept trace and holds the press's own request by its deploy id (DW-413)
+**And** *(given an owner by Story 7.27b's Review, 2026-11-30)* a browser's kept copy naming a design the app does not hold no longer
+sets aside the whole record and its unsent edits: the hydrate resolves those docs through the server's `fallbacks` first, so only
+that section changes and the journal survives (DW-417)
 
 **Owner test:** none (automated). · **Verification:** production stack, T1–T3 (R-82).
 

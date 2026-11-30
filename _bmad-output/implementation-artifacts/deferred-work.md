@@ -11151,3 +11151,67 @@ owner: Story 15.1 (the E2E suite) — keep the trace (`--trace retain-on-failure
   sent and when it settled; then hold the press's own request by its body (the deploy id, as 7.23c (e) does) rather than every action.
 location: `tools/keyboard/journey.spec.mjs` (7.23a (d), `holdActions`)
 reason: intermittent under load on both heads' harness, a test-side hold; the product path is unchanged and green 40 of 40 traced.
+
+### DW-414: a section of a kind this app does not know still stops the editor and the compile
+
+plain: If Inflozo's app is ever rolled back past a release that added a whole new kind of section (or past the day every design of
+  a kind was retired for a page), a project holding one will not open, export or ship until the app is restored; a rollback past
+  a new design of a known kind is handled (Story 7.27b).
+status: open
+severity: medium
+origin: Story 7.27b's Review (2026-11-30), the Blind Hunter, the Edge Case Hunter and the Acceptance Auditor. The spec's own
+  I/O row "Nothing fits — an unknown category, or no current design of it compiles to the file → `docRefusal`'s refusal, as today"
+  is what was built: `resolveDoc` (`apps/web/lib/pilots.ts`) finds no candidate in the same category, leaves the instance, and
+  `docRefusal` throws in `read.ts` and `compileInputOf`. The spec calls it "a doc nothing in Inflozo writes", which a newer app's
+  new category contradicts. The same holds when every design of the category offered on that file is superseded (candidates
+  come through `offeredOn`, which leaves superseded designs out).
+owner: Story 7.27c's Create, to put to the owner (R-83) beside the compatibility redeploy — e.g. open the editor with that section
+  hidden and noted, kept as stored, and Ship it / Download theme refused with a sentence until the app holds it; and a guard
+  rule that no release supersedes the last design of a category offered on a file.
+location: `apps/web/lib/pilots.ts` (`resolveDoc`), `read.ts`, `server/deploy/project-input.ts`, `packages/library/src/changelog.ts`
+reason: the frozen spec ruled this row; changing it is a product decision (what a customer sees and what ships), not a patch.
+
+### DW-415: a paywall design whose id the app does not hold still stops the editor
+
+plain: Once the paywall designs exist (Story 10.107), a rollback of the app past one would stop the editor for a project that
+  chose it, instead of showing the nearest paywall design with a note.
+status: open
+severity: low
+origin: Story 7.27b's Review (2026-11-30), the Acceptance Auditor and the Edge Case Hunter. `resolveDoc` skips any id
+  `isPlaceable` refuses, and the paywall's categories are `NON_PLACEABLE` — a treatment chosen on its own canvas (R-197) — so the
+  Paywall doc reaches `docRefusal`, `pilot()` throws, and `read.ts` and `compileInputOf` throw. Latent: the library holds no
+  paywall design today (the harness's two stand-ins only).
+owner: Story 10.107 (A32's designs) — on the Paywall canvas's key, rank `paywallRing`'s designs as `resolveDoc` ranks a placed
+  category's, and test it with the stand-ins.
+location: `apps/web/lib/pilots.ts` (`resolveDoc`)
+reason: unreachable until a paywall design ships; its candidates are a different ring with its own rules.
+
+### DW-416: a control map that renames a control a custom setting drives leaves that setting unbound
+
+plain: When a future library release renames a design setting that a customer turned into a Ghost theme setting, that theme
+  setting would stop driving the section until the customer binds it again.
+status: open
+severity: low
+origin: Story 7.27b's Review (2026-11-30), the Edge Case Hunter. A custom setting's `bound_to` names a control by name
+  (`{ kind: 'control', instanceId, controlKey }`, `packages/section-runtime/src/custom-settings.ts:289`); `migrateDoc` carries the
+  stored value to the new name, but nothing carries `bound_to.controlKey`, which then names no declared control (`:383`). Latent:
+  no design ships a map.
+owner: Story 9.1 (A1's content model — the first category story, re-authoring the A1 pilot, so the first that may ship a map,
+  AD-35) — carry `bound_to` through `migratePair` where the settings are read (`lib/theme-settings.ts`), or have the guard refuse
+  a rename or drop of a control until it does.
+location: `packages/section-runtime/src/custom-settings.ts`, `apps/web/lib/theme-settings.ts`, `packages/library/src/contract.ts`
+reason: no map exists yet; the fix belongs with the first release that needs one.
+
+### DW-417: a browser's kept copy that names a design the app does not hold is set aside whole, unsent edits included
+
+plain: If the app is rolled back while a customer has edits not yet sent from their browser, and one of those pages holds a section
+  the older app does not know, the next open drops that browser's unsent edits on every page, not only that section's.
+status: open
+severity: low
+origin: Story 7.27b's Review (2026-11-30), the Edge Case Hunter. The hydrate's `vanishedDesign` test (`editor.tsx`, since Stories
+  5.10 and 5.11) refuses the whole record when any kept doc names an id the server's `entries` lack, and takes the server's docs
+  and an empty journal. Pre-existing; 7.27b's fallback resolves the server's copy, not the kept one.
+owner: Story 15.1 (the editor's hardening pass) — resolve the kept docs through the server's `fallbacks` (switch to `f.to`, park the
+  old values) before `vanishedDesign` judges them, so only that section changes and the journal survives.
+location: `apps/web/app/(app)/app/(authed)/projects/[id]/(editor)/editor.tsx` (the hydrate's `vanishedDesign`), `lib/journal.ts`
+reason: pre-existing, needs a rollback with unsent work to reach, and touches AD-15's hydrate, which deserves its own journeys.

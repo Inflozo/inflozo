@@ -233,8 +233,9 @@ export const isPaywallDesign = (entry: { compileTarget: readonly string[] }): bo
 
 /** Every paywall design the library holds, in `{n}` order — the Paywall canvas's ring. `ringFor` answers nothing for a
  *  treatment (it is never placed), so this is the one door a paywall design is chosen through: A32's designs from Story
- *  10.107, and today nothing at all, which is why the ring is ABSENT on the canvas (UX-DR3). */
-export function paywallRing<T extends RingEntry>(entries: Iterable<T>): T[] {
+ *  10.107, and today nothing at all, which is why the ring is ABSENT on the canvas (UX-DR3). STORY 7.27b's Review — and, as
+ *  `ringFor`, no superseded design but the one the canvas holds (`current`). */
+export function paywallRing<T extends RingEntry>(entries: Iterable<T>, current?: string, superseded: ReadonlySet<string> = SUPERSEDED): T[] {
   const n = (id: string) => Number(id.split('/')[1] ?? 0)
-  return [...entries].filter(isPaywallDesign).sort((a, b) => n(a.id) - n(b.id))
+  return [...entries].filter((e) => isPaywallDesign(e) && (e.id === current || !superseded.has(e.id))).sort((a, b) => n(a.id) - n(b.id))
 }

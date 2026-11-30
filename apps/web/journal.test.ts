@@ -5,7 +5,7 @@ import type { ProjectDoc } from '@inflozo/section-runtime'
 import type { PackRecord, PackRecords } from './lib/pack-edit.ts'
 import {
   append, autoFrom, backoffSeconds, BACKOFF_S, canRedo, canUndo, DEPTH, EMPTY_JOURNAL, flushDecision, flushed,
-  CARDS_KEY, flushPayload, hydratedCards, hydratedPacks, hydratedPreset, hydrationFor, journalCleared, ownFlushLanded, labelOf, maxSeq, owedOf, PACK_KEY, PACK_RECORDS_KEY, panelOpen, redo, undo, unsynced,
+  CARDS_KEY, flushPayload, hydratedCards, hydratedDoc, hydratedPacks, hydratedPreset, hydrationFor, journalCleared, ownFlushLanded, labelOf, maxSeq, owedOf, PACK_KEY, PACK_RECORDS_KEY, panelOpen, redo, undo, unsynced,
   restingState, isSentMessage, sendBody, sentBy, sentMessage, signOutFlow, unsyncedEdits, vanishedDesign, withoutDoc, type Journal, type OwedRecord, type SyncState,
   REFUSED_COPY, refusalOf,
   isMovedMessage, MOVED_CHANNEL, movedMessage, SENT_CHANNEL, takeMoves, type Move,
@@ -713,5 +713,20 @@ test('7.17 (DW-370): the routes page posts every answer\'s moves, and the editor
   assert.match(editor, /new BroadcastChannel\(MOVED_CHANNEL\(project\.id\)\)\s+\} catch \{\s+return\s+\}\s+channel\.onmessage = \(event: MessageEvent<unknown>\) => heardMoved\.current\(event\.data\)/)
   // a 409 that answers a base the editor has since moved past is sent again, never the dialog
   assert.match(editor, /if \(base\.current !== sentBase\) \{\s+queueMicrotask\(\(\) => void flush\('change'\)\)\s+return\s+\}/)
+})
+
+test('7.27b\'s Review: a kept doc still showing a stand-in the server no longer draws, with nothing owed, is the server\'s', () => {
+  const grid = (designId: string, parked: Record<string, unknown> = {}) => ({ instanceId: 'g', designId, layerName: 'Grid', content: {}, controls: {}, data: {}, darkOverrides: {}, parkedControls: parked })
+  const server = { schemaVersion: 1, instances: [grid('a17/99')] } as unknown as ProjectDoc
+  // the record the rollback's hydrate saved: Three Up standing in, the original parked under its own id
+  const kept = { schemaVersion: 1, instances: [grid('a17/1', { 'a17/99': { controls: { 'per-row': 'two' }, darkOverrides: {} } })] } as unknown as ProjectDoc
+  assert.equal(hydratedDoc('home', kept, server, { pending: {} }), server, 'the app holds a17/99 again: the server\'s doc')
+  assert.equal(hydratedDoc('home', kept, server, { pending: { home: 3 } }), kept, 'something owed on that doc: the record\'s, the customer\'s edit')
+  assert.equal(hydratedDoc('home', kept, server, { pending: { post: 3 } }), server, 'owed on another doc only: still the server\'s')
+  // the controls: a ring switch the server already holds, a doc the server lacks, and a record matching the server keep the record
+  const switched = { schemaVersion: 1, instances: [grid('a17/1', { 'a17/2': { controls: {}, darkOverrides: {} } })] } as unknown as ProjectDoc
+  assert.equal(hydratedDoc('home', switched, switched, { pending: {} }), switched)
+  assert.equal(hydratedDoc('home', kept, undefined, { pending: {} }), kept)
+  assert.equal(hydratedDoc('home', kept, { schemaVersion: 1, instances: [grid('a17/1', { 'a17/99': { controls: {}, darkOverrides: {} } })] } as unknown as ProjectDoc, { pending: {} }), kept, 'the rollback still on: both show the stand-in')
 })
 

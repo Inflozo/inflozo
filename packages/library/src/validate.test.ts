@@ -1368,3 +1368,15 @@ test('migrations-shape: { control, to?, values? }, at least one of the two, no v
   // null anywhere else in a map is still refused, as everywhere in design.json
   assert.deepEqual(shape([{ control: 'x', to: 'y', values: null }]).map((f) => f.code), ['json-null'])
 })
+
+// Story 7.27b's Review — every door's map comes from the assembled entry (`pilot()` → `assembleEntry`), so the map must survive it
+test('assembleEntry carries a design\'s migrations to the entry, and leaves the field off a design with none', () => {
+  const content: CategoryContent = { category: 'a17', title: 'A17 designs', props: { title: { type: 'text', label: 'L' } } }
+  const migrations = [{ control: 'per-row', values: { four: 'three' } }]
+  const e = assembleEntry({ dir: 'packages/library/designs/a17/1', design: design({ migrations } as Partial<DesignJson>), content, html: EVERY_DIRECTIVE, css: '.x{}' })
+  assert.ok(typeof e !== 'string', 'assembly should succeed')
+  if (typeof e === 'string') return
+  assert.deepEqual(e.migrations, migrations)
+  const bare = assembleEntry({ dir: 'packages/library/designs/a17/1', design: design(), content, html: EVERY_DIRECTIVE, css: '.x{}' })
+  assert.ok(typeof bare !== 'string' && !('migrations' in bare), 'no map, no field')
+})

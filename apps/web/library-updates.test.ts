@@ -181,3 +181,21 @@ test('7.27b: the fallback sentence names the layer, its page and the design it s
   const words = JSON.stringify([fallbackSentence({ layer: 'L', page: 'P', design: 'D' }), FALLBACK_WORDS.everyPage, FALLBACK_WORDS.pageTwo('X')])
   assert.doesNotMatch(words, /\b(hundreds|library of|\d+ (designs|sections|categories|presets))/i)
 })
+
+test('7.27b\'s Review: the note\'s rows — one per section still showing the design it fell back to, keyed by doc and instance, named as the layer is now', async () => {
+  const { fallbackNotes, fallbackSentence } = await import('./lib/library-updates.ts')
+  const f = (instanceId: string, layer = 'Grid') => ({ key: 'home', instanceId, layer, from: 'a17/99', to: 'a17/1', design: 'Three Up' })
+  const doc = (...instances: { instanceId: string; designId: string; layerName?: string }[]) => ({ home: { instances } })
+  const two = [f('i1'), f('i2')]
+  const rows = fallbackNotes(two, doc({ instanceId: 'i1', designId: 'a17/1', layerName: 'Grid' }, { instanceId: 'i2', designId: 'a17/1', layerName: 'Grid' }))
+  assert.deepEqual(rows.map((r) => r.id), ['home:i1', 'home:i2'], 'two alike sentences are two rows, each with its own key')
+  assert.equal(rows[0]!.words, fallbackSentence({ layer: 'Grid', page: 'Home', design: 'Three Up' }))
+  // switched to another design, or deleted: its row goes at once
+  assert.deepEqual(fallbackNotes(two, doc({ instanceId: 'i1', designId: 'a17/2', layerName: 'Grid' })), [])
+  // renamed: the row says the name it has now; emptied: the name it was handed (the category's title where it had none)
+  assert.match(fallbackNotes([f('i1')], doc({ instanceId: 'i1', designId: 'a17/1', layerName: 'Latest' }))[0]!.words, /^Latest on Home /)
+  assert.match(fallbackNotes([f('i1', 'Post Grids')], doc({ instanceId: 'i1', designId: 'a17/1', layerName: '' }))[0]!.words, /^Post Grids on Home /)
+  // nothing to say: the very same empty list every time, so Layers is handed no new prop on an edit
+  assert.equal(fallbackNotes([], doc()), fallbackNotes([f('i1')], doc()))
+})
+

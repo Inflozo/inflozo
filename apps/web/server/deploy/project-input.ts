@@ -158,16 +158,18 @@ export async function compileInputOf(a: { projectId: string; siteId: string | nu
   }))
   const docs: Record<string, ProjectDoc> = {}
   const pageTwo: Record<string, ProjectDoc> = {}
+  // each design read once for the whole project, as `read.ts`' `entries` (the Review)
+  const designs: Parameters<typeof docRefusal>[2] = {}
   for (const row of [...rows].sort((x, y) => (x.template_key < y.template_key ? -1 : 1))) {
     const key = row.template_key
     if (isRouteKey(key) && !current.has(key)) continue
     // STORY 7.27b — the editor's own resolution (`resolveDoc`), so the theme draws what the canvas draws: each value through its
     // control map, and a section whose design this library does not hold as the nearest design. `compile.ts`' `staleDesign`
     // stays as the pure compiler's backstop
-    const resolved = resolveDoc(key, parseDoc(row.doc, key))
+    const resolved = resolveDoc(key, parseDoc(row.doc, key), designs)
     for (const f of resolved.fallbacks) console.error('compileInputOf: a stored design is not in this library, so the nearest one ships', { code: 'design_fallback', key: f.key, instanceId: f.instanceId, from: f.from, to: f.to })
     const doc = resolved.doc
-    const refused = docRefusal(key, doc)
+    const refused = docRefusal(key, doc, designs)
     if (refused !== null) throw new Error(refused)
     const paged = canvasOfPageTwoKey(key)
     if (paged !== null) pageTwo[fileOf(paged)] = doc

@@ -204,12 +204,16 @@ const unitJson = (unit, commit) => {
     return null
   }
 }
-/** the designs and categories among `units`, as `contract.ts`' LibraryState, read at `commit` (null: the disk) */
+/** the designs and categories among `units`, as `contract.ts`' LibraryState, read at `commit` (null: the disk) — and `unread`, every
+ *  one of them that could not be read there. THE REVIEW: an unread unit is a failure, never a unit left out, because `schemaFailures`
+ *  skips what a state does not hold — a reader that broke would otherwise pass the contract with nothing compared */
 const stateOf = (units, commit) => {
-  const state = { designs: {}, categories: {} }
+  const state = { designs: {}, categories: {}, unread: [] }
   for (const unit of units) {
-    const json = DESIGN_ID.test(unit) || CATEGORY_ID.test(unit) ? unitJson(unit, commit) : null
-    if (json !== null) (DESIGN_ID.test(unit) ? state.designs : state.categories)[unit] = json
+    if (!DESIGN_ID.test(unit) && !CATEGORY_ID.test(unit)) continue
+    const json = unitJson(unit, commit)
+    if (json === null) state.unread.push(`${unit} — its ${DESIGN_ID.test(unit) ? 'design.json' : 'content.json'} could not be read at ${commit ?? 'the disk'}, so no rule could be held against it`)
+    else (DESIGN_ID.test(unit) ? state.designs : state.categories)[unit] = json
   }
   return state
 }
@@ -223,7 +227,8 @@ const releaseStates = (previous) =>
 /** 5 — every rule of the contract over the states: the library now against each, each map total and not live, and each map
  *  that changed at a release named by that release's `schema migration` entry */
 function contractFailures(states, now) {
-  const out = states.flatMap(({ release, state }) => schemaFailures(state, now, release.version))
+  const out = [...(now.unread ?? []), ...states.flatMap(({ state }) => state.unread ?? [])]
+  out.push(...states.flatMap(({ release, state }) => schemaFailures(state, now, release.version)))
   out.push(...mapFailures(now))
   // what each design last stood at, release by release — a map that changed at a release is that release's to name
   const last = { designs: {}, categories: {} }
@@ -395,10 +400,18 @@ check('control — 7.27b: a map with no schema migration entry is named — and 
   mustPass(contractFailures(named.states, named.next), /./, 'a total map named by its entry')
   return caught
 })
-check('control — 7.27b: a map whose source is still offered is named', () => {
-  const { next } = changed((s) => { s.designs['a17/1'].migrations = [{ control: 'per-row', values: { four: 'three' } }] })
+check('control — 7.27b: a map whose source is still offered is named — and not by the schema or entry rules', () => {
+  const { next, states } = changed((s) => { s.designs['a17/1'].migrations = [{ control: 'per-row', values: { four: 'three' } }] }, [{ kind: 'schema migration', ids: ['a17/1'], prose: 'x' }])
   // through the subject's own check, so the map rule taken out of it is caught here
-  return mustFail(contractFailures(AS_RELEASE, next), /four is still offered — a map's source is never live/, 'a live source')
+  const caught = mustFail(contractFailures(AS_RELEASE, next), /four is still offered — a map's source is never live/, 'a live source')
+  mustPass([...schemaFailures(SUBJECT, next, 1), ...states.slice(1).flatMap(({ release, state }) => mapEntryFailures(SUBJECT, state, release))], /./, 'a live source')
+  return caught
+})
+check('control — the Review: a unit a release recorded that cannot be read is named, never left out', () => {
+  // the reader's own path, at a commit that holds no such design: the state says it was not read, and the contract fails
+  const state = stateOf(['a17/1', 'a17/98'], null)
+  if (state.designs['a17/1'] === undefined) throw new Error('the reader did not read a17/1 from the disk')
+  return mustFail(contractFailures([{ release: { version: 1, entries: [], digests: {} }, state }], NOW), /^a17\/98 — its design\.json could not be read at the disk/, 'an unread unit')
 })
 
 // ── the subject ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -419,14 +432,17 @@ check('every id an entry names is a unit of the library', () => {
   const f = idFailures(CHANGELOG, UNITS)
   if (f.length) throw new Error(f.join('\n'))
 })
-const PREVIOUS = committedChangelogs()
+// read once, inside the checks that use it, so an unreadable history fails as a named check rather than a crash (the Review)
+let PREVIOUS_READ = null
+const previous = () => (PREVIOUS_READ ??= committedChangelogs())
 check(`every release of every committed ${CHANGELOG_PATH} is still here, unedited`, () => {
+  const PREVIOUS = previous()
   const f = historyFailures(PREVIOUS, CHANGELOG)
   if (f.length) throw new Error(f.join('\n'))
   return `${PREVIOUS.length} committed changelog(s) read${SHALLOW ? ' — a SHALLOW clone, so only what it holds; CI\'s check job reads the whole history' : ''}`
 })
 check('Story 7.27b — every schema a release held still holds now, or a total map carries it (FR-J14\'s contract)', () => {
-  const states = releaseStates(PREVIOUS)
+  const states = releaseStates(previous())
   const f = contractFailures(states, NOW)
   if (f.length) throw new Error(f.join('\n'))
   const fromDisk = states.filter((s) => s.commit === null).map((s) => s.release.version)

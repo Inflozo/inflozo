@@ -7,8 +7,12 @@
 //   - every (control, value) pair a release offered still lands, through the design's own `migrations`, on a pair it offers now —
 //     or the map drops it. A control or a value therefore leaves only through the map: renamed, re-valued or dropped;
 //   - a declared `universals` narrowing only grows, and a universal undeclared at a release is never newly narrowed;
-//   - every content prop path is still declared with the same `type`, and a richtext's `marks` only grow. There is no content
-//     map: a prop no design reads any more stays in the category's union, unused;
+//   - (the Review) a control that took a dark value still does, wherever its map carries it — or the map drops it — and a
+//     `dataBindings` query key a release declared is still declared: a stored dark value and a stored Source, Count or Order
+//     (`withData`, by that key) are settings a customer saved too;
+//   - every content prop path is still declared with the same `type`, a richtext's `marks` and any prop's `tokens` only grow
+//     (R-27: a token no longer accepted prints as literal text). There is no content map: a prop no design reads any more
+//     stays in the category's union, unused;
 //   - each map is held TOTAL and NOT LIVE: its sources are offered no more, its targets are offered now — so applying it twice
 //     changes nothing, it never rewrites a live value, and a value Inflozo could have stored always has somewhere to go;
 //   - a release whose design's map changed carries a `schema migration` entry naming that design.
@@ -58,7 +62,16 @@ export function schemaFailures(then: LibraryState, now: LibraryState, release: n
     }
     if (was.surface !== is.surface) out.push(`${id} · surface: ${String(was.surface)} at ${at}, ${String(is.surface)} now — a surface never changes`)
     const offered = offeredBy(is)
+    for (const k of Object.keys(was.dataBindings ?? {})) {
+      if (!Object.hasOwn(is.dataBindings ?? {}, k)) out.push(`${id} · dataBindings.${k} — a query at ${at} and gone; a stored Source, Count or Order is kept under its key, so a query key only grows`)
+    }
     for (const c of was.controlSchema ?? []) {
+      if (c.darkOverride === true) {
+        const to = migratePair(is.migrations ?? [], c.name, c.values[0] ?? '')
+        if (to !== null && offered.has(to.control) && (is.controlSchema ?? []).find((d) => d.name === to.control)?.darkOverride !== true) {
+          out.push(`${id} · ${c.name}: took a dark value at ${at}, and ${to.control} takes none now — keep darkOverride, or drop the control through the map`)
+        }
+      }
       for (const v of c.values) {
         const landed = migratePair(is.migrations ?? [], c.name, v)
         if (landed === null || offered.get(landed.control)?.includes(landed.value)) continue
@@ -83,8 +96,9 @@ export function schemaFailures(then: LibraryState, now: LibraryState, release: n
       const prop = is.props?.[path]
       if (prop === undefined) out.push(`${category} · ${path} — a content prop at ${at} and gone; content props only grow, and there is no content map`)
       else if (prop.type !== def.type) out.push(`${category} · ${path}: a ${def.type} at ${at} and a ${prop.type} now — a content prop keeps its type`)
-      else if (def.type === 'richtext') {
-        for (const mark of def.marks ?? []) if (!(prop.marks ?? []).includes(mark)) out.push(`${category} · ${path}: the ${mark} mark — allowed at ${at} and gone; a richtext's marks only grow`)
+      else {
+        if (def.type === 'richtext') for (const mark of def.marks ?? []) if (!(prop.marks ?? []).includes(mark)) out.push(`${category} · ${path}: the ${mark} mark — allowed at ${at} and gone; a richtext's marks only grow`)
+        for (const token of def.tokens ?? []) if (!(prop.tokens ?? []).includes(token)) out.push(`${category} · ${path}: the ${token} token — accepted at ${at} and gone; a prop's tokens only grow`)
       }
     }
   }

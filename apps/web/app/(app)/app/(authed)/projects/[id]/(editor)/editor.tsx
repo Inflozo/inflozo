@@ -58,7 +58,7 @@ import { ANNOUNCEMENT_CSS, announcementFor, buttonMarkup, GHOST_ROWS, GHOST_WORD
 import { adminAt, askLine, membersOff, PAYWALL_WORDS, tierText } from '@/lib/paywall'
 import {
   append, autoFrom, backoffSeconds, canRedo, canUndo, carries, EMPTY_JOURNAL, flushed, flushPayload, FLUSH_MS,
-  CARDS_KEY, flushDecision, hydratedCards, hydratedPacks, hydratedPreset, hydrationFor, isMovedMessage, isSentMessage, journalCleared, maxSeq, MOVED_CHANNEL, movedMessage, ownFlushLanded, PACK_KEY, PACK_RECORDS_KEY, redo as redoIn, restingState,
+  CARDS_KEY, flushDecision, hydratedCards, hydratedDoc, hydratedPacks, hydratedPreset, hydrationFor, isMovedMessage, isSentMessage, journalCleared, maxSeq, MOVED_CHANNEL, movedMessage, ownFlushLanded, PACK_KEY, PACK_RECORDS_KEY, redo as redoIn, restingState,
   REFUSED_COPY, refusalOf, SENT_CHANNEL, takeMoves, undo as undoIn, SYNC_TIMEOUT_MS, unsynced, unsyncedEdits, vanishedDesign, withoutDoc, type FlushCall, type Journal,
   type Move, type Refusal, type Restore, type SyncState,
 } from '@/lib/journal'
@@ -91,7 +91,7 @@ import {
   searchFor, searchInForce, SETTINGS, siteLinks, siteTotal, subjectRead, withFound, type Cause, type LiveQuery, type Row,
 } from '@/lib/live-content'
 import { ADDED_AS_MAIN, CAPPED_LIST, FEEDLESS, FEEDLESS_ROUTE, NOW_MAIN, withTransfer } from '@/lib/data-group'
-import { fallbackPage, fallbackSentence } from '@/lib/library-updates'
+import { fallbackNotes } from '@/lib/library-updates'
 import type { Fallback } from '@/lib/pilots'
 import { liveStore, type LiveStore } from '@/lib/live-client'
 import { VIEW_AS_SAID, afterChange, seen, type Viewed, type Visitor } from '@/lib/view-as'
@@ -1629,7 +1629,7 @@ function EditorShell({
     const entry_ = entries[designId]
     // Story 5.20 — a paywall is a treatment, so `ringFor` (placeable designs) never holds one: its ring is every paywall
     // design this editor holds (A32's from Story 10.107; the harness's two stand-ins, R-158)
-    const ring = entry_ === undefined ? [] : isPaywallDesign(entry_) ? paywallRing(Object.values(entries)) : ringFor(Object.values(entries), entry_)
+    const ring = entry_ === undefined ? [] : isPaywallDesign(entry_) ? paywallRing(Object.values(entries), designId) : ringFor(Object.values(entries), entry_)
     rings.set(designId, ring)
     return ring
   }
@@ -4603,7 +4603,9 @@ function EditorShell({
           base.current = landed ? revision : held.baseRevision
           // STORY 5.19 — the local hydrate is a door the main-feed rule stands at, as the server read is: a doc this
           // device kept from before the rule is repaired here and stored repaired with the next edit of its canvas
-          const docs = Object.fromEntries(Object.entries(held.docs).map(([k, d]) => [k, designated(k, d)]))
+          // STORY 7.27b's Review — …and a kept doc still showing a stand-in the server no longer draws, with nothing owed, is the
+          // server's (`hydratedDoc`): the app holds that section's own design again, and the record's copy was never saved
+          const docs = Object.fromEntries(Object.entries(held.docs).map(([k, d]) => [k, designated(k, hydratedDoc(k, d, stored[k], kept))]))
           // STORY 6.3 — §AD1.1 FOR THE PACK AS FOR THE DOCS: equal revisions keep THIS device's pack with its journal. A record
           // written before 6.3 holds none, and an id this build does not hold is no pack — both keep the server's.
           // STORY 6.4 — AND THE OWN PACKS, by the same rule (a record from before 6.4 holds none: the server's), through
@@ -4956,12 +4958,7 @@ function EditorShell({
   /** STORY 7.27b — FR-J14's notice: one sentence per section the server drew as the nearest design (`read.ts`' `resolveDoc`), on
    *  every canvas — each names its page, so it cannot hide on a template never opened — while that section still shows the
    *  design it fell back to. Its doc's next save stores that design, so the next load has none to say */
-  const fallenBack = useMemo(
-    () => fallbacks
-      .filter((f) => docs[f.key]?.instances.some((i) => i.instanceId === f.instanceId && i.designId === f.to))
-      .map((f) => fallbackSentence({ layer: f.layer, page: fallbackPage(f.key, names), design: f.design })),
-    [fallbacks, docs, names],
-  )
+  const fallenBack = useMemo(() => fallbackNotes(fallbacks, docs, names), [fallbacks, docs, names])
   /** Story 5.19 — the chip's section on the canvas: the main feed, while it is hovered or selected (AD-37: never at rest) */
   const chipOn = pointed?.isMainFeed === true ? 'hovered' : chosen?.isMainFeed === true ? 'selected' : null
   /** …and whether the name tag is drawn beside it, which the chip then sits against rather than over (R-125) */
@@ -5691,7 +5688,7 @@ function EditorShell({
   /** does the visitor View as previews read the paid post whole (Ghost's own rule) — S4d's indicator — or meet the cut? */
   const whole = postAccess({ visibility: 'paid' }, viewAs)
   /** the paywall designs this editor holds (A32 from Story 10.107; the harness's stand-ins), and where the chosen one is */
-  const paywalls = useMemo(() => (paywallNow ? paywallRing(Object.values(entries)) : []), [paywallNow, entries])
+  const paywalls = useMemo(() => (paywallNow ? paywallRing(Object.values(entries), stack[0]?.designId) : []), [paywallNow, entries, stack[0]?.designId])
   const paywallAt = paywallNow && stack[0] !== undefined ? paywalls.findIndex((e) => e.id === stack[0]?.designId) : -1
   /** C3b's card: members switched off by the record, while the canvas is chosen to show the site's content (`cardUp`, the
    *  one rule a re-read's voice reads too) */
