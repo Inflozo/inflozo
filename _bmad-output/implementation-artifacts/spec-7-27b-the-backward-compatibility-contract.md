@@ -545,3 +545,31 @@ section. You sign in only as that account. `<project-id>` is filled in at Deploy
   and the pointer-free sentinel.
 - `python3 tools/doc-audit.py --check`, twice -- the first regenerated the story board, the second PASS.
 - **CI on the Dev head `8c784485`:** `rls` and the matrix green; `check` still running when this push was made.
+
+**Executed — Review, real infrastructure (R-82), on the owner's in-session go ("Go, up to 4 runs"):**
+- **CI on the Dev head `8c784485`** (read with `GITHUB_TOKEN`): `check`, `rls`, `deploy` and the Render matrix green.
+  **Vercel** (`VERCEL_TOKEN`): `dpl_2scjNyD6dwKpvTnq5hXXoC1K8gvR` READY on production, built from `8c784485`.
+- **Walk run 1 — steps 1–5 and 128 on production, at the Dev head** (a cut copy run from a clean worktree at `8c784485`, the
+  four keys read in-process by name): **0 FAIL, 49 PASS.** The walk named the READY deployment built from its HEAD; then:
+  - the plant: "Fallback test"'s Home stored "Grid" under `a17/99` at Per row Two, written by the service key (HTTP 200);
+  - 128a: the editor OPENS, the canvas carries `a17/1`'s markup at Per row Two, and Layers opens with the sentence on every
+    canvas with Layers (home, post, page, tag, author, custom-signup, custom-signin, custom-member-home, error), naming Home;
+  - 128b: the control project opens with no note, and both Pickers' Post Grids offer `a17/1`;
+  - 128c: Download theme answers 202 on both, and the planted zip's `home.hbs` marks "Grid · Post Grids · Three Up" with
+    Grid's partial drawn as `a17/1` at Per row Two (before this story: `staleDesign`);
+  - 128d: Per row Four and ⌘S store Grid as `a17/1` at Four with `parkedControls['a17/99']` holding the planted values; after a
+    reload, no note;
+  - finally: no export object left, F deleted with its projects, users and projects counted back; zero CSP violations; A and B
+    deleted, users and projects unchanged.
+  **The step's control** — the same account's unplanted "Fallback control": no note and an export 202, as above.
+- **CI on the Review head `77fb1eea`:** `check`, `rls`, `deploy` and the Render matrix green. **Vercel:**
+  `dpl_DG6PTRRvyiTC5ZadB7v4rEY8mp1x` READY on production, built from `77fb1eea` — the Review's patches live.
+- **Walk run 2 — the same cut at the Review head** (the worktree moved to `77fb1eea`, the cut rebuilt from its walk): **0 FAIL,
+  49 PASS**, every step 128 row as in run 1 (the note now drawn through `fallbackNotes`), F, A and B deleted, users and projects
+  counted back, zero CSP violations. Two of the owner's four runs used; the account plant for his test is Deploy's
+  (`STEP128_PLANT`).
+- **The Real-infra verifier (read-only subagent):** CI read for `8c784485` with two negative controls — a sha with no runs
+  answered `total_count=0`, and 7.27a's `293ed097` read as `deploy` failure — so the green read means something; `deploy`'s
+  shallow `vercel build` re-ran the new contract check and passed. R-99: no file under `supabase/` and no new `.from(` / `.rpc(`
+  in the diff, so production's schema needs nothing. Unauthenticated GETs: `app.inflozo.com/` 307 to `/sign-in`, `inflozo.com`
+  200, and `/harness/editor` 404 — the harness's planting header is not reachable on production. No finding.
