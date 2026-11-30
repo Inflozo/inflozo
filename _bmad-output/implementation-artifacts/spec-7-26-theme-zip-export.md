@@ -2,8 +2,8 @@
 title: 'Story 7.26 — Theme ZIP export'
 type: 'feature'
 created: '2026-11-27'
-status: 'in-review'
-owner_test: pending
+status: 'done'
+owner_test: passed
 review_loop_iteration: 1
 baseline_commit: '0e06d9b3e78fa041efa6566f42c2ebeff64aa521'
 context: ['{project-root}/_bmad-output/implementation-artifacts/epic-7-context.md', '{project-root}/_bmad-output/implementation-artifacts/spec-7-25-rate-limits-the-compile-budget-and-the-advisory-lock.md']
@@ -719,6 +719,28 @@ Nothing has been exported yet. You sign in only as that account.
    there.
 9. **On your phone:** `https://app.inflozo.com/sites`, signed in as `umngkmr+export726@gmail.com`. **See:** T1's Preview-only box with **Re-check
    plan** and the pale **Ship it** with its sentence, and **no Download theme** — a phone never opens the editor (R-298).
+
+## Owner's test findings
+
+**Owner's test (owner, 2026-11-30): passed.** The owner replied *"passed"* on the deployed site (`dpl_CaJ1rZDbq13FR4STMbLci4fUyibv`,
+`https://app.inflozo.com`). No findings.
+
+**What production showed before the record**, on the owner's in-session go (*"1. Yes, read it"*). GET-only reads, keys read in
+process by name: `SUPABASE_SECRET_KEY` (auth `last_sign_in_at`, `deploy_jobs`, `exports`, `custom_settings` on "Export test"
+`41531677-…`) and `VERCEL_TOKEN` (the request-logs endpoint, one-minute windows). All times UTC, 2026-11-30; the plant at 01:29:
+- `umngkmr+export726@gmail.com` signed in at 01:48:06 (step 1).
+- Two exports, both `done` with `site_id` null and no error: `1.0.0` at 01:48:49 and `2.0.0` at 01:49:12, each at
+  `{project}/export.zip`, each followed by a GET of `…/export/download` (step 2; the second is Ship it ▾ → Download theme pressed
+  again in the same window — Download again only re-follows the signed link and POSTs nothing).
+- "Show the button" `frozen_at` 01:48:49, the first export's moment (step 2), and `…/settings` read at 01:50:16 (step 4).
+- At 01:50:59 the editor in two windows (step 5's start), a full reload of the editor at 01:52:48, and both windows' lock
+  heartbeats still running at 02:02 — but **no export after 01:49:12**: no take-over export (step 5), no `3.0.0` (step 6), none
+  from Ship it's S8a′ (step 7). The Sites page was read at 01:51:05, 01:52:22 and 01:52:42, with no editor opened with the export
+  flag from it, no press of the gone row's Download (step 8) and no request from a phone (step 9).
+
+**Asked in R-83's shape** whether steps 5–9 ran (walk them now · step 5's take-over did not download · tested another way · record
+anyway), the owner chose **"4. Record passed anyway"**. So steps 5–9 are recorded on his word, not on a row; walk step 126's run 2
+(this spec's Review) is the executed evidence for those paths on production (126c, 126d, 126e, 126h).
 
 ## Verification
 
