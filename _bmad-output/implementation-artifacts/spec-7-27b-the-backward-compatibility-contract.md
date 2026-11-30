@@ -2,8 +2,8 @@
 title: 'Story 7.27b — The backward-compatibility contract'
 type: 'feature'
 created: '2026-11-30'
-status: 'in-review'
-owner_test: pending
+status: 'done'
+owner_test: passed
 review_loop_iteration: 1
 context: ['{project-root}/_bmad-output/implementation-artifacts/epic-7-context.md', '{project-root}/_bmad-output/implementation-artifacts/spec-7-27a-library-updates-and-the-consent-step.md']
 baseline_commit: '4a5f56691d12932fd1ce442d50d7e2a77de42148'
@@ -450,6 +450,20 @@ the account.
    four per row.
 
 ## Owner's test findings
+
+**Owner's test (owner, 2026-11-30): passed.** The owner replied *"passed"* on the deployed site (`dpl_5MCJH92PrxVK5FHuKJBK9uynBPYZ`,
+`https://app.inflozo.com`). No findings.
+
+**What production showed before the record.** GET-only reads, keys read in process by name: `SUPABASE_URL`, `SUPABASE_SECRET_KEY`
+(auth admin user, `projects`, `project_templates` of "Fallback test" `d6728da2-…`). All times UTC, 2026-11-30; the plant at 12:33:
+- `umngkmr+fallback727b@gmail.com` signed in at 12:38:58 (step 1), after the plant's own sign-in.
+- Home saved at 12:40:55 (steps 5 and 6): Grid stored as `a17/1` with `{"per-row":"four","first-cell":"off"}`, and its
+  `parkedControls` holding `{"a17/99":{"controls":{"per-row":"two"},"darkOverrides":{}}}`, the planted values (R-205). The other three
+  sections unchanged.
+- Steps 2–4 and 6's reload write nothing, so they leave no row; the save above could only follow the editor opening on the planted
+  `a17/99`.
+
+The plant's account and project are left in place; deleting them is owed on the owner's go.
 
 ## Verification
 
