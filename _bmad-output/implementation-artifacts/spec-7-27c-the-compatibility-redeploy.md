@@ -320,7 +320,8 @@ owner; one finding deferred with a named owner; the dismissed findings and why f
 - [x] [Review][Patch] **Production never checked that the doors read the same fingerprint the compile stores** (Blind,
   Verification Gap): the route, the editor and Projects read it on the customer's own session (RLS and column grants on), step 129
   only on the service key. Walk 129a now computes `editsNow` on a real signed-in client and compares it with the stored row; the
-  control is the publishable key with no session [`tools/probe/run-verify-editor.cjs`]
+  control is the publishable key with no session; it never signs that client out (`signOut()` is global and ended the browser's
+  session on run 3) [`tools/probe/run-verify-editor.cjs`]
 - [x] [Review][Patch] **The card's compat sentence was asserted by no executed test** (Verification Gap): the floor row now holds
   it, red when the card says 7.27a's sentence under the compat title [`tools/keyboard/floor.spec.mjs`]
 - [x] [Review][Patch] `compatOn` was untested with two fix releases pending (Blind) [`library-updates.test.ts`]
@@ -664,5 +665,22 @@ never on argv, no value printed:**
     compat re-ask on a stale re-make only (the "EVERY Ship it" test red); the re-made artefact's check removed (the "stale re-make
     … own fingerprint" test red); the card's compat sentence swapped for 7.27a's (the floor row red: received "One design in this
     site was improved since you shipped.").
-- **Walk run 2 at the Review head** (with 129a's own-session read): after this push deploys — its result is appended in a second
-  Review commit.
+- **CI on the Review head `c226f49e`:** run 46466602792 — `rls`, `check`, `deploy` success; the Render matrix 46466602675 success.
+  **Vercel:** `dpl_2bKEqn3vdXLe53PDNqrLBGUTKGci` READY on production, built from `c226f49e` — the Review's patches live.
+- **Walk runs 2–4 at the Review head** (the worktree moved to `c226f49e`, the cut rebuilt; every run named that READY deployment):
+  - **Run 2 — void, a harness hold:** 1 FAIL, 44 PASS — "T1 did not connect". Vercel's request rows: `POST /sites/connect` 200,
+    then `GET /sites/brand` 200, and no `POST /sites/brand` ever arrived (run 1's came 0.7 s after its page) — the press never
+    reached Vercel; no file this story touched is on that path. Nothing reached T1; `finally` read T1 back on `casper` and deleted
+    the account (its site record and, by the Vault trigger, its keys with it), users and projects counted back.
+  - **Run 3 — 3 FAIL, 48 PASS, voided by the walk itself:** 129a's new own-session read PASSED (equal; the no-session control
+    refused), then 129b, 129d and 129e met 401 "Not signed in" — the new check's `signOut()` is GLOBAL by default and ended the
+    browser's session too. The walk now never signs that client out (`persistSession: false`, the account deleted in `finally`).
+    T1 put back on `casper`, routes byte for byte, everything deleted and counted back.
+  - **Run 4 (one more, on the owner's second in-session go, "1. Go, one more run (RECOMMENDED)"), the walk as committed here: 0 FAIL,
+    51 PASS** — 129a: shipped live on T1, `normal`, `edits_sha256` equal to `editsNow` on the service key, and **equal on the
+    customer's own signed-in session** (the no-session control refused); 129b: 202 `normal`, the same fingerprint; 129c: compat with
+    the handed fix, the ordinary rows over the real record; 129d: 409 `library_update` naming release 2 with no job, the reading tab
+    423 both ways; 129e: after the rename 202 `library_update`, the fingerprint moved and equal to `editsNow`; finally T1 on
+    `casper`, the run's theme deleted, `routes.yaml` 130 → 130 bytes, no object left, T1 disconnected, users 31 → 31, projects
+    24 → 24, zero CSP violations; A and B deleted, users 29 → 29, projects 22 → 22.
+- **The compatibility redeploy end to end on production** stays Story 9.1's, on the first real fix (R-304), with DW-418 beside it.

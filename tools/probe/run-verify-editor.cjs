@@ -19455,7 +19455,8 @@ async function main() {
         const own129 = await ownClient129()
         const fOwn = await PI129.editsNow(own129, { projectId: P129, userId: id129 })
         const fAnon = await PI129.editsNow(await ownClient129(false), { projectId: P129, userId: id129 }).catch((e) => `threw ${e?.code ?? 'an error'}`)
-        await own129.auth.signOut().catch(() => {})
+        // never `own129.auth.signOut()`: its default scope is GLOBAL and ends the browser's session too — Review run 3's 129b, 129d
+        // and 129e met 401 after it. The client holds nothing (`persistSession: false`) and the account is deleted in `finally`
         check('step 129a — the doors\' read: editsNow on the customer\'s OWN session (RLS and the column grants on, as the route, the editor and Projects read) equals the stored fingerprint; the control — the publishable key with no session — reads no project (none, or refused), so no fingerprint',
           typeof fOwn === 'string' && fOwn === first.row?.edits_sha256 && (fAnon === null || /^threw/.test(String(fAnon))),
           JSON.stringify({ own: fOwn === first.row?.edits_sha256 ? 'equal' : (fOwn?.slice(0, 12) ?? null), anon: fAnon }))
