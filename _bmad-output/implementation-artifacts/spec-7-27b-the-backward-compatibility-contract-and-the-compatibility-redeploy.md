@@ -1,0 +1,360 @@
+---
+title: 'Story 7.27b — The backward-compatibility contract and the compatibility redeploy'
+type: 'feature'
+created: '2026-11-30'
+status: 'ready-for-dev'
+owner_test: pending
+review_loop_iteration: 0
+context: ['{project-root}/_bmad-output/implementation-artifacts/epic-7-context.md', '{project-root}/_bmad-output/implementation-artifacts/spec-7-27a-library-updates-and-the-consent-step.md']
+---
+
+## In plain English
+
+Today, if a project holds a section whose design Inflozo cannot load, the editor refuses to open and Ship it stops; after this
+story the editor opens, the section is drawn as the closest design in its category, and a grey note at the top of Layers says
+"Grid on Home uses a design Inflozo could not load, so it shows Three Up, the closest one, until you change it. Your text is kept."
+Behind the scenes, Inflozo can now retire a design from the Section Picker without touching any site that already uses it, and a
+check stops every library change that would lose a setting a customer saved — a renamed or dropped setting must say where the
+saved choice goes, and the editor and every compile carry it there. Nothing else on your screens changes.
+
+**One question is open (Question 1):** whether the "compatibility redeploy" becomes its own Story 7.27c. This spec plans the
+recommended answer, so Dev builds the safety rules and the fallback only. **Question 1 is ruled before Dev starts.**
+
+<frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
+
+## Intent
+
+**Problem:** FR-J14's backward-compatibility contract is enforced for one of its three parts.
+- **The catalog part is built** (Stories 4.9, 5.24a): `check-catalog.mjs` refuses a key any committed catalog held that is gone
+  (`droppedFailures`, `:106`), a superseded key carries its override through `resolveStrings`' migration map (`catalog.ts:240`),
+  and 7.27a's guard asks a `catalog key` entry for any `strings` change. One gap: a key's placeholder set may change in place, which
+  appendix-h1 S3 forbids ("fixed at creation"), and nothing checks it across commits.
+- **Designs:** 7.27a's guard refuses a unit that disappears, so a design is never deleted. But there is no way to supersede one —
+  the `superseded design` kind exists and nothing reads it (`changelog.ts`: exempt "until Story 7.27b says what superseding
+  changes"), so the Picker would offer a retired design forever.
+- **Schemas:** nothing stops a release from removing a control, a control value, a content prop, a compile target or a binding
+  context. A removed value is resolved to the default with no word (`controls.ts` `resolveControls`: "a stored value outside the
+  offered set is the default") — the silent re-render FR-J14 forbids — and a shrunk compile target blacks out the editor
+  (`docRefusal`, `lib/pilots.ts:74`).
+- **The failed load:** an instance whose design id the library does not hold fails the editor's load (`read.ts:398`, through
+  `docRefusal` → `pilot()`) and the compile (`compile.ts:1049`, `staleDesign`). R-300's finding names this as the failed load the
+  criterion forbids. It is reachable in practice: a Vercel rollback of the app to a build older than a design a customer placed.
+
+**Approach (planned as Question 1's option 1):**
+- **Supersede is a release fact, nothing more.** A design is superseded when a release's `superseded design` entry names it. The
+  set is derived from `CHANGELOG.json` and stored nowhere else. The Picker (`offeredOn`) and the ring (`ringFor`, except the
+  instance's own design) leave it out. Nothing else reads it: placed instances, synthesis and the compile draw it exactly as before.
+- **The guard holds every schema append-only, or carried by a control map.** It compares the library now with the library at each
+  release's commit. Compile targets, binding contexts and content props only grow. A control, or one of its values, may leave only
+  through the design's own `migrations` map — renamed, re-valued or dropped. Each map is held total, so a value the product could
+  have stored always has somewhere to go.
+- **The map is applied at every door a stored doc enters through:** the editor's read, a kept local copy, and the compile's read.
+  It is one pure function, idempotent, over the live values, the dark overrides and each parked record by its own design's map.
+- **The fallback.** Because maps are total, a migration never fails on a value Inflozo stored. So the one section that cannot
+  resolve is one whose design id the library does not hold. It degrades to the nearest design (Design Notes) through the ring's own
+  `switchControls`, so its values are parked under the old id (R-205), not lost. A grey note at the head of Layers says so on every
+  canvas, and the compile ships the same nearest design.
+
+**Frame (R-74):** none is drawn for the fallback's note. It is **D5a's Layers row**, `D5 Canvas Markers and Template Switcher.dc.html`
+`:53-56` — the D5a row with a 9px hollow dot and 11.5px `ink-soft-aa` words. It is extrapolated as Story 5.19's `FeedlessNote` was,
+measure for measure, at the same head of Layers. The Section Picker (S5a) and the ring are unchanged; they lose only a design
+nothing supersedes today.
+
+**The epic's criteria, word for word (R-195), and how this story meets each:**
+- **Given** a library release after a project's last deploy (Story 7.27a's changelog) **When** the project is opened, compiled or
+  redeployed **Then** the backward-compatibility contract holds: **designs are never deleted, only superseded** — hidden from the
+  Picker, placed instances keep rendering — schema changes are append-only or ship a migration map, and the string catalog is
+  inside the contract too
+  - Never deleted: 7.27a's guard (a unit recorded and gone fails).
+  - Superseded: the changelog's set; `offeredOn` and `ringFor` leave it out; the renderers never read it.
+  - Append-only or a map: the guard's schema rules and `migrateDoc`.
+  - The catalog: built (above), plus the placeholder-set history check.
+- **And** because designs are never deleted, **a placed section can fail to resolve only when a schema migration fails**: that
+  case, and only that case, degrades to **the design in the same category sharing the instance's `bindingContext` and
+  `compileTarget` with the greatest content-schema overlap**, with a visible notice — **never a silent re-render, never a failed
+  load, and no deletion path to build**
+  - The guard holds every map total, so a migration cannot fail on a stored value. The degrade therefore answers the one case that
+    remains — an unknown design id — with the note, never a failed load, and builds no deletion path.
+- **And** *(R-300's finding, Story 7.27's Create, 2026-11-30)* `contentSchema` is the category's union, so every design in a
+  category has the same content schema and "greatest content-schema overlap" never decides between candidates; this story's Create
+  states the tie-break, or asks the owner (R-83) — today an unknown design id fails the editor's load (`read.ts`' `docRefusal`) and
+  the compile (`staleDesign`), which is the failed load this criterion forbids
+  - Stated, a routine call (Design Notes, "The nearest design"). Both doors resolve before they judge.
+- **And** **a live site never changes except through a user-initiated redeploy plus this confirmation**, with one exemption: the
+  compatibility redeploy, which re-ships a design that already ran — and **that exemption is narrow and carries only the
+  compatibility fix**, never a pending library advance, a Style Pack change or an unconfirmed design update
+  - *(Question 1, option 1: moves to Story 7.27c word for word.)* Until it lands, every redeploy a pending release touches asks
+    (7.27a).
+- **And** the deploy record **distinguishes a compatibility redeploy from a library-update redeploy**, so the two cannot be
+  conflated after the fact *(pasted from Story 7.27a, R-300: this story writes `deploys.kind = 'compat_redeploy'`)*
+  - *(Question 1, option 1: moves to Story 7.27c word for word, with `compat_redeploy`.)* This story writes no deploy kind.
+
+## Boundaries & Constraints
+
+**Always:**
+- **The contract binds from release 1.** Release 1 is the baseline, and history before it is not compared. Each release's state is
+  the library at the commit that first holds that release in `CHANGELOG.json`. Every commit on `main` deploys, so those states are
+  exactly what production has served. A release with no schema change reads nothing more.
+- **It binds every design, the provisional pilots included** (AD-35). A category story that re-authors a pilot ships a map for
+  anything it removes; its snapshot may still change once.
+- **The schema rules**, each failure naming the design or category, the field, and the release that held it:
+  - `compileTarget` and `bindingContext` never lose a member, and `surface` never changes.
+  - Every `controlSchema` control a release held is still declared, or the design's `migrations` maps it. Every value it offered is
+    still offered, or the map carries it to a value the target offers now.
+  - A declared `universals` narrowing only grows, and a universal undeclared at a release is never newly narrowed.
+  - Every content prop path (nested list items included) is still declared with the same `type`, and a richtext's `marks` only grow.
+    There is no content map: a prop no design reads any more stays in the union, unused.
+- **The control map** is `design.json` `migrations: [{ control, to?: string | null, values?: { old: new } }]`, applied in array order:
+  - `to` omitted keeps the name; `to: null` drops the control.
+  - The guard holds each map's sources not live now (no live control by that name; or, with `values`, no value offered now). Its
+    targets are offered now. So applying it twice changes nothing and it never rewrites a live value.
+  - A release in which a design's map grew carries a `schema migration` entry naming that design.
+- **Supersede:**
+  - a `superseded design` entry names only design ids the library holds (`DESIGN_ID`);
+  - a release of supersede entries alone records no digest;
+  - `designVersion` does not count `superseded design` entries, because superseding changes nothing a site draws;
+  - `touches` already returns false (7.27a).
+- **`migrateDoc` is pure and lives in the library**, so the browser runs the same function. One server function, `resolveDoc`,
+  wraps it with the fallback. `read.ts` and `compileInputOf` call it before `docRefusal`; `docRefusal` is unchanged, and so is the
+  sync door (a client posting an unknown id is still 422).
+- **The fallback is a design switch** (`switchControls`):
+  - the old id's stored values are parked under it (its declarations are the stored names);
+  - content stays, since it is the category's union;
+  - a later Undo or ring return restores them, by R-205.
+- **Every word comes from one object**, `FALLBACK_WORDS` (R-170). None counts the library.
+
+**Ask First:**
+- A category or design change the rules refuse that needs more than a control map, such as a content prop's type, or a value
+  transform.
+- A journal or hydrate path that brings a stored doc into the editor other than through `read.ts` or `designated`.
+- Anything that would write a resolved doc back from a read.
+
+**Never:**
+- Build the compatibility redeploy, a `compatibility fix` kind, a `compat_redeploy` write, or the edit-lock exemption here
+  (Question 1, option 1 → Story 7.27c).
+- Delete a design, a prop or a catalog key, or add a deletion path. Filter superseded designs out of the canvas, synthesis, the
+  compile or B14b.
+- Cut a library release in this story: no design, category, preset or catalog file changes.
+- Edit a committed release, `SCHEMA.sql`, the design export, or a generated file by hand. Show a library count.
+
+## I/O & Edge-Case Matrix
+
+| Scenario | Input / State | Expected Output / Behavior | Error Handling |
+|----------|--------------|---------------------------|----------------|
+| Today's library | no supersede entry, no map | Picker, ring, canvas and compile unchanged; the guard passes | N/A |
+| Superseded design | a test changelog's release naming `a17/1` `superseded design` | absent from `offeredOn` on every file and from another a17 design's ring; a placed `a17/1` draws, compiles and keeps itself in its own ring | N/A |
+| Supersede-only release | entries all `superseded design`, digests `{}` | shape passes; no project is touched | N/A |
+| Bad supersede | ids `["a17"]`, `["paper"]` or an id no release holds | the guard fails naming the entry | N/A |
+| Value removed, no map | `a17/1`'s `per-row` loses `four` | the guard fails: "a17/1 · per-row: four — offered at release N and gone; keep it or map it" | `pnpm check` red |
+| Value mapped | map `{ control: per-row, values: { four: three } }` + `schema migration` entry | the guard passes; a stored `four` reads `three` in the editor and the theme; its dark override and a parked record too | N/A |
+| Control renamed / dropped | map `{ control: per-row, to: columns }` / `{ control: first-cell, to: null }` | the value moves to `columns` / is dropped; applying twice is the same doc | N/A |
+| Map not total or live | a source still offered, a target not offered, or a map with no `schema migration` entry | the guard fails naming the map | N/A |
+| Target or context shrinks | `compileTarget` loses `tag.hbs`; `bindingContext` loses one; `surface` changes | the guard fails | N/A |
+| Content prop removed or retyped | `a17`'s `linkUrl` gone, or `text` → `richtext`, or a mark dropped | the guard fails; no content map exists | N/A |
+| Universal narrowed | a design newly declares `universals.bg.values`, or drops a value | the guard fails | N/A |
+| Catalog placeholder changed in place | a key's `{count}` becomes `{n}` | `check-catalog` fails naming the key and the commit | N/A |
+| Kept local copy, old schema | a tab's IndexedDB doc from before a release, revisions equal | `designated` migrates it at hydrate; the canvas draws the mapped value | N/A |
+| Unknown id, a design fits | Home holds `a17/99` "Grid", controls `{ per-row: two }` | the editor opens; Grid draws as Three Up with `per-row: two`; the note on every canvas; `parkedControls['a17/99']` holds the stored values; export and ship compile Three Up | logged by code and ids |
+| Two candidates | a test library: `a17/1` and `a17/2` both fit; the stored pairs match `a17/2` more | `a17/2`; on a tie the lower number | N/A |
+| Nothing fits | an unknown category, or no current design of it compiles to the file | `docRefusal`'s refusal, as today: a doc nothing in Inflozo writes | `read.ts` throws as today |
+| Edit after the fallback | any edit on that doc, then ⌘S | the flush stores `a17/1` and the parked record; the next load has no note | N/A |
+| Sync door | a client posts `a17/99` | 422, as today | N/A |
+
+</frozen-after-approval>
+
+## Code Map
+
+- `packages/library/src/changelog.ts` -- the supersede set and its rules:
+  - `supersededIn(c)` / `SUPERSEDED`: the ids of every `superseded design` entry;
+  - `changelogFailures`: the supersede rules, and a supersede-only release passes `:82`'s digest rule;
+  - `designVersion :147` skips `superseded design`. The header's "exempt until 7.27b" note is answered.
+- `packages/library/src/placement.ts:155` -- `offeredOn` takes `superseded = SUPERSEDED`. `ringFor :215` drops superseded entries
+  but `entry` itself. `samePartition` is the fallback's "sharing" rule; read it, don't copy it.
+- `packages/library/src/contract.ts` -- NEW, pure. Contents:
+  - the `ControlMigration` type;
+  - `schemaFailures(then, now)` over `{ designs: Record<id, DesignJson>, categories: Record<cat, CategoryContent> }`, as the guard
+    calls it;
+  - `migrateDoc(doc, entryOf)`: controls, dark overrides and each parked record, by its design's map.
+
+  Re-exported from `src/index.ts`. It imports only types, so the browser can load it.
+- `packages/library/src/registry.ts:127,262` -- `DesignJson.migrations?` and the assembled entry's `migrations`.
+  `validate.ts` holds the shape only (an array of `{ control, to?, values? }`); the history rules are the guard's.
+- `packages/section-runtime/src/controls.ts:605` -- `switchControls`, the fallback's move. Read it, unchanged: for an unknown id the
+  `from` declares the stored names.
+- `tools/check-library-release.mjs` -- reads each release's commit (as `committedChangelogs :174` does), then the `design.json` /
+  `content.json` of the designs and categories that release recorded, at that commit. Calls `schemaFailures` against disk. Controls
+  first, as `:231-305`.
+- `tools/check-catalog.mjs:106` -- `droppedFailures` also compares each key's placeholder set (`placeholdersOf`) with the committed
+  one. Its control is caught, and not caught with the comparison removed.
+- `apps/web/lib/pilots.ts:74` -- beside `docRefusal`: `resolveDoc(key, doc, held, ids = pilotIds) → { doc, fallbacks }`:
+  - `migrateDoc` first;
+  - then the nearest design for each id `pilotIds` lacks, if one fits.
+- `apps/web/app/(app)/app/(authed)/projects/[id]/(editor)/read.ts:386-399` -- `resolveDoc` before `docRefusal`. `EditorData` gains
+  `fallbacks`, logged by key and ids.
+- `apps/web/server/deploy/project-input.ts:157-168` -- `resolveDoc` before `docRefusal`. The compile's `staleDesign`
+  (`compile.ts:1049`) stays as the pure compiler's backstop.
+- `apps/web/app/(app)/app/(authed)/projects/[id]/(editor)/editor.tsx:1080` -- `designated` runs `migrateDoc` over a doc the hydrate
+  kept (`journal.ts` `hydrationFor` → `local`).
+- `apps/web/lib/library-updates.ts` -- `FALLBACK_WORDS` and `fallbackSentence({ layer, page, design })`. Page labels come from the
+  editor's own canvas labels.
+- `apps/web/components/editor/auto-generated.tsx:44` -- `FallbackNote`: `FeedlessNote`'s shape, `role="status"`,
+  `data-fallback-note`, one row per fallback. `components/controls/layers.tsx:523` mounts it beside `FeedlessNote` on every canvas.
+- `apps/web/app/(app)/app/harness/editor/layout.tsx` + `lib/harness.ts` -- a header that plants an unknown id on Home, for the
+  journey and floor rows.
+- `tools/probe/run-verify-editor.cjs` -- walk step 128 and `STEP128_PLANT`, in step 127's shape.
+
+## Tasks & Acceptance
+
+**Execution:**
+- [ ] `packages/library/src/changelog.ts`, `placement.ts` + tests -- the supersede set; `offeredOn` / `ringFor`; the changelog rules;
+  `designVersion`. Each assertion is seen red under a planted reversion.
+- [ ] `packages/library/src/contract.ts`, `registry.ts`, `validate.ts`, `index.ts` + `contract.test.ts` -- covers:
+  - every schema rule and map rule in the matrix, each red, then green;
+  - `migrateDoc`: rename, re-value and drop; dark overrides and parked records; idempotence.
+- [ ] `tools/check-library-release.mjs` -- the schema check across the releases' commits; in-memory controls first (a dropped value,
+  a shrunk target, a retyped prop, a map with no entry), each caught, and not caught with the check removed. Prints no count it
+  stores.
+- [ ] `tools/check-catalog.mjs` -- the placeholder-set history rule and its control.
+- [ ] `apps/web/lib/pilots.ts`, `read.ts`, `server/deploy/project-input.ts`, `editor.tsx` -- `resolveDoc` at both server doors;
+  `migrateDoc` at `designated`.
+- [ ] `apps/web/lib/library-updates.ts`, `components/editor/auto-generated.tsx`, `components/controls/layers.tsx` -- the words and the
+  note.
+- [ ] Tests:
+  - `pilots.test.ts`: `resolveDoc` — the nearest design, the tie-break with handed-in ids, nothing fits, and parked values;
+  - `read.test.ts` and `deploy-input.test.ts`: the fallback flows through, and the compile ships the nearest design;
+  - `library-updates.test.ts`: the sentence;
+  - `busy.test.ts` stays green.
+
+  Each is seen red under a planted reversion.
+- [ ] `tools/keyboard/journey.spec.mjs` -- 7.27b (a): the harness's planted Home opens, and the note is a status a screen reader
+  reaches. `floor.spec.mjs`: the note's measures against D5a at 1440.
+- [ ] `tools/probe/run-verify-editor.cjs` -- walk step 128 and `STEP128_PLANT` (Verification), written at Dev and run on the owner's
+  go.
+- [ ] Propagation:
+  - PRD FR-J14: a dated note on supersede, the maps, the total-map rule and the tie-break;
+  - the spine's AD-2: a dated rule;
+  - EXPERIENCE F4: the note;
+  - appendix-h1 S3: the history check;
+  - `docs/section-authoring.md` §6: superseding a design and writing a map;
+  - the epic context.
+
+  Then grep for `superseded design`, `staleDesign`, `docRefusal(` and `migrations` to confirm every reader is named.
+
+**Acceptance Criteria:**
+- Given the library as it stands, when `pnpm check` runs, then the release guard and the catalog check pass, and each new control is
+  caught.
+- Given a project whose Home doc holds an instance of a design id the library does not hold, in a category with a design that fits
+  Home, when the editor opens, then it opens. The section is drawn as the nearest design, and every canvas's Layers opens with the
+  note naming the layer, its page and the design it now shows.
+- Given that project, when it is exported or shipped, then the compile succeeds and the theme draws the section as the nearest design.
+- Given an edit to that doc and a save, when the editor reloads, then the doc holds the nearest design, `parkedControls` holds the
+  old id's values, and no note shows.
+- Given a release superseding a design, then no Section Picker or ring offers it, and every placed instance of it renders and
+  compiles unchanged.
+- Given the note beside `D5 Canvas Markers and Template Switcher.dc.html` D5a `:53-56`, then it **matches the frame**: the row, the
+  dot, the type and the place, as `FeedlessNote` does. Only the words are new.
+- Given every string this story adds, then none states a library total (count-agnostic).
+
+## Spec Change Log
+
+## Design Notes
+
+**The nearest design (R-300's finding, stated):**
+- **Candidates** are the category's designs that are not superseded and that `offeredOn` the instance's file. An unknown id has no
+  binding context or targets of its own, so "sharing" means "works where the section stands".
+- **Ranking:** content overlap ties by construction, so rank by how many of the instance's stored `(control, value)` pairs the
+  candidate offers unchanged. Ties go to the lower design number.
+- **Nothing fits:** `docRefusal`'s refusal, as today.
+
+**Why the maps are held total:** a runtime "migration failed" would need its own notice, its own logging and its own tests, for a
+case the guard can refuse at build time. Refusing it there is the stronger promise and the smaller build. The degrade is kept for the
+one case a build cannot see: a stored id from a newer app than the one serving it.
+
+**The words (`FALLBACK_WORDS`, R-170):** `fallbackSentence`: "{Layer} on {Page} uses a design Inflozo could not load, so it shows
+{Design}, the closest one, until you change it. Your text is kept." An empty layer name reads as the old id's category title.
+
+**Routine calls, each told to the owner in one line:**
+- **The tie-break:** the candidate keeping the most stored settings, then the lower number.
+- **The fallback answers an unknown id;** a migration cannot fail, because maps are total.
+- **The note shows on every canvas** until that doc is saved: it names its page, so it cannot hide on a template you never open.
+- **Supersede is a changelog entry and nothing else:** no design file moves, so no site is asked.
+- **Controls get a map; content props do not:** the union keeps an unused prop harmlessly.
+- **The contract starts at release 1, and binds the provisional pilots too.**
+
+## Questions for the owner
+
+### Question 1 — Give the "compatibility redeploy" its own story, 7.27c?
+
+Story 7.27b has two halves, and each could ship alone.
+
+**The first half is this spec, the safety rules for changing Inflozo's library:**
+- a design can be retired from the Section Picker but is never deleted;
+- a library change can never lose a setting you saved;
+- a section whose design cannot be loaded shows the closest one with a note, instead of stopping the editor.
+
+**The second half is the "compatibility redeploy."** When a Ghost update breaks a design and Inflozo ships a fix, you could redeploy
+just that fix with one press: no Updates step, even while another tab holds the editor. It needs:
+- a database change;
+- a new button that no drawn screen shows;
+- a real compatibility fix to see it on the live site. None can exist until the watch that finds one, Story 9.1.
+
+**Example:** Ghost 7 stops supporting something Three Up uses. Inflozo fixes Three Up and marks the fix "compatibility". With the
+second half built, your project card offers "Redeploy the fix". It ships only that fix and records it as a compatibility redeploy
+in your history.
+
+1. **Two stories, in order. 7.27b is this spec. 7.27c, straight after it, takes the compatibility redeploy and "the deploy record
+   distinguishes a compatibility redeploy from a library-update redeploy", word for word. (RECOMMENDED)**
+2. Keep one story: this spec grows to hold the compatibility redeploy before Dev, with its database change pushed first.
+
+**Ruled:** _(awaiting the owner)_
+
+## Owner's manual test
+
+**Before you start:** Deploy plants one new Free test account on your go: **`umngkmr+fallback727b@gmail.com`**. It has a project
+**"Fallback test"**, with no site linked. Its Home holds a section **"Grid"** stored with a design id Inflozo does not have, as an
+older version of the app could leave behind. Planting it takes a direct database write: the app itself refuses to save such a
+section. You sign in only as that account. `<project-id>` is filled in at Deploy.
+
+1. **URL:** `https://app.inflozo.com/sign-in`. **Screen:** Sign in. **Do:** sign in with the plant's address and open the link that
+   arrives. **Type:** `umngkmr+fallback727b@gmail.com`. **See:** Projects, with "Fallback test".
+2. **URL:** `https://app.inflozo.com/projects/<project-id>`. **Screen:** the editor, on Home. **See:**
+   - the editor opens (before this story it refused to);
+   - the canvas shows **Grid** as **Three Up** post cards;
+   - at the top of Layers, a grey row: "Grid on Home uses a design Inflozo could not load, so it shows Three Up, the closest one,
+     until you change it. Your text is kept."
+3. **Do:** switch the template to **Post** with the switcher at the top. **See:** the same grey row at the top of Layers.
+4. **Do:** switch back to **Home** and press **+** to open the Section Picker. Choose **Post Grids**. **See:** **Three Up** offered
+   as before.
+5. **Do:** close the Picker. Select **Grid** and set **Per row** to **Two**. **See:** two cards per row.
+6. **Do:** press **Ctrl+S** (⌘S on a Mac), wait for "Saved", then reload the page. **See:** no grey row. Grid is Three Up with
+   two per row.
+
+## Owner's test findings
+
+## Verification
+
+**Commands:**
+- `pnpm check` -- expected: lint, typecheck and every test green. `check-library-release` prints its controls caught (the new schema
+  controls among them) and "the library equals release {LIBRARY_VERSION}". `check-catalog` prints its placeholder control caught.
+- `node tools/check-library-release.mjs` after a planted removal of `four` from `a17/1`'s `per-row` -- expected: it fails naming
+  `a17/1 · per-row: four`. Revert, and it passes. This is the control, on disk.
+- `bash tools/keyboard/run-keyboard-gate.sh -g "7\.27b"` -- expected: journey (a) and the floor row pass. Then the whole run once,
+  with no new red.
+- `python3 tools/doc-audit.py --check` (twice) -- expected: green.
+- No matrix run: this story changes no design file.
+
+**Real infrastructure (R-82):**
+- **Walk step 128** on production, with the plant written by the service role, on the owner's in-session go. No T1 write is needed.
+  It asserts:
+  - the editor of a project whose Home doc holds `a17/99` "Grid" opens;
+  - the canvas carries `a17-1` markup for Grid;
+  - every canvas's Layers opens with `fallbackSentence`'s words;
+  - the Picker's Post Grids offers Three Up, as on the control project;
+  - **Download theme** answers 202 and its zip draws Grid with `a17-1` markup (before this story: `staleDesign`);
+  - an edit, then ⌘S: the stored doc holds `a17/1` and `parkedControls['a17/99']` with the planted values;
+  - after a reload, no note.
+
+  **The step's control** is the same account's second project, unplanted: no note, and an export 202. Afterwards the account is
+  deleted.
+- **Vercel:** the deployment is READY on `app.inflozo.com`.
+- **CI:** `check`, `rls` and `deploy` are green on the Dev and Review heads, read through the public API.
