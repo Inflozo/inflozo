@@ -542,6 +542,16 @@ The owner's rulings at the Review (2026-11-29), each renegotiating frozen words 
 - **R-299 — one project per site.** `exportDoor` takes the one linked project (or none); the Sites page hands each card its project;
   `sites/export-menu.tsx` and its test removed; the I/O row "B15, several" cannot occur.
 
+Story 7.26's Deploy (2026-11-30) — three corrections to the owner's test, read in the source it walks, no behaviour moved:
+- **Step 5 starts with the first window back on the editor.** Step 4 takes that window to Theme settings, and leaving the editor
+  releases the edit lock (`editor.tsx`' `pagehide` release), so a second window opened then would take the free lock and download
+  straight away — no D8g, and no first window "reading along". Step 5 now reopens the editor in the first window, then the second,
+  and ends by closing the second so step 6 runs from one window.
+- **Step 6's zip is `3.0.0`, not `2.0.0`.** An export's version is the next after every `exports` row of the project
+  (`project-input.ts`' `nextVersion` over `exports` when `siteId` is null), and step 5's Take over and download is the second export.
+- **The promoted setting is Latest Post's button**, the walk's plant (step 104's row shape), not a Header control; the sentence names
+  it so.
+
 ## Design Notes
 
 **Why both gscans, always.** The theme declares `engines.ghost: ">=5.0.0"` (Story 7.2), and an exported zip goes to whichever
@@ -661,17 +671,18 @@ Sites card only ever offers "Blog"'s Export theme zip.
 
 ## Owner's manual test
 
-**Before you start:** Deploy plants, on your go, one new Free test account (`STEP126_PLANT`; Deploy fills in its address and the
-ids below). It has:
-- a project **"Export test"** linked to T1 (`ghost6.inflozo.com`), with one Theme setting promoted (Header → Show the button);
+**Before you start:** Deploy planted one new Free test account on your go (2026-11-30, about 7:00 AM your time):
+**`umngkmr+export726@gmail.com`**. It has:
+- a project **"Export test"** (`41531677-02ca-415d-bafa-c6151ffd83f4`) linked to T1 (`ghost6.inflozo.com`), with one Theme setting
+  promoted: **Show the button** (Latest Post's button), not yet frozen;
 - T1's card on that account marked **Preview-only**, as a Ghost(Pro) plan that refuses custom themes would be;
-- a disconnected site whose original theme is listed but whose file is already gone.
+- a disconnected site (`gone.example`) whose original theme, casper, is listed but whose file is already gone.
 
-You sign in only as that account.
+Nothing has been exported yet. You sign in only as that account.
 
 1. **URL:** `https://app.inflozo.com/sign-in`. **Screen:** Sign in. **Do:** sign in with the plant's address and open the link
-   that arrives. **Type:** the address Deploy gives. **See:** Projects, with "Export test".
-2. **URL:** `https://app.inflozo.com/projects/{export-test-id}`. **Screen:** the editor. **Do:** open **Ship it ▾** (the small
+   that arrives. **Type:** `umngkmr+export726@gmail.com`. **See:** Projects, with "Export test".
+2. **URL:** `https://app.inflozo.com/projects/41531677-02ca-415d-bafa-c6151ffd83f4`. **Screen:** the editor. **Do:** open **Ship it ▾** (the small
    arrow beside Ship it) and choose **Download theme**. **Type:** nothing. **See:**
    - a window titled **Download theme** with two rows: "Compiling your theme…" turning into **Theme compiled · …s · … KB**, then
      "Checking your theme…" turning into **Checking your theme (Ghost will love it) · 0 errors · …**;
@@ -682,20 +693,22 @@ You sign in only as that account.
      fonts), **Changing this theme** (naming "Export test");
    - a `locales` folder with `en.json`;
    - `package.json` showing `"version": "1.0.0"`.
-4. **URL:** `https://app.inflozo.com/projects/{export-test-id}/settings`. **Screen:** Theme settings. **Do:** look at "Show the
+4. **URL:** `https://app.inflozo.com/projects/41531677-02ca-415d-bafa-c6151ffd83f4/settings`. **Screen:** Theme settings. **Do:** look at "Show the
    button". **See:** "Key frozen since" with today's date, and its name no longer editable.
-5. **URL:** the editor URL from step 2, in a **second** window. **Do:** in the second window, open **Ship it ▾ → Download
+5. **URL:** `https://app.inflozo.com/projects/41531677-02ca-415d-bafa-c6151ffd83f4` — first in the **first** window again (step 4 took it away from the editor), then the same
+   URL in a **second** window. **Do:** in the second window, open **Ship it ▾ → Download
    theme**. **See:** "Take over to download your theme?", "Downloading your theme needs the edit lock, and your other session is
    holding it.", with **Wait** already focused. **Do:** press **Wait** — the box closes. Ask again and press **Take over and download**. **See:** the second
-   window reloads and its Download theme window runs; the first window now says you are reading along.
+   window reloads and its Download theme window runs; the first window now says you are reading along. **Do:** close the
+   second window, and carry on in the first.
 6. **URL:** `https://app.inflozo.com/sites`. **Screen:** Sites. **See:**
    - on T1's card, the blue Preview-only box, saying "…You can design and preview everything here, and download your theme
      whenever you want.";
    - under it **Download theme** (dark), **Re-check plan**, and on the right a pale **Ship it** with "This site's plan doesn't
      accept custom themes, so Inflozo can't ship to it." under it.
    **Do:** press **Download theme**. **See:** the editor of "Export test" opens and the Download theme window runs; the new
-   zip's `package.json` says `"version": "2.0.0"`.
-7. **URL:** the editor URL. **Do:** press **Ship it**. **See:**
+   zip's `package.json` says `"version": "3.0.0"` (step 2's zip was 1.0.0 and step 5's 2.0.0).
+7. **URL:** `https://app.inflozo.com/projects/41531677-02ca-415d-bafa-c6151ffd83f4` (the editor). **Do:** press **Ship it**. **See:**
    - the T1 card with its **Preview-only** pill;
    - "This site's Ghost(Pro) plan doesn't accept custom themes at all — not over the API, and not in Ghost Admin. Download your
      theme — …";
@@ -704,7 +717,7 @@ You sign in only as that account.
 8. **URL:** `https://app.inflozo.com/sites`. **Screen:** Sites, "Original themes from disconnected sites". **Do:** press that
    row's **Download**. **See:** "This file is no longer kept, so there's nothing to download." under it, and the Sites page still
    there.
-9. **On your phone:** `https://app.inflozo.com/sites`, signed in as the same address. **See:** T1's Preview-only box with **Re-check
+9. **On your phone:** `https://app.inflozo.com/sites`, signed in as `umngkmr+export726@gmail.com`. **See:** T1's Preview-only box with **Re-check
    plan** and the pale **Ship it** with its sentence, and **no Download theme** — a phone never opens the editor (R-298).
 
 ## Verification
@@ -862,3 +875,37 @@ You sign in only as that account.
 - B15, one / several / none → `b15-export.test.ts`; walk 126c. *(R-299: "several" cannot occur — walk 126c proves a second link refused 23505; R-298: walk 126c's iPhone 13 read.)*
 - S8a′ / S8a′ refused plan → journey 7.26 (e), the floor's S8a′ row, journeys 7.18a and 7.18b (R-270) re-expected; walk 126d.
 - Sites original theme → `busy.test.ts` "Story 7.26" (the Sites page's `SignedDownload`); walk 126h.
+
+**Executed — Deploy (2026-11-30, Node 24.18.1; keys by their variable names, read in-process, never on argv, no value printed; the
+production writes on the owner's in-session go, "1. Go (RECOMMENDED)", up to 3 runs, run in the main session):**
+- **Deployment: `dpl_CaJ1rZDbq13FR4STMbLci4fUyibv`** (`inflozo-dxumiaj9t-umangkagathara.vercel.app`), READY, target production,
+  built from `f41ffa83` (the rulings' build, the story's last app change), aliased to `app.inflozo.com`, `inflozo.com` and
+  `www.inflozo.com` (`VERCEL_TOKEN`, `VERCEL_TEAM_ID`, `VERCEL_PROJECT`, `v6/deployments` and `v13/deployments/{id}`);
+  `https://app.inflozo.com/sign-in` and `https://inflozo.com/` answer 200. CI on `f41ffa83` green: run 46285270419 (`check`, `rls`,
+  `deploy`), the Render matrix 46285270466 green (`GITHUB_TOKEN`, read only).
+- **The Review's last commit `a953ade1` did not deploy, and needs not:** `git diff --stat f41ffa83 a953ade1` is this spec, the board,
+  the register and two check names in `tools/probe/run-verify-editor.cjs` — no app file. Its CI run 46288222699: `rls` green, `check`
+  red at `pnpm keyboard` on journey 5.23a's "every whole-page change repaints the whole page" alone (`journey.spec.mjs:5643`, "a
+  subject", 415 passed) — DW-403's third sighting, recorded there — so `deploy` skipped; the Render matrix (46288222788) green.
+- **Schema: none.** The story has no Schema phase (DW-409 decided with no migration at Create): `git log 0e06d9b3^..a953ade1 --
+  supabase/migrations` is empty, so there is no migration to apply and no RLS gate to re-run (CI's `rls` green on both commits above).
+- **Before the plant, read only:** the address `umngkmr+export726@gmail.com` not on production (Auth Admin `GET users`, 26 users);
+  T1's themes with `GHOST6_STAFF_ACCESS_TOKEN` (`GET themes/`, 200): `casper*`, `racer`, `source`, `inflozo-ghost6` — no
+  `inflozo-export-test*`.
+- **The owner's test plant** — walk step 126's `STEP126_PLANT=umngkmr+export726@gmail.com` with `T1_WRITES=1`, as a cut copy (steps
+  1–5, hand back, then 126, then the walk's `finally`) from a clean detached worktree at the deployed `f41ffa83` (`tools/probe/.env`
+  linked in, never copied), the launcher reading `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `VERCEL_TOKEN` and `VERCEL_TEAM_ID`
+  in-process and the step its own `GHOST6_*` keys; the walk confirmed Vercel serving its HEAD before it started:
+  - **Run 1 of 3: 0 FAIL, 44 PASS**, no `stall` note: T1 on `casper` at the start with no `inflozo-export-test*` theme or binding at
+    its address; the plant's account connected T1 through the wizard, "Export test" (`41531677-02ca-415d-bafa-c6151ffd83f4`) seeded
+    and linked, "Show the button" promoted and unfrozen, T1's card marked `preview_only`, the orphan original theme row
+    `5964d92d-4fa9-4baf-9ba9-eb55d0ef8378` with no object, nothing exported; T1 put back on `casper` with `routes.yaml` byte for byte
+    (130 → 130 bytes); the step-1 throwaways deleted, users 26 → 27 and projects 19 → 20 (one each kept by the plant), zero CSP
+    violations.
+- **Read back afterwards, GET only** (`SUPABASE_SECRET_KEY`): the account `free`, its one project "Export test" (slug
+  `export-test`) linked to its connected `https://ghost6.inflozo.com` (`capability` `preview_only`, source `probe`), `show_the_button`
+  with `frozen_at` null, no `exports` row and no `deploy_jobs` row; its disconnected `gone-….example` site and the `casper` snapshot
+  row, whose object answers 400 (`NoSuchKey`, the file gone, as planted).
+- **The owner's test corrected** in three places (Spec Change Log, Story 7.26's Deploy): step 5's first window, step 6's `3.0.0`, the
+  promoted setting's name.
+- **The owner's test (R-80): pending.**

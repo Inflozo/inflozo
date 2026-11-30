@@ -10932,6 +10932,9 @@ origin: Story 7.23a's Review (2026-11-25): the full keyboard gate on the R-291 t
   `journey.spec.mjs:5643`, `expect.poll(allNew(await tagsOf(page)), 'a subject')` false within 5 s; re-run cold `-g "every
   whole-page change repaints the whole page" --repeat-each 5`: 5 of 5 passed. The second sighting: Story 7.22's Deploy (2026-11-25)
   went red in CI on the same poll, 340 passed beside it, 5 of 5 locally, the next push green. Neither story touches the canvas.
+  **Third sighting, Story 7.26's Deploy (2026-11-30):** CI run 46288222699 on `a953ade1` (a docs-and-walk-only push: the spec, the
+  board, the register and two check names in `run-verify-editor.cjs`), the same poll `journey.spec.mjs:5643` ("a subject", 5 s),
+  415 passed beside it; `deploy` skipped, harmlessly (the app is `f41ffa83`'s, already live). Story 7.26 touches no canvas file.
 owner: Story 15.1 (the E2E suite, including the keyboard-only journey): wait for the repaint the way the render-count stops wait
   (`rendersSettle`, DW-292) before reading the tags, and give the poll CI's budget.
 location: `tools/keyboard/journey.spec.mjs` (Story 5.23a's "every whole-page change repaints the whole page")
