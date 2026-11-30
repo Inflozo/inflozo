@@ -2,9 +2,9 @@
 title: 'Story 7.27a — Library updates and the consent step'
 type: 'feature'
 created: '2026-11-30'
-status: 'in-review'
+status: 'done'
 baseline_commit: '199f2ec65a2517f25da38787e92f27d290a5a7a8'
-owner_test: pending
+owner_test: passed
 review_loop_iteration: 1
 context: ['{project-root}/_bmad-output/implementation-artifacts/epic-7-context.md', '{project-root}/_bmad-output/implementation-artifacts/spec-7-26-theme-zip-export.md']
 ---
@@ -613,6 +613,31 @@ changes. A project linked to a disconnected site shows no box.
 7. **URL:** `https://app.inflozo.com/`. **See:** "Library test"'s card has **no** yellow box.
 8. **URL:** `https://app.inflozo.com/projects/fb734315-c52d-4c87-9743-c5cb69511a80` (the editor). **Do:** press **Ship it**. **See:** no Updates step. The steps read Destination · Check · Ship · Live,
    and the button on Destination reads **Run checks**. **Do:** close the window.
+
+## Owner's test findings
+
+**Owner's test (owner, 2026-11-30): passed.** The owner replied *"passed"* on the deployed site (`dpl_ATQ7jdNQSnbye6RBVG139poDc3ZK`,
+`https://app.inflozo.com`). No findings.
+
+**What production showed before the record**, on the owner's in-session go (*"1. Yes, read it"*). GET-only reads, keys read in
+process by name: `SUPABASE_SECRET_KEY` (auth `last_sign_in_at`, `deploys`, `deploy_jobs` on "Library test" `fb734315-…`) and
+`VERCEL_TOKEN` (the request-logs endpoint, two-minute windows). All times UTC, 2026-11-30; the plant at 06:37:
+- `umngkmr+library727a@gmail.com` signed in at 08:12:41 (step 1) and Projects was read at once (step 2).
+- Projects read from a phone at 08:13:39 (step 3), then on the computer at 08:13:46.
+- The editor opened with `?ship=1` at 08:14:37 (step 4's Review and redeploy). No deploy POST for the next minute, only the lock's
+  heartbeats (step 5's Not now builds nothing).
+- `POST …/deploy` 202 at 08:15:41: a `library_update` job (`dd826fb6-…`) and deploy `2.0.0`, `kind` `library_update`,
+  `library_version` `'2'`, its `variant_manifest` naming `a17/1`; the Ship press at 08:15:59 took it to `done` at 08:16:03 and
+  the row to `live` (step 6).
+- Projects read again at 08:16:07 (step 7).
+- The editor at 08:16:16, then `POST …/deploy` 202 at 08:16:20: a `normal` job (`6ee7e5c6-…`), so nothing was asked; it ran the
+  checks and rests at `awaiting_ship` with deploy `3.0.0` at `library_version` `'2'`, never shipped (step 8; Run checks was pressed
+  before the window was closed — a resting check is the next Ship it, `lib/deploy.ts`).
+
+**T1 restored on the owner's in-session go** (*"1. Yes, restore casper now"*), `GHOST6_STAFF_ACCESS_TOKEN` through
+`record-shim.py`'s `restore_and_delete`: `inflozo-library-test` active before; `casper` activated and read back; `inflozo-library-test`
+deleted, installed now `casper`, `racer`, `source`, `inflozo-ghost6`; `routes.yaml` 200, 130 bytes, as before the plant;
+`https://ghost6.inflozo.com/` 200 on Casper's `screen.css`. The plant's account and project are left in place.
 
 ## Verification
 
