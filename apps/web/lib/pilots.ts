@@ -8,10 +8,10 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { assembleEntry, compilesTo, isPaywallDesign, isPlaceable, validateDesign } from '@inflozo/library'
-import type { CategoryContent, DesignJson, SectionRegistryEntry } from '@inflozo/library'
+import { assembleEntry, categoryOf, compilesTo, isPaywallDesign, isPlaceable, migrateDoc, offeredOn, validateDesign } from '@inflozo/library'
+import type { CategoryContent, ControlDef, DesignJson, SectionRegistryEntry } from '@inflozo/library'
 import { POOL, presetOf } from '@inflozo/library/packs'
-import { BASE_CSS, packTokensCss, type Pack, type ProjectDoc } from '@inflozo/section-runtime'
+import { BASE_CSS, packTokensCss, resolveControls, switchControls, type Pack, type ProjectDoc } from '@inflozo/section-runtime'
 import { fontFaceCss } from '@inflozo/section-runtime/fonts'
 import { canvasOfTemplateKey, fileOfKey, isSurface } from './editor.ts'
 import { iconDrawing } from '@inflozo/library/icons'
@@ -95,6 +95,78 @@ export function docRefusal(key: string, doc: ProjectDoc, held: Record<string, Se
     held[instance.designId] = entry
   }
   return null
+}
+
+/** STORY 7.27b — ONE SECTION THE LIBRARY CANNOT LOAD, AND WHAT IT SHOWS INSTEAD: the doc's key, the instance, its layer's name
+ *  (the category's title where it has none — `fallbackSentence`'s rule), the stored id it held, and the design it now shows. */
+export type Fallback = { key: string; instanceId: string; layer: string; from: string; to: string; design: string }
+
+/**
+ * STORY 7.27b — FR-J14'S CONTRACT AT THE DOOR A STORED DOC ENTERS THROUGH, BESIDE `docRefusal` AND ASKED FIRST. `read.ts` and the
+ * compile's read (`compileInputOf`) both call it; `docRefusal` then judges what it answers, unchanged, and so does the sync door
+ * (a client posting an id the library does not hold is still 422). It writes nothing: what it resolves is stored only with the
+ * customer's next save of that doc.
+ *
+ *   1. `migrateDoc` — each value through its design's control map (the library's, pure; maps are held total by the release
+ *      guard, so a migration never fails on a value Inflozo stored).
+ *   2. THE FALLBACK, for the one section that can still fail to resolve: one whose design id the library does not hold — a
+ *      stored id from a newer app than the one serving it (a Vercel rollback older than a placed design). It degrades to THE
+ *      NEAREST DESIGN (R-300's finding, stated): the candidates are the category's designs `offeredOn` this doc's file (so not
+ *      superseded, and working where the section stands — an unknown id has no contexts or targets of its own to share);
+ *      content overlap ties by construction (`contentSchema` is the category's union), so they rank by how many of the stored
+ *      (control, value) pairs each keeps in force unchanged, then the lower design number. The move is the ring's own
+ *      (`switchControls`, R-205): the old id's stored values are parked under it — its declarations are the stored names — so
+ *      a later return restores them, and content stays. Nothing fits (an unknown category, or no current design of it compiles
+ *      to the file): the instance is left as it was, and `docRefusal` refuses it as before — a doc nothing in Inflozo writes.
+ *
+ * `held` is the caller's entries by id, filled as designs are read (as `docRefusal`'s); `ids` is the library's list, handed in by
+ * a test or the harness whose library holds more than the disk.
+ */
+export function resolveDoc(
+  key: string,
+  doc: ProjectDoc,
+  held: Record<string, SectionRegistryEntry> = {},
+  ids: () => readonly string[] = pilotIds,
+): { doc: ProjectDoc; fallbacks: Fallback[] } {
+  const known = new Set(ids())
+  const has = (id: string) => known.has(id) || held[id] !== undefined
+  // a design that does not validate is `docRefusal`'s to say, in its own words — never a throw from here
+  const entryOf = (id: string): SectionRegistryEntry | undefined => {
+    if (held[id] !== undefined || !known.has(id)) return held[id]
+    try {
+      return (held[id] = pilot(id))
+    } catch {
+      return undefined
+    }
+  }
+  const migrated = migrateDoc(doc, entryOf)
+  const file = fileOfKey(key)
+  const fallbacks: Fallback[] = []
+  let instances = migrated.instances
+  for (const [n, instance] of migrated.instances.entries()) {
+    if (has(instance.designId) || !isPlaceable(instance.designId)) continue
+    const category = categoryOf(instance.designId)
+    const n_ = (id: string) => Number(id.split('/')[1])
+    const ranked = [...new Set([...known, ...Object.keys(held)])]
+      .filter((id) => categoryOf(id) === category)
+      .flatMap((id) => {
+        const e = entryOf(id)
+        return e !== undefined && offeredOn(e, file) ? [e] : []
+      })
+      .map((e) => {
+        const inForce = resolveControls(e, instance.controls)
+        return { e, kept: Object.entries(instance.controls).filter(([name, v]) => inForce[name] === v).length }
+      })
+      .sort((a, b) => b.kept - a.kept || n_(a.e.id) - n_(b.e.id))
+    const nearest = ranked[0]?.e
+    if (nearest === undefined) continue
+    // the old id DECLARES what it stored, so `switchControls` parks every stored value under it (R-205)
+    const names = [...new Set([...Object.keys(instance.controls), ...Object.keys(instance.darkOverrides)])]
+    const from = { id: instance.designId, controlSchema: names.map((name) => ({ name }) as ControlDef), universals: {} }
+    instances = instances.with(n, { ...instance, designId: nearest.id, ...switchControls(from, nearest, instance) })
+    fallbacks.push({ key, instanceId: instance.instanceId, layer: instance.layerName || nearest.categoryTitle, from: instance.designId, to: nearest.id, design: nearest.name })
+  }
+  return { doc: instances === migrated.instances ? migrated : { ...migrated, instances }, fallbacks }
 }
 
 /** ponytail: every design is read, validated and assembled on each request (the page, then the frame route again), and

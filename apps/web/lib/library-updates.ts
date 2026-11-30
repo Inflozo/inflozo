@@ -14,6 +14,7 @@
  */
 
 import { inWords } from './live-content.ts'
+import { canvasOfPageTwoKey, canvasOfTemplateKey, labelOf, SITE } from './editor.ts'
 
 /** One row of B14b: a design the site carries (its name, what changed, `v{from} → v{to}`), or anything else the release
  *  touches (a category, the project's Style Pack, a part every theme carries) — its name and what changed, no chip */
@@ -69,4 +70,31 @@ export const updatesOf = (body: unknown): LibraryUpdates | null => {
   const b = body as { code?: unknown; detail?: { version?: unknown; rows?: unknown } } | null
   if (b?.code !== 'library_update' || typeof b.detail?.version !== 'string' || !Array.isArray(b.detail.rows) || b.detail.rows.length === 0) return null
   return { version: b.detail.version, rows: b.detail.rows as UpdateRow[] }
+}
+
+/* ─── STORY 7.27b — THE FALLBACK'S NOTE (FR-J14: "with a visible notice — never a silent re-render, never a failed load") ──────
+ *
+ * One section whose design Inflozo could not load (`lib/pilots.ts`' `resolveDoc`) is drawn as the nearest design, and D5a's Layers
+ * row — `FallbackNote`, `FeedlessNote`'s shape — says so at the head of Layers on every canvas, naming the layer, its page and the
+ * design it now shows. Every word is here (R-170). None counts the library. */
+
+export const FALLBACK_WORDS = {
+  sentence: ({ layer, page, design }: { layer: string; page: string; design: string }) =>
+    `${layer} on ${page} uses a design Inflozo could not load, so it shows ${design}, the closest one, until you change it. Your text is kept.`,
+  /** the site doc's sections are on every page */
+  everyPage: 'every page',
+  /** a canvas's page 2, as Layers' heading and the pill name it */
+  pageTwo: (label: string) => `${label} page 2`,
+} as const
+
+/** The note's sentence. An empty layer name arrives as the category's title (`resolveDoc`). */
+export const fallbackSentence = (p: { layer: string; page: string; design: string }): string => FALLBACK_WORDS.sentence(p)
+
+/** The page a stored doc's key names, in the editor's own canvas labels (`labelOf`; `names` are the Routes Manager templates') */
+export const fallbackPage = (key: string, names: Readonly<Record<string, string>> = {}): string => {
+  if (key === SITE.key) return FALLBACK_WORDS.everyPage
+  const paged = canvasOfPageTwoKey(key)
+  if (paged !== null) return FALLBACK_WORDS.pageTwo(labelOf(paged, names))
+  const canvas = canvasOfTemplateKey(key)
+  return canvas === null ? key : labelOf(canvas, names)
 }

@@ -19,6 +19,7 @@
 import { GET_FORBIDDEN_TARGETS, isRouteTemplate, PAYWALL_TARGET, ROUTE_TEMPLATE_TARGET } from './vocabulary.ts'
 import type { BindingContext } from './vocabulary.ts'
 import type { Surface } from './vocabulary.ts'
+import { SUPERSEDED } from './changelog.ts'
 
 /** STORY 5.20 — THE PAYWALL'S CATEGORIES: A32 Paywall / Content CTA, and R-158's two stand-ins for it
  *  (`packages/library/fixtures/paywall/`), which prove the choosing half until Story 10.107 brings A32's own designs and
@@ -151,12 +152,16 @@ export const isSiteFooter = (designId: string): boolean => designId.startsWith('
  *
  *  Three conditions, all of them absences rather than refusals (UX-DR3): the design must be placeable at all, it
  *  must compile to this file, and the resources it binds must exist there. A design that fails any of them is never
- *  drawn and never counted, because the question is *could this ever do anything here* and the answer is no. */
+ *  drawn and never counted, because the question is *could this ever do anything here* and the answer is no.
+ *
+ *  STORY 7.27b — AND IT IS NOT SUPERSEDED (FR-J14: "hidden from the Picker, placed instances keep rendering"). `superseded`
+ *  is the changelog's set (`SUPERSEDED`), handed in by a test; nothing that draws or compiles a placed section asks this. */
 export const offeredOn = (
   entry: { id: string; compileTarget: readonly string[]; bindingContext: readonly BindingContext[] },
   file: string,
+  superseded: ReadonlySet<string> = SUPERSEDED,
 ): boolean => {
-  if (!isPlaceable(entry.id) || !compilesTo(entry.compileTarget, file)) return false
+  if (superseded.has(entry.id) || !isPlaceable(entry.id) || !compilesTo(entry.compileTarget, file)) return false
   const here = CONTEXTS_BY_TARGET(file) as readonly string[]
   return entry.bindingContext.some((c) => here.includes(c))
 }
@@ -211,11 +216,14 @@ export const samePartition = (a: RingEntry, b: RingEntry): boolean =>
  *
  *  A design outside the partition is not refused, it is ABSENT (UX-DR3) — there is nothing to press and nothing to
  *  explain. `switchDesign` is the one place a refusal is worded, and only a caller that reached past the ring can
- *  get one. */
-export function ringFor<T extends RingEntry>(entries: Iterable<T>, entry: RingEntry): T[] {
+ *  get one.
+ *
+ *  STORY 7.27b — A SUPERSEDED DESIGN IS ABSENT TOO, but for the instance's own: a section placed as one keeps it in its ring,
+ *  so it is drawn, counted and returned to like any other (FR-J14's "placed instances keep rendering"). */
+export function ringFor<T extends RingEntry>(entries: Iterable<T>, entry: RingEntry, superseded: ReadonlySet<string> = SUPERSEDED): T[] {
   if (!isPlaceable(entry.id)) return []
   const n = (id: string) => Number(id.split('/')[1] ?? 0)
-  return [...entries].filter((e) => isPlaceable(e.id) && samePartition(entry, e)).sort((a, b) => n(a.id) - n(b.id))
+  return [...entries].filter((e) => isPlaceable(e.id) && samePartition(entry, e) && (e.id === entry.id || !superseded.has(e.id))).sort((a, b) => n(a.id) - n(b.id))
 }
 
 // ─── Story 5.20 — THE PAYWALL'S RING: chosen on its own canvas, never placed (FR-H6, R-197) ──────────────────────

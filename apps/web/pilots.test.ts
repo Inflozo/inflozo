@@ -239,3 +239,61 @@ test('a canvas address carries &pack= for any preset but Paper, whose cached add
   assert.equal(previewSrc('/canvas?v=x', 'a4/13', 'neon'), '/canvas?v=x&design=a4%2F13&pack=neon')
 })
 
+
+/* ───────── STORY 7.27b — `resolveDoc`: FR-J14's contract at the door, before `docRefusal` ───────── */
+
+test('7.27b: an unknown design id falls back to the nearest design that works on the file, its stored values parked under the old id', async () => {
+  const { resolveDoc } = await import('./lib/pilots.ts')
+  const grid = (over: Record<string, unknown> = {}) => parseDoc({ schemaVersion: 1, instances: [{ instanceId: 'g1', layerName: 'Grid', designId: 'a17/99', content: { title: 'Kept words' }, controls: { 'per-row': 'two', 'from-newer-app': 'yes' }, data: {}, darkOverrides: { bg: 'contrast' }, ...over }] }, 'home')
+  const doc = grid()
+  // the control: today's door refuses it — the failed load this story removes
+  assert.match(docRefusal('home', doc) ?? '', /is not a design in packages\/library\/designs\//)
+  const { doc: out, fallbacks } = resolveDoc('home', doc)
+  const i = out.instances[0]!
+  assert.equal(i.designId, 'a17/1', 'Three Up, the one a17 design that works on home.hbs')
+  assert.deepEqual(fallbacks, [{ key: 'home', instanceId: 'g1', layer: 'Grid', from: 'a17/99', to: 'a17/1', design: pilot('a17/1').name }])
+  assert.deepEqual(i.controls, { 'per-row': 'two' }, 'a value Three Up declares carries; one it does not is parked only')
+  assert.deepEqual(i.darkOverrides, { bg: 'contrast' })
+  assert.deepEqual(i.parkedControls['a17/99'], { controls: { 'per-row': 'two', 'from-newer-app': 'yes' }, darkOverrides: { bg: 'contrast' } }, 'R-205: every stored value, under the old id')
+  assert.deepEqual(i.content, { title: 'Kept words' }, 'content stays: it is the category\'s union')
+  assert.equal(docRefusal('home', out), null, 'and the door then lets it through')
+  assert.deepEqual(doc.instances[0]!.designId, 'a17/99', 'pure: the doc handed in is untouched')
+  // an empty layer name reads as the category's title
+  assert.equal(resolveDoc('home', grid({ layerName: '' })).fallbacks[0]?.layer, pilot('a17/1').categoryTitle)
+})
+
+test('7.27b: the tie-break — the candidate keeping most stored settings, then the lower number (ids handed in)', async () => {
+  const { resolveDoc } = await import('./lib/pilots.ts')
+  const three = pilot('a17/1')
+  const two = { ...three, id: 'a17/2', name: 'Two Up', controlSchema: [...three.controlSchema, { name: 'extra', type: 'segmented', label: 'Extra', group: 'layout', values: ['x', 'y'], default: 'y' }] } as typeof three
+  const held = () => ({ 'a17/1': three, 'a17/2': two })
+  const ids = () => ['a17/1', 'a17/2']
+  const planted = (controls: Record<string, string>) => parseDoc({ schemaVersion: 1, instances: [{ instanceId: 'g1', layerName: 'Grid', designId: 'a17/9', content: {}, controls, data: {}, darkOverrides: {} }] }, 'home')
+  assert.equal(resolveDoc('home', planted({ 'per-row': 'two', extra: 'x' }), held(), ids).doc.instances[0]!.designId, 'a17/2', 'a17/2 keeps both stored pairs, a17/1 one')
+  assert.equal(resolveDoc('home', planted({ 'per-row': 'two' }), held(), ids).doc.instances[0]!.designId, 'a17/1', 'a tie: the lower number')
+  assert.equal(resolveDoc('home', planted({ extra: 'y' }), held(), ids).doc.instances[0]!.designId, 'a17/2', 'a default kept counts as kept')
+})
+
+test('7.27b: nothing fits — an unknown category, or no design of it on the file — leaves the doc for docRefusal to refuse, as today', async () => {
+  const { resolveDoc } = await import('./lib/pilots.ts')
+  const at = (key: string, designId: string) => parseDoc({ schemaVersion: 1, instances: [{ instanceId: 'g1', layerName: 'X', designId, content: {}, controls: {}, data: {}, darkOverrides: {} }] }, key)
+  for (const [key, id] of [['home', 'a99/1'], ['post', 'a17/99']] as const) {
+    const doc = at(key, id)
+    const r = resolveDoc(key, doc)
+    assert.equal(r.doc, doc, `${key} ${id}: the very doc back`)
+    assert.deepEqual(r.fallbacks, [])
+    assert.match(docRefusal(key, r.doc) ?? '', /is not a design/)
+  }
+  // a doc the library holds every design of comes back as itself
+  const known = at('home', 'a17/1')
+  assert.equal(resolveDoc('home', known).doc, known)
+})
+
+test('7.27b: the control maps run at the same door — a renamed control is carried before anything is judged', async () => {
+  const { resolveDoc } = await import('./lib/pilots.ts')
+  const three = { ...pilot('a17/1'), migrations: [{ control: 'columns', to: 'per-row' }] }
+  const doc = parseDoc({ schemaVersion: 1, instances: [{ instanceId: 'g1', layerName: 'Grid', designId: 'a17/1', content: {}, controls: { columns: 'two' }, data: {}, darkOverrides: {} }] }, 'home')
+  const r = resolveDoc('home', doc, { 'a17/1': three })
+  assert.deepEqual(r.doc.instances[0]!.controls, { 'per-row': 'two' })
+  assert.deepEqual(r.fallbacks, [])
+})

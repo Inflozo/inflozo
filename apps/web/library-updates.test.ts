@@ -164,3 +164,20 @@ test('B14a on Projects: the connected sites beside the projects, then each shown
   assert.match(card, /noticeSentence\(updates\.rows\)/)
   assert.match(card, /export const reviewPath = \(id: string\): string => `\$\{canvasPath\(id\)\}\?ship=1`/)
 })
+
+/* ───────── STORY 7.27b — the fallback's note ───────── */
+
+test('7.27b: the fallback sentence names the layer, its page and the design it shows — and the page in the editor\'s own labels', async () => {
+  const { FALLBACK_WORDS, fallbackPage, fallbackSentence } = await import('./lib/library-updates.ts')
+  assert.equal(fallbackSentence({ layer: 'Grid', page: 'Home', design: 'Three Up' }), 'Grid on Home uses a design Inflozo could not load, so it shows Three Up, the closest one, until you change it. Your text is kept.')
+  assert.equal(fallbackPage('home'), 'Home')
+  assert.equal(fallbackPage('post'), 'Post')
+  assert.equal(fallbackPage('site'), FALLBACK_WORDS.everyPage)
+  assert.equal(fallbackPage('index'), 'Home page 2', 'Home\'s page 2 is stored under index')
+  assert.equal(fallbackPage('tag-paged'), 'Tag page 2')
+  assert.equal(fallbackPage('custom:custom-signup.hbs'), 'Signup')
+  assert.equal(fallbackPage('custom:custom-harness-list.hbs', { 'custom-harness-list': 'Harness List' }), 'Harness List', 'a Routes Manager template by its own name')
+  // count-agnostic: no word states a library total
+  const words = JSON.stringify([fallbackSentence({ layer: 'L', page: 'P', design: 'D' }), FALLBACK_WORDS.everyPage, FALLBACK_WORDS.pageTwo('X')])
+  assert.doesNotMatch(words, /\b(hundreds|library of|\d+ (designs|sections|categories|presets))/i)
+})

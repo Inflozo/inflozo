@@ -1807,3 +1807,39 @@ test.describe('7.27a · the Updates step at 1440 and 820', () => {
     })
   }
 })
+
+// ── Story 7.27b — the fallback's note, D5a's Layers row (`D5 Canvas Markers and Template Switcher.dc.html:53-56`) measure for measure
+// as `FeedlessNote` is: paper-raised (#FBF9F5) on a 1px line (#E7E2DB) at radius 10, 9/10 padding, an 8px gap, a 9px hollow dot
+// (1.5px line-strong #C9C2B8) 4px down, 11.5px ink-soft-aa (#6B6459) words at 1.5 — at the head of Layers, at 1440. The journey's
+// keyboard row is 7.27b (a)
+test.describe('7.27b · the fallback note at 1440', () => {
+  test.use({ hasTouch: false, isMobile: false })
+  test('D5a\'s row, at the head of Layers', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.setExtraHTTPHeaders({ 'x-inflozo-harness-fallback': 'on' })
+    await page.goto(HARNESS)
+    await painted(page)
+    const note = page.locator('#editor-layers [data-fallback-note]')
+    await expect(note).toHaveCount(1)
+    const m = await note.evaluate((row) => {
+      const css = (el) => getComputedStyle(el)
+      const [dot, words] = row.children
+      const r = css(row)
+      const list = row.parentElement
+      return {
+        row: [r.display, r.alignItems, r.columnGap, r.backgroundColor, r.borderTopWidth, r.borderTopColor, r.borderTopLeftRadius, r.paddingTop, r.paddingLeft],
+        // the border as authored — Chromium snaps a used 1.5px border to whole device pixels, so the computed value cannot say it
+        dot: [dot.getBoundingClientRect().width, dot.getBoundingClientRect().height, dot.className.includes('border-[1.5px]'), css(dot).borderTopColor, parseFloat(css(dot).borderTopLeftRadius) >= dot.getBoundingClientRect().width / 2, css(dot).marginTop, dot.getAttribute('aria-hidden')],
+        words: [css(words).fontSize, css(words).lineHeight, css(words).color],
+        first: list.firstElementChild === row,
+        width: Math.round(row.getBoundingClientRect().width),
+        listWidth: Math.round(list.getBoundingClientRect().width - parseFloat(css(list).paddingLeft) - parseFloat(css(list).paddingRight)),
+      }
+    })
+    expect(m.row).toEqual(['flex', 'flex-start', '8px', 'rgb(251, 249, 245)', '1px', 'rgb(231, 226, 219)', '10px', '9px', '10px'])
+    expect(m.dot).toEqual([9, 9, true, 'rgb(201, 194, 184)', true, '4px', 'true'])
+    expect(m.words).toEqual(['11.5px', '17.25px', 'rgb(107, 100, 89)'])
+    expect(m.first, 'the place: the head of Layers').toBe(true)
+    expect(m.width, 'the row fills the panel, as D5a\'s does').toBe(m.listWidth)
+  })
+})

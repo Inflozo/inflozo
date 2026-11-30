@@ -52,7 +52,8 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/
 
 /** THE SHAPE, and every change covered — a sentence naming the release for each failure, none when it holds:
  *  - releases numbered 1, 2, 3 … by one, each dated `YYYY-MM-DD`;
- *  - release 1 has no entries; every later release has at least one, and records at least one digest;
+ *  - release 1 has no entries; every later release has at least one, and records at least one digest (a release of supersede
+ *    entries alone records none — Story 7.27b);
  *  - every entry's kind is `ENTRY_KINDS`', its `ids` non-empty strings, its prose one non-empty line;
  *  - every digest a SHA-256 in hex;
  *  - every unit a later release changed is named by one of its entries' ids — or, for `strings`, by any `catalog key` entry;
@@ -60,7 +61,9 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/
  *    releases before it left is no change), every id an entry names is a unit that release changed (a `catalog key` entry's
  *    release changes `strings`), and a `new design` entry names only a unit no earlier release holds — so no kind that asks
  *    nobody (`touches`) can carry a change to a design a site already has, and no entry asks for a change that never happened.
- *    `superseded design` is exempt from the second rule until Story 7.27b says what superseding changes. */
+ *    STORY 7.27b — SUPERSEDING CHANGES NOTHING A SITE DRAWS: a `superseded design` entry names only design ids (`DESIGN_ID`) a
+ *    release before it, or this one, holds; it covers no digest (a change to the design is a `design update`'s to name); and a
+ *    release of supersede entries alone records no digest at all. */
 export function changelogFailures(c: unknown): string[] {
   const out: string[] = []
   const releases = (c as { releases?: unknown } | null)?.releases
@@ -79,7 +82,10 @@ export function changelogFailures(c: unknown): string[] {
     if (entries === null || digests === null) return
     if (i === 0 && entries.length > 0) out.push(`${at} — release 1 is the baseline and has no entries`)
     if (i > 0 && entries.length === 0) out.push(`${at} — a release after the first names what it changed in at least one entry`)
-    if (i > 0 && Object.keys(digests).length === 0) out.push(`${at} — a release after the first records the digest of every unit it changed`)
+    // Story 7.27b: a release that only supersedes changes no file, so it records no digest — and records none
+    const supersedeOnly = entries.length > 0 && entries.every((e) => (e as Entry | null)?.kind === 'superseded design')
+    if (i > 0 && !supersedeOnly && Object.keys(digests).length === 0) out.push(`${at} — a release after the first records the digest of every unit it changed`)
+    if (i > 0 && supersedeOnly && Object.keys(digests).length > 0) out.push(`${at} — a release of superseded designs alone changes nothing a site draws, so it records no digest`)
     for (const [unit, hash] of Object.entries(digests)) if (typeof hash !== 'string' || !HASH.test(hash)) out.push(`${at} — ${unit}'s digest is not a SHA-256`)
     entries.forEach((e, j) => {
       const entry = e as Partial<Entry> | null
@@ -89,7 +95,8 @@ export function changelogFailures(c: unknown): string[] {
       if (typeof entry?.prose !== 'string' || entry.prose.trim() === '' || /[\r\n]/.test(entry.prose)) out.push(`${where} — its prose is not one line`)
     })
     if (i > 0) {
-      const named = new Set(entries.flatMap((e) => (Array.isArray((e as Entry | null)?.ids) ? (e as Entry).ids : [])))
+      // a `superseded design` entry covers no change: superseding moves no file (Story 7.27b)
+      const named = new Set(entries.flatMap((e) => (Array.isArray((e as Entry | null)?.ids) && (e as Entry).kind !== 'superseded design' ? (e as Entry).ids : [])))
       const catalogKey = entries.some((e) => (e as Entry | null)?.kind === 'catalog key')
       for (const unit of Object.keys(digests)) {
         if (folded[unit] === digests[unit]) out.push(`${at} — ${unit}'s digest is the one it already had: a release records only the units it changed`)
@@ -107,7 +114,11 @@ export function changelogFailures(c: unknown): string[] {
         for (const id of entry.ids) {
           if (typeof id !== 'string') continue
           if (entry.kind === 'new design' && Object.hasOwn(folded, id)) out.push(`${where} — ${id} is not new: a "new design" entry names only a unit this release adds`)
-          if (entry.kind !== 'superseded design' && !Object.hasOwn(digests, id)) out.push(`${where} — names ${id}, which this release did not change`)
+          if (entry.kind === 'superseded design') {
+            if (!DESIGN_ID.test(id) || !(Object.hasOwn(folded, id) || Object.hasOwn(digests, id))) out.push(`${where} — "${id}" is no design the library holds: a "superseded design" entry names designs, in a17/1's shape`)
+            continue
+          }
+          if (!Object.hasOwn(digests, id)) out.push(`${where} — names ${id}, which this release did not change`)
         }
       })
     }
@@ -142,7 +153,16 @@ export function touches(entry: Entry, project: { designs: ReadonlySet<string> | 
     || (CATEGORY_ID.test(id) && (project.designs === null || [...project.designs].some((d) => d.startsWith(`${id}/`)))))
 }
 
-/** A DESIGN'S VERSION at release `at`: 1, plus the number of releases up to `at` whose non-`new design` entries name it. Derived,
- *  stored nowhere — the Updates step's chip is the version at the baseline's release → the version now. */
+/** A DESIGN'S VERSION at release `at`: 1, plus the number of releases up to `at` whose entries name it — a `new design` entry
+ *  and (Story 7.27b) a `superseded design` one aside, since neither changes what a site draws. Derived, stored nowhere — the
+ *  Updates step's chip is the version at the baseline's release → the version now. */
 export const designVersion = (id: string, at: number, c: Changelog = CHANGELOG): number =>
-  1 + c.releases.filter((r) => r.version <= at && r.entries.some((e) => e.kind !== 'new design' && e.ids.includes(id))).length
+  1 + c.releases.filter((r) => r.version <= at && r.entries.some((e) => e.kind !== 'new design' && e.kind !== 'superseded design' && e.ids.includes(id))).length
+
+/** STORY 7.27b — THE SUPERSEDED DESIGNS: every id a `superseded design` entry names. Derived from the record and stored nowhere.
+ *  The Section Picker (`offeredOn`) and the ring (`ringFor`, but for the instance's own design) leave them out; nothing else
+ *  reads the set — a placed instance, synthesis, the compile and B14b draw a superseded design exactly as before, because a
+ *  design is never deleted (FR-J14). */
+export const supersededIn = (c: Changelog = CHANGELOG): ReadonlySet<string> =>
+  new Set(c.releases.flatMap((r) => r.entries.filter((e) => e.kind === 'superseded design').flatMap((e) => e.ids)))
+export const SUPERSEDED: ReadonlySet<string> = supersededIn()

@@ -9,6 +9,7 @@
 import type { BindingContext, ControlGroup, ControlType, DarkCapability, PropType, SidebarGroup, Surface } from './vocabulary.ts'
 import { MODULES, parseModuleDeclaration } from './modules.ts'
 import { scanTags } from './validate.ts' // validate.ts imports only TYPES from here, so this edge is not a runtime cycle
+import type { ControlMigration } from './contract.ts'
 
 /** One control. The order of `controlSchema` is the order the panel draws a group's controls in. */
 export type ControlDef = {
@@ -158,6 +159,9 @@ export type DesignJson = {
   dataBindings?: Record<string, DataBinding>
   /** AD-35: a pilot authored before its owning category's gate. Its snapshot changes exactly once. */
   provisional?: boolean
+  /** STORY 7.27b — FR-J14's control map: where a value a release offered goes now that this design renames, re-values or drops
+   *  the control, applied in order (`contract.ts`' `migrateDoc`). Omitted on every design that has removed nothing. */
+  migrations?: ControlMigration[]
 }
 
 /** FR-G3's entry, assembled. */
@@ -197,6 +201,8 @@ export type SectionRegistryEntry = {
    *  something in the registry to read (review 1) */
   descriptor: DesignJson['descriptor']
   provisional?: boolean
+  /** Story 7.27b — the design's control map, carried for `migrateDoc` at every door a stored doc enters through */
+  migrations?: ControlMigration[]
 }
 
 /** `packages/library/designs/a4/2` → `{ category: 'a4', n: '2' }`. Identity comes from the path,
@@ -260,6 +266,7 @@ export function assembleEntry(input: AssembleInput): SectionRegistryEntry | stri
   if (d.surface !== undefined) entry.surface = d.surface
   if (d.dataBindings !== undefined) entry.dataBindings = d.dataBindings
   if (d.provisional !== undefined) entry.provisional = d.provisional
+  if (d.migrations !== undefined) entry.migrations = d.migrations
   return entry
 }
 

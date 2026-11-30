@@ -32,8 +32,10 @@ const push = (out: Failure[], code: string, message: string) => { out.push({ cod
 
 /** Every place a parsed JSON file carries null, as a path. Nothing in design.json or content.json takes null — a field
  *  that does not apply is left out — and the checks below read fields of fields, so null is refused before any of
- *  them runs: an author reads which field, never a stack trace. */
+ *  them runs: an author reads which field, never a stack trace. ONE EXCEPTION (Story 7.27b): a control map's `to: null`
+ *  is FR-J14's "dropped", the map's own word for a control that goes, and its shape is checked below. */
 function nullFailures(file: string, value: unknown, path = ''): Failure[] {
+  if (value === null && /^migrations\[\d+\]\.to$/.test(path)) return []
   if (value === null) return [{ code: 'json-null', message: `${file} carries null at ${path || 'its top'}. Nothing here takes null — leave out a field that does not apply.` }]
   if (typeof value !== 'object') return []
   return Object.entries(value as object).flatMap(([k, v]) => nullFailures(file, v, Array.isArray(value) ? `${path}[${k}]` : path ? `${path}.${k}` : k))
@@ -791,6 +793,24 @@ export function validateDesignJson(design: DesignJson, markup?: string): Failure
   for (const a of Array.isArray(d.absent) ? d.absent : []) {
     if (!(SIDEBAR_GROUPS as readonly string[]).includes(a?.group) || typeof a?.note !== 'string' || a.note.trim() === '') {
       push(out, 'absent-note', `an absent note must name the group it sits in (${SIDEBAR_GROUPS.join(' · ')}) and say, in a sentence, why the control could never act here (P0-0) — got ${JSON.stringify(a)}.`)
+    }
+  }
+
+  // STORY 7.27b — FR-J14's control map, its SHAPE alone: what a release may leave and where it goes is held across the releases'
+  // commits by `tools/check-library-release.mjs` (`contract.ts`' `schemaFailures`), which only history can see
+  if (d.migrations !== undefined) {
+    const isMap = (m: unknown): boolean => {
+      const x = m as { control?: unknown; to?: unknown; values?: unknown } | null
+      if (x === null || typeof x !== 'object' || Array.isArray(x) || Object.keys(x).some((k) => k !== 'control' && k !== 'to' && k !== 'values')) return false
+      if (typeof x.control !== 'string' || x.control === '') return false
+      if (x.to !== undefined && x.to !== null && (typeof x.to !== 'string' || x.to === '')) return false
+      if (x.values === undefined) return x.to !== undefined
+      // a dropped control carries no value anywhere, so `to: null` takes no `values`
+      return x.to !== null && typeof x.values === 'object' && x.values !== null && !Array.isArray(x.values)
+        && Object.keys(x.values).length > 0 && Object.values(x.values).every((v) => typeof v === 'string' && v !== '')
+    }
+    if (!Array.isArray(d.migrations) || !d.migrations.every(isMap)) {
+      push(out, 'migrations-shape', `migrations is a list of { control, to?, values? } — \`to\` a control name (a rename) or null (dropped), \`values\` an { old: new } map (a re-value, never beside \`to: null\`), and at least one of the two (Story 7.27b, FR-J14) — got ${JSON.stringify(d.migrations)}.`)
     }
   }
 

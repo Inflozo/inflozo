@@ -163,7 +163,7 @@ development_status:
   7-25-rate-limits-the-compile-budget-and-the-advisory-lock: done
   7-26-theme-zip-export: done
   7-27a-library-updates-and-the-consent-step: done
-  7-27b-the-backward-compatibility-contract: ready-for-dev
+  7-27b-the-backward-compatibility-contract: in-progress
   7-27c-the-compatibility-redeploy: backlog
   7-28-credits-and-white-label: backlog
   7-29-deploy-time-asset-bundling: backlog

@@ -19,7 +19,7 @@ import { storedCards } from '@/lib/cards'
 import { CANVASES, canvasesOf, routeCanvasOf, SITE, templateKeyOf, type RouteCanvas } from '@/lib/editor'
 import { themeNameOf, type ShipState } from '@/lib/deploy'
 import { HARNESS } from '@/lib/harness'
-import { carriesMemberVisibility, pilot, pilotIds } from '@/lib/pilots'
+import { carriesMemberVisibility, pilot, pilotIds, resolveDoc } from '@/lib/pilots'
 import { updatesFor } from '@/server/library-updates'
 import { harnessAct, harnessAddToken, harnessCheck, harnessConfirm, harnessDecline, harnessHistory, harnessPin, harnessReread, harnessRestore, harnessRoutes, harnessSwitch, harnessTheme } from './actions'
 import { standIns } from '../stand-ins'
@@ -209,6 +209,11 @@ import { GHOST_5_SITE, HARNESS_PROJECT, HARNESS_SITES, MEMBERS_OFF_SITE, SURFACE
  * wizard's Updates step (B14b) shows between Destination and Check. A Run checks the route refuses for consent (409) is the
  * journey's to answer through `page.route`, as every other answer of the deploy route.
  *
+ * STORY 7.27b — `x-inflozo-harness-fallback: on` plants on Home a section "Grid" stored with a design id the library does not hold
+ * (`a17/99`, Per row Two — an older app's rollback could leave one), and hands Home through the server's own door, `resolveDoc`:
+ * the editor opens on the nearest design (Three Up) with the old values parked under the old id, and `fallbacks` gives Layers its
+ * note on every canvas, as `read.ts` hands them.
+ *
  * STORY 5.24d — THE MAIN FEED IS THE RULE'S, NOT THE HARNESS'S (DW-257): every doc leaves through `read.ts`'s
  * `designateAll`, the server door the editor's real read uses, and no instance is flagged here — so the post grid becomes
  * Home's main feed because the rule picks it, and a no-op door turns the main-feed journeys red. And THE SIGNED-IN USER
@@ -289,6 +294,11 @@ export default async function EditorHarness({ children }: { children: ReactNode 
     : null
 
   const homeDoc = docOf(templateKeyOf('home'), homeShown, overriding)
+  const homeStored = picked === null ? homeDoc : parseDoc({ ...homeDoc, instances: [...homeDoc.instances, picked] }, templateKeyOf('home'))
+  // Story 7.27b — the planted Grid, and Home resolved as `read.ts` resolves a stored doc
+  const fallen = asked.get('x-inflozo-harness-fallback') === 'on' && grid !== undefined
+    ? resolveDoc(templateKeyOf('home'), parseDoc({ ...homeStored, instances: [...homeStored.instances, { ...instanceOf(grid), layerName: 'Grid', designId: 'a17/99', controls: { 'per-row': 'two' } }] }, templateKeyOf('home')), entries, () => Object.keys(entries))
+    : null
 
   // Story 7.16c — the two Routes Manager templates and their routing, when asked for (DW-363)
   const routesAsked = asked.get('x-inflozo-harness-routes')
@@ -297,7 +307,7 @@ export default async function EditorHarness({ children }: { children: ReactNode 
   const docs = designateAll(
     {
       [SITE.key]: docOf(SITE.key, compiling(SITE.file)),
-      [templateKeyOf('home')]: picked === null ? homeDoc : parseDoc({ ...homeDoc, instances: [...homeDoc.instances, picked] }, templateKeyOf('home')),
+      [templateKeyOf('home')]: fallen?.doc ?? homeStored,
       // …and, under the same header, a Tag canvas of its own (the designs that compile to `tag.hbs`), so the gate can walk a
       // Tag page 2 that FOLLOWS page 1 — the DW-331 defect's own page. Without the header the Tag canvas stays as it was.
       ...(overriding ? { [templateKeyOf('tag')]: docOf(templateKeyOf('tag'), compiling(CANVASES.tag.file)) } : {}),
@@ -387,6 +397,8 @@ export default async function EditorHarness({ children }: { children: ReactNode 
     // Story 7.18a — the site Ship it ships to, by header (above), and the templates Checking's pass line names, from the
     // harness's own library as `read.ts` derives them
     ship: withDrift(withBackup(withPreflight(shipOf(asked.get('x-inflozo-harness-ship'), requiredTemplates((id) => entries[id])), asked.get('x-inflozo-harness-preflight')), asked.get('x-inflozo-harness-backup'), asked.get('x-inflozo-harness-token')), asked.get('x-inflozo-harness-drift')),
+    // Story 7.27b — the planted Grid's fallback, as `read.ts` hands it
+    ...(fallen === null ? {} : { fallbacks: fallen.fallbacks }),
   }
 
   // `canvasSrc` is the harness's own path: the app's `/canvas` keeps its session guard rather than having it

@@ -1360,7 +1360,8 @@ DOCS = [
   "and in both directions, the superseded-by form included (DW-148), runs catalog.ts's format rules, renders every "
   "default through intl-messageformat 5.4.3 (the version both Ghost majors bundle, refused if the installed one "
   "differs) against the shim's t(), reads every committed catalog.json from git and fails on a key gone since "
-  "(DW-143), and prints the totals per namespace. Also covers packages/library/strings/catalog.json and "
+  "(DW-143) or a key whose placeholder set changed in place (Story 7.27b, appendix-h1 S3; its control a {count} that was "
+  "{n} at a commit, not caught with the comparison removed), and prints the totals per namespace. Also covers packages/library/strings/catalog.json and "
   'src/catalog.ts, which the catalogue cannot index (the package BASES gap). It stores no count: it prints them.'),
  ('tools/check-library-release.mjs', 'tool', 'The library release, checked by execution',
   "Story 7.27a's check of FR-J14's machine-readable changelog, run by pnpm test after check-catalog and therefore by CI. "
@@ -1371,15 +1372,21 @@ DOCS = [
   'uncovered change, a strings change covered by a catalog key entry and by nothing else, each bad shape (non-consecutive '
   'numbers, release 1 with an entry, an unknown kind, empty or multi-line prose, empty ids), the reverse (an unchanged '
   'digest re-recorded, an entry naming a unit its release did not change, a change filed as a new design), a file in no '
-  'unit, and an entry naming no unit. '
+  'unit, and an entry naming no unit; and Story 7.27b\'s, in memory over A17 #1\'s shape: a value a release offered gone '
+  'with no map, a compile target lost, a content prop retyped (each not caught by the map rules), a map with no schema '
+  'migration entry (the same map named passing), and a map whose source is still offered. '
   'Then it runs packages/library/src/changelog.ts\'s shape and coverage rules over packages/library/CHANGELOG.json, '
   "computes every library unit's digest from the files git lists (AD-2's data plus the GSCAN pin: each design, each "
   "category's content.json, each preset, the rest of packs.json, the string catalog, the modules, the icons, the font "
   "pool and the gscan pins) and holds them equal to the fold of the releases both ways, holds every listed file to a unit "
   "or a named reason (NOT_THE_LIBRARY), holds every entry id to a unit, and holds every committed CHANGELOG.json from git "
-  'to the record (a shallow clone reads what it holds and says so; the check job is full) so a committed release is never edited. --draft prints the next release\'s '
-  'skeleton. Also covers packages/library/CHANGELOG.json and src/changelog.ts, which the catalogue cannot index (the '
-  'package BASES gap). It stores no count: it prints them.'),
+  'to the record (a shallow clone reads what it holds and says so; the check job is full) so a committed release is never edited. '
+  "Since Story 7.27b it holds FR-J14's backward-compatibility contract (src/contract.ts): each release's design.json and "
+  'content.json, read at the commit that first holds that release, against the library now — targets, contexts and '
+  'content props only grow, a universal narrowing only grows, and a control or value leaves only through the design\'s '
+  'migrations map, held total and not live and named by a schema migration entry. --draft prints the next release\'s '
+  'skeleton. Also covers packages/library/CHANGELOG.json, src/changelog.ts and src/contract.ts, which the catalogue cannot '
+  'index (the package BASES gap). It stores no count: it prints them.'),
  ('tools/check-snapshots.mjs', 'tool', 'The pilot snapshots, checked by execution',
   "Story 4.10's check of NFR-6(c1), run last by pnpm test and therefore by CI. Controls first, each handed a broken "
   'subject in memory and required to fail naming it: a design with one class changed (naming the file and its first '

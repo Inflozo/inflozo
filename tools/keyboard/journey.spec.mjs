@@ -13101,3 +13101,43 @@ test('7.27a · (e) Backup owed and updates pending (the review): the rail grows 
   await expect(shipIt(page)).toBeFocused()
   expect(sent, 'Esc posts nothing').toEqual([])
 })
+
+/* ── Story 7.27b — the backward-compatibility contract's one visible part: a section whose design Inflozo could not load (FR-J14)
+   The harness's `x-inflozo-harness-fallback: on` plants on Home "Grid", stored with a design id the library does not hold
+   (`a17/99`, Per row Two), and hands Home through the server's own door (`resolveDoc`), as `read.ts` does. The editor opens; Grid
+   is drawn as the nearest design; D5a's row heads Layers on every canvas, a status. The real read, the real compile and the
+   stored doc after a save are walk step 128's. */
+
+const FB = UPD
+test('7.27b · (a) a planted Home holding a design id the library does not hold OPENS — Grid drawn as the nearest design, and Layers opens with the note, a status a screen reader reaches, on every canvas; without the plant, no note', async ({ page }) => {
+  // planted: the editor opens (before this story the read threw and the editor never drew). First, on a browser that keeps no
+  // copy: a kept copy of the same revision would be adopted over the server's docs (AD-15), which is the control's to clear
+  await page.setExtraHTTPHeaders({ 'x-inflozo-harness-fallback': 'on' })
+  let canvas = await open(page)
+  const planted = await canvas.locator('[class~="a17-1"]').count()
+  await expect(page.locator('[data-layer-row]', { hasText: 'Grid' }), 'its layer keeps its name').toHaveCount(1)
+  const sentence = FB.fallbackSentence({ layer: 'Grid', page: 'Home', design: LIB_DESIGN_NAME('a17/1') })
+  const note = page.locator('#editor-layers [data-fallback-note]')
+  await expect(note).toHaveCount(1)
+  await expect(note).toHaveText(sentence)
+  // a status, so a screen reader hears it — reached by its role, the note Layers OPENS with
+  await expect(page.getByRole('status').filter({ hasText: sentence })).toHaveCount(1)
+  expect(await page.locator('[data-layers-list]').evaluate((list) => list.firstElementChild?.hasAttribute('data-fallback-note')), 'Layers opens with it').toBe(true)
+  // every canvas: Post, through the switcher by the keyboard — the same row, naming Home
+  await page.locator('#editor-template').focus()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('[data-canvas="home"]')).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(page.locator('[data-canvas="post"]')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('iframe[title$="canvas"]')).toHaveAttribute('data-painted', 'post')
+  await expect(page.locator('#editor-layers [data-fallback-note]')).toHaveText(sentence)
+  await expect(page.getByRole('status').filter({ hasText: sentence })).toHaveCount(1)
+  // the control: the harness as it always opens, this device's kept copy cleared — no note, no Grid, one Three Up fewer
+  await page.evaluate(() => new Promise((done) => { const r = indexedDB.deleteDatabase('inflozo-doc-harness'); r.onsuccess = r.onerror = r.onblocked = () => done() }))
+  await page.setExtraHTTPHeaders({})
+  canvas = await open(page)
+  await expect(page.locator('#editor-layers [data-fallback-note]')).toHaveCount(0)
+  await expect(page.locator('[data-layer-row]', { hasText: 'Grid' })).toHaveCount(0)
+  await expect(canvas.locator('[class~="a17-1"]'), 'Grid was drawn as Three Up').toHaveCount(planted - 1)
+})

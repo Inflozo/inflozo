@@ -2058,3 +2058,48 @@ shipped (or its category), their Style Pack, or a part every theme carries (`pac
 available** (B14a), and the next Ship it adds an **Updates** step before the checks (B14b) — one row per improved design with
 your line and its version pair (`v1 → v2`: a design's version is 1 plus every later release that changed it), then rows for
 the Style Pack and the shared parts. Nothing is built until they press **Update and ship**.
+
+### Superseding a design, and writing a control map *(Story 7.27b, 2026-11-30 — FR-J14's backward-compatibility contract)*
+
+A design is **never deleted** — the check fails on a unit that disappears — because a site that placed it must go on rendering
+it. Two things change instead, each held by the same `pnpm check` (`tools/check-library-release.mjs`, through
+`packages/library/src/contract.ts`), from release 1 on, for every design, the provisional pilots included.
+
+**Superseding.** To retire a design from the Section Picker, cut a release whose entry is `{ "kind": "superseded design", "ids":
+["a17/1"], "prose": "…" }` and touch no file: a release of supersede entries alone records **no digest** (`"digests": {}`). The
+Picker and every ring but a placed instance's own then leave it out; a placed instance, synthesis, the compile and the Updates
+step draw it exactly as before, and nobody is asked. The entry names only design ids a release holds (never a category or a
+preset), and its design's version does not move.
+
+**Schemas are append-only.** Against the library at the commit that first held each release, the check fails naming the
+design or category, the field and the release when:
+
+- a `compileTarget` or `bindingContext` loses a member, or `surface` changes;
+- a content prop path (list items' `items[].x` included) is gone or changes `type`, or a richtext loses a mark — there is **no
+  content map**: a prop no design reads any more stays in the category's union, unused;
+- a declared `universals` narrowing loses a value, or a universal undeclared at a release is newly narrowed;
+- a control, or a value one offered, is gone — **unless the design's own map carries it**.
+
+**Writing a control map.** In `design.json`, `migrations` is a list applied in order, each step `{ "control": "<old name>", "to"?:
+"<new name>" | null, "values"?: { "<old>": "<new>" } }`: `to` omitted keeps the name (a re-value), `to: null` drops the control
+(its values go nowhere, and it takes no `values`), and `values` carries a stored value to one offered now.
+
+    "migrations": [
+      { "control": "per-row", "values": { "four": "three" } },
+      { "control": "ratio", "to": "shape" },
+      { "control": "first-cell", "to": null }
+    ]
+
+The check holds each map **total** — every value any release offered lands on a value the design offers now, or is dropped —
+and **not live**: a re-value's old values are offered no more and its new ones are; a rename's or a drop's old control is no
+longer declared, and a rename's new one is. So applying the map twice changes nothing and it never rewrites a value a customer
+set on the live control. A release in which a design's map changed carries a **`schema migration`** entry naming that design (the
+map is in `design.json`, so the design's digest moves too). The map runs at every door a stored doc comes in through — the
+editor's read, a copy the customer's browser kept, and the compile's read — on live values, dark overrides and parked records
+alike (`migrateDoc`). A change the rules refuse that a control map cannot carry — a content prop's type, a value transform — is
+the owner's to decide first.
+
+**The one section that can still fail to resolve** is a stored design id this app's library does not hold (a rollback to an
+app older than a placed design). It opens as the nearest design — the category's designs offered on its template, the one
+keeping most of its stored settings, then the lower number — with the old values parked under the old id and a note at the head
+of Layers on every canvas; the next save stores it. Nothing for an author to do: it is why a map must be total.

@@ -561,7 +561,8 @@ test('Story 7.16b: an orphan doc is never a canvas — `editorData` skips a Rout
   // the current templates are the same read the switcher's rows come from, so a doc is a canvas exactly when its row is
   assert.match(read, /const current = new Set\(templates\.map\(\(t\) => templateKeyOf\(t\.canvas\)\)\)/)
   const skip = read.indexOf('if (isRouteKey(key) && !current.has(key)) continue')
-  assert.ok(skip > 0 && skip < read.indexOf('const doc = parseDoc(row.doc, key)'), 'the orphan is skipped before it is parsed, judged or drawn')
+  // Story 7.27b: the parse is now `resolveDoc`'s argument (FR-J14's contract at the door), still after the skip
+  assert.ok(skip > 0 && skip < read.indexOf('parseDoc(row.doc, key)'), 'the orphan is skipped before it is parsed, judged or drawn')
   // and the canvases are the templates' — never a stored key's
   assert.match(read, /const canvases: Canvas\[\] = \[\.\.\.canvasesOf\(\), \.\.\.templates\.map\(\(t\) => t\.canvas\)\]/)
   // THE CONTROL, as data: the skip names Routes Manager keys alone — a membership doc's key is CANVASES' own, so it is kept
@@ -625,7 +626,8 @@ test('Story 7.16c: read.ts hands the parsed routing and designates with listsOf;
   const editor = readFileSync(join(import.meta.dirname, 'app', '(app)', 'app', '(authed)', 'projects', '[id]', '(editor)', 'editor.tsx'), 'utf8')
   assert.equal((editor.match(/listsOf\(/g) ?? []).length, 1, 'derived once')
   for (const door of [
-    /designate\(doc, fileOfKey\(docKey\), library, previous, listed\)/,
+    // Story 7.27b: the one door runs FR-J14's control maps before the main-feed rule
+    /designate\(migrateDoc\(doc, \(id\) => entries\[id\]\), fileOfKey\(docKey\), library, previous, listed\)/,
     /makeMainFeed\(doc, file, row\.instanceId, library, listed\)/,
     // Story 7.18b: the canvas's queries are `lib/preflight.ts`' `queriesFor`, Pre-flight's pick count's one rule — handed `listed`
     /queriesFor\(design, i, i\.target, postsPerPage, listed\)/,

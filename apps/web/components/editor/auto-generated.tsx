@@ -47,3 +47,18 @@ export const FeedlessNote = ({ words }: { words: string }) => (
     <span className={TEXT}>{words}</span>
   </div>
 )
+
+/** STORY 7.27b — FR-J14's notice for a section drawn as the nearest design because Inflozo could not load its own (`resolveDoc`):
+ *  ONE ROW PER FALLBACK, each D5a's Layers row (`D5 Canvas Markers and Template Switcher.dc.html:53-56`) measure for measure, as
+ *  `FeedlessNote` is — no frame draws this one (R-74). At the head of Layers on every canvas, since each names its page; its
+ *  words are `lib/library-updates.ts`' `fallbackSentence`. A status, so a screen reader hears it. */
+export const FallbackNote = ({ words }: { words: readonly string[] }) => (
+  <>
+    {words.map((w) => (
+      <div key={w} role="status" data-fallback-note className={ROW}>
+        <span aria-hidden className={DOT} />
+        <span className={TEXT}>{w}</span>
+      </div>
+    ))}
+  </>
+)

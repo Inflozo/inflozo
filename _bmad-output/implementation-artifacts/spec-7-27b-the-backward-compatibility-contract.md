@@ -2,10 +2,11 @@
 title: 'Story 7.27b — The backward-compatibility contract'
 type: 'feature'
 created: '2026-11-30'
-status: 'ready-for-dev'
+status: 'in-progress'
 owner_test: pending
 review_loop_iteration: 0
 context: ['{project-root}/_bmad-output/implementation-artifacts/epic-7-context.md', '{project-root}/_bmad-output/implementation-artifacts/spec-7-27a-library-updates-and-the-consent-step.md']
+baseline_commit: '4a5f56691d12932fd1ce442d50d7e2a77de42148'
 ---
 
 ## In plain English
@@ -206,31 +207,31 @@ nothing supersedes today.
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `packages/library/src/changelog.ts`, `placement.ts` + tests -- the supersede set; `offeredOn` / `ringFor`; the changelog rules;
+- [x] `packages/library/src/changelog.ts`, `placement.ts` + tests -- the supersede set; `offeredOn` / `ringFor`; the changelog rules;
   `designVersion`. Each assertion is seen red under a planted reversion.
-- [ ] `packages/library/src/contract.ts`, `registry.ts`, `validate.ts`, `index.ts` + `contract.test.ts` -- covers:
+- [x] `packages/library/src/contract.ts`, `registry.ts`, `validate.ts`, `index.ts` + `contract.test.ts` -- covers:
   - every schema rule and map rule in the matrix, each red, then green;
   - `migrateDoc`: rename, re-value and drop; dark overrides and parked records; idempotence.
-- [ ] `tools/check-library-release.mjs` -- the schema check across the releases' commits; in-memory controls first (a dropped value,
+- [x] `tools/check-library-release.mjs` -- the schema check across the releases' commits; in-memory controls first (a dropped value,
   a shrunk target, a retyped prop, a map with no entry), each caught, and not caught with the check removed. Prints no count it
   stores.
-- [ ] `tools/check-catalog.mjs` -- the placeholder-set history rule and its control.
-- [ ] `apps/web/lib/pilots.ts`, `read.ts`, `server/deploy/project-input.ts`, `editor.tsx` -- `resolveDoc` at both server doors;
+- [x] `tools/check-catalog.mjs` -- the placeholder-set history rule and its control.
+- [x] `apps/web/lib/pilots.ts`, `read.ts`, `server/deploy/project-input.ts`, `editor.tsx` -- `resolveDoc` at both server doors;
   `migrateDoc` at `designated`.
-- [ ] `apps/web/lib/library-updates.ts`, `components/editor/auto-generated.tsx`, `components/controls/layers.tsx` -- the words and the
+- [x] `apps/web/lib/library-updates.ts`, `components/editor/auto-generated.tsx`, `components/controls/layers.tsx` -- the words and the
   note.
-- [ ] Tests:
+- [x] Tests:
   - `pilots.test.ts`: `resolveDoc` — the nearest design, the tie-break with handed-in ids, nothing fits, and parked values;
   - `read.test.ts` and `deploy-input.test.ts`: the fallback flows through, and the compile ships the nearest design;
   - `library-updates.test.ts`: the sentence;
   - `busy.test.ts` stays green.
 
   Each is seen red under a planted reversion.
-- [ ] `tools/keyboard/journey.spec.mjs` -- 7.27b (a): the harness's planted Home opens, and the note is a status a screen reader
+- [x] `tools/keyboard/journey.spec.mjs` -- 7.27b (a): the harness's planted Home opens, and the note is a status a screen reader
   reaches. `floor.spec.mjs`: the note's measures against D5a at 1440.
-- [ ] `tools/probe/run-verify-editor.cjs` -- walk step 128 and `STEP128_PLANT` (Verification), written at Dev and run on the owner's
+- [x] `tools/probe/run-verify-editor.cjs` -- walk step 128 and `STEP128_PLANT` (Verification), written at Dev and run on the owner's
   go.
-- [ ] Propagation:
+- [x] Propagation:
   - PRD FR-J14: a dated note on supersede, the maps, the total-map rule and the tie-break;
   - the spine's AD-2: a dated rule;
   - EXPERIENCE F4: the note;
@@ -256,6 +257,31 @@ nothing supersedes today.
 - Given every string this story adds, then none states a library total (count-agnostic).
 
 ## Spec Change Log
+
+- **2026-11-30, Dev — routine calls, each told to the owner in one line:**
+  - **The owner's test sets Per row to Four, not Two.** The plant stores Grid at Per row Two, so pressing Two changes nothing,
+    ⌘S has nothing to store, and the grey row would still show after the reload. Four is a real edit (walk step 128 makes the
+    same one).
+  - **The note shows while the section still shows the design it fell back to** (the server's `fallbacks`, filtered by the live
+    doc): it goes on the reload after a save, and at once if that layer is deleted or switched to another design. Within the
+    session that saved, it stays until the reload.
+  - **A map that changed in any way** (not only one that grew) needs its `schema migration` entry — a map edited in place changes
+    what an old value becomes.
+  - **`to: null` is allowed in `design.json`**: the one exception to the validator's no-null rule, since it is the map's own word
+    for a dropped control. The validator holds the shape; history is the guard's.
+  - **A rename onto a control already stored keeps the stored value** and drops the old one: a map never rewrites a live value.
+  - **A `superseded design` entry covers no digest**, and a release of supersede entries alone that records one fails: a change
+    to the design's files is a `design update`'s to name.
+  - **The guard's new controls run over A17 #1's shape held in the guard**, not read from disk, so a library edited on disk
+    leaves them their own result (7.27a's review rule); the subject on disk is the check after them.
+  - **The page in the sentence**: the site doc's sections read "every page", a page 2's "{Canvas} page 2" (Layers' and the pill's
+    words).
+  - **The floor row reads the dot's 1.5px border as authored**: Chromium snaps a used 1.5px border to a whole device pixel, so
+    the computed width cannot say it. Every other measure is computed.
+  - **Walk step 128 needs no gate variable**: it writes no T1, only a throwaway production account, as the walk's other
+    production plants do — run on the owner's go.
+  - **`docRefusal`'s other callers are write doors** (the sync route, the routes page's `writeListedStart` and `restoreTemplate`)
+    and stay unchanged, so a doc naming an unknown id is still refused where it would be written.
 
 ## Design Notes
 
@@ -328,9 +354,9 @@ section. You sign in only as that account. `<project-id>` is filled in at Deploy
 3. **Do:** switch the template to **Post** with the switcher at the top. **See:** the same grey row at the top of Layers.
 4. **Do:** switch back to **Home** and press **+** to open the Section Picker. Choose **Post Grids**. **See:** **Three Up** offered
    as before.
-5. **Do:** close the Picker. Select **Grid** and set **Per row** to **Two**. **See:** two cards per row.
+5. **Do:** close the Picker. Select **Grid** and set **Per row** to **Four**. **See:** four cards per row.
 6. **Do:** press **Ctrl+S** (⌘S on a Mac), wait for "Saved", then reload the page. **See:** no grey row. Grid is Three Up with
-   two per row.
+   four per row.
 
 ## Owner's test findings
 
@@ -361,3 +387,59 @@ section. You sign in only as that account. `<project-id>` is filled in at Deploy
   deleted.
 - **Vercel:** the deployment is READY on `app.inflozo.com`.
 - **CI:** `check`, `rls` and `deploy` are green on the Dev and Review heads, read through the public API.
+
+**Executed — Dev (2026-11-30, Node 24.18.1):**
+- `pnpm check` -- exit 0 on the final tree (2m46s): lint and typecheck passed, and every package's tests passed with 0 failing
+  (`apps/web` 1249, `packages/library` 317, `section-runtime` 442, `theme-compiler` 228, `ghost-shim` 47). `check-catalog` ran its controls first, the new placeholder control among them, then PASS.
+  `check-library-release` ran its controls first, the five new contract controls among them, every one caught, then printed
+  "PASS — the library equals release 2"; its contract check read each release at the commit that first holds it (`f88feab3`).
+- **The guard's control, on disk:** `four` removed from `a17/1`'s Per row in `design.json` → `node tools/check-library-release.mjs`
+  exit 1, naming `a17/1 · per-row: four — offered at release 1 and gone; keep it or map it` (and the same at release 2), beside the
+  unit's new digest. The in-memory controls stayed green with the disk dirty. Restored (`git diff --quiet`), it passed.
+- **Planted reversions, each red on its own test and restored byte for byte:**
+  - 27 in the library: the supersede rules (4), `designVersion`, `offeredOn`, `ringFor` both ways, and every schema, map,
+    `migrateDoc` and shape rule;
+  - 12 in the app: `resolveDoc` (the fallback, the ranking, the tie-break, the parking, the file filter, the maps, the empty layer
+    name), both doors, `designated`, and the sentence and its page;
+  - 4 in the tools: the guard's schema, map and entry rules, each taken out of the subject's check, and the catalog's placeholder
+    comparison. The map rule's control first stayed green with the rule removed (it called `mapFailures` directly). It now runs
+    through the subject's own `contractFailures`, and goes red;
+  - 3 in the keyboard gate: the Layers mount removed, the note's `role="status"` removed, and the note moved below the site
+    group. Each turned 7.27b's rows red.
+- **Keyboard:** `bash tools/keyboard/run-keyboard-gate.sh -g "7\.27b|uses no pointer" --repeat-each 2`. Run 1: 5 passed and 1
+  failed — the floor row's first paint on a cold `next dev` (`painted`, the first test of the run; the known cold-start class).
+  Run 2: 6 of 6. The whole run, once: **425 passed, 0 failed** (37.8 min).
+- `python3 tools/doc-audit.py --check`, twice -- the first regenerated INDEX and the story board, the second PASS.
+- `pnpm build` + `node tools/check-traces.mjs` -- green: every route carries its files, and no client chunk carries the font
+  pool.
+- No matrix run: no design file changed.
+- **The propagation grep:**
+  - `superseded design` is read only by `changelog.ts` (the rules, `touches`, `designVersion`, `supersededIn`), and through
+    `SUPERSEDED` by `offeredOn` and `ringFor`;
+  - `staleDesign` is the compiler's backstop, with its words in `lib/deploy.ts`, unchanged;
+  - `docRefusal(` is called by `read.ts` and `compileInputOf` after `resolveDoc`, and by three write doors that are unchanged: the
+    sync route, and the routes page's `writeListedStart` and `restoreTemplate`;
+  - `migrations` is read by `registry.ts`, `validate.ts`, `contract.ts` and the guard. The string catalog's own `migrations` is
+    unrelated.
+- **Real infrastructure (R-82): none touched at Dev.** Walk step 128 and `STEP128_PLANT` are written. `node --check` passes, and
+  its imports were executed under Node 24. They were not run: they write a throwaway account and a planted doc to production
+  (no T1), which is the main session's to run on the owner's go.
+- **The main session's own checks, before the commit (Node 24.18.1):**
+  - `pnpm check` on the final tree: **exit 0**. `check-catalog` printed its placeholder control caught, then PASS.
+    `check-library-release` printed its five 7.27b controls caught, then the contract check ("each release read at the commit
+    that first holds it"), then "PASS — the library equals release 2".
+  - **The guard's control, on disk, again:** `four` taken out of `a17/1`'s Per row → exit 1, naming `a17/1 · per-row: four —
+    offered at release 1 and gone; keep it or map it` (and release 2). The in-memory controls stayed green with the disk dirty.
+    Restored from a copy (`git diff --quiet`), it passed.
+  - **One planted reversion of a door:** `compileInputOf` without `resolveDoc` → `deploy-input.test.ts`' 7.27b test red (8 pass,
+    1 fail). Restored, 9 of 9.
+  - **Keyboard:** `bash tools/keyboard/run-keyboard-gate.sh -g "7\.27b|uses no pointer"` → **3 of 3 passed** on the first run:
+    journey 7.27b (a), the floor row at 1440, and the pointer-free sentinel.
+- **The matrix, row by row:** every row maps to a test that ran in `pnpm check` or the keyboard gate above, with two that do not
+  have their own:
+  - **"a placed `a17/1` draws, compiles"** while superseded: by construction. `SUPERSEDED` is read only by `offeredOn` and
+    `ringFor`, so the renderers and the compile run the code they ran before. `ringFor` keeping the instance's own design is
+    tested.
+  - **"Edit after the fallback"** (the flush stores `a17/1` and the parked record; the next load has no note): the parking is
+    `pilots.test.ts`' and the flush is the ordinary sync of the doc the editor holds. The stored row after ⌘S, and the reload
+    with no note, are walk step 128's, at the Review.

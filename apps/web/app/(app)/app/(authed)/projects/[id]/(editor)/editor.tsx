@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { memo, Profiler, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition, type CSSProperties, type HTMLAttributes, type PointerEvent, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import { CARDS, categoryOf, DEFAULT_LIMIT, isPaginated, isPaywallDesign, isRouteTemplate, orbitWeekly, parseCardDesigns, paywallRing, postAccess, resolveStrings, ringFor, withoutCard, withValue, type CardDesigns, type IconLookup, type SectionRegistryEntry } from '@inflozo/library'
+import { CARDS, categoryOf, DEFAULT_LIMIT, isPaginated, isPaywallDesign, isRouteTemplate, migrateDoc, orbitWeekly, parseCardDesigns, paywallRing, postAccess, resolveStrings, ringFor, withoutCard, withValue, type CardDesigns, type IconLookup, type SectionRegistryEntry } from '@inflozo/library'
 import {
   clearDarkOverrides, darkOverridesInForce, defaultContent, designate, duplicateSection, FEED_KEY, feedBase, feedlessArchive,
   feedQuery, feedsOn, getPath, insertSection, isDesigned, isFeed, mainFeedOf, makeMainFeed, moveSection, removeSection,
@@ -91,6 +91,8 @@ import {
   searchFor, searchInForce, SETTINGS, siteLinks, siteTotal, subjectRead, withFound, type Cause, type LiveQuery, type Row,
 } from '@/lib/live-content'
 import { ADDED_AS_MAIN, CAPPED_LIST, FEEDLESS, FEEDLESS_ROUTE, NOW_MAIN, withTransfer } from '@/lib/data-group'
+import { fallbackPage, fallbackSentence } from '@/lib/library-updates'
+import type { Fallback } from '@/lib/pilots'
 import { liveStore, type LiveStore } from '@/lib/live-client'
 import { VIEW_AS_SAID, afterChange, seen, type Viewed, type Visitor } from '@/lib/view-as'
 import { isApp, stripApp } from '@/routing'
@@ -599,6 +601,8 @@ const NOTHING_BOUND: Promotion['bound'] = { controls: {}, props: {} }
 const NO_CARDS: CardDesigns = {}
 /** Story 7.16b — no Routes Manager template: the harness's list, and every project's until its first */
 const NO_TEMPLATES: readonly RouteTemplate[] = []
+/** Story 7.27b — no section drawn as the nearest design: every project's, almost always */
+const NO_FALLBACKS: readonly Fallback[] = []
 
 /* ─── THE CANVAS CHROME (Stories 5.2 to 5.21 drew it; Story 5.23b made it a part of its own, R-208, R-210) ──────────────
  *
@@ -889,6 +893,7 @@ function EditorShell({
   routes,
   unreadListed,
   ship,
+  fallbacks = NO_FALLBACKS,
   canvasSrc: canvasPath,
   canvasBase,
   reread = recheckSite,
@@ -1076,8 +1081,10 @@ function EditorShell({
    *  per-section rule (AD-30). Both doors below, the paint and the re-stamp, ask this one. */
   const themeHook = (design: Parameters<typeof darkHook>[0], state: ControlState, placed: { themeKey: string; instanceId: string }) =>
     darkEnabled ? darkHook(design, state, sectionKey(placed.themeKey, placed.instanceId)) : undefined
-  /** The doc as the main-feed rule leaves it — the one door, asked with the doc's own file (`fileOfKey`). */
-  const designated = (docKey: string, doc: ProjectDoc, previous?: ProjectDoc) => designate(doc, fileOfKey(docKey), library, previous, listed)
+  /** The doc as the main-feed rule leaves it — the one door, asked with the doc's own file (`fileOfKey`). STORY 7.27b — and as
+   *  FR-J14's control maps leave it (`migrateDoc`, the library's, pure and idempotent — the same doc back when nothing moves):
+   *  a copy this device kept from before a release meets the maps here at the hydrate, as a stored one meets them in `read.ts`. */
+  const designated = (docKey: string, doc: ProjectDoc, previous?: ProjectDoc) => designate(migrateDoc(doc, (id) => entries[id]), fileOfKey(docKey), library, previous, listed)
   /* ─── Story 5.16 — PAGE 2 (FR-D21, D5d, R-176 to R-180) ────────────────────────────────────────────────────────
    *
    * A CANVAS STATE beside the mode, the device, View as and Preview: session state, never in the URL, never stored,
@@ -4946,6 +4953,15 @@ function EditorShell({
       : FEEDLESS(canvas.file === 'author.hbs' ? 'Author' : 'Tag')),
     [docs, own, library, key, page, canvas.file, listed],
   )
+  /** STORY 7.27b — FR-J14's notice: one sentence per section the server drew as the nearest design (`read.ts`' `resolveDoc`), on
+   *  every canvas — each names its page, so it cannot hide on a template never opened — while that section still shows the
+   *  design it fell back to. Its doc's next save stores that design, so the next load has none to say */
+  const fallenBack = useMemo(
+    () => fallbacks
+      .filter((f) => docs[f.key]?.instances.some((i) => i.instanceId === f.instanceId && i.designId === f.to))
+      .map((f) => fallbackSentence({ layer: f.layer, page: fallbackPage(f.key, names), design: f.design })),
+    [fallbacks, docs, names],
+  )
   /** Story 5.19 — the chip's section on the canvas: the main feed, while it is hovered or selected (AD-37: never at rest) */
   const chipOn = pointed?.isMainFeed === true ? 'hovered' : chosen?.isMainFeed === true ? 'selected' : null
   /** …and whether the name tag is drawn beside it, which the chip then sits against rather than over (R-125) */
@@ -6232,6 +6248,8 @@ function EditorShell({
             // Story 5.19 — FR-H2's archive case: a Tag or Author page with no visible feed says, in D5a's shape, that its
             // later pages would repeat page 1 — gone the moment a feed shows again, and never on Home
             feedless={feedless}
+            // Story 7.27b — a section drawn as the nearest design, said at the head of Layers on every canvas
+            fallbacks={fallenBack}
             selectedKey={selected ? keyOf(selected) : null}
             hoveredKey={hovered ? keyOf(hovered) : null}
             drag={dragStore}

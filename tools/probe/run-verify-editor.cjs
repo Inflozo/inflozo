@@ -26,6 +26,9 @@
 //   STEP127_PLANT=<email> T1_WRITES=1 …   # Story 7.27a: step 127 as Deploy's plant, in a cut copy (steps 1–5 and 127): a NEW
 //                   address — "Library test" linked to T1 with Three Up on Home, shipped once (its token stored, its Backup
 //                   confirmed), that deploy then recorded as release 1 with no manifest, so Projects says Updates available
+//   STEP128_PLANT=<email> …   # Story 7.27b: step 128 as Deploy's plant, in a cut copy (steps 1–5 and 128): a NEW address — "Fallback
+//                   test" with no site, its Home holding "Grid" stored under a design id the library does not hold (a17/99, Per
+//                   row Two), the editor opened once to see the note, nothing edited. No T1 write
 //   STEP124_PLANT=<a email>,<b email> T1_WRITES=1 …   # Story 7.24: step 124 as Deploy's plant, in a cut copy (steps 1–5 and 124):
 //                   two NEW addresses — A's "Name test" shipped Deploy only (`inflozo-name-test` on T1, unused); B's "Name test" linked
 //                   to T1, nothing shipped, its staff token stored through Manage keys and its Backup confirmed — B's Destination
@@ -528,6 +531,12 @@
 // with nothing started; (c) Update and ship posts `library`, ships Live, and the rows read `library_update` at the current release
 // with a manifest naming `a17/1` on `index.hbs`; (d) the card's block gone and the next ship asks nothing, `normal`.
 // `STEP127_PLANT=<address>` is Deploy's plant instead.
+// Story 7.27b adds step 128, WRITING TO PRODUCTION ONLY (no T1), on the owner's in-session go: FR-J14'S FALLBACK. A throwaway Free
+// account F (`editor-harness-lf-…`), no site, with "Fallback test" whose Home the service key makes hold "Grid" under `a17/99` (a
+// design id the library does not hold — the app refuses to save one) and "Fallback control": (a) the editor opens, Grid drawn as
+// Three Up at its stored Per row, Layers opening with `fallbackSentence`'s words on every canvas; (b) the Picker's Post Grids as
+// the control's; (c) Download theme 202 on both, the zip drawing Grid as Three Up; (d) an edit and ⌘S store `a17/1` with
+// `parkedControls['a17/99']`, and a reload shows no note. `STEP128_PLANT=<address>` is Deploy's plant instead.
 // Story 7.12 also RE-EXPECTS STEP 52: the rail's Theme settings and Translations are drawn, and only Credits and the rail's
 // three Ghost links (absent on a project with no site) stay absent.
 // Story 7.9 RE-EXPECTS STEP 52 and adds step 104, in contexts of its own. Step 52: Theme settings now carries Posts per page,
@@ -649,7 +658,7 @@ async function main() {
   const ids = []
   let browser = null
   let entitlementBack = null
-  // what a Deploy plant leaves on purpose (STEP120_PLANT, STEP121_PLANT, STEP122_PLANT, STEP123_PLANT, STEP124_PLANT, STEP126_PLANT, STEP127_PLANT), so the end-of-run counts expect it
+  // what a Deploy plant leaves on purpose (STEP120_PLANT, STEP121_PLANT, STEP122_PLANT, STEP123_PLANT, STEP124_PLANT, STEP126_PLANT, STEP127_PLANT, STEP128_PLANT), so the end-of-run counts expect it
   const plantKept = { users: 0, projects: 0 }
   try {
     // ── step 1 — the fixtures ──
@@ -18898,6 +18907,234 @@ async function main() {
         }
       }
       check('step 127 — the step\'s contexts recorded zero CSP violations', csp127.length === 0, JSON.stringify(csp127.slice(0, 3)))
+    }
+
+    /* ── step 128 — Story 7.27b: THE BACKWARD-COMPATIBILITY CONTRACT'S FALLBACK (FR-J14, R-300's finding), WRITING TO PRODUCTION ──
+       No T1 write. Run on the owner's in-session go, as every production plant is: a throwaway Free account F
+       (`editor-harness-lf-…`) with two seeded projects and no site — "Fallback test", whose Home doc the SERVICE KEY rewrites to hold
+       one more section, "Grid", stored with a design id the library does not hold (`a17/99`, Per row Two: what an older app's
+       rollback could leave; the app itself refuses to save one — the sync door's 422), and "Fallback control", untouched.
+       (a) THE EDITOR OPENS (before this story `read.ts` threw): the canvas carries `a17-1` markup for Grid at its stored Per row;
+           Layers OPENS with `fallbackSentence`'s words — the layer, Home, the nearest design — a status, on EVERY canvas that has
+           Layers (each a full load, so it is the server's `fallbacks` and the editor's filter each time). The control project: no
+           note on Home.
+       (b) THE PICKER: Post Grids offers what it offers on the control project, Three Up among it (nothing is superseded today).
+       (c) THE COMPILE: Download theme answers 202 and its zip's home.hbs marks "Grid · Post Grids · Three Up" and Grid's partial
+           draws `a17-1` at Per row Two (before this story: `staleDesign`). The control project's export answers 202 too.
+       (d) AN EDIT, THEN ⌘S: Grid's Per row set to Four through the panel; the stored doc then holds Grid as `a17/1` with Per row
+           Four, and `parkedControls['a17/99']` with the planted values (R-205); after a reload, no note.
+       FINALLY: every lock handed back; the export objects removed; F deleted (its projects, jobs and exports with it); users and
+       projects counted back; zero CSP violations. `STEP128_PLANT=<email>` (in a cut copy of steps 1–5 and this one) is Deploy's
+       plant for the owner's test instead: that NEW account with "Fallback test" planted, the editor opened once to see the note,
+       nothing edited, everything left in place. Keys are read in-process by NAME; never printed. SELF-CONTAINED. */
+    {
+      const imp128 = (f) => import(require('node:url').pathToFileURL(path.join(REPO, f)).href)
+      const [ED128, LU128, DEP128, RT128, ZIP128, JR128] = await Promise.all([
+        imp128('apps/web/lib/editor.ts'), imp128('apps/web/lib/library-updates.ts'), imp128('apps/web/lib/deploy.ts'),
+        imp128('packages/section-runtime/src/index.ts'), imp128('apps/web/server/deploy/zip.ts'), imp128('apps/web/lib/journal.ts'),
+      ])
+      const { pilot: pilot128, pilotIds: pilotIds128 } = await imp128('apps/web/lib/pilots.ts')
+      const until128 = async (read, test, ms) => {
+        const by = Date.now() + ms
+        for (;;) {
+          const v = await read()
+          if (test(v) || Date.now() > by) return v
+          await new Promise((r) => setTimeout(r, 500))
+        }
+      }
+      const OLD128 = 'a17/99'
+      const NEAR128 = 'a17/1'
+      if (pilotIds128().includes(OLD128)) throw new Error(`step 128: the library now holds ${OLD128} — plant another id the library does not hold`)
+      const near128 = pilot128(NEAR128)
+      const STORED128 = { 'per-row': 'two' }
+      const SENTENCE128 = LU128.fallbackSentence({ layer: 'Grid', page: 'Home', design: near128.name })
+      const MARK128 = `Grid · ${near128.categoryTitle} · ${near128.name}`
+      const SYNCED128 = JR128.labelOf({ kind: 'rest', owed: false })
+      const GRID128 = { instanceId: require('node:crypto').randomUUID(), layerName: 'Grid', designId: OLD128, content: RT128.defaultContent(near128.contentSchema), controls: { ...STORED128 }, data: {}, darkOverrides: {} }
+      const PLANT128 = (process.env.STEP128_PLANT ?? '').trim().toLowerCase()
+      const STOP128 = Symbol('step 128 planted')
+      const email128 = PLANT128 || `editor-harness-lf-${stamp}@inflozo.com`
+      const usersBefore128 = (await users())?.length ?? null
+      const projectsBefore128 = await projectCount()
+      let id128 = null
+      let P128 = null
+      let C128 = null
+      let pg128 = null
+      let planted128 = false
+      const ctxs128 = []
+      const csp128 = []
+
+      const home128 = async (project) => (await call('/rest/v1', `/project_templates?project_id=eq.${project}&template_key=eq.home&select=doc`)).body?.[0]?.doc ?? null
+      const grid128 = async () => (await home128(P128))?.instances?.find((i) => i.instanceId === GRID128.instanceId) ?? null
+      const listed128 = (prefix) => fetch(`${SB}/storage/v1/object/list/deploy-artifacts`, { method: 'POST', headers: { apikey: SECRET, Authorization: `Bearer ${SECRET}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ prefix, limit: 100, offset: 0 }) })
+        .then((r) => r.json()).then((l) => (Array.isArray(l) ? l.filter((o) => typeof o?.name === 'string' && o.id !== null) : [])).catch(() => [])
+      const removeObject128 = (key) => fetch(`${SB}/storage/v1/object/deploy-artifacts/${key}`, { method: 'DELETE', headers: { apikey: SECRET, Authorization: `Bearer ${SECRET}` } }).then((r) => r.status).catch(() => 0)
+      const handBack128 = (pg, project) => pg?.evaluate(async (url) => {
+        const id = sessionStorage.getItem('inflozo-lock-session')
+        if (!id) return
+        await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ intent: 'release', session: id }) })
+      }, `${PREFIX}/projects/${project}/lock`).catch(() => {})
+      /** a canvas of a project, loaded and painted: true once its frame says it painted that canvas */
+      const open128 = async (pg, project, key = 'home') => {
+        await pg.goto(at(ED128.canvasPath(project, key)), { waitUntil: 'load' })
+        return pg.waitForFunction((k) => document.querySelector('section[aria-label="Canvas"] iframe')?.dataset.painted === k, key, { timeout: 30000 }).then(() => true, () => false)
+      }
+      /** Layers' fallback rows as drawn: their words, their roles, and whether Layers opens with one */
+      const notes128 = (pg) => pg.evaluate(() => {
+        const rows = [...document.querySelectorAll('#editor-layers [data-fallback-note]')]
+        return { texts: rows.map((r) => r.textContent.trim()), roles: rows.map((r) => r.getAttribute('role')), first: document.querySelector('[data-layers-list]')?.firstElementChild?.hasAttribute('data-fallback-note') ?? false }
+      }).catch(() => null)
+      /** the canvas's Three Up roots, by their stamped Per row, in canvas order */
+      const grids128 = (pg) => pg.frameLocator('section[aria-label="Canvas"] iframe').locator('#canvas > [class~="a17-1"]').evaluateAll((rs) => rs.map((r) => r.getAttribute('data-per-row'))).catch(() => null)
+      /** the Section Picker's designs under the nearest design's category, then closed */
+      const picker128 = async (pg) => {
+        await pg.locator('#editor-add-section').click()
+        const dialog = pg.locator('dialog[aria-label="Add a section"]')
+        await dialog.waitFor({ state: 'visible', timeout: 15000 })
+        await dialog.getByRole('radio', { name: new RegExp(`^${near128.categoryTitle}`) }).click()
+        await pg.waitForTimeout(300)
+        const ids = await dialog.locator('[data-picker-grid] [data-design]').evaluateAll((bs) => bs.map((b) => b.getAttribute('data-design'))).catch(() => null)
+        await pg.keyboard.press('Escape')
+        await dialog.waitFor({ state: 'hidden', timeout: 15000 }).catch(() => {})
+        return ids
+      }
+      /** Ship it ▾ → Download theme: the export POST's status, and the zip the browser saved, unzipped */
+      const export128 = async (pg, project) => {
+        await open128(pg, project)
+        const answered = pg.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname.endsWith(`/projects/${project}/export`), { timeout: 60000 }).then((r) => r.status(), () => null)
+        const saved = pg.waitForEvent('download', { timeout: 330000 }).catch(() => null)
+        await pg.locator('#editor-ship + button').click()
+        await pg.locator('#editor-ship-menu li', { hasText: DEP128.EXPORT_WORDS.row }).locator('button').first().click()
+        const status = await answered
+        const file = await saved
+        const bytes = file === null ? null : fs.readFileSync(await file.path())
+        if (await pg.locator('dialog#export-window').count().catch(() => 0)) {
+          await pg.keyboard.press('Escape').catch(() => {})
+          await pg.waitForFunction(() => !document.getElementById('export-window'), null, { timeout: 15000 }).catch(() => {})
+        }
+        return { status, files: bytes === null ? null : ZIP128.unzipTheme(new Uint8Array(bytes)) }
+      }
+      const text128 = (files, name) => (files?.[name] === undefined ? null : Buffer.from(files[name]).toString('utf8'))
+
+      try {
+        if (PLANT128) {
+          const all = await users()
+          if (all === null) throw new Error('step 128: the user list is unreadable, so the plant cannot tell its address is new')
+          if (all.some((u) => (u.email ?? '').toLowerCase() === PLANT128)) throw new Error(`step 128: the plant's address must be new, and ${PLANT128} already has an account`)
+        }
+        const made = await admin('/admin/users', { method: 'POST', body: JSON.stringify({ email: email128, email_confirm: true }) })
+        id128 = made.status === 200 ? made.body.id ?? null : null
+        if (!UUID.test(id128 ?? '')) throw new Error('step 128: the account was not made')
+        const seeded = await seed({ email: email128, name: 'Fallback test' })
+        if (!seeded?.created) throw new Error('step 128: "Fallback test" was not seeded')
+        P128 = seeded.id
+        // THE PLANT: the service key writes what the app would refuse — Home with one more section, under an id the library lacks
+        const home0 = await home128(P128)
+        if (!Array.isArray(home0?.instances)) throw new Error('step 128: "Fallback test"\'s Home doc was not read')
+        const written = await call('/rest/v1', `/project_templates?project_id=eq.${P128}&template_key=eq.home`, { method: 'PATCH', body: JSON.stringify({ doc: { ...home0, instances: [...home0.instances, GRID128] } }) })
+        const plantedRow = await grid128()
+        check(`step 128 — the plant: "Fallback test"'s Home stores "Grid" under ${OLD128} (a design id the library does not hold) at Per row Two, written by the service key`,
+          [200, 204].includes(written.status) && plantedRow?.designId === OLD128 && JSON.stringify(plantedRow.controls) === JSON.stringify(STORED128),
+          JSON.stringify({ status: written.status, grid: plantedRow && { designId: plantedRow.designId, controls: plantedRow.controls } }))
+
+        const ctx = steadyRequests(await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true }))
+        ctxs128.push(ctx)
+        await recorder(ctx, csp128)
+        const pg = steady(await ctx.newPage())
+        pg128 = pg
+        pg.on('pageerror', (e) => note('pageerror 128', String(e)))
+        await pg.goto(await magic(email128), { waitUntil: 'load' })
+
+        // ── 128a — the editor opens, Grid drawn as the nearest design, and the note ──
+        const opened = await open128(pg, P128)
+        const grids = await grids128(pg)
+        const home = await notes128(pg)
+        check(`step 128a — the editor of a project whose Home holds ${OLD128} "Grid" OPENS: the canvas carries ${NEAR128}'s markup for Grid at its stored Per row Two, and Layers opens with "${SENTENCE128}", a status`,
+          opened && Array.isArray(grids) && grids.includes('two') && grids.length === home0.instances.filter((i) => i.designId === NEAR128).length + 1 &&
+          JSON.stringify(home?.texts) === JSON.stringify([SENTENCE128]) && home.roles[0] === 'status' && home.first,
+          JSON.stringify({ opened, grids, home }))
+        if (PLANT128) {
+          await handBack128(pg, P128)
+          planted128 = true
+          note('step 128 — PLANT for the owner\'s test', `${PLANT128} · "Fallback test" <project id> = ${P128} · Projects ${at('/')} · editor ${at(`/projects/${P128}`)} · Home holds "Grid" under ${OLD128} at Per row Two, no site linked`)
+          throw STOP128
+        }
+        const everyCanvas = []
+        for (const key of ED128.canvasesOf().filter((k) => !ED128.isSurface(k))) {
+          const painted = await open128(pg, P128, key)
+          everyCanvas.push({ key, painted, ...(await notes128(pg)) })
+        }
+        check(`step 128a — every canvas with Layers (${everyCanvas.map((c) => c.key).join(', ')}) opens it with the same sentence, naming Home`,
+          everyCanvas.length > 1 && everyCanvas.every((c) => c.painted && JSON.stringify(c.texts) === JSON.stringify([SENTENCE128]) && c.first),
+          JSON.stringify(everyCanvas.filter((c) => !(c.painted && JSON.stringify(c.texts) === JSON.stringify([SENTENCE128]) && c.first))))
+
+        // ── 128b — the Picker, against the control project ──
+        await open128(pg, P128)
+        const offered = await picker128(pg)
+        await handBack128(pg, P128)
+        const seededC = await seed({ email: email128, name: 'Fallback control' })
+        if (!seededC?.created) throw new Error('step 128: "Fallback control" was not seeded')
+        C128 = seededC.id
+        const openedC = await open128(pg, C128)
+        const homeC = await notes128(pg)
+        const offeredC = await picker128(pg)
+        check(`step 128b — the control project opens with no note, and its Picker's ${near128.categoryTitle} offers ${near128.name} — exactly what the planted project's offers`,
+          openedC && homeC?.texts.length === 0 && Array.isArray(offeredC) && offeredC.includes(NEAR128) && JSON.stringify(offered) === JSON.stringify(offeredC),
+          JSON.stringify({ openedC, note: homeC?.texts, offered, offeredC }))
+
+        // ── 128c — the compile: both exports ──
+        const exportedC = await export128(pg, C128)
+        await handBack128(pg, C128)
+        const exported = await export128(pg, P128)
+        const gridPartial = Object.keys(exported.files ?? {}).find((f) => /^partials\/sections\/[^/]+\/grid\.hbs$/.test(f)) ?? null
+        const partial = gridPartial === null ? null : text128(exported.files, gridPartial)
+        check(`step 128c — Download theme answers 202 on both projects, and the planted one's zip marks "${MARK128}" in home.hbs and draws Grid's partial with ${NEAR128}'s markup at Per row Two (before this story: staleDesign)`,
+          exportedC.status === 202 && exportedC.files !== null && exported.status === 202 && (text128(exported.files, 'home.hbs') ?? '').includes(`{{!-- ${MARK128} --}}`) &&
+          partial !== null && /class="a17-1"/.test(partial) && /data-per-row="two"/.test(partial),
+          JSON.stringify({ control: exportedC.status, status: exported.status, partial: gridPartial, files: exported.files === null ? null : Object.keys(exported.files).length }))
+
+        // ── 128d — an edit, ⌘S, and the stored doc ──
+        await open128(pg, P128)
+        await pg.locator('#editor-layers').getByRole('button', { name: 'Grid', exact: true }).click()
+        const layout = pg.locator('#editor-controls').getByRole('button', { name: 'Layout', exact: true })
+        if ((await layout.getAttribute('aria-expanded').catch(() => null)) === 'false') await layout.click()
+        await pg.locator('#editor-controls').getByRole('radiogroup', { name: 'Per row' }).getByRole('radio', { name: 'Four' }).click()
+        await pg.waitForTimeout(300)
+        await pg.locator('header').click({ position: { x: 2, y: 2 } }).catch(() => {})
+        await pg.keyboard.press('ControlOrMeta+s')
+        const synced = await pg.waitForFunction((s) => document.querySelector('#editor-save-state [data-sync-state]')?.getAttribute('data-sync-state') === s, SYNCED128, { timeout: 30000 }).then(() => true, () => false)
+        const stored = await until128(grid128, (g) => g?.designId === NEAR128, 20000)
+        check(`step 128d — an edit (Per row Four), then ⌘S: the stored doc holds Grid as ${NEAR128} at Four, and parkedControls['${OLD128}'] holds the planted values`,
+          synced && stored?.designId === NEAR128 && stored.controls?.['per-row'] === 'four' &&
+          JSON.stringify(stored.parkedControls?.[OLD128]) === JSON.stringify({ controls: STORED128, darkOverrides: {} }),
+          JSON.stringify({ synced, grid: stored && { designId: stored.designId, controls: stored.controls, parked: stored.parkedControls } }))
+        await pg.reload({ waitUntil: 'load' })
+        await pg.waitForFunction(() => document.querySelector('section[aria-label="Canvas"] iframe')?.dataset.painted === 'home', null, { timeout: 30000 }).catch(() => {})
+        const after = await notes128(pg)
+        const gridsAfter = await grids128(pg)
+        check('step 128d — after a reload, no note: the stored doc holds the nearest design, at Four', after?.texts.length === 0 && Array.isArray(gridsAfter) && gridsAfter.includes('four'),
+          JSON.stringify({ notes: after?.texts, grids: gridsAfter }))
+        await handBack128(pg, P128)
+      } catch (e) {
+        if (e !== STOP128) check('step 128 — the step ran to its end', false, String(e?.message ?? e).split('\n')[0])
+      } finally {
+        for (const ctx of ctxs128) await ctx.close().catch(() => {})
+        if (planted128) {
+          plantKept.users += 1
+          plantKept.projects += 1
+          note('step 128 — the plant is left in place', `${PLANT128} keeps "Fallback test" with Grid under ${OLD128}; delete the account after the owner's test, on his go`)
+        } else if (id128 !== null) {
+          for (const project of [P128, C128].filter((p) => p !== null)) for (const o of await listed128(project)) await removeObject128(`${project}/${o.name}`)
+          const leftObjects = (await Promise.all([P128, C128].filter((p) => p !== null).map((p) => listed128(p)))).flat()
+          const del = await admin(`/admin/users/${id128}`, { method: 'DELETE', body: '{}' })
+          const usersAfter = (await users())?.length ?? null
+          const projectsAfter = await projectCount()
+          check(`step 128 — finally: no export object left, ${PLANT128 ? 'the failed plant\'s account' : 'F'} deleted (its projects, jobs and exports with it), users and projects counted back`,
+            leftObjects.length === 0 && del.status === 200 && usersBefore128 !== null && usersAfter === usersBefore128 && projectsBefore128 !== null && projectsAfter === projectsBefore128,
+            `objects ${leftObjects.length}, HTTP ${del.status}, users ${usersBefore128} → ${usersAfter}, projects ${projectsBefore128} → ${projectsAfter}`)
+        }
+      }
+      check('step 128 — the step\'s contexts recorded zero CSP violations', csp128.length === 0, JSON.stringify(csp128.slice(0, 3)))
     }
 
     // ── step 9 — the skeleton streams first ──

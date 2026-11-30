@@ -1355,3 +1355,16 @@ test('paywall-target (FR-H6): the partial is the paywall category\'s ONE target,
   // and every other category keeps its own targets
   assert.ok(!run(at(['home.hbs']), 'a22').includes('paywall-target'))
 })
+
+// Story 7.27b — FR-J14's control map: the validator holds its SHAPE alone (`contract.ts` and the release guard hold its history)
+test('migrations-shape: { control, to?, values? }, at least one of the two, no values beside to: null — and to: null is no json-null', () => {
+  const shape = (migrations: unknown) => validateDesignJson(design({ migrations } as Partial<DesignJson>)).filter((f) => f.code === 'migrations-shape' || f.code === 'json-null')
+  for (const ok of [[], [{ control: 'per-row', values: { four: 'three' } }], [{ control: 'ratio', to: 'shape' }], [{ control: 'first-cell', to: null }], [{ control: 'a', to: 'b', values: { x: 'y' } }]]) {
+    assert.deepEqual(shape(ok), [], JSON.stringify(ok))
+  }
+  for (const bad of [{}, [{ control: 'per-row' }], [{ control: '', to: null }], [{ control: 'x', to: null, values: { a: 'b' } }], [{ control: 'x', values: {} }], [{ control: 'x', values: { a: 3 } }], [{ control: 'x', to: 'y', extra: 1 }], ['x']]) {
+    assert.deepEqual(shape(bad).map((f) => f.code), ['migrations-shape'], JSON.stringify(bad))
+  }
+  // null anywhere else in a map is still refused, as everywhere in design.json
+  assert.deepEqual(shape([{ control: 'x', to: 'y', values: null }]).map((f) => f.code), ['json-null'])
+})

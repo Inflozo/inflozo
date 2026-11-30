@@ -28,3 +28,6 @@ export * from './cards.ts'
 // Story 7.27a — FR-J14's machine-readable changelog: the releases (`../CHANGELOG.json`), `LIBRARY_VERSION`, and the rules over them
 // — which entries a project's live site has not had (`entriesSince`, `touches`) and a design's version (`designVersion`).
 export * from './changelog.ts'
+// Story 7.27b — FR-J14's backward-compatibility contract: the schema rules a release is held to against every earlier one
+// (`schemaFailures`, `mapFailures`, `mapEntryFailures`), and the control map applied at every door a stored doc enters (`migrateDoc`).
+export * from './contract.ts'

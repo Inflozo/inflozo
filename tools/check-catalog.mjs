@@ -17,7 +17,9 @@
 //  4. renders every default through intl-messageformat 5.4.3 and through the shim's `t()` with a sample value per
 //     placeholder, and fails on any key where the two differ or Ghost's format throws;
 //  5. reads every committed catalog.json from git and fails on a key any of them held that is gone now (DW-143: a key
-//     is retired or superseded, never removed — S1), naming the key and the last commit that held it;
+//     is retired or superseded, never removed — S1), naming the key and the last commit that held it — and (Story 7.27b,
+//     FR-J14's contract) on a key whose placeholder set differs from the one a commit held (appendix-h1 S3: "fixed at
+//     creation"), since a deployed theme and a customer's override pass the names it had;
 //  6. prints the totals.
 //
 //     node tools/check-catalog.mjs          (Node 24: it imports packages/library/src/catalog.ts)
@@ -101,12 +103,25 @@ function duplicateFailures(text) {
 
 /** 5 — a key never leaves (DW-143, S1): every key any committed catalog held is still in `current`, live, retired or
  *  superseded — the two copies can agree with each other and both have lost a key, which only history can see.
- *  `previous` is [{ commit, keys }], newest first, so the first commit met holding a key is the last that held it. */
-function droppedFailures(previous, current) {
+ *  STORY 7.27b — AND ITS PLACEHOLDERS NEVER CHANGE IN PLACE (S3, "fixed at creation"): each committed default's placeholder
+ *  set (`placeholdersOf`) is the current one's, as a set — a theme deployed with `{count}` passes `count`, and an override
+ *  written against it says `{count}`, so a `{n}` there would print a hole. `previous` is [{ commit, keys: { key: en } }],
+ *  newest first, so the first commit met holding a key is the last that held it; each key is named once. */
+const samePlaceholders = (a, b) => {
+  const x = new Set(placeholdersOf(a))
+  const y = new Set(placeholdersOf(b))
+  return x.size === y.size && [...x].every((p) => y.has(p))
+}
+function droppedFailures(previous, current, { placeholders = true } = {}) {
   const out = []
   const seen = new Set()
+  const moved = new Set()
   for (const { commit, keys } of previous) {
-    for (const k of keys) {
+    for (const [k, en] of Object.entries(keys)) {
+      if (placeholders && !moved.has(k) && Object.hasOwn(current.keys, k) && typeof en === 'string' && !samePlaceholders(en, current.keys[k].en)) {
+        moved.add(k)
+        out.push(`${k} — its placeholders were {${placeholdersOf(en).join('} {')}} at ${commit} and are ${placeholdersOf(current.keys[k].en).map((p) => `{${p}}`).join(' ') || 'none'} now; a key's placeholders are fixed at creation, because deployed themes and customers' overrides pass the old names (appendix-h1 S3) — add a new key and supersede this one`)
+      }
       if (seen.has(k)) continue
       seen.add(k)
       if (!Object.hasOwn(current.keys, k)) out.push(`${k} — in ${CATALOG_PATH} at ${commit} and gone now; a key is retired or superseded, never removed, because deployed themes and customers' overrides point at it (appendix-h1 S1)`)
@@ -129,7 +144,8 @@ const committedCatalogs = () => {
     try { text = execFileSync('git', ['show', `${commit}:${CATALOG_PATH}`], { cwd: REPO, encoding: 'utf8' }) } catch { return null }
     let keys = {}
     try { keys = JSON.parse(text).keys ?? {} } catch { /* an unparseable historical catalog holds no key to keep */ }
-    return { commit, keys: Object.keys(keys) }
+    // each key with its default, whose placeholders are the key's for good (Story 7.27b)
+    return { commit, keys: Object.fromEntries(Object.entries(keys).map(([k, e]) => [k, e?.en])) }
   }).filter(Boolean)
 }
 
@@ -204,8 +220,21 @@ check('control — DW-148: a supersededBy in one copy only is named, from either
   const rows = ROWS.map((r) => (r.key === 'nav.menu' ? { ...r, superseded: 'nav.close' } : r))
   return mustFail(copyFailures(rows, CATALOG), /^nav\.menu — superseded by: .* says "nav\.close", .* says null/, 'a superseded row §3 alone carries')
 })
+/** the catalog as a commit holds it: each key with its default */
+const asCommitted = (catalog) => Object.fromEntries(Object.entries(catalog.keys).map(([k, e]) => [k, e.en]))
 check('control — DW-143: a key an earlier committed catalog held, gone now, is named with that commit', () =>
-  mustFail(droppedFailures([{ commit: 'abc1234', keys: [...Object.keys(CATALOG.keys), 'nav.gone'] }], CATALOG), /^nav\.gone — in .* at abc1234 and gone now/, 'a dropped key'))
+  mustFail(droppedFailures([{ commit: 'abc1234', keys: { ...asCommitted(CATALOG), 'nav.gone': 'Gone' } }], CATALOG), /^nav\.gone — in .* at abc1234 and gone now/, 'a dropped key'))
+check("control — Story 7.27b: a key whose placeholders changed in place since a commit ({count} → {n}) is named with that commit, and not with the comparison removed", () => {
+  // the commit held `pagination.load_more_count` with {n}; today's catalog has {count} — both copies agree with each other
+  // and with the format rules, so only history sees it
+  const previous = [{ commit: 'abc1234', keys: { ...asCommitted(CATALOG), 'pagination.load_more_count': 'Load {n} more' } }]
+  const caught = mustFail(droppedFailures(previous, CATALOG), /^pagination\.load_more_count — its placeholders were \{n\} at abc1234 and are \{count\} now/, 'a placeholder renamed in place')
+  const quiet = [...droppedFailures(previous, CATALOG, { placeholders: false }), ...copyFailures(ROWS, CATALOG), ...catalogFailures(CATALOG)]
+  if (quiet.some((f) => /pagination\.load_more_count/.test(f))) throw new Error(`the placeholder change was caught with the comparison removed — the catch is not the comparison's: ${JSON.stringify(quiet)}`)
+  // the same set in another order is no change
+  if (droppedFailures([{ commit: 'abc1234', keys: { ...asCommitted(CATALOG), 'pagination.page_of': 'Of {pages}, page {page}' } }], CATALOG).length > 0) throw new Error('a reordered placeholder set was named')
+  return caught
+})
 check('control — a key written twice in the bytes is named', () =>
   mustFail(duplicateFailures(CATALOG_TEXT.replace('"nav.close":', '"nav.menu":')), /^nav\.menu — written twice/, 'a duplicate key'))
 for (const [label, en, pattern] of [
@@ -240,7 +269,7 @@ check(`every default renders under intl-messageformat ${IMF_VERSION} exactly as 
   const f = agreementFailures(CATALOG)
   if (f.length) throw new Error(f.join('\n'))
 })
-check('every key of every committed catalog.json is still in catalog.json — live, retired or superseded (DW-143)', () => {
+check('every key of every committed catalog.json is still in catalog.json — live, retired or superseded (DW-143) — with the placeholders it was created with (Story 7.27b, S3)', () => {
   const previous = committedCatalogs()
   const f = droppedFailures(previous, CATALOG)
   if (f.length) throw new Error(f.join('\n'))

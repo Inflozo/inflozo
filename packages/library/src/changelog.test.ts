@@ -4,7 +4,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  CHANGELOG, changelogFailures, designVersion, entriesSince, foldDigests, LIBRARY_VERSION, libraryVersion, releaseOf, SHARED_UNITS, touches,
+  CHANGELOG, changelogFailures, designVersion, entriesSince, foldDigests, LIBRARY_VERSION, libraryVersion, releaseOf, SHARED_UNITS, SUPERSEDED, supersededIn, touches,
   type Changelog, type Entry,
 } from './changelog.ts'
 
@@ -161,12 +161,49 @@ test('the reverse (the review): a release records only real changes, its entries
   c = copy()
   ;(c.releases[1]!['entries'] as Record<string, unknown>[])[0]!['kind'] = 'new design'
   fails(c, /^release 2, entry 1 — a17\/1 is not new/)
-  // a superseded design names a design whatever its digests (Story 7.27b says what superseding changes)
+  // a superseded design names a design the record holds, whatever its release's digests (Story 7.27b)
   c = copy()
-  ;(c.releases[1]!['entries'] as Record<string, unknown>[]).push(entry('superseded design', ['a4/13']))
+  ;(c.releases[3]!['entries'] as Record<string, unknown>[]).push(entry('superseded design', ['a17/2']))
   assert.deepEqual(changelogFailures(c), [])
   // a malformed entry is a sentence naming its release, never a throw
   c = copy()
   ;(c.releases[1]!['entries'] as unknown[]).push(null)
   fails(c, /^release 2, entry 2 — "undefined" is not a kind/)
+})
+
+/* ───────── STORY 7.27b — superseding is a release fact, and nothing more ───────── */
+
+/** release 5 supersedes a17/2 and nothing else: no file moves, so no digest */
+const SUPERSEDING: Changelog = { releases: [...LOG.releases, { version: 5, date: '2026-12-04', entries: [entry('superseded design', ['a17/2'], 'Three Up does it better.')], digests: {} }] }
+
+test('7.27b: a release of supersede entries alone records no digest — and the shape passes', () => {
+  assert.deepEqual(changelogFailures(SUPERSEDING), [])
+  const c = structuredClone(SUPERSEDING) as never as { releases: Record<string, unknown>[] }
+  c.releases[4]!['digests'] = { 'a17/2': h('c') }
+  fails(c, /^release 5 — a release of superseded designs alone changes nothing a site draws, so it records no digest/)
+})
+
+test('7.27b: a superseded design entry names a design the library holds — never a category, a preset, or an id no release holds', () => {
+  for (const ids of [['a17'], ['paper'], ['a17/9']]) {
+    const c = structuredClone(SUPERSEDING) as never as { releases: Record<string, unknown>[] }
+    ;(c.releases[4]!['entries'] as Record<string, unknown>[])[0]!['ids'] = ids
+    fails(c, new RegExp(`^release 5, entry 1 — "${ids[0]!.replace('/', '\\/')}" is no design the library holds`))
+  }
+})
+
+test('7.27b: a superseded design entry covers no change — a design whose file moved still needs its own entry', () => {
+  const c = structuredClone(LOG) as never as { releases: Record<string, unknown>[] }
+  c.releases.push({ version: 5, date: '2026-12-04', entries: [entry('superseded design', ['a17/2']), entry('design update', ['a17/1'])], digests: { 'a17/1': h('d'), 'a17/2': h('e') } })
+  fails(c, /^release 5 — a17\/2 changed and no entry names it/)
+})
+
+test('7.27b: the superseded set is derived from the record — every id a superseded design entry names, and nothing else', () => {
+  assert.deepEqual([...supersededIn(SUPERSEDING)], ['a17/2'])
+  assert.deepEqual([...supersededIn(LOG)], [])
+  assert.deepEqual([...SUPERSEDED], [...supersededIn(CHANGELOG)], 'SUPERSEDED is the committed record\'s')
+})
+
+test('7.27b: designVersion counts no superseded design entry — superseding changes nothing a site draws — and touches is false', () => {
+  assert.equal(designVersion('a17/2', 5, SUPERSEDING), 1)
+  assert.equal(touches(entry('superseded design', ['a17/2']), { designs: new Set(['a17/2']), preset: null }), false)
 })

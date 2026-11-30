@@ -222,3 +222,26 @@ test('offeredOn: a4/13, a22/1 and (Story 7.16c) a17/1 are offered on a Routes Ma
   assert.equal(offeredOn(real('a1/1', headerDesign), 'custom-landing.hbs'), false)
   assert.equal(offeredOn(real('a1/1', headerDesign), 'default.hbs'), true)
 })
+
+// ─── Story 7.27b — a SUPERSEDED design: hidden from the Picker and from every ring but its own (FR-J14) ─────────────
+
+test('7.27b: a superseded design is absent from offeredOn on every file, and the set defaults to the record\'s', () => {
+  const gone = new Set(['a17/1'])
+  for (const file of ['home.hbs', 'index.hbs', 'tag.hbs', 'author.hbs', 'custom-anything.hbs']) {
+    assert.equal(offeredOn(entry('a17/1', ['posts'], ['home.hbs', 'tag.hbs', 'author.hbs', ROUTE_TEMPLATE_TARGET]), file, gone), false, file)
+  }
+  // the control: the same design, nothing superseded, is offered — and the record supersedes nothing today
+  assert.equal(offeredOn(entry('a17/1', ['posts'], ['home.hbs']), 'home.hbs', new Set()), true)
+  assert.equal(offeredOn(entry('a17/1', ['posts'], ['home.hbs']), 'home.hbs'), true, 'SUPERSEDED holds no design today')
+  // another design of the category stays offered
+  assert.equal(offeredOn(entry('a17/2', ['posts'], ['home.hbs']), 'home.hbs', gone), true)
+})
+
+test('7.27b: a superseded design leaves every other ring of its category, and stays in its own', () => {
+  const all = [ringDesign('a17/1'), ringDesign('a17/2'), ringDesign('a17/3')]
+  const gone = new Set(['a17/1'])
+  assert.deepEqual(ringFor(all, all[1]!, gone).map((e) => e.id), ['a17/2', 'a17/3'], 'another a17 design\'s ring leaves it out')
+  assert.deepEqual(ringFor(all, all[0]!, gone).map((e) => e.id), ['a17/1', 'a17/2', 'a17/3'], 'a placed a17/1 keeps itself in its own ring')
+  // the control: with nothing superseded, every ring holds all three
+  assert.deepEqual(ringFor(all, all[1]!, new Set()).map((e) => e.id), ['a17/1', 'a17/2', 'a17/3'])
+})

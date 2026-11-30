@@ -29,7 +29,14 @@
 //     on a release edited or removed since and naming the commit that held it, so an edit that was itself committed is caught by
 //     the commit before it — the fold proves the library equals what the releases say; only history proves a release nobody may
 //     edit was not edited to hide a change;
-//  5. prints the totals.
+//  5. STORY 7.27b — holds the library's SCHEMAS to every release (FR-J14's backward-compatibility contract; the rules are
+//     packages/library/src/contract.ts's): each release's state is the `design.json` and `content.json` of the designs and
+//     categories it recorded, read at the commit that first holds that release (the disk, for a release not yet committed —
+//     every commit on main deploys, so those states are what production served). Against each, the library now: targets,
+//     contexts and content props only grow, a universal narrowing only grows, and a control or a value leaves only through the
+//     design's own `migrations` map — held total and not live, and named by a `schema migration` entry in the release it
+//     changed in. Release 1 is the baseline; history before it is not compared;
+//  6. prints the totals.
 //
 //     node tools/check-library-release.mjs           (Node 24: it imports the packages' TypeScript)
 //     node tools/check-library-release.mjs --draft   prints the next release's skeleton and exits 0
@@ -45,6 +52,7 @@ const LIBRARY = join(REPO, 'packages/library')
 const CHANGELOG_PATH = 'packages/library/CHANGELOG.json'
 const DRAFT = process.argv.includes('--draft')
 const { changelogFailures, foldDigests, CATEGORY_ID, DESIGN_ID, ENTRY_KINDS, SHARED_UNITS } = await import(join(LIBRARY, 'src/changelog.ts'))
+const { mapEntryFailures, mapFailures, schemaFailures } = await import(join(LIBRARY, 'src/contract.ts'))
 const { GSCAN } = await import(join(REPO, 'packages/theme-compiler/gate/gscan.ts'))
 const TEXT = readFileSync(join(REPO, CHANGELOG_PATH), 'utf8')
 const CHANGELOG = JSON.parse(TEXT)
@@ -185,6 +193,47 @@ const committedChangelogs = () => {
   }).filter(Boolean)
 }
 
+// ─── 5 · Story 7.27b — the schemas, against each release's state ─────────────────────────────────────────────
+
+/** A unit's `design.json` or `content.json`, as the library holds it now or at a commit (null where that commit holds none) */
+const unitJson = (unit, commit) => {
+  const rel = DESIGN_ID.test(unit) ? `designs/${unit}/design.json` : `designs/${unit}/content.json`
+  try {
+    return JSON.parse(commit === null ? read(rel).toString('utf8') : execFileSync('git', ['show', `${commit}:packages/library/${rel}`], { cwd: REPO, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }))
+  } catch {
+    return null
+  }
+}
+/** the designs and categories among `units`, as `contract.ts`' LibraryState, read at `commit` (null: the disk) */
+const stateOf = (units, commit) => {
+  const state = { designs: {}, categories: {} }
+  for (const unit of units) {
+    const json = DESIGN_ID.test(unit) || CATEGORY_ID.test(unit) ? unitJson(unit, commit) : null
+    if (json !== null) (DESIGN_ID.test(unit) ? state.designs : state.categories)[unit] = json
+  }
+  return state
+}
+/** Every release's state, oldest first: the units it recorded, at the commit that FIRST holds it — the oldest of `previous`
+ *  (newest first) holding that version — or the disk while no commit holds it */
+const releaseStates = (previous) =>
+  CHANGELOG.releases.map((release) => {
+    const commit = previous.filter((p) => p.releases.some((r) => r?.version === release.version)).at(-1)?.commit ?? null
+    return { release, commit, state: stateOf(Object.keys(release.digests ?? {}), commit) }
+  })
+/** 5 — every rule of the contract over the states: the library now against each, each map total and not live, and each map
+ *  that changed at a release named by that release's `schema migration` entry */
+function contractFailures(states, now) {
+  const out = states.flatMap(({ release, state }) => schemaFailures(state, now, release.version))
+  out.push(...mapFailures(now))
+  // what each design last stood at, release by release — a map that changed at a release is that release's to name
+  const last = { designs: {}, categories: {} }
+  for (const [i, { release, state }] of states.entries()) {
+    if (i > 0) out.push(...mapEntryFailures(last, state, release))
+    Object.assign(last.designs, state.designs)
+  }
+  return out
+}
+
 // ─── --draft: the next release's skeleton ────────────────────────────────────────────────────────────────────
 
 const UNITS = computeUnits()
@@ -302,6 +351,56 @@ check('control — a file in no unit and not named as outside the library is nam
 check('control — an entry naming no unit of the library is named', () =>
   mustFail(idFailures({ releases: [{ version: 2, entries: [{ kind: 'design update', ids: ['a17/99'], prose: 'x' }] }] }, UNITS), /"a17\/99" is no unit/, 'an id with no unit'))
 
+// Story 7.27b — the contract's controls, in memory, over A17 #1's and A17's shapes as release 1 recorded them (the parts the rules
+// read). Held here rather than read from disk, so a library edited on disk leaves the controls their own result (the review of
+// 7.27a's rule): the subject on disk is the check below
+const NOW = stateOf(Object.keys(UNITS), null)
+const SUBJECT = {
+  designs: { 'a17/1': { compileTarget: ['home.hbs', 'index.hbs', 'tag.hbs', 'author.hbs', 'custom-{name}.hbs'], bindingContext: ['posts'], controlSchema: [{ name: 'per-row', values: ['two', 'three', 'four'] }, { name: 'first-cell', values: ['off', 'span'] }], universals: { bg: { values: ['base', 'surface', 'contrast'] } } } },
+  categories: { a17: { category: 'a17', props: { eyebrow: { type: 'text' }, title: { type: 'richtext', marks: ['strong', 'em', 'u', 'a'] } } } },
+}
+const AS_RELEASE = [{ release: { version: 1, entries: [], digests: {} }, state: SUBJECT }]
+/** the subject with one design or category changed, and a release after it whose state that is */
+const changed = (mutate, entries = [{ kind: 'design update', ids: ['a17/1'], prose: 'x' }]) => {
+  const next = structuredClone(SUBJECT)
+  mutate(next)
+  return { next, states: [...AS_RELEASE, { release: { version: 2, entries, digests: {} }, state: next }] }
+}
+const perRow = (s) => s.designs['a17/1'].controlSchema.find((c) => c.name === 'per-row')
+check('control — 7.27b: a value a release offered, gone with no map, is named — and not by the map rules', () => {
+  const { next, states } = changed((s) => { perRow(s).values = perRow(s).values.filter((v) => v !== 'four') })
+  const caught = mustFail(contractFailures(AS_RELEASE, next), /^a17\/1 · per-row: four — offered at release 1 and gone; keep it or map it/, 'a dropped value')
+  mustPass([...mapFailures(next), ...states.slice(1).flatMap(({ release, state }) => mapEntryFailures(SUBJECT, state, release))], /per-row/, 'a dropped value')
+  return caught
+})
+check('control — 7.27b: a compile target lost is named — and not by the map rules', () => {
+  const { next } = changed((s) => { s.designs['a17/1'].compileTarget = s.designs['a17/1'].compileTarget.filter((t) => t !== 'tag.hbs') })
+  const caught = mustFail(contractFailures(AS_RELEASE, next), /^a17\/1 · compileTarget: tag\.hbs — held at release 1 and gone/, 'a shrunk target')
+  mustPass(mapFailures(next), /compileTarget/, 'a shrunk target')
+  return caught
+})
+check('control — 7.27b: a content prop retyped is named — and not by the map rules', () => {
+  const { next } = changed((s) => { s.categories.a17.props.eyebrow.type = 'richtext' })
+  const caught = mustFail(contractFailures(AS_RELEASE, next), /^a17 · eyebrow: a text at release 1 and a richtext now/, 'a retyped prop')
+  mustPass(mapFailures(next), /eyebrow/, 'a retyped prop')
+  return caught
+})
+check('control — 7.27b: a map with no schema migration entry is named — and the same map, total and named, passes', () => {
+  const map = (s) => { perRow(s).values = perRow(s).values.filter((v) => v !== 'four'); s.designs['a17/1'].migrations = [{ control: 'per-row', values: { four: 'three' } }] }
+  const bare = changed(map)
+  const caught = mustFail(contractFailures(bare.states, bare.next), /^a17\/1 · migrations — its map changed at release 2 and no "schema migration" entry names it/, 'a map with no entry')
+  // the rest of the contract holds the subject: the map is total and not live
+  mustPass([...bare.states.flatMap(({ release, state }) => schemaFailures(state, bare.next, release.version)), ...mapFailures(bare.next)], /./, 'a map with no entry')
+  const named = changed(map, [{ kind: 'schema migration', ids: ['a17/1'], prose: 'x' }])
+  mustPass(contractFailures(named.states, named.next), /./, 'a total map named by its entry')
+  return caught
+})
+check('control — 7.27b: a map whose source is still offered is named', () => {
+  const { next } = changed((s) => { s.designs['a17/1'].migrations = [{ control: 'per-row', values: { four: 'three' } }] })
+  // through the subject's own check, so the map rule taken out of it is caught here
+  return mustFail(contractFailures(AS_RELEASE, next), /four is still offered — a map's source is never live/, 'a live source')
+})
+
 // ── the subject ───────────────────────────────────────────────────────────────────────────────────────────────
 check(`${CHANGELOG_PATH} has the shape, and every change a release recorded is named by one of its entries`, () => {
   const f = changelogFailures(CHANGELOG)
@@ -320,11 +419,18 @@ check('every id an entry names is a unit of the library', () => {
   const f = idFailures(CHANGELOG, UNITS)
   if (f.length) throw new Error(f.join('\n'))
 })
+const PREVIOUS = committedChangelogs()
 check(`every release of every committed ${CHANGELOG_PATH} is still here, unedited`, () => {
-  const previous = committedChangelogs()
-  const f = historyFailures(previous, CHANGELOG)
+  const f = historyFailures(PREVIOUS, CHANGELOG)
   if (f.length) throw new Error(f.join('\n'))
-  return `${previous.length} committed changelog(s) read${SHALLOW ? ' — a SHALLOW clone, so only what it holds; CI\'s check job reads the whole history' : ''}`
+  return `${PREVIOUS.length} committed changelog(s) read${SHALLOW ? ' — a SHALLOW clone, so only what it holds; CI\'s check job reads the whole history' : ''}`
+})
+check('Story 7.27b — every schema a release held still holds now, or a total map carries it (FR-J14\'s contract)', () => {
+  const states = releaseStates(PREVIOUS)
+  const f = contractFailures(states, NOW)
+  if (f.length) throw new Error(f.join('\n'))
+  const fromDisk = states.filter((s) => s.commit === null).map((s) => s.release.version)
+  return `each release read at the commit that first holds it${fromDisk.length > 0 ? `, release ${fromDisk.join(', ')} from the disk (not committed yet)` : ''}${SHALLOW ? ' — a SHALLOW clone, so only what it holds' : ''}`
 })
 
 // ── the totals, printed and stored nowhere ────────────────────────────────────────────────────────────────────

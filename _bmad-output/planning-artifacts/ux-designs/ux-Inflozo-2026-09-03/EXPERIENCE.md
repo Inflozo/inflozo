@@ -1236,6 +1236,16 @@ never reworded in place. So a placed section can fail to resolve **only** when a
 fails, and that case — and only that case — degrades to the nearest current design, **with a visible
 notice**. Never a silent re-render, never a failed load, and no deletion path to build.
 
+*(Story 7.27b's Dev, 2026-11-30 — the notice, as built.)* Because every control map is held total, the one section that can still
+fail to resolve is one whose design Inflozo cannot load (a stored id from a newer app, after a rollback). The editor **opens**; the
+section is drawn as the nearest design of its category that works where it stands (the candidate keeping most of its stored
+settings, then the lower number); and **D5a's Layers row** (`D5 Canvas Markers and Template Switcher.dc.html:53-56`, as Story
+5.19's feedless note — no frame draws this one, R-74) heads Layers **on every canvas**, a status, one row per such section:
+"{Layer} on {Page} uses a design Inflozo could not load, so it shows {Design}, the closest one, until you change it. Your text is
+kept." It names its page, so it cannot hide on a template the customer never opens, and it goes once that doc is saved (its next
+load holds the nearest design, the old values parked under the old id). A superseded design is simply absent from the Section
+Picker and from every ring but a placed instance's own; nothing on screen announces it.
+
 **One exemption, and it is narrow.** FR-C5's compatibility redeploy re-ships a design that already
 ran and skips this confirm — and it carries **only** the compatibility fix. It never picks up a
 pending library advance, a Style Pack change or an unconfirmed design update that happens to be

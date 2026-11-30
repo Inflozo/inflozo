@@ -208,3 +208,20 @@ test('7.27a: `updates` passes through shipStateOf for a connected site — none 
   assert.match(read, /\.limit\(1\),\n(\s*\/\/[^\n]*\n)*\s*baselineRead\(sb, projectId, linked\),\n\s*\]\),/)
   assert.match(read, /updates: updatesOnBaseline\(\{ read: shipRows\?\.\[3\] \?\? null, stylePack: project\?\.style_pack \?\? null, connected: true, where: 'editorData' \}\),/)
 })
+
+// Story 7.27b — FR-J14's contract at the editor's two doors. `editorData` reads Supabase and `next/headers`, so its order is held by
+// its text; `resolveDoc` itself is executed in `pilots.test.ts`, and the compile's door end to end in `deploy-input.test.ts`.
+test('7.27b: read.ts resolves each stored doc before docRefusal judges it, logs each fallback by code and ids, and hands fallbacks on; the editor\'s designated migrates', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { join } = await import('node:path')
+  const src = readFileSync(join('app', '(app)', 'app', '(authed)', 'projects', '[id]', '(editor)', 'read.ts'), 'utf8')
+  const loop = src.slice(src.indexOf('for (const row of data ?? [])'), src.indexOf('// ── Story 5.5'))
+  assert.ok(loop.includes('resolveDoc(key, parseDoc(row.doc, key), entries)'), 'each stored doc, with the entries docRefusal fills')
+  assert.ok(loop.indexOf('resolveDoc(') < loop.indexOf('docRefusal('), 'resolved BEFORE it is judged')
+  assert.match(loop, /docRefusal\(key, doc, entries\)/, 'and judged as resolved')
+  assert.match(loop, /code: 'design_fallback', key: f\.key, instanceId: f\.instanceId, from: f\.from, to: f\.to/)
+  assert.match(src, /\n {4}fallbacks,\n/, 'handed to the editor')
+  const editor = readFileSync(join('app', '(app)', 'app', '(authed)', 'projects', '[id]', '(editor)', 'editor.tsx'), 'utf8')
+  assert.match(editor, /const designated = \([^)]*\) => designate\(migrateDoc\(doc, /, 'the hydrate\'s door runs the maps before the main-feed rule')
+  assert.match(editor, /fallbacks=\{fallenBack\}/, 'Layers is handed the note')
+})

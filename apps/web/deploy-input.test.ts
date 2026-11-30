@@ -279,3 +279,26 @@ test('the owner\'s test (2026-10-19): preloadChecks loads EVERY check file of ea
     assert.deepEqual(named, files.map((f) => f.slice(dir.length + 1)).sort(), `${alias}: preloadChecks' literal names are lib/checks/'s`)
   }
 })
+
+test('7.27b: a stored design id this library does not hold ships as the nearest design — the shell resolves it as the editor does, and the compile\'s staleDesign stays its backstop', async () => {
+  const grid = { ...at('a17/1'), layerName: 'Grid', designId: 'a17/99', controls: { 'per-row': 'two' } }
+  const db = fakeDb({
+    projects: { id: P, name: 'Fallback test', slug: 'fallback-test', dark_enabled: true, posts_per_page: 9, style_pack: { preset: 'paper' }, language: 'en' },
+    exports: [],
+    project_templates: [{ template_key: 'home', doc: doc(at('a17/1', { isMainFeed: true }), grid) }],
+    custom_settings: [], translation_overrides: [], custom_templates: [], routes_config: null,
+  }, [])
+  const read = await compileInputOf({ projectId: P, siteId: null, userId: U }, db)
+  assert.ok(read !== null)
+  const home = read.input.templates['home.hbs']!
+  assert.deepEqual(home.instances.map((i) => i.designId), ['a17/1', 'a17/1'], 'Grid is Three Up')
+  assert.deepEqual(home.instances[1]!.parkedControls, { 'a17/99': { controls: { 'per-row': 'two' }, darkOverrides: {} } })
+  const theme = compileTheme(new JSDOM('<body></body>').window.document, read.input)
+  assert.match(theme.files['home.hbs'] as string, /\{\{!-- Grid · Post Grids · Three Up --\}\}/, 'home.hbs marks Grid as Three Up')
+  const partial = theme.files['partials/sections/shared/grid.hbs']
+  assert.equal(typeof partial, 'string', `Grid's partial: ${Object.keys(theme.files).filter((f) => f.startsWith('partials/sections/')).join(', ')}`)
+  assert.match(partial as string, /class="a17-1"/, 'drawn with Three Up\'s markup')
+  assert.match(partial as string, /data-per-row="two"/, 'with its stored Per row')
+  // the control: the raw stored doc, handed to the pure compiler, is still refused by its backstop
+  assert.throws(() => compileTheme(new JSDOM('<body></body>').window.document, { ...read.input, templates: { 'home.hbs': { schemaVersion: 1, instances: [{ ...home.instances[1]!, designId: 'a17/99' }] } } }), /the library holds no design "a17\/99"/)
+})

@@ -7,7 +7,7 @@ import { listsOf, parseRoutesConfig, routedOf, routesYaml, validateRoutes, type 
 import type { CompileInput, CompileSetting } from '@inflozo/theme-compiler'
 import { nextVersion, themeNameFor, versionNumber, versionOf } from '../../lib/deploy.ts'
 import { canvasOfPageTwoKey, fileOf, fileOfKey, isRouteKey, routeCanvasOf, templateKeyOf } from '../../lib/editor.ts'
-import { docRefusal, pilot, pilotIds } from '../../lib/pilots.ts'
+import { docRefusal, pilot, pilotIds, resolveDoc } from '../../lib/pilots.ts'
 import { templatesOf } from '../../lib/routes.ts'
 import { cardChunks, chunkUniverse, ORBIT_WEEKLY_DIR, PACKAGES } from '../../lib/style-guide.ts'
 import { enginePackOf } from '../../lib/style-pack.ts'
@@ -21,8 +21,9 @@ import { heldNamesIn } from './held-names.ts'
  *
  * IT READS STORED ROWS, NEVER `editorData`'s. The editor's read adds synthesised docs and designates them (`read.ts`), which
  * would change what ships: an untouched canvas is handed in as no doc, and the compile synthesises it itself. Each stored
- * doc passes the editor's own door (`parseDoc`, then `docRefusal`, which the sync route asks before it writes) — a doc
- * either refuses is one nothing in the product could have written, and the throw is Inflozo's own fault.
+ * doc passes the editor's own door (`parseDoc`, then — Story 7.27b — `resolveDoc`, then `docRefusal`, which the sync route asks
+ * before it writes) — a doc either refuses is one nothing in the product could have written, and the throw is Inflozo's own
+ * fault.
  *   - A page-2 row routes through `canvasOfPageTwoKey` into `pageTwo` under its page-1 file; `index.hbs` is never a
  *     `templates` key (Home's page 2 is `pageTwo['home.hbs']`).
  *   - Only the CURRENT Routes Manager templates' `custom:` docs ship (7.16b's reading): an orphan route doc is skipped,
@@ -160,7 +161,12 @@ export async function compileInputOf(a: { projectId: string; siteId: string | nu
   for (const row of [...rows].sort((x, y) => (x.template_key < y.template_key ? -1 : 1))) {
     const key = row.template_key
     if (isRouteKey(key) && !current.has(key)) continue
-    const doc = parseDoc(row.doc, key)
+    // STORY 7.27b — the editor's own resolution (`resolveDoc`), so the theme draws what the canvas draws: each value through its
+    // control map, and a section whose design this library does not hold as the nearest design. `compile.ts`' `staleDesign`
+    // stays as the pure compiler's backstop
+    const resolved = resolveDoc(key, parseDoc(row.doc, key))
+    for (const f of resolved.fallbacks) console.error('compileInputOf: a stored design is not in this library, so the nearest one ships', { code: 'design_fallback', key: f.key, instanceId: f.instanceId, from: f.from, to: f.to })
+    const doc = resolved.doc
     const refused = docRefusal(key, doc)
     if (refused !== null) throw new Error(refused)
     const paged = canvasOfPageTwoKey(key)

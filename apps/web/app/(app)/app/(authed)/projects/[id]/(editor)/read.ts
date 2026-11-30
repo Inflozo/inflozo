@@ -15,7 +15,7 @@ import { rowFrom, type LockRow } from '@/lib/lock'
 import { resolveEntitlement } from '@/lib/entitlement'
 import { storedCards } from '@/lib/cards'
 import type { PlanId } from '@/lib/plan'
-import { carriesMemberVisibility, docRefusal, pilot, pilotIds } from '@/lib/pilots'
+import { carriesMemberVisibility, docRefusal, pilot, pilotIds, resolveDoc, type Fallback } from '@/lib/pilots'
 import { signedIn, supabaseServer } from '@/lib/supabase/server'
 import { readViewed, type Visitor } from '@/lib/view-as'
 import { SETTING_COLUMNS, storedSettings, type StoredSetting } from '@/lib/theme-settings'
@@ -60,6 +60,11 @@ import { baselineRead, updatesOnBaseline } from '@/server/library-updates'
  * it is a user's data, and a missing design there is corruption. A SYNTHESIZED row that cannot be placed is our own
  * table meeting a library that has not caught up (A25-A31 unauthored; A24 narrowed to `post.hbs`, DW-191): it is
  * DROPPED with its reason, because throwing would black out four canvases the user never touched.
+ *
+ * STORY 7.27b — AND A STORED DESIGN ID THIS LIBRARY DOES NOT HOLD IS NO LONGER A FAILED LOAD (FR-J14): designs are never
+ * deleted, so it can only be a newer app's (a rollback older than a placed design). `resolveDoc` draws it as the nearest design
+ * of its category that works on the file, with the Layers note (`fallbacks`), before `docRefusal` judges the doc; only where
+ * nothing fits does the refusal above stand.
  */
 
 /** Story 5.8 — `revision` joins it too, and for the same reason `dark_enabled` did: AD-15's hydrate comparison is
@@ -291,6 +296,10 @@ export type EditorData = {
   /** STORY 7.18a — what Ship it knows before any job (`shipStateOf`): the linked connected site, the theme's name, the next
    *  version and the one the site serves from this project. Optional for the harness's reason: it supplies its own */
   ship?: ShipState
+  /** STORY 7.27b — each stored section whose design id this library does not hold, drawn as the nearest design (`resolveDoc`), by
+   *  key and instance: the Layers note's subject on every canvas. The doc in `docs` is already the nearest design; nothing is
+   *  written until the customer saves it. Optional for the harness's reason: none unless it plants one */
+  fallbacks?: readonly Fallback[]
 }
 
 export async function editorData(projectId: string): Promise<EditorData> {
@@ -385,13 +394,20 @@ export async function editorData(projectId: string): Promise<EditorData> {
 
   const docs: Record<string, ProjectDoc> = {}
   const entries: Record<string, SectionRegistryEntry> = {}
+  const fallbacks: Fallback[] = []
   for (const row of data ?? []) {
     const key = row.template_key as string
     // STORY 7.16b — AN ORPHAN DOC IS NEVER A CANVAS: a `custom:` doc of a Routes Manager file whose template row is gone
     // (`ponytail:` routine call 11 — a save landing between a delete's doc and row steps can re-store it). Skipped before it
     // is parsed or judged, so it is never drawn, counted or synthesized over; the sync never writes one either
     if (isRouteKey(key) && !current.has(key)) continue
-    const doc = parseDoc(row.doc, key)
+    // STORY 7.27b — FR-J14's contract first (`resolveDoc`): each value through its design's control map, and a section whose
+    // design this library does not hold drawn as the nearest design, its values parked under the old id — never a failed load.
+    // Logged by code and ids; written nowhere until the customer saves that doc
+    const resolved = resolveDoc(key, parseDoc(row.doc, key), entries)
+    for (const f of resolved.fallbacks) console.error('editorData: a stored design is not in this library, so the nearest one is drawn', { code: 'design_fallback', key: f.key, instanceId: f.instanceId, from: f.from, to: f.to })
+    fallbacks.push(...resolved.fallbacks)
+    const doc = resolved.doc
     // DW-235 (Story 5.24e): the placement rules — a paywall's one design, no treatment on a canvas, a design the library
     // holds, a file it compiles to — are `docRefusal`'s, which the sync route asks before it writes. A doc it refuses is
     // one nothing in the product could have written, and it throws here; `entries` is filled as the designs are read
@@ -538,6 +554,7 @@ export async function editorData(projectId: string): Promise<EditorData> {
     plan,
     canvases,
     synthesized,
+    fallbacks,
     templates,
     routes,
     ...(unreadListed === undefined ? {} : { unreadListed }),
