@@ -1377,7 +1377,7 @@ DOCS = [
   "category's content.json, each preset, the rest of packs.json, the string catalog, the modules, the icons, the font "
   "pool and the gscan pins) and holds them equal to the fold of the releases both ways, holds every listed file to a unit "
   "or a named reason (NOT_THE_LIBRARY), holds every entry id to a unit, and holds every committed CHANGELOG.json from git "
-  'to the record (a shallow clone refused) so a committed release is never edited. --draft prints the next release\'s '
+  'to the record (a shallow clone reads what it holds and says so; the check job is full) so a committed release is never edited. --draft prints the next release\'s '
   'skeleton. Also covers packages/library/CHANGELOG.json and src/changelog.ts, which the catalogue cannot index (the '
   'package BASES gap). It stores no count: it prints them.'),
  ('tools/check-snapshots.mjs', 'tool', 'The pilot snapshots, checked by execution',

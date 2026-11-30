@@ -25,7 +25,7 @@
 //     canonical JSON — and holds them equal to the fold of the releases, both ways: a unit changed, added or gone with no
 //     release fails naming it and its digest now (and `--draft` prints the next release's skeleton);
 //  3. holds every id an entry names to a unit the library has (a `catalog key` entry names catalog keys);
-//  4. reads every committed CHANGELOG.json from git — a shallow clone refused — and holds EACH to the record as it stands, failing
+//  4. reads every committed CHANGELOG.json from git (a shallow clone only what it holds, said) and holds EACH to the record, failing
 //     on a release edited or removed since and naming the commit that held it, so an edit that was itself committed is caught by
 //     the commit before it — the fold proves the library equals what the releases say; only history proves a release nobody may
 //     edit was not edited to hide a change;
@@ -165,15 +165,18 @@ function historyFailures(previous, current) {
   return out
 }
 
-/** Every committed CHANGELOG.json, newest first. A shallow clone cannot prove a release unedited, so it is refused rather than
- *  read as a short history; CI's check job is full (`fetch-depth: 0`). */
+/** Every committed CHANGELOG.json, newest first. A shallow clone sees only what it holds, and says so: `deploy`'s `vercel build`
+ *  runs `pnpm -w check` again on a shallow checkout (`ci.yml`), and CI's check job — full, `fetch-depth: 0`, which `deploy` needs —
+ *  is the proof (`check-catalog.mjs`' rule; the review's first push refused a shallow clone and stopped the deploy) */
+const SHALLOW = (() => {
+  try { return execFileSync('git', ['rev-parse', '--is-shallow-repository'], { cwd: REPO, encoding: 'utf8' }).trim() === 'true' } catch { return false }
+})()
 const committedChangelogs = () => {
   let commits
   try {
-    if (execFileSync('git', ['rev-parse', '--is-shallow-repository'], { cwd: REPO, encoding: 'utf8' }).trim() === 'true') throw new Error('a shallow clone')
     commits = execFileSync('git', ['log', '--format=%h', '--', CHANGELOG_PATH], { cwd: REPO, encoding: 'utf8' }).split('\n').filter(Boolean)
   } catch (err) {
-    throw new Error(`git history unreadable (${err.message.split('\n')[0]}) — the immutable-release check needs a checkout with its whole history`)
+    throw new Error(`git history unreadable (${err.message.split('\n')[0]}) — the immutable-release check needs a checkout with history`)
   }
   return commits.map((commit) => {
     let text
@@ -321,7 +324,7 @@ check(`every release of every committed ${CHANGELOG_PATH} is still here, unedite
   const previous = committedChangelogs()
   const f = historyFailures(previous, CHANGELOG)
   if (f.length) throw new Error(f.join('\n'))
-  return `${previous.length} committed changelog(s) read`
+  return `${previous.length} committed changelog(s) read${SHALLOW ? ' — a SHALLOW clone, so only what it holds; CI\'s check job reads the whole history' : ''}`
 })
 
 // ── the totals, printed and stored nowhere ────────────────────────────────────────────────────────────────────

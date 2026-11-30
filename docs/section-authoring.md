@@ -2049,7 +2049,7 @@ reason, so it cannot reach a site outside a release *(the review, 2026-11-30)*.
    already carries can never be filed under a kind that asks nobody.
 4. **Never edit a committed release** — not its prose, not its digests. The check reads every committed `CHANGELOG.json` from
    git, holds each of them to the record as it stands — so an edit that was itself committed is still caught by the commit
-   before it — and fails naming the commit that held the release as it was. A shallow clone is refused. A mistake is corrected
+   before it — and fails naming the commit that held the release as it was. A shallow clone reads only what it holds and says so (CI's check job reads the whole history). A mistake is corrected
    by the next release.
 
 **What the customer then sees.** Only a change that reaches their site asks (R-301): an entry naming a design their last deploy

@@ -374,7 +374,7 @@ patch is Spec Change Log "Review".*
 
 - [x] [Review][Patch] **The guard's immutable-release check compared each release only with the NEWEST commit holding it** — and an
   edit, once committed, IS the newest commit, so CI compared the edited release with itself and passed. Every committed copy is now
-  held to the record; a shallow clone is refused; the control commits the edit and is caught by the commit before it (and goes red
+  held to the record; the control commits the edit and is caught by the commit before it (and goes red
   with the old rule planted back) [`tools/check-library-release.mjs` `historyFailures`]
 - [x] [Review][Patch] **A change to a design a site carries could be filed as a `new design`, which asks nobody** (`touches`), and
   the guard passed it; a release could also re-record an unchanged digest (raising a design's version and asking for nothing) or
@@ -730,5 +730,12 @@ changes. A project linked to a disconnected site shows no box.
   `-g "uses no pointer"` passed. Planted reversions went red on all three new rows: Backup's press back to "Run checks", which
   journey (e) caught ("Expected: Next, Received: Run checks"), and the rows' gap back to 18, which both floor rows caught. Then
   the file was restored byte for byte.
-- **Next:** CI and Vercel on the Review head, then walk step 127 run 2 on that deployment. It is the same writes as run 1, so it
-  is asked of the owner again before it runs, and recorded in a second Review commit.
+- **CI on the first Review push, `293ed097`:** `check` (full history), `rls` and the render matrix passed. **`deploy` failed.**
+  `vercel build` runs `pnpm -w check` again on its shallow checkout, as `ci.yml` notes, and this Review's new shallow-clone refusal
+  stopped it ("git history unreadable (a shallow clone)"). Nothing reached production, and `f88feab3` stayed live. The refusal
+  was wrong for this repo: `check-catalog.mjs`' rule is that a shallow clone reads what it holds, and the full-history `check`
+  job, which `deploy` needs, is the proof. So a shallow clone now reads what it holds and says so in its line. A run in a local
+  depth-1 clone was refused by the session's permissions and not retried another way, so the next push's `deploy` job is the
+  proof. In a shallow clone the code takes the same path as Dev's guard, which passed `deploy` on `f88feab3`.
+- **Next:** CI and Vercel on the fixed head, then walk step 127 run 2 on that deployment, on the owner's second in-session go
+  ("1. Go": the same writes, up to two tries), recorded in the next Review commit.
