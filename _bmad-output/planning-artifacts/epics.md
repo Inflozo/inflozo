@@ -4951,13 +4951,15 @@ changelog has no kind for a compatibility fix (`ENTRY_KINDS`), nothing records t
 drift's baseline (`inputs_sha256` hashes the app's release in, so it moves with every app deploy), the deploy route refuses
 Pre-flight and Ship it without the lock (`deploy/route.ts`' 423), and no frame draws the press. This story's Create decides
 each — a database change pushes first as `Schema` (R-99) — and its owner test names how a compatibility fix reaches production
-when none exists before Story 9.1's watch finds one.
+when none exists before Story 9.1's watch finds one *(R-304, owner, 2026-11-30: none is pretended — this story's owner test checks
+that an ordinary redeploy is unchanged, and the first test of Redeploy the fix moves to Story 9.1 on the first real fix)*.
 
 **And** *(given an owner by Story 7.27b's Review, 2026-11-30)* this story's Create puts to the owner (R-83) what a project shows
 when a stored section's whole category is unknown to the app (a rollback past a release that added the category), or when every
 design of its category offered on that template is superseded — today `resolveDoc` finds no nearest design and `docRefusal` stops
 the editor, the export and Ship it, the frozen "Nothing fits" row of Story 7.27b — and whether the release guard refuses a release
-that supersedes the last design of a category offered on a file (DW-414)
+that supersedes the last design of a category offered on a file (DW-414) *(R-305, owner, 2026-11-30: the guard refuses it, built
+here; a rollback past a new category keeps today's refusal, and the release guide says roll forward)*
 
 **FRs:** FR-C5 (the compatibility redeploy). · **Frame:** none drawn — extrapolated at this story's Create from the nearest
 drawn surface (R-74). · **Owner test:** yes.
@@ -5439,6 +5441,11 @@ button, link column, social row, inline newsletter form.
 > two routes emitted on demand — all-tags and all-authors — go to **Story 9.12**, the first story whose design (A3 #13 Tags,
 > "All 34 tags") links to a tag index; its Create settles FR-F8 against FR-I5 with the owner before it builds either.
 >
+> **Moved in from Story 7.27c by its Question 1 (owner, 2026-11-30, R-304), word for word, so none is missed (R-195).** Story
+> 7.27c builds FR-C5's compatibility redeploy and proves it by machine, but no project can show it on the live site until a
+> real compatibility fix exists, and this story's watch is what finds the first. **Story 9.1** carries the owner's first test of
+> **Redeploy the fix**, and the compatibility redeploy end to end on production (R-82), on the first real compatibility fix.
+>
 > **Each category's Layers picture — DW-281 (Story 5.24e's Dev, 2026-10-02).** A category's first story adds its Layers picture,
 > extrapolated from S4 and D8's five (R-74); A1, A3, A4, A17 and A22 have theirs (Story 5.24e), and A2's nearest is
 > B7's announcement glyph. Until a category's first story lands, its rows and rail tiles draw Hero's.
@@ -5494,6 +5501,15 @@ read, or the release guard refuses the map until it is — so a promoted Ghost s
 | 2 | the same page | Theme settings | Press **Promote**. | — | A row **Logo · {the header} · Logo → logo · image**, with no "starts" — a picture setting starts empty in Ghost. |
 | 3 | `https://app.inflozo.com/projects/<id>` | Editor | Click the header again. | — | Logo shows the small grey **In Ghost** tag where the ↗ was, and the canvas still shows the header's own logo. |
 | 4 | `https://app.inflozo.com/projects/<id>/settings` | Theme settings | Delete **Logo** (it asks first), then go back to the editor and click the header. | — | Logo shows its ↗ button again. |
+
+**And** *(moved from Story 7.27c by its Question 1, ruled option 1, owner, 2026-11-30, word for word — R-304, R-195)* "You
+press Redeploy the fix for the first time on the first real fix, and Story 9.1's card carries that test, word for word": on the
+first real compatibility fix (a library release whose entry is a `compatibility fix`, filed for a design the watch finds a Ghost
+release affects), the owner's test includes, on the real site after Deploy, a project whose site carries that design and holds no
+edit since its last ship — its card says **Compatibility fix ready** with **Redeploy the fix**, the Ship it window opens with no
+Updates step and names the fix on its first screen, a second tab's Ship it opens that window without taking over, and the shipped
+row's kind is `compat_redeploy`; this story's Review runs the compatibility redeploy end to end on production and T1 (R-82). If no
+real compatibility fix exists by this story's owner test, its Create says so and asks the owner where the test goes (R-83).
 
 **FRs:** FR-G1, FR-G4, FR-G5, FR-G6 (for A1); FR-C5 (the compatibility watch), FR-P2's compatibility carve-out (the one email that watch may send), FR-B7 (the `ghost_compat` rows); FR-F1 (button icons and the Icon Picker's canvas entry, R-121). · **Frame:** `A1-<n> <Name>.dc.html` · `A1-0 Category Proof.dc.html` · `P0-2 Icon Slot and Picker.dc.html` (the icon slot and button icons, as R-104 reshapes the picker). The compatibility notice is a transactional send and an in-app row, not a drawn surface; `S3 Dashboard.dc.html` S3e + `B Missing Surfaces.dc.html` B21 are Story 13.4's reader over it. · **Owner test:** yes. · **Verification:** deployed and rendered on T1 and T3 (R-82), plus a real Resend send for the broadcast.
 

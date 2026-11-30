@@ -18,9 +18,10 @@ asks first and needs the editor, exactly as today. Every deploy now also records
 whether it was a compatibility redeploy — and since no real compatibility fix exists yet (Question 1), nothing on your screens
 looks different until the first one does.
 
-**Two questions are open for the owner, and Dev starts only once both are ruled:** Question 1, how you first see "Redeploy the
-fix" when no real fix exists yet; Question 2, DW-414, what a project shows when it holds a kind of section the app does not know.
-The spec plans the option marked (RECOMMENDED) in each. A different ruling changes the Q1/Q2 rows of Tasks and the owner's test.
+**No question is open.** The owner ruled both on 2026-11-30, each option 1, which is what this spec planned: **R-304** — no
+pretend fix; your test here checks an ordinary redeploy is unchanged, and Story 9.1 carries your first press of Redeploy the fix on
+the first real one; **R-305** (DW-414) — the release check refuses retiring the last design of a kind on a page type, a rollback
+past a new kind keeps today's refusal, and the release guide says roll forward.
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
 
@@ -227,7 +228,7 @@ The wizard, its rail and every other step are otherwise S8 as built.
 *Library:*
 - [ ] `packages/library/src/changelog.ts` + `changelog.test.ts` -- the kind, `fixOnly`; a fix release passes the rules, touches,
   counts in `designVersion`. Each red under a planted reversion.
-- [ ] `tools/check-library-release.mjs` -- *(Q2, option 1)* no release supersedes the last design of a category offered on a
+- [ ] `tools/check-library-release.mjs` -- *(R-305)* no release supersedes the last design of a category offered on a
   file; an in-memory control (A17 #1's shape, superseded) caught, and not caught with the rule removed.
 
 *Server:*
@@ -268,9 +269,9 @@ The wizard, its rail and every other step are otherwise S8 as built.
   - `docs/section-authoring.md` §6: the kind, its one meaning, a release of its own, and *(Q2)* "roll forward, never back past
     a release that adds a category";
   - the epic context.
-- [ ] Story cards: 12.3's card already holds the FR-L3 exemption (this Create). *(Q1, option 1)* 9.1's card gains the owner's
+- [x] Story cards: 12.3's card already holds the FR-L3 exemption, and 9.1's card and Epic 9's preamble the owner's
   first test of Redeploy the fix, word for word.
-- [ ] Close DW-414 per Q2.
+- [ ] Close DW-414 (R-305) once the guard rule and the guide's line land.
 - [ ] Then grep `compat_redeploy`, `ENTRY_KINDS`, `inputs_sha256` and `holdsLock(` to confirm every reader is named.
 
 **Acceptance Criteria:**
@@ -288,7 +289,7 @@ The wizard, its rail and every other step are otherwise S8 as built.
 - Given B14a's compat form and the wizard's line beside `B Missing Surfaces.dc.html:1104-1140`, then each **matches the frame**:
   the block, ✦, the title and sentence type, the button, the place. Only the words are new, and the line drops the button.
 - Given a pressed Redeploy the fix or Run checks, then each control says it is working (R-98); no new route needs a skeleton.
-- *(Q2, option 1)* Given a release superseding the last design of a category offered on a file, then `pnpm check` fails naming it.
+- *(R-305)* Given a release superseding the last design of a category offered on a file, then `pnpm check` fails naming it.
 - Given every string this story adds, then none states a library total.
 
 ## Spec Change Log
@@ -335,7 +336,9 @@ Ghost" and offers **Redeploy the fix**.
 3. **Test on your own computer, not the live site,** with a planted fix. This is a one-off exception to your rule
    (2026-09-04) that every test runs on the live site.
 
-**Ruled:** _(awaiting the owner)_
+**Ruled: option 1 (owner, 2026-11-30) — R-304.** *"Wait for the first real fix."* No pretend fix is committed. This story's owner
+test checks that an ordinary redeploy is unchanged; Story 9.1's card and Epic 9's preamble carry the first test of Redeploy the fix,
+and the end-to-end Review on production, on the first real compatibility fix, word for word (R-195).
 
 ### Question 2 — A section from a newer Inflozo, after Inflozo's app is rolled back (DW-414)
 
@@ -359,11 +362,12 @@ to Sunday's version. Under option 1, your project shows an error page until we r
    - About a day more, in this story.
 3. **Change nothing.** Both cases keep today's behaviour, with no release check and no written rule.
 
-**Ruled:** _(awaiting the owner)_
+**Ruled: option 1 (owner, 2026-11-30) — R-305.** *"Close what can be closed, and write the rest down."* Dev builds the guard's
+rule and the release guide's line; a stored section of a kind the app does not know keeps today's refusal. DW-414 is owned here.
 
 ## Owner's manual test
 
-*(Planned for Question 1, option 1. Another ruling rewrites this section before Dev.)*
+*(Question 1, option 1 — R-304.)*
 
 **Before you start:** on your go, Deploy plants one new Free test account, `umngkmr+compat727c@gmail.com`. It has one project,
 "Compat test", linked to T1 (`ghost6.inflozo.com`). Its last ship is recorded as made at library release 1, with Three Up on Home,

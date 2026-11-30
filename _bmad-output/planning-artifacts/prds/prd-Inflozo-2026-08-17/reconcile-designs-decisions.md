@@ -6544,6 +6544,57 @@ compatibility redeploy apart from a library-update redeploy, word for word. (REC
   - ✅ `epic-7-context.md`;
   - ✅ `apps/web/lib/deploy.ts`' `DeployKind` comment.
 
+**R-304 — No pretend compatibility fix: the owner first presses Redeploy the fix on the first real one, in Story 9.1.** Story
+7.27c's Create, Question 1, ruled **option 1** (owner, 2026-11-30): *"Wait for the first real fix. This story builds everything
+and proves it two ways: with automated tests that plant a fix, and on the live site with everything a customer can reach today.
+Every deploy records its fingerprint, and an ordinary redeploy still asks and still needs the editor. Your test now checks that an
+ordinary redeploy is unchanged. You press Redeploy the fix for the first time on the first real fix, and Story 9.1's card carries
+that test, word for word. (RECOMMENDED)"*
+
+- **Why it was a question.** A compatibility fix exists only once a Ghost release breaks a design and Inflozo fixes it; none has,
+  and Story 9.1's watch finds the first. So no production project can show the press before then, and R-80 asks for the owner's
+  test on the live site.
+- **The rule.**
+  - **Story 7.27c** builds the path, proves the compatibility branch by machine (handed-in changelogs, the harness's `compat`
+    shape), and on production everything reachable today (walk step 129: the fingerprint on every deploy; the narrowness — an
+    ordinary redeploy 409s without consent and 423s without the lock; `compatOn` over production's rows with a handed-in
+    changelog). Its owner test checks that an ordinary redeploy is unchanged.
+  - **Story 9.1** carries the owner's first test of Redeploy the fix and the end-to-end Review on production and T1 (R-82), on
+    the first real compatibility fix; if none exists by its owner test, its Create asks where the test goes (R-83).
+- **Declined.** Option 2, a practice fix committed as `compatibility fix` (a permanent record of a fix that was not one, reaching
+  every site with that design unasked); option 3, the owner's test on his own machine.
+- Targets:
+  - ✅ this entry;
+  - ✅ Story 7.27c's spec (Question 1's Ruled line; the owner's test);
+  - ✅ `epics.md`: Epic 9's preamble, Story 9.1's card, Story 7.27c's card;
+  - ✅ `epic-7-context.md`.
+
+**R-305 — The release guard refuses superseding the last design of a category offered on a file; a rollback past a new category
+keeps its refusal, and the release guide says roll forward (DW-414).** Story 7.27c's Create, Question 2, ruled **option 1**
+(owner, 2026-11-30): *"Close what can be closed, and write the rest down. The release check refuses any release that retires the
+last design of a kind offered on a page type. So "every design retired" can never happen. The rollback case keeps today's
+behaviour, and the release guide gains the rule "roll forward, never back past a release that adds a kind of section". Small,
+inside this story. (RECOMMENDED)"*
+
+- **Why it was a question.** Story 7.27b's fallback finds no nearest design for a section of a category the app does not know
+  (a rollback past the release that added it), or whose every design offered on its file is superseded; `docRefusal` then stops
+  the editor, the export and Ship it, and the customer sees the app's error page. What a customer sees is the owner's to rule
+  (DW-414, Story 7.27b's Review).
+- **The rule.**
+  - **Built in Story 7.27c:** `tools/check-library-release.mjs` fails a release after which a category has a design offered on a
+    file (any template Ghost knows, or a route template) with the supersede set ignored, but none with it — naming the category,
+    the file and the release; an in-memory control first.
+  - **Kept:** a stored section of a category the app does not know is refused as today. `docs/section-authoring.md` §6 says
+    production is rolled forward, never back past a release that adds a category.
+- **Declined.** Option 2, the editor opening with the section hidden, noted and unsaved; option 3, nothing.
+- Targets:
+  - ✅ this entry;
+  - ✅ Story 7.27c's spec (Question 2's Ruled line);
+  - ✅ `epics.md`: Story 7.27c's card;
+  - ✅ `deferred-work.md` DW-414 (owner: Story 7.27c, by R-305);
+  - ✅ `epic-7-context.md`;
+  - ☐ `tools/check-library-release.mjs` and `docs/section-authoring.md` §6 — Story 7.27c's Dev.
+
 ## B · Approved decisions superseded by this session
 
 Standing rule: D1–D39 were settled on 2026-08-24 and are not reopened — **except** where step 4a

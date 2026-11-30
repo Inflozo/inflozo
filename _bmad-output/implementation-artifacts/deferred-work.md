@@ -11165,9 +11165,12 @@ origin: Story 7.27b's Review (2026-11-30), the Blind Hunter, the Edge Case Hunte
   `docRefusal` throws in `read.ts` and `compileInputOf`. The spec calls it "a doc nothing in Inflozo writes", which a newer app's
   new category contradicts. The same holds when every design of the category offered on that file is superseded (candidates
   come through `offeredOn`, which leaves superseded designs out).
-owner: Story 7.27c's Create, to put to the owner (R-83) beside the compatibility redeploy — e.g. open the editor with that section
+owner: Story 7.27c (R-305, owner, 2026-11-30 — Question 2, option 1): its Dev adds the guard rule that no release supersedes the
+  last design of a category offered on a file, and the release guide's "roll forward, never back past a release that adds a
+  category"; a stored section of a category the app does not know keeps today's refusal. *(Story 7.27c's Create, 2026-11-30: was
+  "Story 7.27c's Create, to put to the owner (R-83) beside the compatibility redeploy — e.g. open the editor with that section
   hidden and noted, kept as stored, and Ship it / Download theme refused with a sentence until the app holds it; and a guard
-  rule that no release supersedes the last design of a category offered on a file.
+  rule that no release supersedes the last design of a category offered on a file.")*
 location: `apps/web/lib/pilots.ts` (`resolveDoc`), `read.ts`, `server/deploy/project-input.ts`, `packages/library/src/changelog.ts`
 reason: the frozen spec ruled this row; changing it is a product decision (what a customer sees and what ships), not a patch.
 
