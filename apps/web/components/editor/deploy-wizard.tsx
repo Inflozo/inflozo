@@ -18,7 +18,7 @@ import { BusyLabel, Submit } from '@/components/kit/submit'
 import { glyphOf, LayerThumb } from '@/components/kit/layers-row'
 import { RoutesFallback } from '@/components/routes-fallback'
 import {
-  afterSafety, BACKUP_WORDS as BW, backupOwed, CANCELLABLE, CHECK_FAILED, checkRows, DEPLOY_WORDS as W, endingOf, EXPORT_WORDS, GHOST_PLANS_HELP, isMoving, isSnapshotError, POSTS_CHECKED, SAFETY_PICTURE, SAFETY_WORDS as SN,
+  onward, BACKUP_WORDS as BW, backupOwed, CANCELLABLE, CHECK_FAILED, checkRows, DEPLOY_WORDS as W, endingOf, EXPORT_WORDS, GHOST_PLANS_HELP, isMoving, isSnapshotError, POSTS_CHECKED, SAFETY_PICTURE, SAFETY_WORDS as SN,
   movedFrom, safetyOffered, SNAPSHOT_WORDS as SNAP, STAGE_NAMES, stepNumber, stepOf, stepsFor, themeSize, UNSTOPPABLE, uploadOnlyBlock, versionNumber, type DeployRequest, type DeployView, type Mode,
   type RailStep, type ShipState, type Stage, type Step, type Timings,
 } from '@/lib/deploy'
@@ -42,6 +42,7 @@ import { downloadHref, ROUTES_FALLBACK_WORDS as RW } from '@/lib/routes-upload'
 import { HISTORY_WORDS as HW } from '@/lib/retention'
 import { followSigned } from '@/lib/signed-download'
 import { SignedDownload } from '@/components/signed-download'
+import { UPDATE_WORDS as UW, updatesBody, updatesOf, updatesTitle, type LibraryUpdates } from '@/lib/library-updates'
 
 /* ───────── STORY 7.18a — SHIP IT AND THE DEPLOY WIZARD (FR-J8, AD-20's F-075), from the export (R-74):
  *
@@ -69,7 +70,12 @@ import { SignedDownload } from '@/components/signed-download'
  *
  * THE WORK IS THE SERVER'S (`projects/[id]/deploy/route.ts`): a POST answers the job id at once and the wizard reads the row
  * once a second while it moves (`isMoving`), and once more after each press until the row has moved past where the press
- * found it. Every field of AD-24's envelope is drawn as TEXT; a `compile_failed` detail is ours and is never drawn. */
+ * found it. Every field of AD-24's envelope is drawn as TEXT; a `compile_failed` detail is ours and is never drawn.
+ *
+ * STORY 7.27a — B14b (`B Missing Surfaces.dc.html:1142-1184`, EXPERIENCE A9 item 12) is the wizard's Updates step, inside S8's own
+ * modal and rail as D1's steps are drawn (extrapolated: no frame draws B14b inside the wizard), last before Check: the pending
+ * library updates for the site (`ShipState.updates`, or the rows the route's 409 hands back), Update and ship — Run checks with the
+ * consented release (`library`) — and Not now, which closes the wizard with nothing posted. */
 
 /** what the editor asked the wizard to open on — the ▾ menu's row or Ship it's own press (Deploy & activate) */
 export type ShipRequest = { mode: Mode; n: number }
@@ -280,7 +286,7 @@ export function DriftFound({ record, idPrefix }: { record: Extract<DriftRecord, 
  *  7.20a's Backup where it is owed): done steps mint-ticked, the current one coral — or red where it failed, green once Live — and
  *  the rest dimmed; D2e/D2f's Live is not reached (`waiting`). An ANSWERED Safety net and a CONFIRMED Backup stay ticked, back on
  *  Destination too (`answered`) */
-function Rail({ at, state, steps, answered = {} }: { at: Step; state: 'current' | 'failed' | 'live' | 'waiting'; steps: readonly RailStep[]; answered?: { safety?: boolean; backup?: boolean } }) {
+function Rail({ at, state, steps, answered = {} }: { at: Step; state: 'current' | 'failed' | 'live' | 'waiting'; steps: readonly RailStep[]; answered?: { safety?: boolean; backup?: boolean; updates?: boolean } }) {
   const c = stepNumber(at, steps) - 1
   const long = steps.length > stepsFor({ safety: false, backup: false }).length
   const tick = (stroke: string) => (
@@ -291,7 +297,7 @@ function Rail({ at, state, steps, answered = {} }: { at: Step; state: 'current' 
   return (
     <ol className="m-0 flex list-none items-center gap-2 p-0">
       {steps.map((s, i) => {
-        const done = i < c || (i === c && state === 'live') || (((s.id === 'safety' && answered.safety) || (s.id === 'backup' && answered.backup)) === true && i !== c)
+        const done = i < c || (i === c && state === 'live') || (((s.id === 'safety' && answered.safety) || (s.id === 'backup' && answered.backup) || (s.id === 'updates' && answered.updates)) === true && i !== c)
         const now = i === c && state !== 'waiting'
         const round = 'inline-flex size-[18px] shrink-0 items-center justify-center rounded-full text-[10px] font-semibold leading-none'
         const disc =
@@ -352,8 +358,9 @@ function Confetti() {
 
 /* ─────────────────────────────────────────────── the wizard ─────────────────────────────────────────────── */
 
-/** a refused press keeps its status — and, for a 429 (Story 7.25's two limits), the envelope's sentence */
-type Answer = { ok: true; job: string } | { ok: false; status: number; message?: string }
+/** a refused press keeps its status — and, for a 429 (Story 7.25's two limits), the envelope's sentence; for Story 7.27a's 409, the
+ *  library updates the customer has not consented to, as the route read them */
+type Answer = { ok: true; job: string } | { ok: false; status: number; message?: string; updates?: LibraryUpdates }
 /** R-260's row: still reading, read (the posts no page lists), or the site's posts could not be read */
 type PostsCheck = { kind: 'reading' } | { kind: 'read'; unlisted: readonly { title: string }[]; capped: boolean } | { kind: 'unread' } | null
 /** Story 7.20a: `without` is B12b's Deploy without a snapshot — a Ship it, busy on its own button. Story 7.21: `overwrite` is D3a's
@@ -508,17 +515,26 @@ export function DeployWizard({
   /** …answered in this mount (Add token kept, or Not now): Destination then shows Run checks again (a cancelled job's way back
    *  included), and the rail keeps Safety net ticked */
   const [safeAnswered, setSafeAnswered] = useState(false)
-  /** while no job exists: Destination, D1b's offer, D1c's decline, or Story 7.20a's Backup step */
-  const [local, setLocal] = useState<'destination' | 'offer' | 'declined' | 'backup'>('destination')
+  /** while no job exists: Destination, D1b's offer, D1c's decline, Story 7.20a's Backup step, or Story 7.27a's Updates step */
+  const [local, setLocal] = useState<'destination' | 'offer' | 'declined' | 'backup' | 'updates'>('destination')
   const [token, setToken] = useState('')
   const [tokenRefused, setTokenRefused] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
   /** STORY 7.20a — the first deploy's Backup step (D1d, as R-283 cut it), FIXED AT MOUNT as the Safety net is: owed by the server's truth
    *  (`backupOwed`) unless this page already confirmed it for the site — so a step confirmed in this mount stays ticked */
   const [backup] = useState(() => backupOwed(ship) && (site === null || confirmed !== site.id))
-  const steps = stepsFor({ safety, backup })
+  /** STORY 7.27a — the library updates pending for the site (B14b's rows): the server's truth at mount, or the rows a Run checks the
+   *  route refused for consent handed back (409) — the rail then grows to show the step. `consented` is the release Update and ship
+   *  agreed to in this mount, sent with every Run checks after it */
+  const [updates, setUpdates] = useState<LibraryUpdates | null>(() => ship?.updates ?? null)
+  const [consented, setConsented] = useState<string | null>(null)
+  const steps = stepsFor({ safety, backup, updates: updates !== null })
   /** …confirmed in this mount (Run checks on Backup): Destination then shows Run checks, and the rail keeps Backup ticked */
   const [backupDone, setBackupDone] = useState(false)
+  /** Destination's press is Next while a step before the checks is still to come (D1a `:89`) — the Safety net, Backup, or Story
+   *  7.27a's Updates not yet consented to — else Run checks */
+  const updatesOwed = updates !== null && consented === null
+  const nextOwed = (safety && !safeAnswered) || (backup && !backupDone) || updatesOwed
   /** the gate's ticks, kept while the wizard stays mounted (Back to Destination keeps them) */
   const [ticks, setTicks] = useState<GateTicks>(NO_TICKS)
   /** a token kept in this mount — the Safety net's Add token, or B12b's — so the Theme row offers its Download at once */
@@ -559,6 +575,11 @@ export function DeployWizard({
         const body = (await answer.json().catch(() => null)) as { code?: unknown; message?: unknown } | null
         const ours = (body?.code === 'deploy_rate_limited' || body?.code === 'compile_budget') && typeof body.message === 'string' && body.message !== ''
         return { ok: false, status: 429, ...(ours ? { message: body.message as string } : {}) }
+      }
+      // Story 7.27a — Run checks without the customer's word while library updates are pending: the route's own rows
+      if (answer.status === 409) {
+        const fresh = updatesOf(await answer.json().catch(() => null))
+        return { ok: false, status: 409, ...(fresh === null ? {} : { updates: fresh }) }
       }
       if (!answer.ok) return { ok: false, status: answer.status }
       const { job: id } = (await answer.json()) as { job?: unknown }
@@ -611,7 +632,7 @@ export function DeployWizard({
    *  with the running sentence, though no shipping stage was entered */
   const lockWaited = stage === 'failed' && error !== null && !isFinding(error) && error.code === 'deploy_running'
   const at: Step =
-    stage === null ? (local === 'destination' ? 'destination' : local === 'backup' ? 'backup' : 'safety')
+    stage === null ? (local === 'destination' ? 'destination' : local === 'backup' ? 'backup' : local === 'updates' ? 'updates' : 'safety')
     : captureFailed || lockWaited ? 'ship'
     : stepOf(stage, timings)
   const ending_ = view === null ? null : endingOf(view.job.stage, view.deploy, timings)
@@ -693,23 +714,38 @@ export function DeployWizard({
     if (fresh.length > 0) say(fresh.join(' '))
   }, [startsKey, stage, ending, endKey, readingKey])
 
-  /** Run checks: the editor's flush first — work it cannot send is work the compile would not see */
-  const runChecks = async (): Promise<boolean> => {
-    if (pressed !== null || site === null) return false
+  /** Run checks: the editor's flush first — work it cannot send is work the compile would not see. STORY 7.27a — with the release the
+   *  customer consented to (`library`); a 409 for consent opens the Updates step on the route's own rows, said again if it was open */
+  const runChecks = async (library: string | null = consented): Promise<'started' | 'refused' | 'updates'> => {
+    if (pressed !== null || site === null) return 'refused'
     shown.current = ship
     setPressed('start')
     setRefused(null)
     const unsent = await flush()
-    if (!alive.current) return false
-    const answer = unsent === null ? await post({ intent: 'preflight', session: session(), mode }) : null
-    if (!alive.current) return false
+    if (!alive.current) return 'refused'
+    const answer = unsent === null ? await post({ intent: 'preflight', session: session(), mode, ...(library === null ? {} : { library }) }) : null
+    if (!alive.current) return 'refused'
+    if (answer !== null && !answer.ok && answer.updates !== undefined) {
+      const fresh = answer.updates
+      const reopened = local === 'updates' && stage === null
+      back()
+      setUpdates(fresh)
+      setConsented(null)
+      setLocal('updates')
+      // already on the step (a stale consent): the effect that says a step's title as it opens does not run again, so it is said here
+      if (reopened) {
+        say(updatesTitle(fresh.rows))
+        document.getElementById('deploy-update-ship')?.focus()
+      }
+      return 'updates'
+    }
     if (answer === null || !answer.ok) {
       // Pre-flight's own flush tells the truth (DW-304): the editor's sentence for what it could not send, word for word
       const why = answer === null ? (unsent ?? W.editsUnsent) : answer.status === 423 ? LOCK_COPY.reading : answer.status === 409 ? W.noSite : (answer.message ?? W.infrastructure)
       setPressed(null)
       setRefused(why)
       say(why)
-      return false
+      return 'refused'
     }
     setPressed(null)
     setView(null)
@@ -727,12 +763,26 @@ export function DeployWizard({
         })
       })
     }
-    return true
+    return 'started'
+  }
+  /** THE ONE ONWARD RULE's press (`onward`): Backup while owed, then Updates while pending and not consented to, else the checks —
+   *  and a Run checks that is refused goes back to Destination, which says why. `confirmed` is a Backup confirmed in this very press */
+  const goOn = async (over: { confirmed?: boolean } = {}): Promise<void> => {
+    const next = onward({ backup, confirmed: over.confirmed ?? backupDone, updates: updates !== null, consented: consented !== null })
+    if (next !== 'checks') return setLocal(next)
+    if ((await runChecks()) === 'refused' && alive.current) setLocal('destination')
+  }
+  /** STORY 7.27a — Update and ship: the consent, then Run checks carrying it. Refused (unsent edits, the lock), it stays on the step
+   *  with the sentence under it; a 409 (a release landed meanwhile) redraws the step on the route's rows */
+  const updateAndShip = async () => {
+    if (updates === null || pressed !== null) return
+    setConsented(updates.version)
+    await runChecks(updates.version)
   }
 
   /* ── STORY 7.19 — the Safety net's three presses (FR-C1, R-278, R-280) ── */
   /** Add token: Ghost is asked whose token it is (`addSafetyToken`) and only an Owner's or an Administrator's is kept; a kept
-   *  token goes on to Backup while it is owed (Story 7.20a, `afterSafety`), else straight to the checks ("Adding…", then
+   *  token goes on to Backup while it is owed (Story 7.20a, `onward`), else straight to the checks ("Adding…", then
    *  "Starting…") — and from B12b it ships again, now capturing. A refusal is its one sentence under the box, and no step
    *  changes. Should the checks then refuse to start (unsent edits, the lock), Destination says why — the token is kept */
   const addSafety = async () => {
@@ -764,15 +814,12 @@ export function DeployWizard({
       return
     }
     setSafeAnswered(true)
-    // STORY 7.20a — on to Backup while it is owed (`afterSafety`, one rule with D1c's Continue), else the checks at once
-    if (afterSafety({ backup, confirmed: backupDone }) === 'backup') return setLocal('backup')
-    if (!(await runChecks()) && alive.current) setLocal('destination')
+    // STORY 7.20a — on to Backup while it is owed, Story 7.27a's Updates while pending, else the checks at once (`onward`, one rule
+    // with D1c's Continue)
+    await goOn()
   }
-  /** D1c's Continue: on to Backup while it is owed, else the checks (`afterSafety`) */
-  const continueSafety = () => {
-    if (afterSafety({ backup, confirmed: backupDone }) === 'backup') return setLocal('backup')
-    void runChecks()
-  }
+  /** D1c's Continue: on to Backup while it is owed, then Updates while pending, else the checks (`onward`) */
+  const continueSafety = () => void goOn()
   /** Not now: D1c at once — the decline is the decision, D1c its acknowledgement — and the record is written WITHOUT WAITING;
    *  a failed write is logged by the action and the offer returns on a later page, while this deploy goes on (FR-J8, AD-10) */
   const notNow = () => {
@@ -788,12 +835,13 @@ export function DeployWizard({
   useEffect(() => {
     if (wasLocal.current === local) return
     const back = wasLocal.current === 'offer' || wasLocal.current === 'backup'
-    const id = local === 'offer' ? 'deploy-token' : local === 'declined' ? 'deploy-continue' : local === 'backup' ? null
-      : back ? ((safety && !safeAnswered) || (backup && !backupDone) ? 'deploy-next' : 'deploy-run') : null
+    // Story 7.27a: the Updates step opens on Update and ship — nothing ships until Ship it, which stays the irreversible press
+    const id = local === 'offer' ? 'deploy-token' : local === 'declined' ? 'deploy-continue' : local === 'backup' ? null : local === 'updates' ? 'deploy-update-ship'
+      : back ? (nextOwed ? 'deploy-next' : 'deploy-run') : null
     wasLocal.current = local
     if (local === 'backup') dialog.current?.querySelector<HTMLElement>('[data-backup-gate] input[type="checkbox"]')?.focus()
     if (id !== null) document.getElementById(id)?.focus()
-    if (local !== 'destination') say(local === 'offer' ? SN.title : local === 'declined' ? SN.declinedTitle : BW.title)
+    if (local !== 'destination') say(local === 'offer' ? SN.title : local === 'declined' ? SN.declinedTitle : local === 'updates' ? updatesTitle(updates?.rows ?? []) : BW.title)
   }, [local])
   // …and B12b's (or D3b's) Add token on its token box, Back on the Add token that opened it
   const wasRetoken = useRef<Retoken>(null)
@@ -828,7 +876,8 @@ export function DeployWizard({
     void confirmBackup(site.id).catch(() => undefined)
     onConfirmed(site.id)
     setBackupDone(true)
-    if (!(await runChecks()) && alive.current) setLocal('destination')
+    // Story 7.27a: on to Updates while they are pending, else the checks (`onward`)
+    await goOn({ confirmed: true })
   }
   /** a row's Download: "Preparing…" while it works (R-98); the theme is the ONE capture, its row then followed through Story
    *  2.5's signed-URL route (AD-13), and `routes.yaml` is saved as B16's file is. A failure leaves its sentence under the row */
@@ -1160,7 +1209,7 @@ export function DeployWizard({
           <X size={16} />
         </button>
       </div>
-      <Rail at="destination" state="current" steps={steps} answered={{ safety: safeAnswered, backup: backupDone }} />
+      <Rail at="destination" state="current" steps={steps} answered={{ safety: safeAnswered, backup: backupDone, updates: consented !== null }} />
       {picking ? picker : site === null ? (
         // no connected linked site: said, with the ways to one — no Run checks (the matrix's row)
         <div className="flex flex-col items-start gap-3 rounded-thumb border border-line p-[13px]">
@@ -1256,10 +1305,10 @@ export function DeployWizard({
               <div className="flex flex-col gap-[6px]">
                 <div className="flex items-center">
                   <VersionChip>{ship?.newTheme ? W.chipNew(n) : W.chip(n, prev)}</VersionChip>
-                  {(safety && !safeAnswered) || (backup && !backupDone) ? (
+                  {nextOwed ? (
                     // STORY 7.19 — D1a's Next (`D1 First-Deploy Gates.dc.html:89`): the Safety net comes first, and nothing starts;
-                    // STORY 7.20a — so does the Backup step while it is owed
-                    <Button id="deploy-next" variant="primary" size={40} className="ml-auto" onClick={() => setLocal(safety && !safeAnswered ? 'offer' : 'backup')}>
+                    // STORY 7.20a — so does the Backup step while it is owed; STORY 7.27a — and the Updates step (`onward`)
+                    <Button id="deploy-next" variant="primary" size={40} className="ml-auto" onClick={() => (safety && !safeAnswered ? setLocal('offer') : void goOn())}>
                       {W.next}
                       <ChevronRight size={13} strokeWidth={1.8} />
                     </Button>
@@ -1968,7 +2017,8 @@ export function DeployWizard({
             onClick={gateGreyed ? undefined : () => void confirmGate()}
           >
             <BusyLabel pending={pressed === 'start'} busy={BW.starting}>
-              {BW.runChecks}
+              {/* Story 7.27a: the Updates step still to come — this press goes on to it (`onward`), and nothing starts */}
+              {updatesOwed ? W.next : BW.runChecks}
               <ChevronRight size={13} strokeWidth={1.8} />
             </BusyLabel>
           </Button>
@@ -2080,16 +2130,79 @@ export function DeployWizard({
     </div>
   )
 
+  /* ── STORY 7.27a — B14b · the Updates step (`B Missing Surfaces.dc.html:1142-1184`, re-specified by EXPERIENCE A9 item 12), 600
+     wide inside S8's modal, the rail at Updates: the title (one design, N designs in words, or the library's own words) and the
+     caveat before the list `:1146-1147`; one row per change `:1151-1171` — the design's name, what was fixed in the language of the
+     problem, and its mono chip `v{then} → v{now}` (spoken as versions); the history line `:1172-1175`; Update and ship (the Kit's ink
+     primary), Not now and "Nothing changes until you ship." `:1176-1181`. Opens with focus on Update and ship: nothing ships until
+     Ship it, which stays the irreversible press. Not now and Esc close the wizard and post nothing; the next Ship it asks again ── */
+  const updatesView = updates === null ? null : (
+    <div data-updates-step className="flex flex-col gap-[18px]">
+      <Rail at="updates" state="current" steps={steps} answered={{ safety: safeAnswered, backup: backupDone }} />
+      <div className="flex flex-col gap-[9px]">
+        <h2 id="deploy-title" className="m-0 font-display text-[21px] font-bold tracking-[-0.02em] text-ink [text-wrap:pretty]">{updatesTitle(updates.rows)}</h2>
+        <p data-updates-body className="text-[13.5px] leading-[1.6] text-ink-mid [text-wrap:pretty]">{updatesBody(updates.rows)}</p>
+      </div>
+      <ul data-updates-rows className="m-0 flex list-none flex-col gap-2 p-0">
+        {updates.rows.map((row, i) => (
+          <li key={`${i}:${row.title}`} data-update-row data-update-kind={row.kind} className="flex items-center gap-[11px] rounded-[10px] border border-line p-[11px_13px]">
+            <div className="flex min-w-0 flex-1 flex-col gap-[2px]">
+              <span data-update-title className="text-[13px] font-semibold text-ink">{row.title}</span>
+              {row.lines.map((line, j) => (
+                <span key={j} data-update-line className="text-[11.5px] leading-[1.45] text-ink-soft-aa [text-wrap:pretty]">{line}</span>
+              ))}
+            </div>
+            {row.from === undefined || row.to === undefined ? null : (
+              <span data-update-chip className="shrink-0 font-mono text-[10px] text-ink-soft-aa [font-variant-ligatures:none]">
+                <span aria-hidden>{UW.chip(row.from, row.to)}</span>
+                <span className="sr-only">{UW.chipSaid(row.from, row.to)}</span>
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+      <div data-updates-history className="flex items-center gap-[9px] rounded-[10px] border border-line bg-paper-raised p-[11px_13px]">
+        <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" strokeWidth="1.6" strokeLinecap="round" className="shrink-0 stroke-ink-soft">
+          <path d="M4 4v6h6" />
+          <path d="M4 10a8 8 0 0113.6-2.6" />
+        </svg>
+        <span className="text-[12px] leading-[1.5] text-ink-mid">{UW.history}</span>
+      </div>
+      <div className="flex flex-col gap-[6px]">
+        <div className="flex flex-wrap items-center gap-[10px]">
+          <Button
+            id="deploy-update-ship"
+            variant="primary"
+            size={38}
+            className="px-[19px]"
+            aria-disabled={pressed === 'start' || undefined}
+            aria-busy={pressed === 'start' || undefined}
+            aria-describedby={refused === null ? undefined : 'deploy-refused'}
+            onClick={() => void updateAndShip()}
+          >
+            <BusyLabel pending={pressed === 'start'} busy={UW.starting}>{UW.update}</BusyLabel>
+          </Button>
+          <Button id="deploy-updates-not-now" variant="secondary" size={38} className="px-[15px]" aria-disabled={pressed === 'start' || undefined} onClick={() => (pressed === null ? close() : undefined)}>
+            {UW.notNow}
+          </Button>
+          <span data-updates-foot className="ml-auto text-[12px] text-ink-soft">{UW.foot}</span>
+        </div>
+        {refused === null ? null : footerCaption('deploy-refused', refused)}
+      </div>
+    </div>
+  )
+
   const step =
-    at === 'destination' ? destination
+    at === 'updates' ? updatesView
+    : at === 'destination' ? destination
     : at === 'safety' ? (local === 'declined' ? declined : offer)
     : at === 'backup' ? gate
     : at === 'check' ? (retoken === 'drift' ? offer : driftView ?? preflight)
     : at === 'ship' ? (retoken === 'capture' ? offer : captureFailed ? captureFailedView : stage === 'snapshotting' ? archiving : stage === 'failed' ? failedShip : shipping)
     : ending_ === 'live' ? live
     : notLive
-  /** each view at its frame's width (R-74): D1b/D1c 700, Backup 780, B12a/B12b and D3a 600, every other step S8's 520 */
-  const width = at === 'safety' || retoken !== null ? 'w-[700px]' : at === 'backup' ? 'w-[780px]' : captureFailed || stage === 'snapshotting' || (at === 'check' && driftView !== null) ? 'w-[600px]' : 'w-[520px]'
+  /** each view at its frame's width (R-74): D1b/D1c 700, Backup 780, B12a/B12b, D3a and B14b 600, every other step S8's 520 */
+  const width = at === 'safety' || retoken !== null ? 'w-[700px]' : at === 'backup' ? 'w-[780px]' : at === 'updates' || captureFailed || stage === 'snapshotting' || (at === 'check' && driftView !== null) ? 'w-[600px]' : 'w-[520px]'
 
   return (
     <dialog

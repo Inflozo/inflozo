@@ -23,6 +23,9 @@
 //   STEP126_PLANT=<email> T1_WRITES=1 …   # Story 7.26: step 126 as Deploy's plant, in a cut copy (steps 1–5 and 126): a NEW
 //                   address — "Export test" linked to T1 with "Show the button" promoted, T1's card marked Preview-only, an
 //                   orphan original theme whose file is gone, and nothing exported
+//   STEP127_PLANT=<email> T1_WRITES=1 …   # Story 7.27a: step 127 as Deploy's plant, in a cut copy (steps 1–5 and 127): a NEW
+//                   address — "Library test" linked to T1 with Three Up on Home, shipped once (its token stored, its Backup
+//                   confirmed), that deploy then recorded as release 1 with no manifest, so Projects says Updates available
 //   STEP124_PLANT=<a email>,<b email> T1_WRITES=1 …   # Story 7.24: step 124 as Deploy's plant, in a cut copy (steps 1–5 and 124):
 //                   two NEW addresses — A's "Name test" shipped Deploy only (`inflozo-name-test` on T1, unused); B's "Name test" linked
 //                   to T1, nothing shipped, its staff token stored through Manage keys and its Backup confirmed — B's Destination
@@ -516,6 +519,15 @@
 // activated, deleted (a fatal index.hbs → 422, the control); (c) B15 on Sites and its Download theme; (d) S8a′'s Download theme;
 // (e) a reader's D8g in export words; (g) a lockless POST's 423; (h) an orphan Download's gone sentence; (f) last, the budget's 429
 // in the export's words. `STEP126_PLANT=<address>` is Deploy's plant instead.
+// Story 7.27a adds step 127, WRITING TO T1 and to production, so it runs only with `T1_WRITES=1` on the owner's in-session go:
+// LIBRARY UPDATES AND THE CONSENT STEP (FR-J14, B14a, B14b, R-300–R-302). A throwaway Free account U (`editor-harness-lu-…`)
+// connects T1 with "Library test" (Three Up on Home) and ships it once; (a) the control — that deploy at the current release, no
+// Updates available and a Run checks without `library` answered 202; then the deploy recorded as release 1 with no manifest: (b)
+// Projects' card draws B14a (the phone without its button), Review and redeploy opens the wizard once via `?ship=1`, the rail grows
+// Updates, B14b's rows name Three Up with `v1 → v2`, a Run checks without `library` is refused 409 `library_update`, Not now closes
+// with nothing started; (c) Update and ship posts `library`, ships Live, and the rows read `library_update` at the current release
+// with a manifest naming `a17/1` on `index.hbs`; (d) the card's block gone and the next ship asks nothing, `normal`.
+// `STEP127_PLANT=<address>` is Deploy's plant instead.
 // Story 7.12 also RE-EXPECTS STEP 52: the rail's Theme settings and Translations are drawn, and only Credits and the rail's
 // three Ghost links (absent on a project with no site) stay absent.
 // Story 7.9 RE-EXPECTS STEP 52 and adds step 104, in contexts of its own. Step 52: Theme settings now carries Posts per page,
@@ -637,7 +649,7 @@ async function main() {
   const ids = []
   let browser = null
   let entitlementBack = null
-  // what a Deploy plant leaves on purpose (STEP120_PLANT, STEP121_PLANT, STEP122_PLANT, STEP123_PLANT, STEP124_PLANT, STEP126_PLANT), so the end-of-run counts expect it
+  // what a Deploy plant leaves on purpose (STEP120_PLANT, STEP121_PLANT, STEP122_PLANT, STEP123_PLANT, STEP124_PLANT, STEP126_PLANT, STEP127_PLANT), so the end-of-run counts expect it
   const plantKept = { users: 0, projects: 0 }
   try {
     // ── step 1 — the fixtures ──
@@ -18399,6 +18411,483 @@ async function main() {
         for (const ctx of ctxs126) await ctx.close().catch(() => {})
       }
       check('step 126 — the step\'s contexts recorded zero CSP violations', csp126.length === 0, JSON.stringify(csp126.slice(0, 3)))
+    }
+
+    /* ── step 127 — Story 7.27a: LIBRARY UPDATES AND THE CONSENT STEP (FR-J14, B14a, B14b, R-300–R-302), WRITING TO T1 ──
+       Runs only with `T1_WRITES=1`, on the owner's in-session go worded for the whole run: three ships of "Library test" to T1
+       through the product (uploads and activations under the frozen name), one Run checks posted and cancelled, one deploy row
+       rewritten with the service key, and the put-back of T1. A throwaway Free account U (`editor-harness-lu-…`) connects T1
+       through the wizard at 1440 with "Library test" (step 1's fixture: Three Up, A17 #1, on Home) linked, and ships it once (the
+       first deploy's Safety net answered with the staff token, its Backup confirmed).
+       (a) THE CONTROL, at the current release: that deploy's row reads `library_version` = CHANGELOG.json's newest release, kind
+           `normal`; Projects draws no Updates available, and a Run checks posted WITHOUT `library` from the editor's tab is
+           answered 202 (cancelled at once). R-299 allows one project per site, so the spec's "second project of the same account"
+           cannot link T1: the control is the same project and the same deploy with only its release differing.
+       Then the service key records that deploy as release 1 with no manifest (`library_version` '1', `variant_manifest` null) —
+       the deploys of before this story.
+       (b) B14a AND B14b: the card's block — "Updates available", `noticeSentence`'s words, Review and redeploy at 32 high linking
+           `/projects/{id}?ship=1`; on an iPhone 13 the block and its sentence with no button (R-298). Review and redeploy opens the
+           editor with the wizard on Destination and `?ship` gone from the address — once: a reload opens nothing. The rail reads
+           `stepsFor` with Updates; Next opens the step: its title and body (the designs' words while every row is a design's), the
+           Three Up row with CHANGELOG.json's line and `v1 → v2` (the library's `designVersion`), the history line, Update and ship
+           focused, Not now and the footnote. A Run checks posted without `library` is refused 409 `library_update` naming the
+           current release, and no job is inserted; Not now closes the wizard, focus on Ship it, nothing inserted.
+       (c) CONSENT: Ship it again asks again; Update and ship posts `preflight` with `library` = the release, the checks pass, Ship it
+           → done and live; the job and the new deploy row read `library_update`, the row the current release and a manifest naming
+           `a17/1` on `index.hbs` (the compiler's record — Home's page 2).
+       (d) AFTER: Projects draws no block; the next ship's Destination offers Run checks with no Updates on the rail, and its job and
+           row read `normal` at the current release.
+       FINALLY: every job at rest; T1 put back (its own theme active, every inflozo- theme the run uploaded deleted, routes.yaml byte
+       for byte) and read back; the account's objects removed, T1 disconnected through the product, the account deleted; users and
+       projects counted back. The start refuses a T1 holding an `inflozo-library-test*` theme or any binding of that name.
+       `STEP127_PLANT=<email>` (with `T1_WRITES=1`, in a cut copy of steps 1–5 and this one) is Deploy's plant for the owner's test
+       instead: that NEW account with "Library test" shipped once and recorded as release 1 with no manifest, Projects saying
+       Updates available — everything left in place, T1 serving the Library test theme until the owner's test ends. Keys are read
+       in-process by NAME and scrubbed; never printed. SELF-CONTAINED. */
+    if (process.env.T1_WRITES !== '1') {
+      note('step 127 — NOT RUN', 'it writes to T1 (three ships through the product and the put-back) and to production (a throwaway account, one deploy row rewritten as release 1, one Run checks posted and cancelled): set T1_WRITES=1 on the owner\'s in-session go')
+    } else {
+      const imp127 = (f) => import(require('node:url').pathToFileURL(path.join(REPO, f)).href)
+      const [DEP127, CR127, PR127, AR127, RU127, GATE127, LU127] = await Promise.all([
+        imp127('apps/web/lib/deploy.ts'), imp127('apps/web/lib/connect-rule.ts'), imp127('apps/web/lib/probe-rule.ts'), imp127('apps/web/server/ghost-admin/admin-rule.ts'),
+        imp127('apps/web/lib/routes-upload.ts'), imp127('apps/web/lib/backup-gate.ts'), imp127('apps/web/lib/library-updates.ts'),
+      ])
+      const { pilot: pilot127 } = await imp127('apps/web/lib/pilots.ts')
+      const UW127 = LU127.UPDATE_WORDS
+      const until127 = async (read, test, ms) => {
+        const by = Date.now() + ms
+        for (;;) {
+          const v = await read()
+          if (test(v) || Date.now() > by) return v
+          await new Promise((r) => setTimeout(r, 500))
+        }
+      }
+      // the release and the line come from the changelog itself, never restated (standing rule 4): the newest release, and every
+      // entry since release 1 that names A17 #1 and is not its arrival
+      const CHANGELOG127 = JSON.parse(fs.readFileSync(path.join(REPO, 'packages/library/CHANGELOG.json'), 'utf8'))
+      const RELEASE127 = CHANGELOG127.releases?.at(-1)?.version
+      const DESIGN127 = 'a17/1'
+      const LINES127 = (CHANGELOG127.releases ?? []).filter((r) => r.version > 1)
+        .flatMap((r) => r.entries.filter((e) => e.kind !== 'new design' && e.ids.includes(DESIGN127)).map((e) => e.prose))
+      if (!Number.isInteger(RELEASE127) || RELEASE127 < 2 || LINES127.length === 0) throw new Error(`step 127: CHANGELOG.json's newest release (${RELEASE127}) names no change to ${DESIGN127} since release 1 — the step has nothing to show`)
+      const ROW127 = { title: pilot127(DESIGN127).name, chip: UW127.chip(LIB.designVersion(DESIGN127, 1), LIB.designVersion(DESIGN127, RELEASE127)) }
+      const ENV127 = {}
+      const NAMES127 = ['GHOST6_URL', 'GHOST6_ADMIN_API_KEY', 'GHOST6_CONTENT_API_KEY', 'GHOST6_STAFF_ACCESS_TOKEN']
+      for (const line of fs.readFileSync(path.join(REPO, 'tools/probe/.env'), 'utf8').split('\n')) {
+        const m = /^([A-Z0-9_]+)=(.*)$/.exec(line)
+        if (m && NAMES127.includes(m[1]) && m[2].trim()) ENV127[m[1]] = m[2].trim()
+      }
+      const missing127 = NAMES127.filter((k) => !ENV127[k])
+      if (missing127.length) throw new Error(`step 127: ${missing127.join(', ')} not in tools/probe/.env`)
+      const SECRETS127 = [ENV127.GHOST6_ADMIN_API_KEY, ENV127.GHOST6_STAFF_ACCESS_TOKEN].flatMap((k) => [k, k.split(':')[1] ?? '']).concat([ENV127.GHOST6_CONTENT_API_KEY, SECRET ?? '']).filter((x) => x.length >= 8)
+      const scrub127 = (x) => SECRETS127.reduce((t, k) => t.split(k).join('<key>'), String(x))
+      const URL127 = CR127.normaliseSiteUrl(ENV127.GHOST6_URL)
+      const SLUG127 = 'library-test'
+      const NAME127 = DEP127.themeNameFor({ slug: SLUG127, bound: null, held: [] })
+      const PLANT127 = (process.env.STEP127_PLANT ?? '').trim().toLowerCase()
+      const STOP127 = Symbol('step 127 planted')
+      const ghost127 = async (credential, method, p, body) => {
+        const { url, init } = AR127.adminRequest({ credential, siteUrl: ENV127.GHOST6_URL, method, path: p, body, major: 6 })
+        const r = await fetch(url, { ...init, signal: AbortSignal.timeout(90_000) })
+        const bytes = Buffer.from(await r.arrayBuffer())
+        let parsed = null
+        try { parsed = JSON.parse(bytes.toString('utf8')) } catch {}
+        return { ok: r.ok, status: r.status, body: parsed, bytes }
+      }
+      const staff127 = (method, p, body) => ghost127(ENV127.GHOST6_STAFF_ACCESS_TOKEN, method, p, body)
+      const themes127 = async () => {
+        const r = await staff127('GET', 'themes/').catch(() => null)
+        return r?.ok && Array.isArray(r.body?.themes) ? r.body.themes.map((t) => ({ name: t.name, active: t.active === true })) : null
+      }
+      const named127 = (ts) => (ts ?? []).filter((t) => t.name === NAME127 || t.name.startsWith(`${NAME127}-`)).map((t) => `${t.name}${t.active ? '*' : ''}`).sort()
+      const routesFile127 = async () => {
+        const r = await staff127('GET', RU127.ROUTES_PATH).catch(() => null)
+        return r?.ok ? r.bytes : null
+      }
+      const heldAtT1_127 = async () => {
+        const records = (await call('/rest/v1', `/sites?url=eq.${encodeURIComponent(URL127)}&select=id`)).body
+        if (!Array.isArray(records)) return null
+        if (records.length === 0) return []
+        const held = (await call('/rest/v1', `/project_site_bindings?site_id=in.(${records.map((r) => r.id).join(',')})&or=(theme_name.eq.${NAME127},theme_name.like.${NAME127}-*)&select=theme_name`)).body
+        return Array.isArray(held) ? held.map((b) => b.theme_name).sort() : null
+      }
+      const storage127 = { apikey: SECRET, Authorization: `Bearer ${SECRET}` }
+      const listed127 = (bucket, prefix) => fetch(`${SB}/storage/v1/object/list/${bucket}`, { method: 'POST', headers: { ...storage127, 'Content-Type': 'application/json' }, body: JSON.stringify({ prefix, limit: 100, offset: 0 }) })
+        .then((r) => r.json()).then((l) => (Array.isArray(l) ? l.filter((o) => typeof o?.name === 'string' && o.id !== null) : [])).catch(() => [])
+      const removeObject127 = (bucket, key) => fetch(`${SB}/storage/v1/object/${bucket}/${key}`, { method: 'DELETE', headers: storage127 }).then((r) => r.status).catch(() => 0)
+
+      const email127 = PLANT127 || `editor-harness-lu-${stamp}@inflozo.com`
+      const usersBefore127 = (await users())?.length ?? null
+      const projectsBefore127 = await projectCount()
+      let id127 = null
+      let site127 = null
+      let P127 = null
+      let theme127 = null
+      let prev127 = null
+      let start127 = []
+      let routesBefore127 = null
+      let pg127 = null
+      let planted127 = false
+      const ctxs127 = []
+      const csp127 = []
+
+      const JOB127 = 'id,stage,error,deploy_id,kind,cancel_requested'
+      const DEPLOY127 = 'id,version,status,activated,kind,library_version,variant_manifest,accepted_at,created_at'
+      const job127 = async () => (P127 === null ? null : (await call('/rest/v1', `/deploy_jobs?project_id=eq.${P127}&select=${JOB127}&order=started_at.desc&limit=1`)).body?.[0] ?? null)
+      const jobById127 = async (id) => (await call('/rest/v1', `/deploy_jobs?id=eq.${id}&select=${JOB127}`)).body?.[0] ?? null
+      const jobCount127 = async () => {
+        const rows = (await call('/rest/v1', `/deploy_jobs?project_id=eq.${P127}&select=id`)).body
+        return Array.isArray(rows) ? rows.length : null
+      }
+      const deploy127 = async (id) => (id == null ? null : (await call('/rest/v1', `/deploys?id=eq.${id}&select=${DEPLOY127}`)).body?.[0] ?? null)
+      const siteRow127 = async () => (site127 === null ? null : (await call('/rest/v1', `/sites?id=eq.${site127}&select=id,disconnected_at`)).body?.[0] ?? null)
+      const atRest127 = (j) => j === null || !['queued', 'compiling', 'checking', 'snapshotting', 'uploading', 'activating'].includes(j.stage)
+      /** the wizard as drawn: its step, the rail's names, Destination's button, and B14b's every part */
+      const wiz127 = (p) => p.evaluate(() => {
+        const d = document.querySelector('dialog[data-deploy-wizard]')
+        if (!d) return null
+        const text = (s) => d.querySelector(s)?.textContent?.trim() ?? null
+        const box = d.querySelector('[data-check-rows]')
+        return {
+          at: d.getAttribute('data-deploy-wizard'),
+          // each step's name: a disc's number (the current and the coming ones) dropped, a done step's tick has none
+          rail: [...d.querySelectorAll('ol li')].map((li) => li.textContent.replace(/^\d+/, '').trim()),
+          next: d.querySelector('#deploy-next') !== null, run: d.querySelector('#deploy-run') !== null,
+          title: text('#deploy-title'), body: text('[data-updates-body]'),
+          rows: [...d.querySelectorAll('[data-update-row]')].map((r) => ({
+            kind: r.getAttribute('data-update-kind'), title: r.querySelector('[data-update-title]')?.textContent.trim() ?? null,
+            lines: [...r.querySelectorAll('[data-update-line]')].map((l) => l.textContent.trim()), chip: r.querySelector('[data-update-chip]')?.textContent.trim() ?? null,
+          })),
+          history: text('[data-updates-history]'), foot: text('[data-updates-foot]'), update: text('#deploy-update-ship'), notNow: text('#deploy-updates-not-now'),
+          focus: document.activeElement?.id ?? null,
+          reading: d.querySelector('#deploy-drift-reading') !== null, passes: box ? [...box.children].filter((c) => !c.hasAttribute('data-finding')).length : 0,
+        }
+      }).catch(() => null)
+      /** B14a on the Projects page: undefined when the page did not answer, null when it draws no block */
+      const card127 = (p) => p.evaluate(() => {
+        const b = document.querySelector('[data-updates]')
+        if (!b) return null
+        const shown = (e) => e !== null && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden'
+        const sentence = b.querySelector('[data-updates-sentence]')
+        const a = b.querySelector('a[data-updates-review]')
+        return {
+          title: b.querySelector('[data-updates-title]')?.textContent.trim() ?? null, sentence: sentence?.textContent.trim() ?? null, sentenceShown: shown(sentence),
+          review: a?.textContent.trim() ?? null, href: a?.getAttribute('href') ?? null, reviewShown: shown(a), height: a && shown(a) ? Math.round(a.getBoundingClientRect().height) : null,
+        }
+      }).catch(() => undefined)
+      const projects127 = async (p) => {
+        await p.goto(at('/'), { waitUntil: 'load' })
+        await p.waitForSelector('article', { timeout: 30000 }).catch(() => {})
+        return card127(p)
+      }
+      const context127 = async (phone = false) => {
+        const { defaultBrowserType, ...iphone } = devices['iPhone 13']
+        const ctx = steadyRequests(await browser.newContext(phone ? iphone : { viewport: { width: 1440, height: 900 } }))
+        ctxs127.push(ctx)
+        await recorder(ctx, csp127)
+        const pg = steady(await ctx.newPage())
+        pg.on('pageerror', (e) => note('pageerror 127', scrub127(String(e))))
+        await pg.goto(await magic(email127), { waitUntil: 'load' })
+        return pg
+      }
+      const connect127 = async (pg) => {
+        await pg.goto(at('/sites/connect?step=keys'), { waitUntil: 'load' })
+        await pg.locator('#s2b-api-url').fill(ENV127.GHOST6_URL)
+        await pg.locator('#s2b-admin-key').fill(ENV127.GHOST6_ADMIN_API_KEY)
+        await pg.locator('#s2b-content-key').fill(ENV127.GHOST6_CONTENT_API_KEY)
+        await pg.locator('form:has(#s2b-api-url) button[type="submit"]').click()
+        await pg.waitForURL((u) => !u.pathname.endsWith('/sites/connect'), { timeout: 60000 })
+        const use = pg.getByRole('button', { name: PR127.BRAND_COPY.use, exact: true })
+        if (await use.waitFor({ state: 'visible', timeout: 20000 }).then(() => true, () => false)) await use.click()
+        const linked = await until127(async () => (await call('/rest/v1', `/projects?user_id=eq.${id127}&select=id,linked_site_id`)).body ?? [], (ps) => ps.some((p) => p.linked_site_id !== null), 45000)
+        const site = linked.find((p) => p.linked_site_id !== null)?.linked_site_id ?? null
+        if (site === null) throw new Error('step 127: T1 did not connect')
+        for (const p of linked) await call('/rest/v1', `/projects?id=eq.${p.id}`, { method: 'DELETE' })
+        return site
+      }
+      const handBack127 = (p) => p.evaluate(async (url) => {
+        const id = sessionStorage.getItem('inflozo-lock-session')
+        if (!id) return
+        await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ intent: 'release', session: id }) })
+      }, `${PREFIX}/projects/${P127}/lock`).catch(() => {})
+      const painted127 = (pg) => pg.waitForFunction(() => document.querySelector('section[aria-label="Canvas"] iframe')?.dataset.painted === 'home', null, { timeout: 30000 }).then(() => true, () => false)
+      const editor127 = async (pg) => {
+        await pg.goto(at(`/projects/${P127}`), { waitUntil: 'load' })
+        await painted127(pg)
+      }
+      const closed127 = async (pg) => {
+        if (!(await pg.locator('dialog[data-deploy-wizard]').count().catch(() => 0))) return
+        await pg.keyboard.press('Escape').catch(() => {})
+        await pg.waitForFunction(() => !document.querySelector('dialog[data-deploy-wizard]'), null, { timeout: 15000 }).catch(() => {})
+      }
+      /** Run checks POSTed from the editor's tab with its own lock session — `library` only when handed */
+      const preflight127 = (pg, library) => pg.evaluate(async ({ url, library }) => {
+        const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ intent: 'preflight', session: sessionStorage.getItem('inflozo-lock-session'), mode: 'activate', ...(library === null ? {} : { library }) }) })
+        const text = await r.text()
+        let body = null
+        try { body = JSON.parse(text) } catch {}
+        return { status: r.status, body }
+      }, { url: `${PREFIX}/projects/${P127}/deploy`, library: library ?? null }).catch(() => ({ status: 0, body: null }))
+      const cancel127 = (pg, job) => pg.evaluate(async ({ url, job }) => {
+        const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ intent: 'cancel', session: sessionStorage.getItem('inflozo-lock-session'), job }) })
+        return r.status
+      }, { url: `${PREFIX}/projects/${P127}/deploy`, job }).catch(() => 0)
+      /** Ship it pressed once the check rests, then the job read until it ends (DW-404: a silent press is recorded, never repeated) */
+      const ship127 = async (pg, pre) => {
+        await until127(() => wiz127(pg), (w) => w?.at === 'check' && !w.reading && w.passes > 0, 60000)
+        await until127(() => pg.locator('#deploy-ship').getAttribute('aria-disabled').catch(() => 'true'), (v) => v !== 'true', 60000)
+        const sent = pg.waitForRequest((r) => r.method() === 'POST' && /\/deploy$/.test(new URL(r.url()).pathname), { timeout: 20000 }).then(() => true, () => false)
+        await pg.locator('#deploy-ship').click()
+        if (!(await sent)) {
+          await pg.screenshot({ path: path.join(OUT, `step-127-ship-silent-${Date.now()}.png`) }).catch(() => {})
+          note('step 127 — DW-404, a Ship it press sent nothing in 20 s', 'see the screenshot')
+        }
+        return until127(job127, (j) => j?.id === pre?.id && (j.stage === 'done' || j.stage === 'failed'), 300000)
+      }
+      /** from a pressed Run checks (or Update and ship): the new job resting at awaiting_ship, then Ship it to its end */
+      const checksThenShip127 = async (pg, was) => {
+        const pre = await until127(job127, (j) => j !== null && j.id !== was && ['awaiting_ship', 'failed', 'cancelled'].includes(j.stage), 180000)
+        if (pre?.stage !== 'awaiting_ship') throw new Error(`step 127: the checks ended ${pre?.stage ?? 'unread'} (${JSON.stringify(pre?.error ?? null)})`)
+        const end = await ship127(pg, pre)
+        if (end?.stage !== 'done') throw new Error(`step 127: the ship ended ${end?.stage ?? 'unread'} (${JSON.stringify(end?.error ?? null)})`)
+        return { job: end, row: await deploy127(end.deploy_id) }
+      }
+      /** the first ship: Destination → Next → the Safety net's token → Backup's rows and confirm → Run checks → Ship it */
+      const firstShip127 = async (pg) => {
+        await editor127(pg)
+        await pg.locator('#editor-ship').click()
+        await until127(() => wiz127(pg), (w) => w?.at === 'destination', 20000)
+        await pg.locator('#deploy-next').click()
+        await until127(() => wiz127(pg), (w) => w?.at === 'safety', 15000)
+        await pg.locator('#deploy-token').fill(ENV127.GHOST6_STAFF_ACCESS_TOKEN)
+        await pg.locator('#deploy-add-token').click()
+        await until127(() => wiz127(pg), (w) => w?.at === 'backup', 60000)
+        for (const { id } of GATE127.GATE_ROWS) await pg.locator(`#deploy-gate-${id}`).check()
+        await pg.locator('#deploy-gate-confirm').check()
+        const was = (await job127())?.id ?? null
+        await pg.locator('#deploy-backup-run').click()
+        const out = await checksThenShip127(pg, was)
+        await closed127(pg)
+        return out
+      }
+      /** B14b's words, chosen by the rule's own condition: the designs' while every drawn row is a design's, else the library's */
+      const wordsFor127 = (rows) => {
+        const designs = rows.length > 0 && rows.every((r) => r.kind === 'design')
+        return designs
+          ? { notice: UW127.noticeDesigns(rows.length), title: UW127.titleDesigns(rows.length), body: UW127.bodyDesigns }
+          : { notice: UW127.noticeLibrary, title: UW127.titleLibrary, body: UW127.bodyLibrary }
+      }
+      const releaseOf127 = (row) => (row?.library_version == null ? null : String(row.library_version))
+      const index127 = (manifest) => Array.isArray(manifest) && manifest.some((m) => m?.designId === DESIGN127 && m?.template === 'index.hbs')
+
+      try {
+        start127 = (await themes127()) ?? []
+        prev127 = start127.find((t) => t.active)?.name ?? null
+        routesBefore127 = await routesFile127()
+        const held0 = await heldAtT1_127()
+        check(`step 127 — T1's live theme read with the staff token at the start (${prev127 ?? 'unread'}), not an Inflozo theme, routes.yaml read, and no ${NAME127}* theme on T1 nor any binding of that name at its address`,
+          prev127 !== null && !/^inflozo-/.test(prev127) && routesBefore127 !== null && named127(start127).length === 0 && Array.isArray(held0) && held0.length === 0,
+          JSON.stringify({ themes: start127.map((t) => `${t.name}${t.active ? '*' : ''}`), held: held0 }))
+        if (prev127 === null || /^inflozo-/.test(prev127) || routesBefore127 === null) throw new Error('step 127: T1 is not on its own theme — ask the owner before restoring it')
+        if (named127(start127).length !== 0 || !Array.isArray(held0) || held0.length !== 0) throw new Error(`step 127: ${NAME127} is already on T1 or held at its address — ask the owner`)
+        if (PLANT127) {
+          const all = await users()
+          if (all === null) throw new Error('step 127: the user list is unreadable, so the plant cannot tell its address is new')
+          if (all.some((u) => (u.email ?? '').toLowerCase() === PLANT127)) throw new Error(`step 127: the plant's address must be new, and ${PLANT127} already has an account`)
+        }
+        const made = await admin('/admin/users', { method: 'POST', body: JSON.stringify({ email: email127, email_confirm: true }) })
+        id127 = made.status === 200 ? made.body.id ?? null : null
+        if (!UUID.test(id127 ?? '')) throw new Error('step 127: the account was not made')
+        const pg = await context127()
+        pg127 = pg
+        site127 = await connect127(pg)
+        const seeded = await seed({ email: email127, name: 'Library test' })
+        if (!seeded?.created) throw new Error('step 127: "Library test" was not seeded')
+        P127 = seeded.id
+        await call('/rest/v1', `/projects?id=eq.${P127}`, { method: 'PATCH', body: JSON.stringify({ linked_site_id: site127 }) })
+        const linked = (await call('/rest/v1', `/projects?id=eq.${P127}&select=slug,linked_site_id`)).body?.[0] ?? null
+        if (linked?.linked_site_id !== site127 || linked.slug !== SLUG127) throw new Error(`step 127: "Library test" was not linked with the slug ${SLUG127} (${linked?.slug ?? 'unread'})`)
+        const home0 = (await call('/rest/v1', `/project_templates?project_id=eq.${P127}&template_key=eq.home&select=doc`)).body?.[0]?.doc ?? null
+        if (!home0?.instances?.some((i) => i.designId === DESIGN127)) throw new Error(`step 127: "Library test"'s Home holds no ${ROW127.title} (${DESIGN127})`)
+        theme127 = await productThemeName(DEP127, { projectId: P127, siteId: site127, slug: linked.slug })
+
+        // ── the first ship, at the current release ──
+        const first = await firstShip127(pg)
+        check(`step 127 — the first ship (Deploy & activate, Safety net and Backup answered): done and live on T1 under ${theme127}; its row at the current release ${RELEASE127}, kind normal, its manifest naming ${DESIGN127} on index.hbs`,
+          first.job.kind === 'normal' && first.row?.status === 'live' && first.row.kind === 'normal' && releaseOf127(first.row) === String(RELEASE127) && index127(first.row.variant_manifest) &&
+          (await themes127())?.find((t) => t.active)?.name === theme127,
+          JSON.stringify({ job: first.job.kind, row: first.row && { status: first.row.status, kind: first.row.kind, release: first.row.library_version, manifest: first.row.variant_manifest } }))
+
+        if (!PLANT127) {
+          // ── 127a — the control: up to date, nothing asked ──
+          const card0 = await projects127(pg)
+          await editor127(pg)
+          const jobs0 = await jobCount127()
+          const posted0 = await preflight127(pg, null)
+          const cancelled0 = posted0.body?.job ? await cancel127(pg, posted0.body.job) : null
+          const rest0 = posted0.body?.job ? await until127(() => jobById127(posted0.body.job), atRest127, 330000) : null
+          check(`step 127a — the control at release ${RELEASE127}: Projects draws no Updates available, and a Run checks posted without \`library\` is answered 202 with a job of kind normal (cancelled at once: ${cancelled0})`,
+            card0 === null && posted0.status === 202 && typeof posted0.body?.job === 'string' && jobs0 !== null && (await jobCount127()) === jobs0 + 1 && rest0?.kind === 'normal',
+            JSON.stringify({ card: card0, post: posted0.status, kind: rest0?.kind ?? null, stage: rest0?.stage ?? null }))
+        }
+
+        // the deploys of before this story: the accepted upload recorded as release 1, with no manifest (the service key)
+        const rewrite = await call('/rest/v1', `/deploys?id=eq.${first.row.id}`, { method: 'PATCH', body: JSON.stringify({ library_version: '1', variant_manifest: null }) })
+        const back = await deploy127(first.row.id)
+        if (![200, 204].includes(rewrite.status) || releaseOf127(back) !== '1' || back.variant_manifest !== null) throw new Error(`step 127: the first deploy was not recorded as release 1 (HTTP ${rewrite.status})`)
+        const wantRows = [{ kind: 'design', title: ROW127.title }]
+        const want = wordsFor127(wantRows)
+
+        if (PLANT127) {
+          const cardP = await projects127(pg)
+          planted127 = check(`step 127 (plant) — ${PLANT127}: "Library test" shipped to T1 once and recorded as release 1 with no manifest; Projects draws "${UW127.notice}" with "${want.notice}" and ${UW127.review}`,
+            cardP?.title === UW127.notice && cardP.sentence === want.notice && cardP.review === UW127.review, JSON.stringify(cardP))
+          await handBack127(pg)
+          if (planted127) {
+            plantKept.users += 1
+            plantKept.projects += 1
+            note('step 127 — PLANT for the owner\'s test', `${PLANT127} · "Library test" <project id> = ${P127} · Projects ${at('/')} · editor ${at(`/projects/${P127}`)} · T1 serves ${theme127}, recorded as release 1; the owner's Update and ship records release ${RELEASE127}`)
+          }
+          throw STOP127
+        }
+
+        // ── 127b — B14a on the card, then B14b in the wizard ──
+        const card1 = await projects127(pg)
+        check(`step 127b — B14a in the card: "${UW127.notice}", "${want.notice}", ${UW127.review} drawn 32 high linking /projects/{id}?ship=1`,
+          card1?.title === UW127.notice && card1.sentence === want.notice && card1.sentenceShown && card1.review === UW127.review && card1.reviewShown &&
+          card1.height === 32 && typeof card1.href === 'string' && card1.href.endsWith(`/projects/${P127}?ship=1`), JSON.stringify(card1))
+        const phone = await context127(true)
+        const cardPhone = await projects127(phone)
+        check('step 127b (R-298) — on an iPhone 13 the block and its sentence are drawn and Review and redeploy is not',
+          cardPhone?.sentence === want.notice && cardPhone.sentenceShown && cardPhone.reviewShown === false, JSON.stringify(cardPhone))
+        await phone.context().close().catch(() => {})
+
+        const jobs1 = await jobCount127()
+        await pg.locator('a[data-updates-review]').click()
+        await pg.waitForURL((u) => u.pathname.endsWith(`/projects/${P127}`), { timeout: 30000 })
+        const opened = await until127(() => wiz127(pg), (w) => w?.at === 'destination', 30000)
+        const asked = new URL(pg.url()).searchParams.has('ship')
+        const stepsWith = DEP127.stepsFor({ safety: false, backup: false, updates: true }).map((s) => s.label)
+        check(`step 127b — Review and redeploy opened the editor with the wizard on Destination and \`?ship\` gone from the address; the rail reads ${stepsWith.join(' · ')} and Destination offers Next, not Run checks`,
+          opened?.at === 'destination' && !asked && JSON.stringify(opened.rail) === JSON.stringify(stepsWith) && opened.next && !opened.run,
+          JSON.stringify({ at: opened?.at, url: asked, rail: opened?.rail, next: opened?.next, run: opened?.run }))
+        await closed127(pg)
+        await pg.reload({ waitUntil: 'load' })
+        await painted127(pg)
+        await pg.waitForTimeout(3000)
+        check('step 127b — `?ship` opened the wizard once: the reload opens nothing', (await wiz127(pg)) === null)
+
+        await pg.locator('#editor-ship').click()
+        await until127(() => wiz127(pg), (w) => w?.at === 'destination', 20000)
+        await pg.locator('#deploy-next').click()
+        const step = await until127(() => wiz127(pg), (w) => w?.at === 'updates', 15000)
+        const three = step?.rows.find((r) => r.title === ROW127.title) ?? null
+        check(`step 127b — B14b: "${want.title}", the designs' body, the ${ROW127.title} row with ${JSON.stringify(LINES127)} and ${ROW127.chip}, the history line, Update and ship focused, Not now and "${UW127.foot}"`,
+          step?.title === want.title && step.body === want.body && step.rows.length === wantRows.length && three?.kind === 'design' && JSON.stringify(three.lines) === JSON.stringify(LINES127) &&
+          typeof three.chip === 'string' && three.chip.includes(ROW127.chip) && step.history === UW127.history && step.update === UW127.update && step.notNow === UW127.notNow &&
+          step.foot === UW127.foot && step.focus === 'deploy-update-ship' && JSON.stringify(step.rail) === JSON.stringify(stepsWith),
+          JSON.stringify(step))
+        const refused = await preflight127(pg, null)
+        check(`step 127b — a Run checks posted without \`library\` is refused 409 library_update naming release ${RELEASE127} and the ${ROW127.title} row, and no job is inserted`,
+          refused.status === 409 && refused.body?.code === 'library_update' && refused.body.message === want.title && String(refused.body.detail?.version) === String(RELEASE127) &&
+          Array.isArray(refused.body.detail?.rows) && refused.body.detail.rows.some((r) => r.title === ROW127.title) && (await jobCount127()) === jobs1,
+          JSON.stringify({ status: refused.status, code: refused.body?.code ?? null, message: refused.body?.message ?? null, version: refused.body?.detail?.version ?? null }))
+        await pg.locator('#deploy-updates-not-now').click()
+        await pg.waitForFunction(() => !document.querySelector('dialog[data-deploy-wizard]'), null, { timeout: 15000 }).catch(() => {})
+        const focusNotNow = await pg.evaluate(() => document.activeElement?.id ?? null).catch(() => null)
+        check('step 127b — Not now closes the wizard with focus on Ship it, and nothing was started',
+          (await wiz127(pg)) === null && focusNotNow === 'editor-ship' && (await jobCount127()) === jobs1, JSON.stringify({ focus: focusNotNow }))
+
+        // ── 127c — consent: asked again, then Update and ship ──
+        await pg.locator('#editor-ship').click()
+        await until127(() => wiz127(pg), (w) => w?.at === 'destination', 20000)
+        await pg.locator('#deploy-next').click()
+        const again = await until127(() => wiz127(pg), (w) => w?.at === 'updates', 15000)
+        const was = (await job127())?.id ?? null
+        const posted = pg.waitForRequest((r) => r.method() === 'POST' && /\/deploy$/.test(new URL(r.url()).pathname), { timeout: 30000 }).then((r) => r.postDataJSON(), () => null)
+        await pg.locator('#deploy-update-ship').click()
+        const body = await posted
+        const consented = await checksThenShip127(pg, was)
+        check(`step 127c — the next Ship it asks again; Update and ship posts preflight with library ${RELEASE127}, and the ship ends done and live on T1 under ${theme127}`,
+          again?.at === 'updates' && body?.intent === 'preflight' && String(body.library) === String(RELEASE127) && consented.row?.status === 'live' &&
+          (await themes127())?.find((t) => t.active)?.name === theme127,
+          JSON.stringify({ again: again?.at, body: body && { intent: body.intent, library: body.library }, status: consented.row?.status }))
+        check(`step 127c — the consented deploy is recorded: job and row kind library_update, the row at release ${RELEASE127}, its manifest naming ${DESIGN127} on index.hbs`,
+          consented.job.kind === 'library_update' && consented.row?.kind === 'library_update' && releaseOf127(consented.row) === String(RELEASE127) && index127(consented.row.variant_manifest),
+          JSON.stringify({ job: consented.job.kind, kind: consented.row?.kind, release: consented.row?.library_version, manifest: consented.row?.variant_manifest }))
+        await closed127(pg)
+
+        // ── 127d — after: nothing pending, nothing asked ──
+        const card2 = await projects127(pg)
+        await editor127(pg)
+        await pg.locator('#editor-ship').click()
+        const plain = await until127(() => wiz127(pg), (w) => w?.at === 'destination', 20000)
+        const stepsWithout = DEP127.stepsFor({ safety: false, backup: false, updates: false }).map((s) => s.label)
+        const was2 = (await job127())?.id ?? null
+        await pg.locator('#deploy-run').click()
+        const normal = await checksThenShip127(pg, was2)
+        check(`step 127d — after the consented ship Projects draws no block; the next ship's Destination offers Run checks with ${stepsWithout.join(' · ')}, and its job and row read normal at release ${RELEASE127}`,
+          card2 === null && plain?.run === true && !plain.next && JSON.stringify(plain.rail) === JSON.stringify(stepsWithout) &&
+          normal.job.kind === 'normal' && normal.row?.kind === 'normal' && releaseOf127(normal.row) === String(RELEASE127) && normal.row.status === 'live',
+          JSON.stringify({ card: card2, rail: plain?.rail, run: plain?.run, job: normal.job.kind, kind: normal.row?.kind, release: normal.row?.library_version }))
+        await closed127(pg)
+      } catch (e) {
+        if (e !== STOP127) check('step 127 — the step ran to its end', false, scrub127(String(e?.message ?? e).split('\n')[0]))
+      } finally {
+        if (pg127 !== null && P127 !== null) await handBack127(pg127)
+        for (const ctx of ctxs127) await ctx.close().catch(() => {})
+        if (P127 !== null) await until127(job127, atRest127, 330000).catch(() => {})
+        if (planted127) {
+          note('step 127 — the plant is left in place', `T1 serves ${theme127} (live, recorded as release 1); ${PLANT127} keeps the site and "Library test"; the owner's test ends with T1 put back on ${prev127} and the test theme removed on his go`)
+        } else {
+          if (prev127 !== null) {
+            try {
+              const now = await themes127()
+              if (now !== null && now.find((t) => t.active)?.name !== prev127) await staff127('PUT', `themes/${encodeURIComponent(prev127)}/activate/`)
+              const startNames = new Set(start127.map((t) => t.name))
+              for (const t of (await themes127()) ?? []) if (/^inflozo-/.test(t.name) && !startNames.has(t.name)) await staff127('DELETE', `themes/${encodeURIComponent(t.name)}/`)
+              const routesNow = await routesFile127()
+              if (routesBefore127 !== null && routesNow !== null && Buffer.compare(routesBefore127, routesNow) !== 0) await staff127('POST', RU127.ROUTES_PATH, RU127.routesForm(routesBefore127.toString('utf8')))
+              const after = await themes127()
+              const routesAfter = await routesFile127()
+              check(`step 127 — finally: T1 put back with the staff token — ${prev127} active, every inflozo- theme the run uploaded deleted, routes.yaml byte for byte as at the start, read back`,
+                after !== null && after.find((t) => t.active)?.name === prev127 && after.every((t) => !/^inflozo-/.test(t.name) || startNames.has(t.name)) &&
+                routesAfter !== null && routesBefore127 !== null && Buffer.compare(routesAfter, routesBefore127) === 0,
+                JSON.stringify({ themes: (after ?? []).map((t) => `${t.name}${t.active ? '*' : ''}`), routes: `${routesBefore127?.length ?? 'unread'} → ${routesAfter?.length ?? 'unread'} bytes` }))
+            } catch (e) {
+              check('step 127 — finally: T1 put back', false, scrub127(String(e?.message ?? e).split('\n')[0]))
+            }
+          }
+          if (id127 !== null) {
+            if (site127 !== null) for (const o of await listed127('site-snapshots', `${id127}/${site127}`)) await removeObject127('site-snapshots', `${id127}/${site127}/${o.name}`)
+            const prefixes = P127 === null ? [] : [P127, `${P127}/live`]
+            for (const prefix of prefixes) for (const o of await listed127('deploy-artifacts', prefix)) await removeObject127('deploy-artifacts', `${prefix}/${o.name}`)
+            const row = await siteRow127().catch(() => null)
+            if (row !== null && row.disconnected_at === null) {
+              const ctx = steadyRequests(await browser.newContext({ viewport: { width: 1440, height: 900 } }))
+              try {
+                const pd = steady(await ctx.newPage())
+                await pd.goto(await magic(email127), { waitUntil: 'load' })
+                await pd.goto(at(`/sites/disconnect?site=${site127}`), { waitUntil: 'load' })
+                await pd.locator('form').getByRole('button', { name: CR127.DISCONNECT.menu, exact: true }).first().click()
+                await until127(siteRow127, (r) => r?.disconnected_at != null, 30000)
+              } catch {} finally {
+                await ctx.close().catch(() => {})
+              }
+            }
+            const leftObjects = [...(site127 === null ? [] : await listed127('site-snapshots', `${id127}/${site127}`)), ...(await Promise.all(prefixes.map((p) => listed127('deploy-artifacts', p)))).flat()]
+            const disconnected = site127 === null || (await siteRow127().catch(() => null))?.disconnected_at != null
+            // the account is always this step's own (a plant refuses an address that exists), so a failed plant's goes too
+            const del = await admin(`/admin/users/${id127}`, { method: 'DELETE', body: '{}' })
+            const usersAfter = (await users())?.length ?? null
+            const projectsAfter = await projectCount()
+            check(`step 127 — finally: no object left under the account's prefixes, T1 disconnected, ${PLANT127 ? 'the failed plant\'s account' : 'U'} deleted (its sites, projects, jobs and deploys with it), users and projects counted back`,
+              leftObjects.length === 0 && disconnected && del.status === 200 && usersBefore127 !== null && usersAfter === usersBefore127 && projectsBefore127 !== null && projectsAfter === projectsBefore127,
+              `objects ${leftObjects.length}, disconnected ${disconnected}, HTTP ${del.status}, users ${usersBefore127} → ${usersAfter}, projects ${projectsBefore127} → ${projectsAfter}`)
+          }
+        }
+      }
+      check('step 127 — the step\'s contexts recorded zero CSP violations', csp127.length === 0, JSON.stringify(csp127.slice(0, 3)))
     }
 
     // ── step 9 — the skeleton streams first ──

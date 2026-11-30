@@ -194,3 +194,17 @@ test('7.24: the editor\'s read hands shipStateOf the held names, read through th
   assert.match(read, /linked === null \? \[\] : heldNames\(\{ siteId: linked, userId: user\.id, projectId \}\)\.catch\(/)
   assert.match(read, /held: heldRow,/)
 })
+
+test('7.27a: `updates` passes through shipStateOf for a connected site — none when absent, and none on a disconnected one (nothing ships there); the editor\'s read computes it from the linked site\'s baseline beside the ship reads', async () => {
+  const updates = { version: '2', rows: [{ kind: 'design' as const, title: 'Three Up', lines: ['Photos wait.'], from: 1, to: 2 }] }
+  assert.deepEqual(shipStateOf(base({ updates })).updates, updates)
+  assert.equal(shipStateOf(base()).updates, null, 'absent is none')
+  assert.equal(shipStateOf(base({ updates, site: { ...base().site, disconnected_at: '2026-11-30T00:00:00Z' } })).updates, null)
+  assert.equal(shipStateOf(base({ updates, siteId: null, site: null })).updates, null)
+  const { readFileSync } = await import('node:fs')
+  const read = readFileSync('app/(app)/app/(authed)/projects/[id]/(editor)/read.ts', 'utf8')
+  // drift's baseline (R-287): this project's newest accepted upload on the linked site, its release and manifest
+  assert.match(read, /sb\.from\('deploys'\)\.select\('library_version, variant_manifest'\)\.eq\('project_id', projectId\)\.eq\('site_id', linked\)\.in\('status', \['uploaded', 'live'\]\)\.order\('accepted_at', \{ ascending: false, nullsFirst: false \}\)\.order\('created_at', \{ ascending: false \}\)\.limit\(1\)/)
+  assert.match(read, /updates: updatesOn\(shipRows\?\.\[3\] \?\? null, project\?\.style_pack \?\? null\),/)
+  assert.match(read, /updatesFor\(\{ since: releaseOf\(base\.library_version\), manifest: base\.variant_manifest \?\? null, preset: presetIdIn\(stylePack\) \}\)/)
+})

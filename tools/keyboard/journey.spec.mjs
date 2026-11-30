@@ -12892,3 +12892,189 @@ test('7.26 · (f) DW-405: the export\'s download answered 404 — the gone sente
   await expect(page.locator('#export-download-said')).toHaveText('')
   await expect(page.locator('[data-export-ready]')).toHaveText(EW.ready)
 })
+
+/* ── Story 7.27a — the library's updates and the consent step (FR-J14, B14b, R-301) ──────────────────────────────────────────
+   The harness's `x-inflozo-harness-ship: updates` is `shipped` with its baseline built from release 1 and Three Up on it, so the
+   real changelog's releases since are pending — the rows are the SERVER'S OWN (`updatesFor`), asked here the same way, never
+   written down. The route is never reached here: its consent 409 is answered through `page.route` (`askedConsent`), as every other
+   answer of the deploy route is. The real route, the real baseline and the real rows are walk step 127's. */
+
+const UPD = await import(new URL('../../apps/web/lib/library-updates.ts', import.meta.url).href)
+const UPD_SERVER = await import(new URL('../../apps/web/server/library-updates.ts', import.meta.url).href)
+const UW = UPD.UPDATE_WORDS
+const LIB_DESIGN_NAME = (id) => JSON.parse(readFileSync(new URL(`../../packages/library/designs/${id}/design.json`, import.meta.url), 'utf8')).name
+/** what the harness's `updates` shape carries, as the server shapes it */
+const PENDING = UPD_SERVER.updatesFor({ since: 1, manifest: [{ sectionId: 'harness', designId: 'a17/1', template: 'index.hbs' }], preset: 'paper' })
+/** a later release the customer has not seen: the route's fresh rows for a stale consent */
+const FRESH = { version: `${PENDING.version}9`, rows: [...PENDING.rows, { kind: 'other', title: UW.shared.gscan, lines: ['A newer check of Ghost\'s own.'] }] }
+
+/** the route's consent check, answered: a Run checks whose `library` is not `version` is refused 409 with these rows — the
+ *  route's envelope; the right release passes on to the planted route. Each POST it saw is kept */
+async function askedConsent(page, updates) {
+  const asked = []
+  const now = { updates }
+  await page.route((url) => DEPLOY_PATH.test(url.pathname), (route) => {
+    const req = route.request()
+    const body = req.method() === 'POST' ? req.postDataJSON() : null
+    if (body?.intent !== 'preflight') return route.fallback()
+    asked.push(body)
+    if (now.updates === null || body.library === now.updates.version) return route.fallback()
+    return route.fulfill({ status: 409, contentType: 'application/json', headers: { 'Cache-Control': 'no-store' }, body: JSON.stringify({ code: 'library_update', message: UPD.updatesTitle(now.updates.rows), detail: now.updates }) })
+  })
+  return { asked, now }
+}
+/** B14b drawn: its title, caveat, every row with its lines and chip (shown and spoken), the history line, the presses and the foot */
+async function expectUpdatesStep(page, updates) {
+  await expect(wizard(page)).toHaveAttribute('data-deploy-wizard', 'updates')
+  await expect(wizard(page).locator('#deploy-title')).toHaveText(UPD.updatesTitle(updates.rows))
+  await expect(wizard(page).locator('[data-updates-body]')).toHaveText(UPD.updatesBody(updates.rows))
+  const rows = wizard(page).locator('[data-update-row]')
+  await expect(rows).toHaveCount(updates.rows.length)
+  for (const [i, row] of updates.rows.entries()) {
+    await expect(rows.nth(i).locator('[data-update-title]')).toHaveText(row.title)
+    await expect(rows.nth(i).locator('[data-update-line]')).toHaveText(row.lines)
+    const chip = rows.nth(i).locator('[data-update-chip]')
+    if (row.from === undefined) await expect(chip).toHaveCount(0)
+    else {
+      await expect(chip.locator('[aria-hidden]')).toHaveText(UW.chip(row.from, row.to))
+      await expect(chip.locator('.sr-only')).toHaveText(UW.chipSaid(row.from, row.to))
+    }
+  }
+  await expect(wizard(page).locator('[data-updates-history]')).toHaveText(UW.history)
+  await expect(page.locator('#deploy-update-ship')).toHaveAccessibleName(UW.update)
+  await expect(page.locator('#deploy-updates-not-now')).toHaveAccessibleName(UW.notNow)
+  await expect(wizard(page).locator('[data-updates-foot]')).toHaveText(UW.foot)
+}
+
+test('7.27a · (a) Ship it → Next → the Updates step (B14b): the rail grows, its title said as it opens, focus on Update and ship, every row read — Not now closes with focus on Ship it and posts nothing; the next Ship it asks again, and Update and ship is busy "Starting…" while it posts `library`, then checks', async ({ page }) => {
+  expect(PENDING, 'the control: the harness\'s baseline has updates pending').not.toBeNull()
+  expect(PENDING.rows[0], 'DW-348 is the library\'s first release (R-302)').toMatchObject({ kind: 'design', title: LIB_DESIGN_NAME('a17/1'), from: 1 })
+  await page.setExtraHTTPHeaders({ 'x-inflozo-harness-ship': 'updates' })
+  const sent = await plantDeploy(page, { preflight: PREFLIGHT })
+  await open(page)
+  await openWizard(page)
+  await expect(wizard(page).locator('ol li')).toHaveText(DEPLOY.stepsFor({ safety: false, backup: false, updates: true }).map((s, i) => new RegExp(`^${i + 1}\\s*${s.label}$`)))
+  await expect(page.locator('#deploy-run'), 'nothing starts from Destination while consent is owed').toHaveCount(0)
+  await page.locator('#deploy-next').focus()
+  await page.keyboard.press('Enter')
+  await expectUpdatesStep(page, PENDING)
+  await expect(page.locator('#deploy-update-ship')).toBeFocused()
+  await expect.poll(() => deploySaid(page), { message: 'its title said as it opens (UX-DR12)' }).toBe(UPD.updatesTitle(PENDING.rows))
+  // Not now: Tab to it, Enter — closed, nothing posted, focus back on Ship it
+  await page.keyboard.press('Tab')
+  await expect(page.locator('#deploy-updates-not-now')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(wizard(page)).toHaveCount(0)
+  await expect(shipIt(page)).toBeFocused()
+  expect(sent, 'Not now posts nothing').toEqual([])
+  // the next Ship it asks again; Update and ship is busy until the route answers (R-98)
+  await openWizard(page)
+  await page.locator('#deploy-next').focus()
+  await page.keyboard.press('Enter')
+  await expectUpdatesStep(page, PENDING)
+  let release
+  const held = new Promise((r) => (release = r))
+  await page.route((url) => DEPLOY_PATH.test(url.pathname), async (route) => {
+    if (route.request().method() === 'POST') await held
+    return route.fallback()
+  })
+  await page.keyboard.press('Enter')
+  const press = page.locator('#deploy-update-ship')
+  await expect(press).toHaveAttribute('aria-busy', 'true')
+  await expect(press).toHaveAttribute('aria-disabled', 'true')
+  await expect(press).toContainText(UW.starting)
+  release()
+  await expect(wizard(page)).toHaveAttribute('data-deploy-wizard', 'check', { timeout: 15_000 })
+  expect(sent.map((b) => [b.intent, b.library]), 'the consented release rides Run checks').toEqual([['preflight', PENDING.version]])
+  // Updates is answered: ticked on the rail behind Check
+  await expect(wizard(page).locator('ol li').nth(1)).toHaveText(new RegExp(`${UW.step}$`))
+})
+
+test('7.27a · (b) a page that knew of no update (or a stale consent): Run checks answered 409 `library_update` opens the Updates step on the route\'s own rows — the rail grows, the title said; a release landing before Update and ship redraws the step on the fresher rows and says it again; the right release then checks', async ({ page }) => {
+  await page.setExtraHTTPHeaders({ 'x-inflozo-harness-ship': 'full' })
+  const sent = await plantDeploy(page, { preflight: PREFLIGHT })
+  const consent = await askedConsent(page, PENDING)
+  await open(page)
+  await openWizard(page)
+  await expect(wizard(page).locator('ol li'), 'nothing pending at mount: four steps').toHaveCount(DEPLOY.stepsFor({ safety: false, backup: false }).length)
+  await page.locator('#deploy-run').focus()
+  await page.keyboard.press('Enter')
+  await expectUpdatesStep(page, PENDING)
+  // the rail grew: Destination behind it (ticked, so no number), Updates current
+  await expect(wizard(page).locator('ol li')).toHaveText(DEPLOY.stepsFor({ safety: false, backup: false, updates: true }).map((s) => new RegExp(`${s.label}$`)))
+  await expect(wizard(page).locator('ol li[aria-current="step"]')).toHaveText(new RegExp(`${UW.step}$`))
+  await expect(page.locator('#deploy-update-ship')).toBeFocused()
+  await expect.poll(() => deploySaid(page)).toBe(UPD.updatesTitle(PENDING.rows))
+  expect(sent, 'no job started').toEqual([])
+  // a release lands meanwhile: the consent is stale, and the step is redrawn on the route's fresher rows, its title said again
+  consent.now.updates = FRESH
+  await page.keyboard.press('Enter')
+  await expectUpdatesStep(page, FRESH)
+  await expect.poll(() => deploySaid(page), { message: 'said again' }).toBe(UPD.updatesTitle(FRESH.rows))
+  await expect(page.locator('#deploy-update-ship')).toBeFocused()
+  expect(sent, 'still no job').toEqual([])
+  await page.keyboard.press('Enter')
+  await expect(wizard(page)).toHaveAttribute('data-deploy-wizard', 'check', { timeout: 15_000 })
+  expect(consent.asked.map((b) => b.library ?? null)).toEqual([null, PENDING.version, FRESH.version])
+  expect(sent.map((b) => b.library)).toEqual([FRESH.version])
+})
+
+test('7.27a · (c) Ship it whose stale re-make met a release touching the site ends `library_update` on Check — Ship it greyed with "Run checks again…" said — and Back, Run checks: the route\'s 409 opens the Updates step', async ({ page }) => {
+  await page.setExtraHTTPHeaders({ 'x-inflozo-harness-ship': 'full' })
+  const moved = DEPLOY.deployError('library_update', { host: '' })
+  await plantDeploy(page, { preflight: PREFLIGHT, ship: [viewOf('failed', CHECKED, { error: moved, deploy: deployOf({ status: 'failed' }) })] })
+  await open(page)
+  await openWizard(page)
+  await runChecks(page)
+  const ship = page.locator('#deploy-ship')
+  await expect(ship).not.toHaveAttribute('aria-disabled', 'true', { timeout: 15_000 })
+  // the release lands now: the next Run checks is refused for consent
+  await askedConsent(page, PENDING)
+  await ship.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#deploy-ship-reason')).toHaveText(DW.libraryMoved, { timeout: 15_000 })
+  await expect(wizard(page)).toHaveAttribute('data-deploy-wizard', 'check')
+  await expect(ship).toHaveAttribute('aria-disabled', 'true')
+  await expect.poll(() => deploySaid(page)).toContain(DW.libraryMoved)
+  await page.locator('#deploy-back').focus()
+  await page.keyboard.press('Enter')
+  await expect(wizard(page)).toHaveAttribute('data-deploy-wizard', 'destination')
+  await page.locator('#deploy-run').focus()
+  await page.keyboard.press('Enter')
+  await expectUpdatesStep(page, PENDING)
+})
+
+/** the editor's lock route answered as this tab's own row (the holder), or as another session's (reading along) — so the lock
+ *  LANDS, which an ask carried on the address waits for (the harness's own lock route reaches no database) */
+async function lockAnswered(page, holder) {
+  await page.unroute('**/lock')
+  const row = (who, generation) => ({ holderSessionId: who, generation, unsyncedEdits: 0, ageMs: 0, nudgeRequestedBy: null, nudgeAgeMs: null, request: null })
+  await page.route('**/lock', (route) => {
+    const { session } = JSON.parse(route.request().postData() ?? '{}')
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(holder ? { row: row(session, 1), held: true, won: true } : { row: row('another-session', 1), held: false, won: false }) })
+  })
+}
+
+test('7.27a · (d) B14a\'s Review and redeploy lands on `?ship=1`: the wizard opens once, on Destination, and the address loses the ask — a reload opens nothing; a session reading along meets D8g in Ship it\'s words first', async ({ page }) => {
+  await page.setExtraHTTPHeaders({ 'x-inflozo-harness-ship': 'updates' })
+  await lockAnswered(page, true)
+  await page.goto(`${HARNESS}?ship=1`)
+  await expect(wizard(page)).toHaveAttribute('data-deploy-wizard', 'destination', { timeout: 20_000 })
+  expect(new URL(page.url()).searchParams.has('ship'), 'read once').toBe(false)
+  await expect(page.locator('#deploy-next')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(wizard(page)).toHaveCount(0)
+  await page.reload()
+  await expect(canvasFrame(page).locator('#canvas > *').first()).toBeVisible()
+  await page.waitForTimeout(600)
+  await expect(wizard(page), 'a reload asks nothing').toHaveCount(0)
+  // reading along: D8g first (Ship it's own take-over), never the wizard
+  await page.setExtraHTTPHeaders({ 'x-inflozo-harness-ship': 'updates', 'x-inflozo-harness-lock': 'reader' })
+  await lockAnswered(page, false)
+  await page.goto(`${HARNESS}?ship=1`)
+  const d8g = page.locator('dialog:has(#editor-ship-takeover-title)')
+  await expect(d8g).toBeVisible({ timeout: 20_000 })
+  await expect(page.locator('#editor-ship-takeover-title')).toHaveText(LOCK.LOCK_COPY.shipTitle)
+  await expect(wizard(page)).toHaveCount(0)
+  expect(new URL(page.url()).searchParams.has('ship')).toBe(false)
+})

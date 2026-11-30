@@ -1,14 +1,15 @@
-import type { CompiledTheme, CompileInput } from '@inflozo/theme-compiler'
-import { ASK_FLAGS } from '@inflozo/library'
+import type { CompiledTheme, CompileInput, PlacedRecord } from '@inflozo/theme-compiler'
+import { ASK_FLAGS, CHANGELOG, libraryVersion, releaseOf, type Changelog } from '@inflozo/library'
 import { DEFAULT_LANGUAGE, isRtl } from '@inflozo/library/languages'
 import type { Finding, QualityVerdict, Verdict } from '@inflozo/theme-compiler/gate'
 import type { RoutesOutcome } from '../../lib/routes-upload.ts'
 import {
   ACCOUNT_COMPILES_PER_HOUR, activateAnswer, CANCELLABLE, deployError, DEPLOY_WORDS, EXPORT_WORDS, exportPath, HOUR_MS, isMoving, isSnapshotError, overLimit, refusalWords, ROUTES_REASONS, SITE_DEPLOYS_PER_HOUR, snapshotError, thrownCode, uploadAnswer, versionNumber,
-  type DeployCode, type DeployError, type DeployStatus, type DeployView, type ExportView, type Locked, type Mode, type PreflightFacts, type RoutesEnding, type SnapshotTiming, type Stage, type Timings,
+  type DeployCode, type DeployError, type DeployKind, type DeployStatus, type DeployView, type ExportView, type Locked, type Mode, type PreflightFacts, type RoutesEnding, type SnapshotTiming, type Stage, type Timings,
 } from '../../lib/deploy.ts'
 import { hostOf } from '../../lib/connect-rule.ts'
 import { compareManifests, contentManifest, labelOf, LIVE_COPY_MAX_BYTES, liveCopyPath, liveManifest, type ContentManifest, type DriftCause, type DriftFile, type DriftRecord, type ManifestEntry } from '../../lib/drift.ts'
+import { pendingEntries, type Baseline } from '../library-updates.ts'
 import type { Snapshot, SnapshotAnswer, SnapshotProgress } from '../snapshot.ts'
 import type { ProjectRead } from './project-input.ts'
 import { unzipTheme } from './zip.ts'
@@ -40,6 +41,13 @@ import { unzipTheme } from './zip.ts'
  * BOTH pinned gscans (the theme declares Ghost ≥ 5 and an exported zip goes to whichever Ghost the customer picks) and the quality
  * gate — then the zip at the project's one export object (`exportPath`, replaced), the `exports` row and the freeze; `exportView`
  * is its poll. FR-Q2's stamp (`freeze`) is Ship it's too, at the upload Ghost accepts, best effort there. No lock, no Cancel.
+ *
+ * STORY 7.27a — WHAT EACH DEPLOY SHIPPED (FR-J14): the job and its deploy row carry `kind` (`library_update` when the customer
+ * consented to pending library updates at Run checks — the route's 409 asked — else `normal`); the deploy row records the release it
+ * was built from (`library_version`, at its insert and again at a stale re-make) and, with the stored artefact, the compiler's
+ * record of every section it draws (`variant_manifest`). Ship it's stale re-make — which would recompile against whatever library a
+ * new release brought — refuses when a release since the checks' touches the project (`library_update`, nothing uploaded): the
+ * customer runs the checks again and the route's 409 shows what changed. The export takes no consent and records no release.
  */
 
 export type JobRow = {
@@ -48,6 +56,8 @@ export type JobRow = {
   user_id: string
   /** null on Story 7.26's export alone (the schema's "null for FR-J12 export") — every deploy door reads a `SiteJob` */
   site_id: string | null
+  /** Story 7.27a — `library_update` on a consented deploy, else `normal` (the column's default) */
+  kind?: DeployKind
   stage: Stage
   cancel_requested: boolean
   deploy_id: string | null
@@ -60,6 +70,8 @@ export type DeployRow = {
   id: string
   version: string
   theme_name: string
+  /** Story 7.27a — the job's kind, written at the insert */
+  kind?: DeployKind
   status: DeployStatus
   activated: boolean
   artifact_path: string | null
@@ -76,6 +88,11 @@ export type DeployRow = {
   /** Story 7.21 — FR-J16's content manifest of the stored artefact (`lib/drift.ts`' `contentManifest`); null before it is stored,
    *  and on a deploy made before the story. Written with the artefact, never read back by the poll (`DEPLOY_COLUMNS` leaves it out) */
   content_manifest?: ContentManifest | null
+  /** Story 7.27a — the library release this deploy was built from, as text (`LIBRARY_VERSION`): written at the insert and again at a
+   *  stale re-make; null on a deploy made before the story, which counts as release 1 (`releaseOf`) */
+  library_version?: string | null
+  /** Story 7.27a — every section the theme draws (`CompiledTheme.placed`), written with the stored artefact; null before it */
+  variant_manifest?: readonly PlacedRecord[] | null
 }
 
 /** A deploy's row: its site always set. `firstRead` hands the deploy doors no other, so an export's row is never shipped */
@@ -102,7 +119,7 @@ export type DeployIo = {
   /** `inputsHash(reads, release)` */
   hash: (reads: unknown) => Promise<string>
   jobs: {
-    insert: (row: { project_id: string; user_id: string; site_id: string | null }) => Promise<JobRow>
+    insert: (row: { project_id: string; user_id: string; site_id: string | null; kind?: DeployKind }) => Promise<JobRow>
     read: (id: string, userId: string) => Promise<JobRow | null>
     update: (id: string, userId: string, patch: Partial<JobRow>) => Promise<void>
     /** the same write, only while the row still stands at `from` — true when this call moved it. One Ship it (or one
@@ -113,7 +130,7 @@ export type DeployIo = {
     resting: (a: { projectId: string; siteId: string; userId: string }) => Promise<JobRow[]>
   }
   deploys: {
-    insert: (row: { project_id: string; user_id: string; site_id: string; version: string; theme_name: string; status: DeployStatus }) => Promise<DeployRow>
+    insert: (row: { project_id: string; user_id: string; site_id: string; version: string; theme_name: string; status: DeployStatus; kind: DeployKind; library_version: string }) => Promise<DeployRow>
     read: (id: string, userId: string) => Promise<DeployRow | null>
     update: (id: string, userId: string, patch: Partial<DeployRow> & { settings_snapshot?: unknown }) => Promise<void>
     remove: (id: string, userId: string) => Promise<void>
@@ -132,8 +149,9 @@ export type DeployIo = {
     /** STORY 7.21 — THE DRIFT BASELINE (R-287, Ruled value 1): this project's newest deploy to the site with status `uploaded` or
      *  `live`, by `accepted_at` (Story 7.23a: a Roll back's upload of an OLDER version is the newest accepted), other than `except`
      *  (the job's own) — every upload Ghost accepted is one, because Ghost replaces
-     *  every file under a theme's name on each (`storage.js:95-107`). Its version and manifest, or null when there is none */
-    baseline: (a: { projectId: string; siteId: string; userId: string; except: string }) => Promise<{ version: string; content_manifest: ContentManifest | null } | null>
+     *  every file under a theme's name on each (`storage.js:95-107`). Its version and manifest, or null when there is none. Story
+     *  7.27a — and FR-J14's baseline too: its release and its variant manifest; `except` optional (the route reads it before any row) */
+    baseline: (a: { projectId: string; siteId: string; userId: string; except?: string }) => Promise<({ version: string; content_manifest: ContentManifest | null } & NonNullable<Baseline>) | null>
   }
   /** Story 7.18b (DW-374) — the project's link as it stands NOW (`projects.linked_site_id` and that site's address, or null when
    *  unlinked), and the job's own site's address — read at Ship it, so a theme only ever goes to the project's current site */
@@ -196,7 +214,13 @@ export type DeployIo = {
   freeze: (a: { projectId: string; userId: string; keys: readonly string[]; at: string }) => Promise<void>
   now: () => Date
   log: (message: string, fields: Record<string, string | number | undefined>) => void
+  /** STORY 7.27a — the library's record (`packages/library/CHANGELOG.json`), the one bundled with this release unless a test hands in
+   *  its own: what every deploy records it was built from, and what Ship it's stale re-make asks */
+  changelog?: Changelog
 }
+
+/** the release this compile is built from, as `deploys.library_version` stores it */
+const releaseNow = (io: Pick<DeployIo, 'changelog'>): string => String(libraryVersion(io.changelog ?? CHANGELOG))
 
 const ROUTE = 'projects/deploy'
 /** A moving job not touched for longer than AD-11's 300 s (and a margin) was abandoned by a killed invocation. Story 7.23a's put-back
@@ -441,8 +465,10 @@ async function compileAndCheck(io: DeployIo, job: SiteJob, c: Clock, existing: D
   const version = read.input.theme.version
   let deploy = existing
   if (deploy === null) {
+    // Story 7.27a — the job's kind and the release this compile is built from (FR-J14: "advanced beyond" is a fact)
     const made = await twice(io, 'deploy insert', () => io.deploys.insert({
       project_id: job.project_id, user_id: job.user_id, site_id: job.site_id, version, theme_name: read.themeName, status: 'compiling',
+      kind: job.kind ?? 'normal', library_version: releaseNow(io),
     }))
     deploy = made
     job.deploy_id = made.id
@@ -450,8 +476,10 @@ async function compileAndCheck(io: DeployIo, job: SiteJob, c: Clock, existing: D
   } else {
     // a stale artefact is re-made on the same row: the old object goes first
     if (deploy.artifact_path) await twice(io, 'artifact remove', () => io.artifacts.remove(deploy!.artifact_path as string))
-    await twice(io, 'deploy reset', () => io.deploys.update(deploy!.id, job.user_id, { status: 'compiling', version, theme_name: read.themeName, artifact_path: null, artifact_bytes: null, gscan: null, quality: null, inputs_sha256: null, preflight: null, content_manifest: null }))
-    deploy = { ...deploy, status: 'compiling', version, theme_name: read.themeName, artifact_path: null, artifact_bytes: null, gscan: null, quality: null, inputs_sha256: null, preflight: null, content_manifest: null }
+    // Story 7.27a — re-made against the library as it stands now: its release, and no manifest until the new artefact is stored
+    const reset = { status: 'compiling' as const, version, theme_name: read.themeName, artifact_path: null, artifact_bytes: null, gscan: null, quality: null, inputs_sha256: null, preflight: null, content_manifest: null, library_version: releaseNow(io), variant_manifest: null }
+    await twice(io, 'deploy reset', () => io.deploys.update(deploy!.id, job.user_id, reset))
+    deploy = { ...deploy, ...reset }
   }
   const hash = await io.hash(read.reads)
 
@@ -488,7 +516,8 @@ async function compileAndCheck(io: DeployIo, job: SiteJob, c: Clock, existing: D
   const path = `${job.project_id}/${deploy.id}.zip`
   await twice(io, 'artifact put', () => io.artifacts.put(path, zip))
   const content_manifest = await contentManifest(theme.files, theme.sections)
-  const patch = { gscan, quality, preflight, artifact_path: path, artifact_bytes: zip.length, inputs_sha256: hash, settings_snapshot: read.site?.site_settings ?? null, content_manifest }
+  // Story 7.27a — and FR-J14's variant manifest: every section the theme draws, from the compiler's own record
+  const patch = { gscan, quality, preflight, artifact_path: path, artifact_bytes: zip.length, inputs_sha256: hash, settings_snapshot: read.site?.site_settings ?? null, content_manifest, variant_manifest: theme.placed }
   await twice(io, 'deploy stored', () => io.deploys.update(deploy!.id, job.user_id, patch))
   deploy = { ...deploy, ...patch }
   // Story 7.21 — the drift check, still inside `checking`; a Cancel pressed while it read is honoured after it, as today
@@ -614,7 +643,7 @@ export const abandon = (io: AbandonIo, job: JobRow): Promise<void> => clear(io, 
  *  `awaiting_ship` between the read and the flag is abandoned as a resting one. A flagged job still counts in the budget, as every
  *  Pre-flight's row does, whether or not it got as far as compiling (the Review, 2026-11-27: one flagged at `queued` never does);
  *  Ship it's stale re-make compiles on its own row again and is not counted twice — the site's limit bounds it. */
-export async function start(a: { projectId: string; siteId: string; userId: string }, io: DeployIo): Promise<JobRow> {
+export async function start(a: { projectId: string; siteId: string; userId: string; kind?: DeployKind }, io: DeployIo): Promise<JobRow> {
   for (const old of await twice(io, 'resting read', () => io.jobs.resting(a))) {
     if (old.stage === 'awaiting_ship') await clear(io, old, null)
     // AD-20: the flag's reads are retried once, as every other read here (the Review, 2026-11-27)
@@ -623,7 +652,8 @@ export async function start(a: { projectId: string; siteId: string; userId: stri
       if (now?.stage === 'awaiting_ship') await clear(io, now, null)
     }
   }
-  return twice(io, 'job insert', () => io.jobs.insert({ project_id: a.projectId, user_id: a.userId, site_id: a.siteId }))
+  // Story 7.27a — the job carries its kind: `library_update` when the route's consent check let it start over pending updates
+  return twice(io, 'job insert', () => io.jobs.insert({ project_id: a.projectId, user_id: a.userId, site_id: a.siteId, kind: a.kind ?? 'normal' }))
 }
 
 /** PRE-FLIGHT (Run checks): `queued → compiling → checking → awaiting_ship`, the artefact stored only when nothing blocks. */
@@ -713,6 +743,13 @@ async function shipHeld(a: { jobId: string; userId: string; mode: Mode; withoutS
     read = await readProject(io, at)
     if (read === null) return void (await fail(c, { code: 'site_not_found', message: DEPLOY_WORDS.noSite }))
     const stale = (await io.hash(read.reads)) !== deploy.inputs_sha256
+    // Story 7.27a — a stale re-make compiles against the library as it stands NOW. A release since the one the checks were built
+    // from (and the customer consented to) that touches what the site carries is never shipped unasked: nothing is uploaded, and
+    // the checks run again, where the route's 409 lists what changed. Before the claim, as DW-374's refusal, so no stage is entered
+    if (stale && (await libraryMoved(io, job, deploy, read))) {
+      await twice(io, 'deploy failed', () => io.deploys.update(deploy!.id, job.user_id, { status: 'failed' }))
+      return void (await fail(c, deployError('library_update', { host: '' })))
+    }
     // Story 7.21 — the server is the control: a found drift is never shipped over without the customer's word
     if (!stale && job.stage_timings?.drift?.kind === 'found' && a.overwrite !== true) return
     // Story 7.20a — the site's first upload, per site record: archive the live theme first, unless B12b's Deploy without a
@@ -793,6 +830,17 @@ async function shipHeld(a: { jobId: string; userId: string; mode: Mode; withoutS
   } catch (e) {
     await failInfra(io, job, c, e)
   }
+}
+
+/** STORY 7.27a — Ship it's stale re-make asks it: has a release landed since the one this deploy was built from that touches what
+ *  the site carries (its baseline's manifest, the project's preset, a part every theme carries)? No baseline — a first deploy to
+ *  the site — has nothing live to change */
+async function libraryMoved(io: DeployIo, job: SiteJob, deploy: DeployRow, read: ProjectRead): Promise<boolean> {
+  const log = io.changelog ?? CHANGELOG
+  const since = releaseOf(deploy.library_version)
+  if (since >= libraryVersion(log)) return false
+  const base = await twice(io, 'library baseline', () => io.deploys.baseline({ projectId: job.project_id, siteId: job.site_id, userId: job.user_id, except: deploy.id }))
+  return base !== null && pendingEntries({ since, manifest: base.variant_manifest, preset: read.preset }, log).length > 0
 }
 
 /** STORY 7.25 — A DOOR'S WORK UNDER ITS SITE'S LOCK (`io.lock`, keyed on the job's site). Not held within `LOCK_WAIT_MS` — or the

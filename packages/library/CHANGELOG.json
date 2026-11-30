@@ -1,0 +1,49 @@
+{
+  "releases": [
+    {
+      "version": 1,
+      "date": "2026-11-30",
+      "entries": [],
+      "digests": {
+        "a1": "76567f7ca25cd55ca60c99caa98eaac9bd8d7850b4978779a03d167908e255cc",
+        "a1/1": "b10fee4264d162c6b173c86279f9b965b9f6df5480d79a63ee72c4d7a69dd988",
+        "a17": "ba0c4cb1abb6bf17bd6be67aecac549f96d317655196197c33f3d2542174d22b",
+        "a17/1": "e217a76dec8c4c80be8a8a40a52be5be35deec01173d33b5464ce71005a97e90",
+        "a22": "4e5e59fc39c8128db2d07432b5e805c83b83b1b18b555de704da9a0d320717f2",
+        "a22/1": "79eff3dfb77f707026eb1d60212b9d965745cfd46c17e6ed53124a2e8e7231ff",
+        "a24": "7b5fc369618d95ac538fac879128b5190f7813ee7364e0de3ea5eaafe18d5053",
+        "a24/1": "569b5c622a9adbc6b1bdccf3c87cc09b3641a56337860ee5e9975d55c74fbbb5",
+        "a4": "edd7f1bae0f90af4441b9193be8d7d5554d4947f19b378c2abdb8329a18aac11",
+        "a4/13": "bfdc19c898578ec97263fa134ac99ea5f0148c52ae89cd0f40c41bab2fdd1df9",
+        "paper": "3a1410d80359e2e526c6048103702643f3713851a9b24d6d407655454a6d79dd",
+        "ink": "ab03b561925a419cd96d95a7bd04f6881b686d79919d17bf75dda9e5c5b62f8d",
+        "orbit": "5f3aa5338b2933c77d0ab6c61f34e6b6cebcbe8fe680ef2740258cd982617a54",
+        "tangerine": "1521ef07d45be2fdd2caba8bcf6582c4d33c9a27fba4820d2ae89fd87d3f280a",
+        "slate": "29a3e4d2762ad1becde3f6d5eb63704a3f45323199327bc3546d0a8eec83ec14",
+        "meadow": "683cb03c91c12fb67075219feaac40869e68155b3730a107b88d76376714781a",
+        "dune": "03c9cb2d28ffe9d4f2038d6fe89ab9a718e956e784204b4a4e739bda5f4f54ae",
+        "mono": "deb8c4b24bce4d9568256fb38edf8f82816e1ed16e97aa50373b7ed16d913c2e",
+        "ocean": "dc5f954b144a7c6d2a9c9209c8e16d79f2002c2ebf7996278c5b51a3fe71d104",
+        "berry": "cd2a669aecd0f5e655351655e3596526a05ca583abdff349cca856f048dde10a",
+        "neon": "7ac9f0691dc680eaa3806419663a856fe98b643c9bb32b07cdb87686b55a21dc",
+        "quiet": "3b02b16584391afd1985fd4d7cd737f0d47d2fa12792dc542cef0d25c50445a9",
+        "packs": "d3088938c75b252c90c63e37ed477d0703fa3e8ab007732ff9915000f40dfb09",
+        "strings": "0ed1e7bd4547371e675e74079788330c8ab7e971e8ba0f358dbb535efd6534ad",
+        "modules": "4133541a1bd590446f47fc183469bcce7d7d80ff97695564dad38f56994f57ed",
+        "icons": "75a2ddeca4b83230b3257fcede134ec5dc6f93ef792ee01348d07acfcdc73be5",
+        "fonts": "07410c9640dd88807b4efc513e8a4c4154538b4c7fc0ebee444571833127200a",
+        "gscan": "47ac3f4db53e4e7cdb2286ccdfdcd97fb5eb7d9f89acda315fd1cf2eb5dc8923"
+      }
+    },
+    {
+      "version": 2,
+      "date": "2026-11-30",
+      "entries": [
+        { "kind": "design update", "ids": ["a17/1"], "prose": "Author photos now wait until a visitor scrolls near them, so long post grids load faster." }
+      ],
+      "digests": {
+        "a17/1": "1d985924f7b35194117dc98948cec7d39bff757c638a1d24dd417874cd3571b1"
+      }
+    }
+  ]
+}

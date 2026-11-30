@@ -1729,3 +1729,77 @@ test.describe('7.26 · the export window at 1440 and 820, and S8a′', () => {
     expect(m.sameRow, 'side by side').toBe(true)
   })
 })
+
+// ── Story 7.27a — B14b, the Updates step, at its frame's width (`B Missing Surfaces.dc.html:1142-1184`): 600 inside S8's modal at
+// 1440 and 820 — the frame's tokens, sizes and order (title 21/700, the caveat 13.5 in ink-mid, each row bordered at 10 with its
+// name 13/600, its line 11.5 and its mono 10 chip, the history line on paper-raised, Update and ship in ink and Not now at 38, the
+// foot at the right) — reached by the pointer, the journeys' keyboard rows being 7.27a (a)–(d)
+test.describe('7.27a · the Updates step at 1440 and 820', () => {
+  test.use({ hasTouch: false, isMobile: false })
+  for (const width of [1440, 820]) {
+    test(`B14b at ${width}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 })
+      await page.setExtraHTTPHeaders({ 'x-inflozo-harness-ship': 'updates' })
+      await page.goto(HARNESS)
+      await painted(page)
+      const wizard = page.locator('dialog[data-deploy-wizard]')
+      await page.locator('#editor-ship').click()
+      await page.locator('#deploy-next').click()
+      await expect(wizard).toHaveAttribute('data-deploy-wizard', 'updates')
+      const m = await measure720(page)
+      expect(m.content, 'B14b is 600 wide').toBe(600)
+      expect(m.right).toBeLessThanOrEqual(m.inner)
+      expect(m.scroll, 'nothing scrolls sideways').toBeLessThanOrEqual(m.inner)
+      const look = await page.evaluate(() => {
+        const css = (el) => getComputedStyle(el)
+        const title = css(document.getElementById('deploy-title'))
+        const body = css(document.querySelector('[data-updates-body]'))
+        const row = document.querySelector('[data-update-row]')
+        const rowCss = css(row)
+        const name = css(row.querySelector('[data-update-title]'))
+        const line = css(row.querySelector('[data-update-line]'))
+        const chip = css(row.querySelector('[data-update-chip]'))
+        const history = css(document.querySelector('[data-updates-history]'))
+        const update = document.getElementById('deploy-update-ship')
+        const notNow = document.getElementById('deploy-updates-not-now')
+        const foot = document.querySelector('[data-updates-foot]')
+        const mid = (el) => el.getBoundingClientRect().top + el.getBoundingClientRect().height / 2
+        const order = ['#deploy-title', '[data-updates-body]', '[data-updates-rows]', '[data-updates-history]', '#deploy-update-ship'].map((s) => document.querySelector(s).getBoundingClientRect().top)
+        return {
+          title: [title.fontSize, title.fontWeight],
+          body: [body.fontSize, body.color],
+          row: [rowCss.borderTopLeftRadius, rowCss.paddingTop, rowCss.paddingLeft, rowCss.borderTopColor],
+          name: [name.fontSize, name.fontWeight],
+          line: [line.fontSize, line.color],
+          chip: [chip.fontSize, /mono/i.test(chip.fontFamily)],
+          history: [history.backgroundColor, history.borderTopLeftRadius],
+          update: [update.getBoundingClientRect().height, css(update).backgroundColor, css(update).fontWeight],
+          notNow: [notNow.getBoundingClientRect().height, css(notNow).borderTopColor],
+          foot: [css(foot).fontSize, css(foot).color],
+          oneRow: Math.abs(mid(update) - mid(notNow)) <= 1 && Math.abs(mid(update) - mid(foot)) <= 2,
+          footRight: foot.getBoundingClientRect().left > notNow.getBoundingClientRect().right,
+          ordered: order.every((t, i) => i === 0 || t > order[i - 1]),
+        }
+      })
+      expect(look.title).toEqual(['21px', '700'])
+      expect(look.body).toEqual(['13.5px', 'rgb(74, 69, 61)'])
+      expect(look.row).toEqual(['10px', '11px', '13px', 'rgb(231, 226, 219)'])
+      expect(look.name).toEqual(['13px', '600'])
+      expect(look.line).toEqual(['11.5px', 'rgb(107, 100, 89)'])
+      expect(look.chip).toEqual(['10px', true])
+      expect(look.history).toEqual(['rgb(251, 249, 245)', '10px'])
+      expect(look.update).toEqual([38, 'rgb(28, 27, 26)', '600'])
+      expect(look.notNow).toEqual([38, 'rgb(231, 226, 219)'])
+      expect(look.foot).toEqual(['12px', 'rgb(110, 106, 100)'])
+      expect(look.oneRow, 'Update and ship, Not now and the foot on one row').toBe(true)
+      expect(look.footRight, 'the foot at the right').toBe(true)
+      expect(look.ordered, 'the frame\'s order: title, caveat, rows, history, actions').toBe(true)
+      // the control: Not now by the pointer closes it, and Destination keeps S8's 520
+      await page.locator('#deploy-updates-not-now').click()
+      await expect(wizard).toHaveCount(0)
+      await page.locator('#editor-ship').click()
+      await expect(wizard).toHaveAttribute('data-deploy-wizard', 'destination')
+      if (width === 1440) expect((await measure720(page)).content).toBe(520)
+    })
+  }
+})

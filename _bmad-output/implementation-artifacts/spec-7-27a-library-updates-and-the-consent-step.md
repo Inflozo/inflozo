@@ -2,7 +2,7 @@
 title: 'Story 7.27a — Library updates and the consent step'
 type: 'feature'
 created: '2026-11-30'
-status: 'ready-for-dev'
+status: 'in-progress'
 baseline_commit: '199f2ec65a2517f25da38787e92f27d290a5a7a8'
 owner_test: pending
 review_loop_iteration: 0
@@ -288,17 +288,17 @@ planned:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `packages/library/src/changelog.ts`, `CHANGELOG.json`, `src/index.ts` -- the types, the fold, the pending rules and release
+- [x] `packages/library/src/changelog.ts`, `CHANGELOG.json`, `src/index.ts` -- the types, the fold, the pending rules and release
   1 (every unit's digest, no entries). *(Q3, option 1)* Release 2 has one `design update` entry: ids `["a17/1"]`, prose "Author
   photos now wait until a visitor scrolls near them, so long post grids load faster." -- the changelog.
-- [ ] `packages/library/src/changelog.test.ts` -- covers:
+- [x] `packages/library/src/changelog.test.ts` -- covers:
   - the fold; null → release 1;
   - every touch rule, including `new design` never touching, a null manifest, a preset, and the shared parts;
   - `designVersion`;
   - each `changelogFailures` case in the matrix.
 
   Each assertion is seen red under a planted reversion.
-- [ ] `tools/check-library-release.mjs` -- the guard:
+- [x] `tools/check-library-release.mjs` -- the guard:
   - computes the units' digests (sha256 over sorted relative paths and bytes; a preset over its canonical JSON);
   - imports `GSCAN` and `changelogFailures`;
   - compares the computed digests with the fold;
@@ -310,22 +310,22 @@ planned:
 
   Add it to the root `test` chain after `check-catalog.mjs`, and give it a row in `tools/doc-audit.py`'s catalogue, then
   `--generate`.
-- [ ] `packages/library/designs/a17/1/index.html` + snapshot -- *(Q3, option 1)* DW-348's attribute. DW-348 closes. Its move
+- [x] `packages/library/designs/a17/1/index.html` + snapshot -- *(Q3, option 1)* DW-348's attribute. DW-348 closes. Its move
   out of Story 10.54's card was recorded at the Create (R-302).
-- [ ] `apps/web/server/library-updates.ts`, `apps/web/lib/library-updates.ts` -- the rows and the words (Design Notes). Export
+- [x] `apps/web/server/library-updates.ts`, `apps/web/lib/library-updates.ts` -- the rows and the words (Design Notes). Export
   `inWords`.
-- [ ] `apps/web/server/deploy/run.ts`, `deploy-io.ts` -- the writes; `start({ kind })`; Ship it's refusal; the baseline read.
-- [ ] `apps/web/app/(app)/app/(authed)/projects/[id]/deploy/route.ts` -- `library` validated; 409/502; the kind handed to
+- [x] `apps/web/server/deploy/run.ts`, `deploy-io.ts` -- the writes; `start({ kind })`; Ship it's refusal; the baseline read.
+- [x] `apps/web/app/(app)/app/(authed)/projects/[id]/deploy/route.ts` -- `library` validated; 409/502; the kind handed to
   `start`.
-- [ ] `apps/web/lib/deploy.ts`, `read.ts`, `components/editor/deploy-wizard.tsx` -- the step, the rail, the onward rule, and the
+- [x] `apps/web/lib/deploy.ts`, `read.ts`, `components/editor/deploy-wizard.tsx` -- the step, the rail, the onward rule, and the
   409 path. On arrival focus goes to Update and ship. Esc and Not now close the wizard and focus returns to Ship it.
-- [ ] `editor.tsx` -- `?ship`, read once and answered once the lock settles. A reader meets D8g first.
-- [ ] `(dashboard)/page.tsx`, `project-card.tsx` -- the read and B14a.
-- [ ] Tests: `library-updates.test.ts` (new; rows and words: singular, plural, mixed, chip, category order); `deploy-run.test.ts`
+- [x] `editor.tsx` -- `?ship`, read once and answered once the lock settles. A reader meets D8g first.
+- [x] `(dashboard)/page.tsx`, `project-card.tsx` -- the read and B14a.
+- [x] Tests: `library-updates.test.ts` (new; rows and words: singular, plural, mixed, chip, category order); `deploy-run.test.ts`
   (insert, reset and store write the three fields; `start` carries the kind; Ship it's touching and not-touching re-makes);
   `deploy.test.ts` (the route's 400/409/502/202 and the onward rule); `read.test.ts` (`updates` through `shipStateOf`);
   `busy.test.ts` stays green. Each 7.27 assertion is seen red under a planted reversion.
-- [ ] `tools/keyboard/journey.spec.mjs` -- 7.27:
+- [x] `tools/keyboard/journey.spec.mjs` -- 7.27:
   - (a) Ship it → Next → Updates: title said, rows read, Not now closes with focus on Ship it; again → Update and ship posts
     `library`;
   - (b) a 409 from Run checks opens the step with the server's rows;
@@ -333,9 +333,9 @@ planned:
   - (d) `?ship` opens the wizard once.
 
   `floor.spec.mjs` -- the Updates step at 1440 and 820. Pointer rows only there.
-- [ ] `tools/probe/run-verify-editor.cjs` -- walk step 127 and `STEP127_PLANT` (Verification), written at Dev and run on the
+- [x] `tools/probe/run-verify-editor.cjs` -- walk step 127 and `STEP127_PLANT` (Verification), written at Dev and run on the
   owner's go.
-- [ ] Propagation:
+- [x] Propagation:
   - PRD FR-J14: a dated note on the kinds, the units, and null meaning release 1;
   - the spine's AD-2: a dated rule on the release, the guard and the baseline;
   - EXPERIENCE F4: the Updates step and the phone button;
@@ -365,6 +365,21 @@ planned:
 - Given every string this story adds, then none states a library total (count-agnostic).
 
 ## Spec Change Log
+
+- **2026-11-30, Dev — routine calls, each told to the owner in one line:**
+  - **The manifest is the compiler's record, not the stored docs.** `CompiledTheme.placed` (`packages/theme-compiler/src/compile.ts`,
+    `PlacedRecord`) names every section the theme draws — an untouched template's synthesised stack included, and Home's page 2 on
+    `index.hbs` — so `variant_manifest` is "what this deploy actually shipped" (the schema's own comment). Built from
+    `read.input.templates` alone, a library change to a synthesised design would reach the site with no consent asked; walk step
+    127's "`a17/1` on `index.hbs`" holds only this way.
+  - **`afterSafety` is renamed `onward`** (the one onward rule), every caller through `goOn`; Backup's press reads **Next** while the
+    Updates step follows it (it starts nothing then).
+  - **`DeployIo.changelog`** is the library's record as a value, the bundled one unless a test hands in its own (`server/library-
+    updates.ts`' `c?` pattern), so `deploy-run.test.ts` never moves with a future release.
+  - **`pendingFor` takes `preset`** (the route reads `style_pack` beside `linked_site_id`) and an optional `except`.
+  - **B14a's hover is a new token**, `marigold-wash` `#FFFAEE` (the frame's `style-hover`, `:1134`), named in DESIGN.md.
+  - **Walk step 127's control** is the same project after its first ship and before the rewrite (no block, a Run checks without
+    `library` answered 202): R-299 allows one project per site, so a second project cannot link T1.
 
 ## Design Notes
 
@@ -528,3 +543,40 @@ T1 ends on casper; Deploy restores it after your test on your go.
 - **Afterwards:** T1 is put back on casper with the staff token and the account is deleted.
 - **Vercel:** the deployment READY on `app.inflozo.com`.
 - **CI:** `check`, `rls` and `deploy` green on the Dev and Review heads, read through the public API.
+
+**Executed — Dev (2026-11-30, Node 24.18.1):**
+- `pnpm check` -- exit 0 in 2m43s on the final tree, run by the main session before the commit. Lint and typecheck passed. Every
+  package's tests passed with 0 failing (`apps/web` 1241, `packages/library` 295, `section-runtime` 442, `theme-compiler` 228,
+  `ghost-shim` 47). Then `check-baseline`, `check-catalog`, **`check-library-release`** and `check-snapshots` ran. The guard ran
+  its controls first and every one was caught, then printed "PASS — the library equals release 2".
+- **The guard's control, on disk:** one byte appended to `packages/library/designs/a17/1/style.css` → `node
+  tools/check-library-release.mjs` exit 1. It named `a17/1 — changed since the release that last recorded it (digest now b920ec8e…)`.
+  With the file restored (`git diff --quiet`), it passed. `--draft` on the clean tree printed "nothing changed since the newest
+  release".
+- **Release 1 is the tree before this story:** `a17/1`'s digest computed from `HEAD`'s blobs (`git show`) equals release 1's
+  recorded digest. Release 2's digest equals the edited directory's.
+- **Planted reversions** (the subagent): 15 unit-test reversions and 5 keyboard/floor reversions, each red under its own reversion.
+  The main session added the matrix's Roll back row to `deploy.test.ts`: History's route and `put-back.ts` ask no consent. That
+  assertion was seen red with `pendingFor(` planted in `put-back.ts`, and the file was restored.
+- **Keyboard (main session):** `bash tools/keyboard/run-keyboard-gate.sh -g "7\.27a" --repeat-each 2` passed 12 of 12: journeys
+  (a)–(d) and B14b's floor rows at 1440 and 820, each twice. `-g "uses no pointer"` passed. The subagent's whole run passed 420 and
+  failed 2: 5.22's D8b Paywall ⋯ and 5.23a's pointed-at section, each the cold canvas paint. Neither is a journey this story
+  touches, and both passed 6 of 6 under `--repeat-each 3`.
+- `bash tools/matrix/run-matrix-gate.sh` (the subagent) -- 576 passed, 0 violations. A17 #1's cases are unchanged: the lazy author
+  photo moved no pixel, so there is no re-baseline.
+- `pnpm build` + `node tools/check-traces.mjs` (the subagent) -- green. The Projects page's trace carries `packages/library/designs`,
+  so the design names resolve there.
+- **The propagation grep** for `library_version` / `variant_manifest`:
+  - every source reader is named in the Code Map: the dashboard, `read.ts`, `deploy-io.ts`, `run.ts`, `server/library-updates.ts`,
+    and the compiler's `placed`;
+  - the rest are tests, the walk, and the planning record;
+  - `afterSafety` survives only in the done specs of 7.19 and 7.20a, and in the epic context's history.
+- **Schema, without a production read:** `deploys.kind`, `library_version` and `variant_manifest`, and `deploy_jobs.kind`, are in
+  `supabase/migrations/20260904120000_complete_schema.sql:406-444`. That is the base migration, applied when the project began.
+  `authenticated` has `select` on `deploys` (`:1103`), and the writes go through the service role (`:1167`). So the Dev push needs
+  no Schema phase (R-99).
+- **Real infrastructure (R-82): none touched at Dev.**
+  - Walk step 127 is written (`node --check` passes) and **not run**. It writes to T1 (three ships and a put-back) and to
+    production (a throwaway account, one deploy row rewritten as release 1). It runs at the Review, on the owner's in-session go,
+    with `T1_WRITES=1`.
+  - CI (`GITHUB_TOKEN`) and Vercel READY (`VERCEL_TOKEN`) are read on the Dev head at the Review.

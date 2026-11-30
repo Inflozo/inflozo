@@ -9646,7 +9646,7 @@ reason: A stub in the theme would make it worse (the nav hidden behind a button 
 plain: In the post grid, each card's main picture waits until the visitor scrolls near it, but the tiny author photo
   beside it loads at once, so a long grid fetches every author photo on page load. Story 10.54, which rebuilds the
   post grids, decides it against the design's spec.
-status: open
+status: done 2026-11-30 (Story 7.27a)
 severity: low
 origin: Story 7.6's Create (2026-10-08). "Lazy below the fold" is each design's own `loading` attribute, set from its
   spec in the design export (the compiler cannot see the fold without making a section's text depend on where it sits,
@@ -9658,6 +9658,10 @@ owner: Story 7.27a (Library updates and the consent step), whose card carries th
 location: `packages/library/designs/a17/1/index.html` (`a17-1__photo`) · `epics.md` Story 7.27a
 reason: A design file is its owning story's (AD-35), so Story 7.6 may not edit it; 10.54 rebuilds A17 #1 against its
   frame and spec and sets the photo's `loading` there.
+resolution: Story 7.27a's Dev — `a17-1__photo` carries `loading="lazy"` (`packages/library/designs/a17/1/index.html`), its
+  snapshot regenerated (`packages/library/snapshots/a17/1/partials/post-card.hbs`, `tools/check-snapshots.mjs --update`); the
+  change is the library's release 2, one `design update` entry naming `a17/1` (`packages/library/CHANGELOG.json`, held by
+  `tools/check-library-release.mjs`), so a site carrying Three Up meets it as B14a's notice and the Updates step (R-302).
 
 ### DW-349: an emptied typed text ships the design's sample English, which the compile refuses
 

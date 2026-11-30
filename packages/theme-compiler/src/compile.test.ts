@@ -236,6 +236,22 @@ test('7.21 · two compiles of one input give identical paths, identical bytes an
   assert.notDeepEqual(moved.sections, a.sections)
 })
 
+test('7.27a · `placed` (FR-J14\'s variant manifest) names every section the theme draws by instance, design and file — Home\'s page 2 on index.hbs, an untouched template\'s synthesised stack, never a hidden one — and two compiles agree', () => {
+  const templates = project()
+  const a = build(templates)
+  assert.deepEqual(build(templates).placed, a.placed)
+  const on = (file: string) => a.placed.filter((p) => p.template === file)
+  // Home's page 2 is a copy of page 1 until its own first change (R-127): the grid lands on index.hbs too
+  assert.ok(on('index.hbs').some((p) => p.designId === 'a17/1'), JSON.stringify(a.placed))
+  assert.deepEqual(on('home.hbs').map((p) => p.designId), ['a4/13', 'a17/1', 'a22/1'], 'the hidden section is not drawn, so not placed')
+  assert.ok(!a.placed.some((p) => p.sectionId === (templates['home.hbs'] as ProjectDoc).instances[3]?.instanceId), 'the hidden one')
+  // an untouched template ships its synthesised stack, and the manifest names it (no stored doc does)
+  const synthesised = a.placed.filter((p) => !Object.hasOwn(templates, p.template) && p.template !== 'index.hbs')
+  assert.ok(synthesised.length > 0, 'the control: the project leaves a template untouched that synthesises')
+  // every row is a design the compile drew and a file the theme writes
+  for (const p of a.placed) assert.ok(Object.hasOwn(a.files, p.template) && Object.hasOwn(a.css.sheets, p.designId), JSON.stringify(p))
+})
+
 test('7.21 · a renamed layer moves its partial\'s path while `sections[path].id` stays the instance\'s — the record carries the layer name the boundary comment says and its category, and no file carries the id (FR-J1)', () => {
   const hero = at('a4/13', 'Latest post', { content: { eyebrow: 'Issue 48' } })
   const before = build({ 'home.hbs': docOf(hero) }, { pageTwo: projectTwo() })

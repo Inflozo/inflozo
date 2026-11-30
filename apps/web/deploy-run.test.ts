@@ -6,6 +6,8 @@ import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { CompileRefusal } from '@inflozo/theme-compiler/refusal'
+import type { CompiledTheme } from '@inflozo/theme-compiler'
+import { LIBRARY_VERSION, type Changelog } from '@inflozo/library'
 import type { Finding, QualityVerdict, Verdict } from '@inflozo/theme-compiler/gate'
 import { ACCOUNT_COMPILES_PER_HOUR, DEPLOY_WORDS, endingOf, EXPORT_WORDS, exportPath, SITE_DEPLOYS_PER_HOUR, SNAPSHOT_WORDS, stepOf } from './lib/deploy.ts'
 import type { RoutesOutcome } from './lib/routes-upload.ts'
@@ -28,6 +30,8 @@ type Answer = { ok: boolean; status: number; body: unknown; text: string }
 const okAnswer = (body: unknown = { themes: [{ name: 'inflozo-notes' }] }): Answer => ({ ok: true, status: 200, body, text: JSON.stringify(body) })
 const bad = (status: number, body: unknown = {}, text = JSON.stringify(body)): Answer => ({ ok: false, status, body, text })
 const adminError = (code: string) => Object.assign(new Error(code), { name: 'AdminError', code })
+/** Story 7.27a — the compiler's record, as a project with Three Up on Home compiles: Home and its page 2 (`index.hbs`) */
+const PLACED: CompiledTheme['placed'] = [{ sectionId: 'grid0001', designId: 'a17/1', template: 'home.hbs' }, { sectionId: 'grid0001', designId: 'a17/1', template: 'index.hbs' }]
 
 /** One world: the rows, the bucket, Ghost's answers and every call made, in order. */
 function world(over: {
@@ -69,6 +73,10 @@ function world(over: {
   settings?: { key: string; frozen_at: string | null }[]
   freeze?: Array<Error | null>
   exportsInsert?: Array<Error | null>
+  /** Story 7.27a — the compiler's record of every section it draws (by default Three Up on Home and its page 2), and the library's
+   *  record (by default none handed in: the bundled one) */
+  placed?: CompiledTheme['placed']
+  changelog?: Changelog
 } = {}) {
   let tick = Date.parse('2026-10-18T10:00:00Z')
   const jobs = new Map<string, JobRow>()
@@ -112,6 +120,7 @@ function world(over: {
     projectName: 'Notes',
     rtlAckAt: null,
     names: {},
+    preset: 'paper',
   })
   const io: DeployIo = {
     read: async ({ siteId }) => {
@@ -121,7 +130,7 @@ function world(over: {
     compile: () => {
       events.push('compile')
       if (over.compile) over.compile()
-      return { files: { ...(over.files ?? { 'package.json': '{}\n', 'index.hbs': 'x' }) }, css: {} as never, js: { bundled: [], atRest: [] }, custom: { emitted: [], parked: [] }, noindex: [], sections: over.sections ?? {} }
+      return { files: { ...(over.files ?? { 'package.json': '{}\n', 'index.hbs': 'x' }) }, css: {} as never, js: { bundled: [], atRest: [] }, custom: { emitted: [], parked: [] }, noindex: [], sections: over.sections ?? {}, placed: over.placed ?? PLACED }
     },
     gscan: async (_files, major) => {
       events.push(`gscan:${major}`)
@@ -154,7 +163,7 @@ function world(over: {
     },
     deploys: {
       insert: async (row) => {
-        const d = { id: id(), version: row.version, theme_name: row.theme_name, status: row.status, activated: false, artifact_path: null, artifact_bytes: null, gscan: null, quality: null, inputs_sha256: null, activated_at: null, preflight: null, content_manifest: null }
+        const d = { id: id(), version: row.version, theme_name: row.theme_name, kind: row.kind, status: row.status, activated: false, artifact_path: null, artifact_bytes: null, gscan: null, quality: null, inputs_sha256: null, activated_at: null, preflight: null, content_manifest: null, library_version: row.library_version, variant_manifest: null }
         deploys.set(d.id, d)
         events.push('deploy:insert')
         return { ...d }
@@ -181,7 +190,7 @@ function world(over: {
       baseline: async ({ except }) => {
         const accepted = [...deploys.values()].filter((d) => d.id !== except && (d.status === 'uploaded' || d.status === 'live'))
         const row = accepted.map((d, i) => ({ d, i })).sort((a, b) => (b.d.accepted_at ?? '').localeCompare(a.d.accepted_at ?? '') || b.i - a.i)[0]?.d
-        return row === undefined ? null : { version: row.version, content_manifest: row.content_manifest ?? null }
+        return row === undefined ? null : { version: row.version, content_manifest: row.content_manifest ?? null, library_version: row.library_version ?? null, variant_manifest: row.variant_manifest ?? null }
       },
       // as `deploy-io.ts` reads it: this project's latest activated deploy other than `except` — only while the latest activated one
       // is still `live` (Story 7.23b's review: a restore demotes it)
@@ -297,6 +306,7 @@ function world(over: {
     },
     now: () => new Date((tick += 1000)),
     log: () => {},
+    ...(over.changelog === undefined ? {} : { changelog: over.changelog }),
   }
   return { io, jobs, deploys, bucket, events, calls, capability, bound, captured, liveReads, putOpts, baseRead, locking, settings, exported, readSites, advance: (ms: number) => (tick += ms) }
 }
@@ -1962,4 +1972,120 @@ test('7.26 Ship it stamps FR-Q2\'s freeze at the upload Ghost accepts — after 
   assert.equal(done.error, null)
   assert.equal(endingOf(done.stage, broken.deploys.get(b.deploy_id as string) as DeployRow, done.stage_timings), 'live')
   assert.equal(broken.settings.find((r) => r.key === 'show_button')?.frozen_at, null)
+})
+
+// ── Story 7.27a — what each deploy shipped, and Ship it's stale re-make (FR-J14) ─────────────────────────────────────────────
+
+/** a synthetic record: release 2 improves Three Up; release 3 adds a design elsewhere (which touches no project) */
+const LOG: Changelog = {
+  releases: [
+    { version: 1, date: '2026-11-30', entries: [], digests: {} },
+    { version: 2, date: '2026-12-01', entries: [{ kind: 'design update', ids: ['a17/1'], prose: 'Photos wait.' }], digests: {} },
+    { version: 3, date: '2026-12-02', entries: [{ kind: 'new design', ids: ['a17/2'], prose: 'A new grid.' }], digests: {} },
+  ],
+}
+/** a deploy Ghost already took from this project — the drift baseline — built from `release` with `manifest` on it */
+const accepted = (w: ReturnType<typeof world>, release: string | null, manifest: unknown) => {
+  w.deploys.set('00000000-0000-4000-8000-00000000b0b0', {
+    id: '00000000-0000-4000-8000-00000000b0b0', version: '1.0.0', theme_name: 'inflozo-notes', kind: 'normal', status: 'live', activated: true, artifact_path: null, artifact_bytes: null,
+    gscan: null, quality: null, inputs_sha256: null, activated_at: '2026-11-01T00:00:00Z', accepted_at: '2026-11-01T00:00:00Z', preflight: null, library_version: release, variant_manifest: manifest as never,
+  })
+}
+
+test('7.27a: every deploy records what it shipped — the insert writes the job\'s kind and the release it is built from, the stored artefact writes the compiler\'s manifest; `start` carries the kind to the job row (a normal one by default)', async () => {
+  const w = world()
+  const job = await begin(w)
+  const d = w.deploys.get(job.deploy_id as string) as DeployRow
+  assert.equal(w.jobs.get(job.id)?.kind, 'normal')
+  assert.equal(d.kind, 'normal')
+  assert.equal(d.library_version, String(LIBRARY_VERSION), 'the bundled release, as text')
+  assert.deepEqual(d.variant_manifest, PLACED, 'the compiler\'s record, written with the artefact')
+  // a consented one: the route hands the kind to `start`
+  const c = world()
+  const consented = await start({ projectId: P, siteId: S, userId: U, kind: 'library_update' }, c.io)
+  assert.equal(consented.kind, 'library_update')
+  await preflight({ jobId: consented.id, userId: U }, c.io)
+  const cd = c.deploys.get(c.jobs.get(consented.id)?.deploy_id as string) as DeployRow
+  assert.equal(cd.kind, 'library_update', 'the deploy row matches its job')
+  // the release comes from the record handed in, never from a literal
+  const own = world({ changelog: LOG })
+  const oj = await begin(own)
+  assert.equal(own.deploys.get(oj.deploy_id as string)?.library_version, '3')
+})
+
+test('7.27a: a stale re-make resets the release to the one it is re-made against and the manifest to none, then stores the new manifest with the new artefact; a blocked re-make leaves no manifest behind', async () => {
+  const w = world({ hash: ['h1', 'h2'], changelog: LOG })
+  const job = await begin(w)
+  const id = job.deploy_id as string
+  w.deploys.set(id, { ...(w.deploys.get(id) as DeployRow), library_version: '3' })
+  const updates: Partial<DeployRow>[] = []
+  const was = w.io.deploys.update
+  w.io.deploys.update = async (did, u, patch) => {
+    updates.push(patch)
+    return was(did, u, patch)
+  }
+  await ship({ jobId: job.id, userId: U, mode: 'activate' }, w.io)
+  const reset = updates.find((p) => p.status === 'compiling')
+  assert.equal(reset?.library_version, '3')
+  assert.equal(reset?.variant_manifest, null, 'the old manifest leaves with the old artefact')
+  assert.deepEqual(w.deploys.get(id)?.variant_manifest, PLACED)
+  assert.equal(w.deploys.get(id)?.status, 'live')
+  // blocked on the re-make: nothing stored, so no manifest
+  let blocked = false
+  const v = world({ hash: ['h1', 'h2'], changelog: LOG })
+  v.io.gscan = async () => (blocked ? verdict([finding('error')]) : verdict())
+  const vj = await begin(v)
+  blocked = true
+  await ship({ jobId: vj.id, userId: U, mode: 'activate' }, v.io)
+  assert.equal(v.deploys.get(vj.deploy_id as string)?.variant_manifest, null)
+})
+
+test('7.27a: a release landed since the checks that touches the site — Ship it\'s stale re-make sends nothing, the job fails `library_update` with its sentence and the deploy fails; the control: a release touching nothing on the site, an artefact built from the current release, and a first deploy to the site each ship as before', async () => {
+  // the checks were built from release 1; Three Up is on the live site; release 2 improved it
+  const touching = world({ hash: ['h1', 'h2'], changelog: LOG })
+  const job = await begin(touching)
+  const id = job.deploy_id as string
+  touching.deploys.set(id, { ...(touching.deploys.get(id) as DeployRow), library_version: '1' })
+  accepted(touching, '1', [{ sectionId: 'grid0001', designId: 'a17/1', template: 'index.hbs' }])
+  const before = touching.events.length
+  await ship({ jobId: job.id, userId: U, mode: 'activate' }, touching.io)
+  const j = touching.jobs.get(job.id) as JobRow
+  assert.equal(j.stage, 'failed')
+  assert.deepEqual(j.error, { code: 'library_update', message: DEPLOY_WORDS.libraryMoved })
+  assert.equal(touching.deploys.get(id)?.status, 'failed')
+  assert.equal(touching.calls.length, 0, 'nothing uploaded')
+  assert.deepEqual(touching.events.slice(before).filter((e) => e.startsWith('stage:') || e === 'compile'), ['stage:failed'], 'nothing re-made, no stage entered at Ship it')
+  assert.equal(stepOf(j.stage, j.stage_timings), 'check', 'the checks run again from Pre-flight')
+  // a null manifest (a pre-7.27a baseline) counts as every design, and a null release as release 1
+  const unknown = world({ hash: ['h1', 'h2'], changelog: LOG })
+  const uj = await begin(unknown)
+  unknown.deploys.set(uj.deploy_id as string, { ...(unknown.deploys.get(uj.deploy_id as string) as DeployRow), library_version: null })
+  accepted(unknown, null, null)
+  await ship({ jobId: uj.id, userId: U, mode: 'activate' }, unknown.io)
+  assert.equal(unknown.jobs.get(uj.id)?.error?.code, 'library_update')
+  // the controls — each ships
+  const elsewhere = world({ hash: ['h1', 'h2'], changelog: LOG })
+  const ej = await begin(elsewhere)
+  elsewhere.deploys.set(ej.deploy_id as string, { ...(elsewhere.deploys.get(ej.deploy_id as string) as DeployRow), library_version: '2' })
+  accepted(elsewhere, '2', [{ sectionId: 'grid0001', designId: 'a17/1', template: 'index.hbs' }])
+  await ship({ jobId: ej.id, userId: U, mode: 'activate' }, elsewhere.io)
+  assert.equal(elsewhere.jobs.get(ej.id)?.stage, 'done', 'release 3 is a new design elsewhere: nothing to consent to')
+  assert.equal(elsewhere.deploys.get(ej.deploy_id as string)?.library_version, '3', 're-made against release 3, and recorded')
+  const current = world({ hash: ['h1', 'h2'], changelog: LOG })
+  const cj = await begin(current)
+  accepted(current, '1', null)
+  await ship({ jobId: cj.id, userId: U, mode: 'activate' }, current.io)
+  assert.equal(current.jobs.get(cj.id)?.stage, 'done', 'built from the current release: the customer consented to all of it')
+  const first = world({ hash: ['h1', 'h2'], changelog: LOG })
+  const fj = await begin(first)
+  first.deploys.set(fj.deploy_id as string, { ...(first.deploys.get(fj.deploy_id as string) as DeployRow), library_version: '1' })
+  await ship({ jobId: fj.id, userId: U, mode: 'activate' }, first.io)
+  assert.equal(first.jobs.get(fj.id)?.stage, 'done', 'no baseline: nothing live to change')
+  // and not stale: never asked, whatever the release
+  const fresh = world({ hash: ['h1', 'h1'], changelog: LOG })
+  const nj = await begin(fresh)
+  fresh.deploys.set(nj.deploy_id as string, { ...(fresh.deploys.get(nj.deploy_id as string) as DeployRow), library_version: '1' })
+  accepted(fresh, '1', null)
+  await ship({ jobId: nj.id, userId: U, mode: 'activate' }, fresh.io)
+  assert.equal(fresh.jobs.get(nj.id)?.stage, 'done', 'the same artefact the customer checked ships')
 })

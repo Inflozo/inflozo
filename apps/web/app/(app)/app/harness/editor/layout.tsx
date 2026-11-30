@@ -20,6 +20,7 @@ import { CANVASES, canvasesOf, routeCanvasOf, SITE, templateKeyOf, type RouteCan
 import { themeNameOf, type ShipState } from '@/lib/deploy'
 import { HARNESS } from '@/lib/harness'
 import { carriesMemberVisibility, pilot, pilotIds } from '@/lib/pilots'
+import { updatesFor } from '@/server/library-updates'
 import { harnessAct, harnessAddToken, harnessCheck, harnessConfirm, harnessDecline, harnessHistory, harnessPin, harnessReread, harnessRestore, harnessRoutes, harnessSwitch, harnessTheme } from './actions'
 import { standIns } from '../stand-ins'
 import { GHOST_5_SITE, HARNESS_PROJECT, HARNESS_SITES, MEMBERS_OFF_SITE, SURFACES_LATER_SITE, SURFACES_SITE } from './sites'
@@ -202,6 +203,11 @@ import { GHOST_5_SITE, HARNESS_PROJECT, HARNESS_SITES, MEMBERS_OFF_SITE, SURFACE
  * adds D1a's "first deploy" pill (its `firstDeploy`). And one more shape, `taken`: `full` named `inflozo-pilot-sections-2`
  * because another Inflozo project holds `inflozo-pilot-sections` on the site (`suffixedFrom`), so Destination says why. Its review
  * made `unlinked` and `preview` first deploys as production counts them, so the pill's guard (only beside a theme row) is tested.
+ *
+ * STORY 7.27a — every ship shape carries `updates: null` but one more, `updates`: `shipped` (v2 live) whose baseline was built from
+ * release 1 with Three Up on it, so the real changelog's later releases are pending (`updatesFor`, the server's own rows) — the
+ * wizard's Updates step (B14b) shows between Destination and Check. A Run checks the route refuses for consent (409) is the
+ * journey's to answer through `page.route`, as every other answer of the deploy route.
  *
  * STORY 5.24d — THE MAIN FEED IS THE RULE'S, NOT THE HARNESS'S (DW-257): every doc leaves through `read.ts`'s
  * `designateAll`, the server door the editor's real read uses, and no instance is flagged here — so the post grid becomes
@@ -466,10 +472,12 @@ function shipOf(shape: string | null, required: readonly string[]): ShipState {
   // Its review (2026-11-27): `unlinked` and `preview` are first deploys too, as production counts them (no binding to the site), so
   // the pill's guard — only where the theme row shows — is met; neither draws Run checks, so neither meets the Safety net
   const named = themeNameOf('pilot-sections')
-  const base = { themeName: named, required: [...required], language: 'en', rtlAckAt: null, overridden: false, sites, firstDeploy: false, newTheme: true, suffixedFrom: null }
+  const base = { themeName: named, required: [...required], language: 'en', rtlAckAt: null, overridden: false, sites, firstDeploy: false, newTheme: true, suffixedFrom: null, updates: null }
   if (shape === 'taken') return { ...base, themeName: `${named}-2`, suffixedFrom: named, linkedSiteId: site.id, site: { ...site, capability: 'full' }, n: 1, prev: null, shipped: false, liveHere: false }
   if (shape === 'first') return { ...base, linkedSiteId: site.id, site: { ...site, capability: 'full' }, n: 1, prev: null, shipped: false, liveHere: false, firstDeploy: true }
   if (shape === 'shipped' || shape === 'live') return { ...base, linkedSiteId: site.id, site: { ...site, capability: 'full' }, n: 3, prev: 2, shipped: true, liveHere: shape === 'live', newTheme: false }
+  // Story 7.27a — `shipped`, its baseline built from release 1 with Three Up on Home: the changelog since is pending
+  if (shape === 'updates') return { ...base, linkedSiteId: site.id, site: { ...site, capability: 'full' }, n: 3, prev: 2, shipped: true, liveHere: false, newTheme: false, updates: updatesFor({ since: 1, manifest: [{ sectionId: 'harness', designId: 'a17/1', template: 'index.hbs' }], preset: 'paper' }) }
   // Story 7.18c — DW-381: the sites read failed (`sites: null`), linked as `full` or with no site
   if (shape === 'sites-failed') return { ...base, linkedSiteId: site.id, sites: null, site: { ...site, capability: 'full' }, n: 1, prev: null, shipped: false, liveHere: false }
   if (shape === 'sites-failed-unlinked') return { ...base, linkedSiteId: null, sites: null, site: null, n: 1, prev: null, shipped: false, liveHere: false }

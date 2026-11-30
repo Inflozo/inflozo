@@ -25,3 +25,6 @@ export * as orbitWeekly from './orbit-weekly.ts'
 // Story 7.13 — FR-Q7's card design module: every Koenig card in Ghost's menu order, its chunks and its panel; the one
 // schema of `card_designs` (`parseCardDesigns`), `cardsCss` and `excludedChunks`, read by the editor, canvas and compiler.
 export * from './cards.ts'
+// Story 7.27a — FR-J14's machine-readable changelog: the releases (`../CHANGELOG.json`), `LIBRARY_VERSION`, and the rules over them
+// — which entries a project's live site has not had (`entriesSince`, `touches`) and a design's version (`designVersion`).
+export * from './changelog.ts'

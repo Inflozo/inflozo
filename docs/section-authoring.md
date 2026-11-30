@@ -2003,3 +2003,51 @@ simulated `cards.min.css` — the complement of the cards the user designed, tod
 four vendored card scripts from `orbit-weekly/vendor/` (the directory carries every CSS chunk too, because the
 simulated bundle is built from them). `/style-guide/variations` is the sheet. The recordings carry no
 `?ref=` link tag: the recorder switches `outbound_link_tagging` off for the run and restores it.
+
+## 6 · Cutting a library release
+
+*(Story 7.27a, 2026-11-30 — FR-J14, AD-2, R-300–R-302.)* A customer's live site changes only when they ship, and a ship
+always compiles against the one library the app carries — so **a change to the library reaches every site that redeploys**,
+and the customer is asked first. What tells Inflozo there is something to ask about is a **release**: a numbered entry in
+`packages/library/CHANGELOG.json`. Releases count up from 1; release 1 is the baseline (no entries, every unit's digest), and the
+newest is `LIBRARY_VERSION`.
+
+**What needs a release.** Any change to a **unit** of the library, each named exactly as an entry names it:
+
+| Unit | What it covers |
+|---|---|
+| a design, `a17/1` | every file in `designs/a17/1/` |
+| a category, `a17` | `designs/a17/content.json` |
+| a preset, `paper` | its entry in `packs/packs.json` |
+| `packs` | the rest of `packs.json`, but `presets` and `about` |
+| `strings` | `strings/catalog.json` |
+| `modules` | `modules/`, tests excluded |
+| `icons` | `icons/tabler.json` |
+| `fonts` | `fonts/pool.json` and `fonts/files/` |
+| `gscan` | `GSCAN` in `@inflozo/theme-compiler/gate` (`fixtures/gscan/README.md`, step 5) |
+
+Generated files (`snapshots/`, `baselines/`, `baseline.json`), the sample publication, editor-only data and code are not the
+library: a compiler or app fix needs no release and rides every redeploy, as it always has. `pnpm check` runs
+`tools/check-library-release.mjs`, which fails naming any unit whose bytes differ from what the releases record, so a design
+cannot change without one.
+
+**How.**
+
+1. Make the change, then run `node tools/check-library-release.mjs --draft` (Node 24). It prints the next release's skeleton:
+   its number, today's date, the digest of every unit you changed, and an entry to fill.
+2. Fill one entry per change: its **kind** — `new design`, `superseded design`, `schema migration`, `catalog key`,
+   `Style Pack`, `design update` or `theme checker` — the **ids** it touches (the unit names above; a `catalog key` entry names
+   its keys, and covers `strings`), and **one line of prose in the language of the problem it solved**, the sentence a
+   customer recognises their own bug in: "Author photos now wait until a visitor scrolls near them, so long post grids load
+   faster." Never a count of the library's designs, categories or presets — the copy is count-agnostic.
+3. Append the release to the end of `CHANGELOG.json` and run `pnpm check`. Every unit the release changed must be named by an
+   entry, and the folded digests must equal the library on disk.
+4. **Never edit a committed release** — not its prose, not its digests. The check reads every committed `CHANGELOG.json` from
+   git and fails naming the commit that held the release as it was. A mistake is corrected by the next release.
+
+**What the customer then sees.** Only a change that reaches their site asks (R-301): an entry naming a design their last deploy
+shipped (or its category), their Style Pack, or a part every theme carries (`packs`, `strings`, `modules`, `icons`, `fonts`,
+`gscan`). A `new design` or `superseded design` entry asks nobody. For a project it reaches, the Projects card shows **Updates
+available** (B14a), and the next Ship it adds an **Updates** step before the checks (B14b) — one row per improved design with
+your line and its version pair (`v1 → v2`: a design's version is 1 plus every later release that changed it), then rows for
+the Style Pack and the shared parts. Nothing is built until they press **Update and ship**.

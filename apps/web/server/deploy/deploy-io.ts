@@ -38,8 +38,10 @@ import { zipTheme } from './zip.ts'
  */
 
 const BUCKET = ARTIFACT_BUCKET
-const JOB_COLUMNS = 'id, project_id, user_id, site_id, stage, cancel_requested, deploy_id, error, stage_timings, updated_at'
-const DEPLOY_COLUMNS = 'id, version, theme_name, status, activated, artifact_path, artifact_bytes, gscan, quality, inputs_sha256, activated_at, accepted_at, preflight'
+// Story 7.27a — and each row's `kind` (FR-J14: `library_update` on a consented deploy), and a deploy's release (Ship it's stale re-make
+// asks it). `variant_manifest`, like `content_manifest`, is written with the artefact and never read back by the poll
+const JOB_COLUMNS = 'id, project_id, user_id, site_id, kind, stage, cancel_requested, deploy_id, error, stage_timings, updated_at'
+const DEPLOY_COLUMNS = 'id, version, theme_name, kind, status, activated, artifact_path, artifact_bytes, gscan, quality, inputs_sha256, activated_at, accepted_at, preflight, library_version'
 
 /** A write or read the database refused: thrown, marked as infrastructure for `run.ts`'s retry rule. Logged by code only. */
 function ok<T>(answer: { data: T; error: unknown }, what: string): T {
@@ -120,10 +122,13 @@ export const DEPLOY_IO: DeployIo = {
     // production served the Schema push (the pre-7.23a `run.ts`, which writes `uploaded`/`live` with no `accepted_at`) between
     // the Schema's apply and the Dev deploy (R-99's window). The migration's backfill (`coalesce(activated_at, created_at)`,
     // re-runnable) is what closes those rows, and the Review counts them after the deploy
+    // Story 7.27a — and FR-J14's: the release it was built from and the designs it carried (`server/library-updates.ts`). `except` is
+    // optional: the deploy route reads it before any row of its own exists
     async baseline({ projectId, siteId, userId, except }) {
-      const rows = ok(await supabaseAdmin().from('deploys').select('version, content_manifest').eq('project_id', projectId).eq('site_id', siteId).eq('user_id', userId).in('status', ['uploaded', 'live']).neq('id', except).order('accepted_at', { ascending: false, nullsFirst: false }).order('created_at', { ascending: false }).limit(1), 'drift baseline') as { version: string; content_manifest: DeployRow['content_manifest'] }[] | null
+      const q = supabaseAdmin().from('deploys').select('version, content_manifest, library_version, variant_manifest').eq('project_id', projectId).eq('site_id', siteId).eq('user_id', userId).in('status', ['uploaded', 'live'])
+      const rows = ok(await (except === undefined ? q : q.neq('id', except)).order('accepted_at', { ascending: false, nullsFirst: false }).order('created_at', { ascending: false }).limit(1), 'drift baseline') as { version: string; content_manifest: DeployRow['content_manifest']; library_version: string | null; variant_manifest: unknown }[] | null
       const row = rows?.[0]
-      return row === undefined ? null : { version: row.version, content_manifest: row.content_manifest ?? null }
+      return row === undefined ? null : { version: row.version, content_manifest: row.content_manifest ?? null, library_version: row.library_version ?? null, variant_manifest: row.variant_manifest ?? null }
     },
     // Story 7.23b's review: only while this project's latest activated deploy on the site is still `live` — a Restore original (or
     // another project's ship to the site) demotes it, and the site then serves another theme, never "still serving v2". The latest

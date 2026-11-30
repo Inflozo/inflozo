@@ -1214,6 +1214,16 @@ long" — and the version pair. **"Nothing changes until you ship."** Two action
 **This is a fact, not a guess:** every deploy records its library version and the variant manifest it
 shipped, which is what makes "advanced beyond" checkable.
 
+*(Story 7.27a's Dev, 2026-11-30 — as built.)* **B14b is a step of the Ship it wizard, never a second modal:** its rail reads
+Destination · Updates · Check · Ship · Live (the rail grows by it, as D1's steps grow it), and Destination's button reads **Next**
+while it is owed. Its title is said politely as it opens (UX-DR12) and **focus lands on Update and ship** — nothing ships until
+Ship it, which stays the irreversible press; Update and ship is busy-labelled "Starting…" while the checks start (R-98).
+**Not now** (and Esc) closes the wizard with nothing started, focus back on Ship it, and the next Ship it asks again. The server
+holds it: a Run checks that does not name the current release while something is pending is refused, and the step opens with the
+server's rows — the case of a page loaded before a release, or a release landing while the step was open. The frame's "Three"
+becomes the site's own count, in words; nothing states a library total. **B14a's Review and redeploy is `phone:hidden`** (R-298's
+rule, as B15's Download theme): on a phone the block and its sentence stay, and the button that opens the editor is not drawn.
+
 > **The one stale line.** B14b says "We snapshot before redeploying, so this is reversible from
 > history." The snapshot is **first upload only** (FR-J13). What *is* true and is what the line
 > should say: **the version you are on now stays in history and rolls back in one click** — every

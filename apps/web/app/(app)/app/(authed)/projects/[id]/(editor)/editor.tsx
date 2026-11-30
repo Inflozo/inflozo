@@ -2750,11 +2750,29 @@ function EditorShell({
     exportAsked.current = true
     // mount only — the address's ask is one load's
   }, [])
-  /** …and the ask is answered once the lock is settled: this session acquired it (`heldGeneration`), or reads along (D8g) */
+  /** STORY 7.27a — B14a's Review and redeploy opens this editor at `?ship` the same way: read once on mount and taken out of the
+   *  address at once, so a reload or Back never opens the wizard again */
+  const shipLinked = useRef(false)
   useEffect(() => {
-    if (!exportAsked.current || !lockLanded.current || (lock.holder && heldGeneration.current === null)) return
-    exportAsked.current = false
-    openExport()
+    const url = new URL(window.location.href)
+    if (!url.searchParams.has('ship')) return
+    url.searchParams.delete('ship')
+    window.history.replaceState(window.history.state, '', url)
+    shipLinked.current = true
+    // mount only — the address's ask is one load's
+  }, [])
+  /** …and each ask is answered once the lock is settled: this session acquired it (`heldGeneration`), or reads along — then D8g
+   *  first, in the ask's own words (`openExport`, `openShip`) */
+  useEffect(() => {
+    if (!lockLanded.current || (lock.holder && heldGeneration.current === null)) return
+    if (exportAsked.current) {
+      exportAsked.current = false
+      openExport()
+    }
+    if (shipLinked.current) {
+      shipLinked.current = false
+      openShip('activate')
+    }
   }, [lock])
 
   useEffect(() => {

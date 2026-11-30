@@ -769,10 +769,16 @@ test('R-291: the check\'s real io members query and call as `deploy-io.ts`\' own
     assert.ok(at > -1, head)
     return text.slice(at, text.indexOf(tail, at) + tail.length)
   }
-  const tail = 'content_manifest: row.content_manifest ?? null }'
+  const tail = 'content_manifest: row.content_manifest ?? null'
   const theirs = between(deploy, 'async baseline({ projectId, siteId, userId, except }) {', tail)
   assert.ok(theirs.includes(".neq('id', except)"), 'deploy-io.ts\' baseline excepts the job\'s own row')
-  assert.equal(between(io, 'async baseline({ projectId, siteId, userId }) {', tail), theirs.replace(', except }) {', ' }) {').replace(".neq('id', except)", ''))
+  // RE-EXPECTED by Story 7.27a: deploy-io.ts' baseline also reads FR-J14's two columns and takes `except` only when one is handed
+  // (the deploy route reads it before any row exists) — the rows it picks, and the order it picks them in, are still the same
+  const ours = between(io, 'async baseline({ projectId, siteId, userId }) {', tail)
+  const where = ".eq('project_id', projectId).eq('site_id', siteId).eq('user_id', userId).in('status', ['uploaded', 'live'])"
+  const order = ".order('accepted_at', { ascending: false, nullsFirst: false }).order('created_at', { ascending: false }).limit(1), 'drift baseline')"
+  for (const text of [ours, theirs]) assert.ok(text.includes(`supabaseAdmin().from('deploys').select('version, content_manifest`) && text.includes(where) && text.includes(order), text)
+  assert.ok(!ours.includes('except'), 'a Roll back has no row in flight')
   const live = "liveTheme: ({ siteId, name, route }) => call({ siteId, path: downloadPath(name), route, kind: 'staff', read: 'theme_download' }),"
   assert.ok(deploy.includes(live) && io.includes(live), 'the same read, with the staff token')
   const put = 'async put(path, bytes, opts) {'

@@ -26,6 +26,7 @@ import { EVERY_PAGE } from './theme-settings.ts'
 import { RAIL_WORDS } from './translations.ts'
 import type { SwitchSite } from './site-switch.ts'
 import type { DriftRecord } from './drift.ts'
+import { UPDATE_WORDS, type LibraryUpdates } from './library-updates.ts'
 
 // ── the stages and the rail ─────────────────────────────────────────────────────────────────────────────────────────
 
@@ -36,12 +37,14 @@ export type Stage = 'queued' | 'compiling' | 'checking' | 'awaiting_ship' | 'sna
 export type DeployStatus = 'compiling' | 'checking' | 'uploaded' | 'live' | 'failed'
 
 /** THE RAIL'S STEPS, in order — every step any deploy can show. Story 7.19 added the first deploy's Safety net (D1b/D1c);
- *  Story 7.20a the Backup step after it (D1d, as R-283 cut it). A deploy's own rail is `stepsFor`'s — the steps THAT show — and the
- *  rail numbers itself from that list, never from a literal (D1's "the rail grows to show it", UX-DR19). */
+ *  Story 7.20a the Backup step after it (D1d, as R-283 cut it); Story 7.27a the Updates step (B14b), last before Check. A deploy's
+ *  own rail is `stepsFor`'s — the steps THAT show — and the rail numbers itself from that list, never from a literal (D1's "the
+ *  rail grows to show it", UX-DR19). */
 export const STEPS = [
   { id: 'destination', label: 'Destination' },
   { id: 'safety', label: 'Safety net' },
   { id: 'backup', label: 'Backup' },
+  { id: 'updates', label: UPDATE_WORDS.step },
   { id: 'check', label: 'Check' },
   { id: 'ship', label: 'Ship' },
   { id: 'live', label: 'Live' },
@@ -50,9 +53,10 @@ export type Step = (typeof STEPS)[number]['id']
 export type RailStep = (typeof STEPS)[number]
 
 /** STORY 7.19 / 7.20a — the rail a deploy shows: Safety net only where it is offered (`safetyOffered`) and Backup only where
- *  it is owed (`backupOwed`), each fixed for the wizard's mount so a step answered stays ticked; with neither, the four. */
-export const stepsFor = (show: { safety: boolean; backup: boolean }): readonly RailStep[] =>
-  STEPS.filter((s) => (s.id !== 'safety' || show.safety) && (s.id !== 'backup' || show.backup))
+ *  it is owed (`backupOwed`), each fixed for the wizard's mount so a step answered stays ticked; with neither, the four. STORY
+ *  7.27a — and Updates only while library updates are pending for the site (`ShipState.updates`, or the route's 409) */
+export const stepsFor = (show: { safety: boolean; backup: boolean; updates?: boolean }): readonly RailStep[] =>
+  STEPS.filter((s) => (s.id !== 'safety' || show.safety) && (s.id !== 'backup' || show.backup) && (s.id !== 'updates' || show.updates === true))
 
 /** The stages a Cancel may stop (FR-J8, AD-20's F-075 — the policy `deploy_jobs_owner_cancel` holds the same four). Story
  *  7.20a adds `snapshotting`: the capture only READS Ghost, and `ship()` asks the flag once more before the upload (B12a). */
@@ -216,6 +220,12 @@ export type DeployCode =
   | SnapshotCode
   // Story 7.25: FR-J11's per-site limit at Ship it, and R-295's per-account compile budget at Run checks — each a 429 from the route
   | 'deploy_rate_limited' | 'compile_budget'
+  // Story 7.27a: a library release touching the project landed after the checks, so Ship it's re-make sent nothing (FR-J14)
+  | 'library_update'
+
+/** STORY 7.27a — `deploy_kind` (the schema's enum): `library_update` is a deploy the customer consented to pending library updates
+ *  for; `compat_redeploy` stays reserved for Story 7.27b's compatibility redeploy; a Roll back replays a stored row and writes none */
+export type DeployKind = 'normal' | 'rollback' | 'snapshot_restore' | 'compat_redeploy' | 'library_update'
 
 /** AD-24's envelope. Story 7.20a: a capture's answer also names the request it failed on and Ghost's status (B12b's inset) */
 export type DeployError = { code: string; message: string; detail?: string; action?: string; href?: string; request?: string; status?: number }
@@ -452,6 +462,8 @@ export const DEPLOY_WORDS = {
   moved: (host: string) => `${host} now answers at a different address. Reconnect it in Sites.`,
   tooBig: (host: string) => `Your theme is larger than ${host} accepts.`,
   infrastructure: 'Something went wrong on our side before anything reached your site. Try again.',
+  /** STORY 7.27a — Ship it's stale re-make found a library release since the checks that touches this site: nothing was sent */
+  libraryMoved: "Inflozo's library was updated after your checks ran. Run checks again to review what changed.",
   close: 'Close',
   // D2e
   notLiveTitle: "Your theme is on your site but isn't live yet.",
@@ -683,6 +695,9 @@ export function deployError(code: DeployCode, ctx: { host: string; version?: str
     // Story 7.26 — the export asks the same budget and is told in its own words (`for: 'export'`)
     case 'compile_budget':
       return { code, message: ctx.for === 'export' ? EXPORT_WORDS.budget(ctx.minutes ?? 60) : DEPLOY_WORDS.budget(ctx.minutes ?? 60) }
+    // Story 7.27a — a release landed after the checks: run them again, and the Updates step says what changed
+    case 'library_update':
+      return { code, message: DEPLOY_WORDS.libraryMoved }
     // Story 7.20a — B12b's three causes, each with the request it failed on and Ghost's status
     case 'snapshot_needs_token':
     case 'snapshot_token_refused':
@@ -835,7 +850,9 @@ export type DeployIntent = 'preflight' | 'ship' | 'activate' | 'cancel'
 export const INTENTS: readonly DeployIntent[] = ['preflight', 'ship', 'activate', 'cancel']
 /** Story 7.20a: `withoutSnapshot` is B12b's Deploy without a snapshot. Story 7.21: `overwrite` is D3a's Overwrite and ship anyway —
  *  the only press that ships over a found drift (the route answers 409 without it) */
-export type DeployRequest = { intent: DeployIntent; session: string; job?: string; mode?: Mode; withoutSnapshot?: boolean; overwrite?: boolean }
+/** Story 7.27a: `library` is the release the customer consented to on the Updates step (`LibraryUpdates.version`) — Run checks' alone;
+ *  while updates are pending for the site, the route answers 409 without it */
+export type DeployRequest = { intent: DeployIntent; session: string; job?: string; mode?: Mode; withoutSnapshot?: boolean; overwrite?: boolean; library?: string }
 
 /** Routes at the ending — `offerRoutes`' outcome, as the job keeps it (no file: B16 reads `routes_last_offered`). */
 export type RoutesEnding =
@@ -900,6 +917,9 @@ export type ShipState = {
   liveHere: boolean
   /** `requiredTemplates(library)`, for Checking's pass line */
   required: readonly string[]
+  /** STORY 7.27a — the library updates pending for the linked site since its baseline (`server/library-updates.ts`' `updatesFor`):
+   *  the Updates step's rows, or null — nothing touches the site, a first deploy, or a read that failed (the route asks again) */
+  updates: LibraryUpdates | null
 }
 
 /** STORY 7.18a — SHIP IT'S STATE FROM THE STORED ROWS (`ShipState`): the site only while it is connected; the theme's name
@@ -934,6 +954,8 @@ export function shipStateOf(a: {
   held: readonly string[] | null
   liveHere: boolean
   required: readonly string[]
+  /** STORY 7.27a — `updatesFor` over the linked site's baseline, computed beside this read (`read.ts`); absent is none */
+  updates?: LibraryUpdates | null
 }): ShipState {
   if (a.deploys === null) console.error('editorData: the deploys could not be read')
   if (a.sites === null || a.linking === null) console.error('editorData: the sites to choose from could not be read')
@@ -1001,6 +1023,8 @@ export function shipStateOf(a: {
     shipped: rows.length > 0,
     liveHere: connected && a.liveHere,
     required: [...a.required],
+    // only a connected site is shipped to, so only its updates are asked about
+    updates: connected ? (a.updates ?? null) : null,
   }
 }
 
@@ -1032,9 +1056,11 @@ export function backupOwed(ship: Pick<ShipState, 'site'> | null | undefined): bo
   return site !== null && runChecksOn(site) && !site.backupConfirmed
 }
 
-/** STORY 7.20a — WHERE THE SAFETY NET GOES ON (D1c's Continue, a kept Add token): to Backup while it is owed in this mount and
- *  not yet confirmed, else straight to the checks — one rule for both presses */
-export const afterSafety = (a: { backup: boolean; confirmed: boolean }): 'backup' | 'checks' => (a.backup && !a.confirmed ? 'backup' : 'checks')
+/** THE ONE ONWARD RULE (Story 7.20a, widened by 7.27a): where a step before the checks goes on — D1c's Continue, a kept Add token,
+ *  Backup's press and Destination's Next: to Backup while it is owed in this mount and not yet confirmed, then to Updates while
+ *  updates are pending and not yet consented to (B14b, last before Check), else straight to the checks */
+export const onward = (a: { backup: boolean; confirmed: boolean; updates?: boolean; consented?: boolean }): 'backup' | 'updates' | 'checks' =>
+  a.backup && !a.confirmed ? 'backup' : a.updates === true && a.consented !== true ? 'updates' : 'checks'
 
 /** R-264 (a) — DEPLOY ONLY'S GUARD, the one rule the ▾ row, S8a's card and the server ask: while Inflozo's own record says
  *  this project's theme is the one live on the site, an upload under its frozen name (AD-19) replaces the live theme's

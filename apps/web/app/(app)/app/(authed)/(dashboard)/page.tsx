@@ -9,6 +9,9 @@ import { CLEAR_SEARCH, filterProjects, noProjectsMatch } from '@/lib/projects'
 import { passkeysEnabled } from '@/lib/flags'
 import { packCells } from '@/lib/style-pack'
 import { currentUser, supabaseServer } from '@/lib/supabase/server'
+import { releaseOf } from '@inflozo/library'
+import type { LibraryUpdates } from '@/lib/library-updates'
+import { presetIdIn, updatesFor } from '@/server/library-updates'
 import { isSignOutFailed, SIGN_OUT_FAILED } from '../../sign-in/signed-out'
 import { isRestored, RESTORED, RESTORED_SENTENCE } from '../account/deletion-rule'
 import { nudgeDone } from '../account/nudge'
@@ -29,7 +32,14 @@ import { DuplicateScope } from '../project-menu'
 
    Absent from this surface, each another epic's and each absent rather than greyed: the
    connected-sites strip (E3), the deploy chips (E7), the storage meter (E8), the what's-new
-   popover and the notifications bell (E13). */
+   popover and the notifications bell (E13).
+
+   STORY 7.27a — B14a on each card whose linked site has library updates pending: one more read
+   through the user's session, every accepted upload (`uploaded`/`live`) newest first by
+   `accepted_at`, then `created_at` — drift's baseline order (R-287) — and the first row of each
+   project on ITS linked site is its baseline (`updatesFor`). A failed read draws no block on any
+   card, logged; the page renders. ponytail: every accepted row of the account is read to pick one
+   per project — a `distinct on (project_id, site_id)` view is the upgrade once a dashboard is slow. */
 
 export const metadata: Metadata = {
   title: 'Projects · Inflozo',
@@ -58,10 +68,10 @@ export default async function Dashboard({
   // The nudge costs ONE extra read on this page and it is the flag's, not the user's: whether it
   // has been answered already rode in on `getUser()` above (`account/nudge.ts`) — and once it
   // has been, the flag is not read at all (review, 2026-09-06).
-  const [{ data, error }, { plan }, passkeys] = await Promise.all([
+  const [{ data, error }, { plan }, passkeys, baselines] = await Promise.all([
     supabase
       .from('projects')
-      .select('id, name, style_pack, updated_at')
+      .select('id, name, style_pack, updated_at, linked_site_id')
       .order('updated_at', { ascending: false })
       // `id` BREAKS THE TIE, and it is here because S2c and `useBrand` say "the dashboard's own
       // order" and then order by two columns: two projects saved in the same millisecond made the
@@ -74,6 +84,12 @@ export default async function Dashboard({
       .order('id', { ascending: false }),
     resolveEntitlement(user.id),
     nudgeDone(user.user_metadata) ? false : passkeysEnabled(),
+    supabase
+      .from('deploys')
+      .select('project_id, site_id, library_version, variant_manifest')
+      .in('status', ['uploaded', 'live'])
+      .order('accepted_at', { ascending: false, nullsFirst: false })
+      .order('created_at', { ascending: false }),
   ])
 
   const projects: Project[] = data ?? []
@@ -83,6 +99,12 @@ export default async function Dashboard({
   const unread = Boolean(error)
   const atCap = !unread && overCap(plan, projects.length)
   const { query, shown } = filterProjects(projects, q)
+  if (baselines.error) console.error('dashboard: the deploys could not be read, so no card says Updates available', { code: baselines.error.code })
+  const rows = baselines.error ? [] : (baselines.data ?? [])
+  const updatesOf = (p: Project): LibraryUpdates | null => {
+    const base = p.linked_site_id === null ? undefined : rows.find((r) => r.project_id === p.id && r.site_id === p.linked_site_id)
+    return base === undefined ? null : updatesFor({ since: releaseOf(base.library_version), manifest: base.variant_manifest ?? null, preset: presetIdIn(p.style_pack) })
+  }
 
   // One clock for the whole render, so two cards written a millisecond apart never disagree
   // about what "today" is.
@@ -175,7 +197,7 @@ export default async function Dashboard({
             <DuplicateScope>
               <div className="grid grid-cols-1 gap-[14px] tablet:grid-cols-3 tablet:gap-5">
                 {shown.map((project) => (
-                  <ProjectCard key={project.id} project={project} now={now} atCap={atCap} />
+                  <ProjectCard key={project.id} project={project} now={now} atCap={atCap} updates={updatesOf(project)} />
                 ))}
 
                 {/* S3c: the grid's next cell after the cards. Free only — on Pro at the cap

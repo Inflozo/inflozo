@@ -11,6 +11,7 @@ import { docRefusal, pilot, pilotIds } from '../../lib/pilots.ts'
 import { templatesOf } from '../../lib/routes.ts'
 import { cardChunks, chunkUniverse, ORBIT_WEEKLY_DIR, PACKAGES } from '../../lib/style-guide.ts'
 import { enginePackOf } from '../../lib/style-pack.ts'
+import { presetIdIn } from '../library-updates.ts'
 import { heldNamesIn } from './held-names.ts'
 
 /**
@@ -58,6 +59,8 @@ export type ProjectRead = {
   rtlAckAt: string | null
   /** the Routes Manager templates' display names by canvas, for the plain words */
   names: Record<string, string>
+  /** Story 7.27a — `projects.style_pack.preset`, as FR-J14's touch rule names it (`server/library-updates.ts`) */
+  preset: string | null
 }
 
 const MODULES = () => join(PACKAGES(), 'library', 'modules')
@@ -216,6 +219,7 @@ export async function compileInputOf(a: { projectId: string; siteId: string | nu
     bound,
     projectName: p.name,
     rtlAckAt: typeof p.rtl_ack_at === 'string' ? p.rtl_ack_at : null,
+    preset: presetIdIn(p.style_pack),
     names: Object.fromEntries(routeTemplates.flatMap((t) => {
       const canvas = routeCanvasOf(t.file)
       return canvas === null ? [] : [[canvas, t.name]]

@@ -56,6 +56,7 @@ colors:
   marigold-line: '#F5E3B8 — the notice banner's hairline (Editor Sidebar Kit :240)'
   marigold-ink: '#5C4200 — B18's right-to-left strip: its title and Understood's words (B Missing Surfaces :1797, :1800). Added 2026-10-15 by Story 7.12's review'
   marigold-edge: '#E8D9AE — B18's Understood border (B Missing Surfaces :1800). Added 2026-10-15 by Story 7.12's review'
+  marigold-wash: '#FFFAEE — B14a's Review and redeploy, hovered (B Missing Surfaces :1134). Added 2026-11-30 by Story 7.27a's Dev'
   marigold-glyph: '#B87A00 — D2's filled pin and D2b's warning glyph (D2 Deploy History Completed :89, :178). Added 2026-11-25 by Story 7.22's Dev'
   mint-wash: '#F7FDF9 — the Live version's expanded row in History (D2 Deploy History Completed :75, S8 Deploy :300). Added 2026-11-25 by Story 7.23a's Dev'
   sky-wash: '#F7FAFF — D2d's uploaded-not-live row in History (D2 :194). Added 2026-11-25 by Story 7.23a's Dev'

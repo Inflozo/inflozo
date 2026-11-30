@@ -1362,6 +1362,20 @@ DOCS = [
   "differs) against the shim's t(), reads every committed catalog.json from git and fails on a key gone since "
   "(DW-143), and prints the totals per namespace. Also covers packages/library/strings/catalog.json and "
   'src/catalog.ts, which the catalogue cannot index (the package BASES gap). It stores no count: it prints them.'),
+ ('tools/check-library-release.mjs', 'tool', 'The library release, checked by execution',
+  "Story 7.27a's check of FR-J14's machine-readable changelog, run by pnpm test after check-catalog and therefore by CI. "
+  'Controls first, each handed a broken subject and required to fail naming it — and, where it says so, not to fail with '
+  'the check taken out: a design edited in memory (named with its new digest), a unit added with no release and a unit '
+  'gone, a committed release edited to hide a change (named with the commit that held it) and a release removed, an '
+  'uncovered change, a strings change covered by a catalog key entry and by nothing else, each bad shape (non-consecutive '
+  'numbers, release 1 with an entry, an unknown kind, empty or multi-line prose, empty ids) and an entry naming no unit. '
+  'Then it runs packages/library/src/changelog.ts\'s shape and coverage rules over packages/library/CHANGELOG.json, '
+  "computes every library unit's digest from disk (AD-2's data plus the GSCAN pin: each design, each category's "
+  "content.json, each preset, the rest of packs.json, the string catalog, the modules, the icons, the font pool and "
+  "the gscan pins) and holds them equal to the fold of the releases both ways, holds every entry id to a unit, and reads "
+  'every committed CHANGELOG.json from git so a committed release is never edited. --draft prints the next release\'s '
+  'skeleton. Also covers packages/library/CHANGELOG.json and src/changelog.ts, which the catalogue cannot index (the '
+  'package BASES gap). It stores no count: it prints them.'),
  ('tools/check-snapshots.mjs', 'tool', 'The pilot snapshots, checked by execution',
   "Story 4.10's check of NFR-6(c1), run last by pnpm test and therefore by CI. Controls first, each handed a broken "
   'subject in memory and required to fail naming it: a design with one class changed (naming the file and its first '

@@ -1,10 +1,12 @@
 import { after, NextResponse, type NextRequest } from 'next/server'
 import { INTENTS, MODES, type DeployIntent, type Mode } from '@/lib/deploy'
 import { isUuid } from '@/lib/editor'
+import { updatesTitle } from '@/lib/library-updates'
 import { currentUser, supabaseServer } from '@/lib/supabase/server'
 import { DEPLOY_IO } from '@/server/deploy/deploy-io'
 import { holdsLock } from '@/server/edit-lock'
 import { activate, cancel, compileBudget, preflight, ship, siteLimit, start, uploadOnlyRefused, view } from '@/server/deploy/run'
+import { pendingFor, presetIdIn } from '@/server/library-updates'
 
 /**
  * STORY 7.18a — THE DEPLOY WIZARD'S ONE DOOR (the lock route's pattern: `force-dynamic`, `currentUser()`, `isUuid`, a
@@ -26,6 +28,13 @@ import { activate, cancel, compileBudget, preflight, ship, siteLimit, start, upl
  * `message` is the sentence the wizard says in its refusal line: R-295's compile budget at Run checks (`compileBudget`, before
  * `start`), FR-J11's per-site limit at Ship it (`siteLimit`, after the arm's own refusals). A count that cannot be read is a 502 and
  * nothing is handed on. Re-activate and Cancel are never limited: they compile nothing and they are the way back.
+ *
+ * STORY 7.27a — THE CUSTOMER'S CONSENT, AT RUN CHECKS (FR-J14): while library updates are pending for the linked site
+ * (`server/library-updates.ts`' `pendingFor` — drift's baseline, read on the service role scoped by `user_id`), a Pre-flight starts
+ * only with `library` naming the current release, which the Updates step's Update and ship sends; otherwise 409 with AD-24's
+ * envelope as JSON, `message` the step's title and `detail` the rows, so a wizard that knew nothing (or a stale consent) opens the
+ * step on the server's own rows. A pending set that cannot be read is a 502 and nothing starts (fail closed). The job then carries
+ * its kind: `library_update` when it started over consented updates, else `normal`.
  *
  * THE WORK IS `server/deploy/run.ts`'s, over `DEPLOY_IO`; this file only judges the request, the lock and the job's stage.
  */
@@ -50,7 +59,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return no(400, 'Not JSON')
   }
   if (typeof body !== 'object' || body === null) return no(400, 'Not an object')
-  const { intent, session, job, mode, withoutSnapshot, overwrite } = body as Record<string, unknown>
+  const { intent, session, job, mode, withoutSnapshot, overwrite, library } = body as Record<string, unknown>
   if (typeof intent !== 'string' || !(INTENTS as readonly string[]).includes(intent)) return no(400, 'Not an intent')
   if (typeof session !== 'string' || session.length === 0 || session.length > 64) return no(400, 'Bad session')
   if (intent !== 'preflight' && (typeof job !== 'string' || !isUuid(job))) return no(400, 'Bad job')
@@ -59,13 +68,16 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (withoutSnapshot !== undefined && typeof withoutSnapshot !== 'boolean') return no(400, 'Bad withoutSnapshot')
   // Story 7.21 — D3a's Overwrite and ship anyway: a boolean, or absent
   if (overwrite !== undefined && typeof overwrite !== 'boolean') return no(400, 'Bad overwrite')
+  // Story 7.27a — the release the customer consented to on the Updates step: a string, or absent
+  if (library !== undefined && typeof library !== 'string') return no(400, 'Bad library')
 
   const act = intent as DeployIntent
   if (act !== 'cancel' && !(await holdsLock(projectId, session))) return no(423, 'This session does not hold the edit lock')
 
   if (act === 'preflight') {
     // the project's linked site, through the user's own session: RLS decides that the project is theirs at all
-    const { data, error } = await (await supabaseServer()).from('projects').select('linked_site_id').eq('id', projectId).maybeSingle()
+    // …and its Style Pack, which FR-J14's touch rule asks (Story 7.27a)
+    const { data, error } = await (await supabaseServer()).from('projects').select('linked_site_id, style_pack').eq('id', projectId).maybeSingle()
     if (error) return no(502, 'The project could not be read')
     if (!data) return no(404, 'Not found')
     if (typeof data.linked_site_id !== 'string') return no(409, 'No site to ship to')
@@ -75,9 +87,16 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     })
     if (budget === undefined) return no(502, 'The compile budget could not be read')
     if (budget !== null) return json(429, budget)
+    // Story 7.27a — pending library updates start nothing without the customer's word for this release
+    const pending = await pendingFor({ projectId, siteId: data.linked_site_id, userId: user.id, preset: presetIdIn(data.style_pack) }, DEPLOY_IO).catch((e: unknown) => {
+      console.error('projects/deploy: the library updates could not be read', { code: (e as { code?: string } | null)?.code })
+      return undefined
+    })
+    if (pending === undefined) return no(502, 'The library updates could not be read')
+    if (pending !== null && library !== pending.version) return json(409, { code: 'library_update', message: updatesTitle(pending.rows), detail: pending })
     let made
     try {
-      made = await start({ projectId, siteId: data.linked_site_id, userId: user.id }, DEPLOY_IO)
+      made = await start({ projectId, siteId: data.linked_site_id, userId: user.id, kind: pending === null ? 'normal' : 'library_update' }, DEPLOY_IO)
     } catch {
       return no(502, 'The deploy could not be started')
     }

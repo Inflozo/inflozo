@@ -8,7 +8,7 @@ import { CompileRefusal, REFUSAL } from '@inflozo/theme-compiler/refusal'
 import type { Finding } from '@inflozo/theme-compiler/gate'
 import { SETTING_WORDS } from '@inflozo/section-runtime/custom-settings'
 import {
-  activateAnswer, afterSafety, BACKUP_WORDS, backupOwed, CANCELLABLE, canonical, CHECK_FAILED, checkRows, DEPLOY_WORDS, deployError, endingOf, fileLabel, GHOST_PLANS_HELP, inputsHash,
+  activateAnswer, onward, BACKUP_WORDS, backupOwed, CANCELLABLE, canonical, CHECK_FAILED, checkRows, DEPLOY_WORDS, deployError, endingOf, fileLabel, GHOST_PLANS_HELP, inputsHash,
   isSnapshotError, movedFrom, MOVING, placeOf, refusalWords, SAFETY_PICTURE, SAFETY_WORDS, safetyOffered, SNAPSHOT_CODES, SNAPSHOT_WORDS, snapshotError, STAGE_NAMES, stepNumber, stepOf, STEPS,
   stepsFor, themeNameFor, themeNameOf, thrownCode, UNSTOPPABLE, uploadAnswer, versionLabel, versionNumber, versionOf, type ShipState,
   ACCOUNT_COMPILES_PER_HOUR, HOUR_MS, overLimit, SITE_DEPLOYS_PER_HOUR,
@@ -32,7 +32,10 @@ test('the rail is the steps that show, numbered from them; every stage maps to i
   assert.deepEqual(stepsFor({ safety: true, backup: false }).map((s) => s.label), ['Destination', 'Safety net', 'Check', 'Ship', 'Live'])
   assert.deepEqual(stepsFor({ safety: false, backup: true }).map((s) => s.label), ['Destination', 'Backup', 'Check', 'Ship', 'Live'])
   assert.deepEqual(both.map((s) => s.label), ['Destination', 'Safety net', 'Backup', 'Check', 'Ship', 'Live'])
-  assert.deepEqual(both, STEPS, 'every step any deploy shows')
+  // Story 7.27a: the Updates step last before Check, only while updates are pending (B14b); every step, all at once, is STEPS
+  assert.deepEqual(stepsFor({ safety: false, backup: false, updates: true }).map((s) => s.label), ['Destination', 'Updates', 'Check', 'Ship', 'Live'])
+  assert.deepEqual(stepsFor({ safety: true, backup: true, updates: true }), STEPS, 'every step any deploy shows')
+  assert.equal(stepNumber('check', stepsFor({ safety: false, backup: false, updates: true })), 3, 'the rail grows: Check is step 3 behind Updates')
   for (const steps of [none, stepsFor({ safety: true, backup: false }), stepsFor({ safety: false, backup: true }), both]) {
     assert.deepEqual(steps.map((s) => stepNumber(s.id, steps)), steps.map((_, i) => i + 1))
   }
@@ -375,9 +378,15 @@ test('7.20a: the Backup step is OWED where Run checks shows and the site has no 
   assert.equal(backupOwed({ site: null }), false)
   assert.equal(backupOwed(undefined), false)
   // D1c's Continue and a kept Add token go on to Backup while it is owed and unconfirmed — one rule
-  assert.equal(afterSafety({ backup: true, confirmed: false }), 'backup')
-  assert.equal(afterSafety({ backup: true, confirmed: true }), 'checks')
-  assert.equal(afterSafety({ backup: false, confirmed: false }), 'checks')
+  assert.equal(onward({ backup: true, confirmed: false }), 'backup')
+  assert.equal(onward({ backup: true, confirmed: true }), 'checks')
+  assert.equal(onward({ backup: false, confirmed: false }), 'checks')
+  // Story 7.27a — the ONE onward rule: Backup first while owed, then Updates while pending and not consented, else the checks
+  assert.equal(onward({ backup: true, confirmed: false, updates: true, consented: false }), 'backup', 'Backup before Updates')
+  assert.equal(onward({ backup: true, confirmed: true, updates: true, consented: false }), 'updates')
+  assert.equal(onward({ backup: false, confirmed: false, updates: true, consented: false }), 'updates')
+  assert.equal(onward({ backup: false, confirmed: false, updates: true, consented: true }), 'checks', 'consented once in the mount: straight to the checks')
+  assert.equal(onward({ backup: false, confirmed: false, updates: false, consented: false }), 'checks')
 })
 
 test('7.20a: shipStateOf reads the gate\'s two columns — a confirmation that could not be read counts as owed, and the host is null until probed', async () => {
@@ -472,7 +481,8 @@ const sliceOf = (source: string, from: string, to: string) => {
 }
 
 test('7.21: POST takes `overwrite` as a boolean or absent, and `ship` answers 409 "Drift found" over a found drift without it — BEFORE any work is handed on — then hands the word to `ship()`', () => {
-  assert.match(DEPLOY_ROUTE, /const \{ intent, session, job, mode, withoutSnapshot, overwrite \} = body/)
+  // RE-EXPECTED by Story 7.27a: the body also takes `library`
+  assert.match(DEPLOY_ROUTE, /const \{ intent, session, job, mode, withoutSnapshot, overwrite, library \} = body/)
   assert.match(DEPLOY_ROUTE, /if \(overwrite !== undefined && typeof overwrite !== 'boolean'\) return no\(400, 'Bad overwrite'\)/)
   const shipArm = sliceOf(DEPLOY_ROUTE, "if (act === 'ship') {", '\n  }\n')
   const refuse = shipArm.indexOf("if (row.stage_timings?.drift?.kind === 'found' && overwrite !== true) return no(409, 'Drift found')")
@@ -795,4 +805,47 @@ test('7.26 (R-170) — the words: the two budget sentences share their first (`B
   assert.equal(LOCK_COPY.exportBody, 'Downloading your theme needs the edit lock, and your other session is holding it.')
   assert.equal(LOCK_COPY.exportConfirm, 'Take over and download')
   assert.doesNotMatch(JSON.stringify([LOCK_COPY.exportTitle, LOCK_COPY.exportBody, LOCK_COPY.exportConfirm, EXPORT_WORDS.budget(3), EXPORT_WORDS.ready, EXPORT_WORDS.body, EXPORT_WORDS.row]), /export/i)
+})
+
+// ── Story 7.27a — the customer's consent at Run checks (FR-J14), read from the route's own source ──────────────────────────
+
+test('7.27a: Run checks takes `library` as a string or absent (else 400); with updates pending it answers 409 `library_update` with the step\'s title and the rows unless `library` names the release, a pending set it cannot read is a 502 that starts nothing, and the job carries its kind (202)', () => {
+  assert.match(DEPLOY_ROUTE, /const \{ intent, session, job, mode, withoutSnapshot, overwrite, library \} = body/)
+  assert.match(DEPLOY_ROUTE, /if \(library !== undefined && typeof library !== 'string'\) return no\(400, 'Bad library'\)/)
+  const arm = sliceOf(DEPLOY_ROUTE, "if (act === 'preflight') {", 'return json(202, { job: made.id })')
+  assert.match(arm, /\.select\('linked_site_id, style_pack'\)/, 'the preset the touch rule asks, on the caller\'s session')
+  const read = arm.indexOf('pendingFor({ projectId, siteId: data.linked_site_id, userId: user.id, preset: presetIdIn(data.style_pack) }, DEPLOY_IO)')
+  const unread = arm.indexOf("if (pending === undefined) return no(502, 'The library updates could not be read')")
+  const refuse = arm.indexOf("if (pending !== null && library !== pending.version) return json(409, { code: 'library_update', message: updatesTitle(pending.rows), detail: pending })")
+  const started = arm.indexOf("start({ projectId, siteId: data.linked_site_id, userId: user.id, kind: pending === null ? 'normal' : 'library_update' }, DEPLOY_IO)")
+  assert.ok(read > -1 && unread > read && refuse > unread && started > refuse, 'read, 502, 409, then start with the kind — in that order')
+  assert.ok(arm.indexOf('compileBudget(') < read, 'after the budget: a refused consent spends nothing either way')
+  assert.ok(arm.indexOf("after(() => preflight(") > started, 'nothing handed on before the consent')
+  // the other intents never ask: Ship it's own refusal is the stale re-make's (`run.ts`), and the export takes no consent
+  assert.equal(DEPLOY_ROUTE.match(/pendingFor\(/g)?.length, 1)
+  const exportRoute = readFileSync('app/(app)/app/(authed)/projects/[id]/export/route.ts', 'utf8')
+  assert.doesNotMatch(exportRoute, /pendingFor|library_update/, 'the export changes no live site, so it asks no consent')
+  // the matrix's Roll back (and Re-activate, Restore original): History's doors replay a stored artefact, so they ask no consent
+  const historyRoute = readFileSync('app/(app)/app/(authed)/projects/[id]/history/route.ts', 'utf8')
+  const putBack = readFileSync('server/deploy/put-back.ts', 'utf8')
+  for (const [name, source] of [['history route', historyRoute], ['put-back', putBack]] as const) {
+    assert.doesNotMatch(source, /pendingFor|libraryMoved|library_update/, `${name} replays a stored artefact, so it asks no consent`)
+  }
+})
+
+test('7.27a: Ship it\'s stale re-make that a touching release refused is `library_update`, said with its sentence — "Run checks again", on Check', () => {
+  assert.deepEqual(deployError('library_update', { host: 'ghost6.inflozo.com' }), { code: 'library_update', message: DEPLOY_WORDS.libraryMoved })
+  assert.equal(DEPLOY_WORDS.libraryMoved, "Inflozo's library was updated after your checks ran. Run checks again to review what changed.")
+  assert.equal(stepOf('failed', { compiling: { at: 'x', ms: 1 }, checking: { at: 'y', ms: 1 } }), 'check', 'no shipping stage was entered')
+})
+
+test('7.27a: the real io reads what FR-J14 needs — each job\'s and deploy\'s kind and a deploy\'s release on every read, and the baseline\'s release and manifest, its `except` only when one is handed (the route reads before any row of its own)', () => {
+  const io = readFileSync('server/deploy/deploy-io.ts', 'utf8')
+  assert.match(io, /const JOB_COLUMNS = '[^']*\bkind\b/)
+  assert.match(io, /const DEPLOY_COLUMNS = '[^']*\bkind\b[^']*\blibrary_version\b/)
+  assert.doesNotMatch(io, /const DEPLOY_COLUMNS = '[^']*variant_manifest/, 'the manifest is written with the artefact, never read back by the poll')
+  const baseline = sliceOf(io, 'async baseline({ projectId, siteId, userId, except }) {', '\n    },')
+  assert.match(baseline, /\.select\('version, content_manifest, library_version, variant_manifest'\)/)
+  assert.match(baseline, /except === undefined \? q : q\.neq\('id', except\)/)
+  assert.match(baseline, /library_version: row\.library_version \?\? null, variant_manifest: row\.variant_manifest \?\? null/)
 })

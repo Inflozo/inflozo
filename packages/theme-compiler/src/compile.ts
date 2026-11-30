@@ -227,9 +227,14 @@ export type CustomRecord = { emitted: readonly string[]; parked: readonly string
  *  group (`sectionSlug`) — by its instance id, its layer name as the boundary comment says it, and its category. The deploy keeps
  *  it in `deploys.content_manifest`, so a drifted partial is named by the layer's own name today, never by its path. */
 export type SectionRecord = { id: string; layer: string; category: string }
+/** STORY 7.27a — FR-J14's variant manifest: every section the theme draws, synthesised ones included, by its instance id, its
+ *  design and the file it lands in (Home's page 2 is `index.hbs`), in the compile's own order. The deploy keeps it in
+ *  `deploys.variant_manifest`, so which designs a live site carries is a fact, read when the library next moves. */
+export type PlacedRecord = { sectionId: string; designId: string; template: string }
 export type CompiledTheme = {
   files: Readonly<Record<string, string | Uint8Array>>; css: CssRecord; js: JsRecord; custom: CustomRecord; noindex: readonly string[]
   sections: Readonly<Record<string, SectionRecord>>
+  placed: readonly PlacedRecord[]
 }
 
 /** The site doc's file. */
@@ -1344,5 +1349,6 @@ export function compileTheme(doc: RuntimeDocument, input: CompileInput): Compile
     throw why === null ? new Error(sentence) : refuse('settingUnread', sentence, why)
   }
   const all: Record<string, string | Uint8Array> = { ...fonts.files, ...text }
-  return { files: Object.fromEntries(Object.keys(all).sort(byCode).map((path) => [path, all[path] as string | Uint8Array])), css: { global, sheets, reach }, js, custom: custom.record, noindex, sections: Object.fromEntries(Object.keys(sections).sort(byCode).map((path) => [path, sections[path] as SectionRecord])) }
+  return { files: Object.fromEntries(Object.keys(all).sort(byCode).map((path) => [path, all[path] as string | Uint8Array])), css: { global, sheets, reach }, js, custom: custom.record, noindex, sections: Object.fromEntries(Object.keys(sections).sort(byCode).map((path) => [path, sections[path] as SectionRecord])),
+    placed: placed.map((p) => ({ sectionId: p.instance.instanceId, designId: p.entry.id, template: p.file })) }
 }

@@ -1,0 +1,72 @@
+/**
+ * STORY 7.27a — FR-J14'S CONSENT, AS THE CUSTOMER READS IT (R-170: one object holds every word). Client-safe: the rows arrive as
+ * data (`server/library-updates.ts`' `updatesFor`), shaped on the server from `packages/library/CHANGELOG.json`; this module
+ * only says them.
+ *
+ *   - B14a (`B Missing Surfaces.dc.html:1126-1135`) — the marigold block inside the project card: ✦, Updates available, the
+ *     sentence (`noticeSentence`), Review and redeploy.
+ *   - B14b (`:1142-1184`, EXPERIENCE A9 item 12) — the wizard's Updates step before Check: the title (`updatesTitle`), the caveat
+ *     (`updatesBody`), one row per change, the history line, Update and ship, Not now and the footnote.
+ *
+ * COUNT-AGNOSTIC: every number here is the customer's own site's (its designs that changed), said in words — never the library's
+ * size. The "designs" wording holds while every row is a design's; any other row (a category, a Style Pack, a part every theme
+ * carries) switches the whole step to the "library" wording.
+ */
+
+import { inWords } from './live-content.ts'
+
+/** One row of B14b: a design the site carries (its name, what changed, `v{from} → v{to}`), or anything else the release
+ *  touches (a category, the project's Style Pack, a part every theme carries) — its name and what changed, no chip */
+export type UpdateRow = { kind: 'design' | 'other'; title: string; lines: string[]; from?: number; to?: number }
+/** What is pending for a project's site: the release the customer consents to (text, as `deploys.library_version` stores it)
+ *  and the rows, in B14b's order. Null where nothing touches the site */
+export type LibraryUpdates = { version: string; rows: UpdateRow[] }
+
+/** "one" → "One" */
+const capital = (s: string): string => `${s.slice(0, 1).toUpperCase()}${s.slice(1)}`
+const designs = (rows: readonly UpdateRow[]): number | null => (rows.every((r) => r.kind === 'design') ? rows.length : null)
+
+export const UPDATE_WORDS = {
+  // B14a
+  notice: 'Updates available',
+  noticeDesigns: (n: number) => (n === 1 ? 'One design in this site was improved since you shipped.' : `${capital(inWords(n))} designs in this site were improved since you shipped.`),
+  noticeLibrary: "Inflozo's library was improved since you shipped.",
+  review: 'Review and redeploy',
+  // B14b
+  step: 'Updates',
+  titleDesigns: (n: number) => (n === 1 ? 'One design has an update' : `${capital(inWords(n))} designs have updates`),
+  /** FR-J14's own words */
+  titleLibrary: 'This deploy includes library updates',
+  bodyDesigns: 'Your settings are kept. These are fixes to the designs themselves, so the shapes may shift slightly.',
+  bodyLibrary: "Your settings are kept. These are fixes to Inflozo's library, so your site may shift slightly.",
+  history: "The version you're on now stays in history and rolls back in one click.",
+  update: 'Update and ship',
+  starting: 'Starting…',
+  notNow: 'Not now',
+  foot: 'Nothing changes until you ship.',
+  /** the row's mono chip, and how it is spoken */
+  chip: (from: number, to: number) => `v${from} → v${to}`,
+  chipSaid: (from: number, to: number) => `version ${from} to version ${to}`,
+  /** a part every theme carries, as its row is titled (`SHARED_UNITS`' names) */
+  shared: { strings: 'Theme wording', packs: 'Style Packs', modules: 'Theme scripts', icons: 'Icons', fonts: 'Fonts', gscan: "Ghost's theme check" },
+} as const
+
+/** B14b's title */
+export const updatesTitle = (rows: readonly UpdateRow[]): string => {
+  const n = designs(rows)
+  return n === null ? UPDATE_WORDS.titleLibrary : UPDATE_WORDS.titleDesigns(n)
+}
+/** B14b's caveat, before the list */
+export const updatesBody = (rows: readonly UpdateRow[]): string => (designs(rows) === null ? UPDATE_WORDS.bodyLibrary : UPDATE_WORDS.bodyDesigns)
+/** B14a's sentence */
+export const noticeSentence = (rows: readonly UpdateRow[]): string => {
+  const n = designs(rows)
+  return n === null ? UPDATE_WORDS.noticeLibrary : UPDATE_WORDS.noticeDesigns(n)
+}
+
+/** The 409 the deploy route answers a Run checks without the customer's consent with — the rows, if its body carries them */
+export const updatesOf = (body: unknown): LibraryUpdates | null => {
+  const b = body as { code?: unknown; detail?: { version?: unknown; rows?: unknown } } | null
+  if (b?.code !== 'library_update' || typeof b.detail?.version !== 'string' || !Array.isArray(b.detail.rows) || b.detail.rows.length === 0) return null
+  return { version: b.detail.version, rows: b.detail.rows as UpdateRow[] }
+}

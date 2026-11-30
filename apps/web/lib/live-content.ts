@@ -610,7 +610,7 @@ export function siteTotal(b: DataBinding, r: Reader): number {
  *    the canvas prints; before that has answered, and for a site that cannot be read, `sites.title` (or its host). ── */
 
 /** A number the owner reads as a word, where the table writes it as one — derived, never restated (standing rule 4). */
-const inWords = (n: number) => ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][n] ?? String(n)
+export const inWords = (n: number): string => ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][n] ?? String(n)
 const plural = (n: number, noun: string) => `${n} ${n === 1 ? noun.replace(/s$/, '') : noun}`
 
 export type Unreadable = 'disconnected' | 'no_key' | 'http'

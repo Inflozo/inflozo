@@ -33,3 +33,8 @@ This is FR-J6's version policy.
 4. **Re-run Story 7.33's lane over the whole library** before the pin lands (that story builds it).
 5. **Ship it as a library release** (Story 7.27a, R-300): a live site moves to the new checker only through its owner's redeploy
    and consent.
+   `GSCAN` is the library's `gscan` unit, so `pnpm check` fails (`tools/check-library-release.mjs`) until the pin's move is a
+   release: run `node tools/check-library-release.mjs --draft`, and append the release it prints to
+   `packages/library/CHANGELOG.json` with one `theme checker` entry naming `gscan` and one line of prose saying what changed for
+   a customer. That entry touches every project, so every site asks before it ships under the new checker (Story 7.27a's Dev,
+   2026-11-30; `docs/section-authoring.md` §6).

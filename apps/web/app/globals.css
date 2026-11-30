@@ -91,6 +91,8 @@
      (Story 7.12's review) */
   --color-marigold-ink: #5C4200;
   --color-marigold-edge: #E8D9AE;
+  /* Story 7.27a — B14a's Review and redeploy, hovered (B Missing Surfaces :1134) */
+  --color-marigold-wash: #FFFAEE;
   --color-danger-line: #F5C6C9;
   --color-grey-field: #F2EFEA;     /* P0-0: a greyed control's fill */
   --color-grey-border: #EAE5DD;    /* P0-0: a greyed control's border */
