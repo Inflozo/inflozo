@@ -1,0 +1,527 @@
+---
+title: 'Story 7.27 — Library updates and the consent step (planned as 7.27a: the library release, its record and the consent step)'
+type: 'feature'
+created: '2026-11-30'
+status: 'ready-for-dev'
+baseline_commit: '199f2ec65a2517f25da38787e92f27d290a5a7a8'
+owner_test: pending
+review_loop_iteration: 0
+context: ['{project-root}/_bmad-output/implementation-artifacts/epic-7-context.md', '{project-root}/_bmad-output/implementation-artifacts/spec-7-26-theme-zip-export.md']
+---
+
+## In plain English
+
+When Inflozo improves a design that your site uses, your project's card on the Projects page now shows a yellow
+**Updates available** box: "One design in this site was improved since you shipped." It has a **Review and redeploy** button.
+Your live site does not change until you choose to ship. When you next ship, the Ship it window adds an **Updates** step before
+the checks run. It lists each improved design with what was fixed and its version change (for example "Three Up · v1 → v2"),
+and has **Update and ship** and **Not now**. Nothing is built until you press Update and ship.
+Each deploy now records which library release it shipped and which designs were on it. That record is what tells Inflozo there is
+something new for your site, so it never has to guess.
+
+**Dev gate:** Questions 1–3 below must be ruled before Dev. This spec plans the recommended option of each. A different ruling
+changes this spec at the Record, before Dev:
+- Question 1 decides what this story contains;
+- Question 2 decides which library changes ask for consent;
+- Question 3 decides whether the library's first real release, with something to test, ships here.
+
+<frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
+
+## Intent
+
+**Problem:** FR-J14's consent loop exists only on paper.
+- The library has no version: `packages/library/package.json` says `0.0.0` and nothing exports a release.
+- There is no machine-readable changelog. The spine names `packages/library/CHANGELOG.json` (ARCHITECTURE-SPINE.md:542), but the
+  file does not exist.
+- `deploys.library_version`, `deploys.variant_manifest` and `deploys.kind`'s `library_update` / `compat_redeploy` values have
+  existed since the first schema, and nothing writes them. Every deploy row is `kind = 'normal'` with both columns null.
+- So nothing can tell that a project's live site is behind the library. B14a and B14b are drawn and not built.
+- **The gap that matters:** a library change already reaches a live site without consent today. Ship it's stale re-make
+  (`run.ts:714-731`) recompiles against whatever library a new release brought, and nothing asks.
+- The review that found FR-J14 undecomposable (`review-st-buildability.md` H4, A25) named exactly these missing parts.
+
+**Approach (planned as 7.27a, Question 1):**
+- **A library release is a fact in the repo.** `packages/library/CHANGELOG.json` holds numbered releases. Each release carries:
+  - entries — kind, ids, and one line of prose;
+  - the digest of each library unit that release changed.
+
+  `LIBRARY_VERSION` is the newest release's number.
+- **A guard makes the changelog honest.** `tools/check-library-release.mjs` runs in `pnpm check` and does three things:
+  - it fails when any unit of the library differs from what the releases record;
+  - it fails when a release's change is named by no entry;
+  - it fails when a release already committed has been edited.
+
+  So a design, a preset, the catalog, a module or a gscan pin cannot change without a release (7.7's ruling).
+- **Every deploy records what it shipped:** `library_version`, `variant_manifest` (`[{sectionId, designId, template}]`) and
+  `kind` (`library_update` when the customer consented to updates, else `normal`).
+- **One rule says what is pending for a project's site, read on the server.** The baseline is drift's baseline: the newest upload
+  of this project that Ghost accepted on the linked site (R-287). The rule takes every changelog entry after that baseline's
+  release which touches what the site uses (Question 2), shaped into B14b's rows.
+- **B14a** sits inside the project card on Projects. **B14b** is the wizard's **Updates** step, just before Check.
+- **The server enforces consent.** Run checks is refused with 409 unless the request names the current release while updates are
+  pending. Ship it's stale re-make refuses when a release that touches the project landed after the checks.
+
+**Frames (R-74):**
+- **B14a:** `B Missing Surfaces.dc.html` B14a `:1104-1140`. The marigold block is `:1126-1135`: ✦, **Updates available**, the
+  sentence, and **Review and redeploy** at 32px. Only the block is built here. The card's Live dot, domain and "shipped" date are
+  Story 13.5's (S3a's deploy chip) and stay unbuilt.
+- **B14b:** `B Missing Surfaces.dc.html` B14b `:1142-1184`, re-specified by EXPERIENCE A9 item 12, which the frame already
+  carries. Its parts:
+  - the title and the caveat sentence `:1146-1147`;
+  - the rows `:1151-1171` — design name, one line, and a mono chip `vN → vN+1`;
+  - the history line `:1172-1175`;
+  - **Update and ship**, **Not now** and "Nothing changes until you ship." `:1176-1181`.
+
+  It is drawn inside the S8 wizard's own modal and rail as a step (`deploy-wizard.tsx`'s chrome as built), not as a second modal.
+  This is extrapolated from D1's steps, which are drawn the same way.
+
+**The epic's criteria, word for word (R-195), and how this story meets each:**
+- **Given** a project whose last deploy used an older library **When** I deploy **Then** the project shows an **"Updates
+  available"** notice with a **human-readable summary generated from a machine-readable library changelog** — one entry per
+  change carrying its kind (new design · superseded design · schema migration · catalog key · Style Pack), the ids it touches and
+  one line of prose — **grouped by category and naming the project's affected placed sections**
+  - The notice is B14a on the project card. The summary is B14b's rows, built from `CHANGELOG.json`'s entries by the pending rule.
+  - Each row names an affected placed section by its design's name (the frame, and EXPERIENCE F4: "Each row names the design").
+    Rows are in category order, then Style Packs, then the parts every theme carries.
+  - The kinds are the five named plus `design update` (FR-C5's own "design update"; B14b's rows are exactly that) and
+    `theme checker` (7.7's gscan-pin ruling). FR-J14 gains a dated note at Dev.
+- **And** "advanced beyond" is a **fact rather than a guess**, because **each deploy records its library version and the variant
+  manifest it shipped** on its deploy row
+  - `library_version` is written at the deploy insert, and again at a stale re-make. `variant_manifest` is written with the stored
+    artefact.
+  - The comparison is integer release numbers, never a timestamp or a hash.
+- **And** **compiles always use the current library version** — a single live library, no per-project pinning — so **any
+  redeploy includes all library changes since the last deploy**, and there is no way to redeploy without them
+  - This holds by construction: one library is bundled with the app, and both `compileInputOf` and the export read it. No
+    pinning is added.
+- **And** because the update is inseparable from the redeploy, **a mandatory confirm step lists the changes before compile
+  proceeds**
+  - The Updates step comes before Check. The route refuses Run checks without consent (409), and an unreadable pending set fails
+    closed (502).
+- **And** **a live site never changes except through a user-initiated redeploy plus this confirmation**, with one exemption: the
+  compatibility redeploy, which re-ships a design that already ran — and **that exemption is narrow and carries only the
+  compatibility fix**, never a pending library advance, a Style Pack change or an unconfirmed design update
+  - The first half is built, including closing the stale re-make's silent path. *(Question 1, option 1: the exemption's path
+    moves to 7.27b. Until it lands, every redeploy that a pending release touches asks for consent.)*
+- **And** the deploy record **distinguishes a compatibility redeploy from a library-update redeploy**, so the two cannot be
+  conflated after the fact
+  - `deploys.kind` is `library_update` on a consented deploy and `normal` otherwise. `compat_redeploy` is the enum's own value
+    and stays reserved for the exemption's path. `deploy_jobs.kind` matches.
+- **And** the backward-compatibility contract holds: **designs are never deleted, only superseded** — hidden from the Picker,
+  placed instances keep rendering — schema changes are append-only or ship a migration map, and the string catalog is inside the
+  contract too
+  - *(Question 1, option 1: moves to 7.27b word for word.)* This story's guard already refuses a unit that disappears.
+- **And** because designs are never deleted, **a placed section can fail to resolve only when a schema migration fails**: that
+  case, and only that case, degrades to **the design in the same category sharing the instance's `bindingContext` and
+  `compileTarget` with the greatest content-schema overlap**, with a visible notice — **never a silent re-render, never a failed
+  load, and no deletion path to build**
+  - *(Question 1, option 1: moves to 7.27b word for word, with this Create's finding attached.)* `contentSchema` is the
+    category's union, so every design in a category has the same content schema, and "greatest overlap" never decides between
+    candidates. Today an unknown design id fails the editor load (`read.ts:394-395`) and the compile (`compile.ts:1043`).
+- **And** user-facing copy about the library is **count-agnostic** — "hundreds of gorgeous sections" — because the count moves
+  monthly
+  - Every word below counts only the customer's own site's designs. None states a library total.
+- **And** the notice matches B14a and the confirm matches B14b as re-specified.
+- **And** *(given an owner by Story 7.7's Create, 2026-10-09)* **a gscan pin moves only as a library release**: a change to
+  `GSCAN` (`@inflozo/theme-compiler/gate`) reaches a live site only through its owner's redeploy and this consent step — step 5
+  of the bump procedure in `packages/theme-compiler/fixtures/gscan/README.md`.
+  - `GSCAN` is the guard's `gscan` unit. A pin move needs a release with a `theme checker` entry, which touches every project, so
+    it is consented to. README step 5 names the tool.
+- *(Question 3, option 1)* **DW-348** — A17 #1's author photo takes `loading="lazy"` — moves here from Story 10.54. It is the
+  library's first real release: release 2, with one `design update` entry. Without it, nothing on production would ever show
+  B14a or B14b to test.
+
+## Boundaries & Constraints
+
+**Always:**
+- **The library is AD-2's data plus the pins.** The guard's units, each named exactly as an entry names it:
+  - a design, `a17/1`: every file in its directory;
+  - a category's content model, `a17`: `content.json`;
+  - each preset by its id, `paper`: its entry in `packs/packs.json`;
+  - `packs`: the rest of `packs.json`, minus `presets` and `about`;
+  - `strings`: `strings/catalog.json`;
+  - `modules`: `modules/`, tests excluded;
+  - `icons`: `icons/tabler.json`;
+  - `fonts`: `fonts/pool.json` and `fonts/files/`;
+  - `gscan`: `GSCAN`.
+
+  Generated files (`snapshots/`, `baselines/`, `baseline.json`), sample data (`orbit-weekly/`), editor-only data
+  (`control-groups.json`, `contexts/`, `fixtures/`) and code (`src/`, the compiler) are not the library. A product fix rides every
+  redeploy, as it does today.
+- **Releases are immutable once committed.** A release's number counts up from 1 by one. Release 1 is the baseline: it has no
+  entries and records every unit's digest. Every later release's digests name only the units it changed. Each changed unit is
+  covered by an entry:
+  - one whose `ids` include the unit's name;
+  - or, for `strings`, any `catalog key` entry.
+- **The baseline:** the newest upload of this project that Ghost accepted on the linked site — drift's baseline
+  (`deploy-io.ts:124`, `deploys.baseline`), read with its `library_version` and `variant_manifest`.
+  - With no such row there is nothing to consent to (a first deploy to the site).
+  - A row with `library_version` null counts as release 1. True: no library unit has changed since the first deploy — git's last
+    change under `designs/` is 2026-10-18, before 7.18a's Dev.
+- **The touch rule (Question 2, option 1).** An entry touches a project when one of these holds:
+  - it names one of the baseline manifest's designs, or a category holding one;
+  - it names the project's preset (`style_pack.preset`);
+  - it names a part every theme carries (`packs`, `strings`, `modules`, `icons`, `fonts`, `gscan`).
+
+  A `new design` or `superseded design` entry never touches a project. A null manifest (a pre-7.27 deploy) counts as holding every
+  design.
+- **A design's version** is 1, plus the number of later releases whose non-`new design` entries name it. The chip is the version
+  at the baseline's release → the version now. No version is stored anywhere.
+- **Consent is per deploy and checked by the server.**
+  - Run checks posts `library: <version>` once the customer pressed Update and ship.
+  - The route compares it with `LIBRARY_VERSION` whenever anything is pending.
+  - Ship it's stale re-make refuses when the consented `library_version` is behind and the entries since it touch the project.
+- **Every word comes from one object**, `UPDATE_WORDS` in `lib/library-updates.ts` (R-170). Numbers are said through
+  `live-content.ts`'s `inWords`, exported rather than copied.
+- **R-98:** Update and ship is a busy-labelled press ("Starting…", `aria-busy`, `aria-disabled`). Review and redeploy is a link
+  into a route that has its own skeleton.
+- **UX-DR12:** the step's title is said politely as it opens. **R-298:** B14a's button is `phone:hidden`; its sentence stays.
+
+**Ask First:**
+- Any library change Dev finds it must make besides DW-348's attribute (each needs its own release entry).
+- A pending set that will not shape into rows, a 409 the wizard cannot show, or any migration.
+
+**Never:**
+- Write a count of the library's designs, categories or presets in any string, test name or comment that reaches a customer.
+- Pin a project to a release, or compile against anything but the bundled library.
+- Edit a committed release, `SCHEMA.sql`, the design export, or a generated file by hand.
+- Show B14a or B14b while nothing touches the project. Ask for consent on an export, a Roll back, a Re-activate or a Restore
+  original: they change no live site, or they replay a stored artefact.
+- Build 7.27b's parts here: the Picker's supersede filter, the append-only schema check, migration maps, the nearest-design
+  fallback, or the compatibility redeploy's path.
+
+## I/O & Edge-Case Matrix
+
+| Scenario | Input / State | Expected Output / Behavior | Error Handling |
+|----------|--------------|---------------------------|----------------|
+| Up to date | baseline's `library_version` = `LIBRARY_VERSION` | no B14a; no Updates step; deploy `kind` `normal` | N/A |
+| First deploy to the site | no accepted upload of this project on the linked site | no B14a; no Updates step | N/A |
+| Pre-7.27 baseline, release 2 touches A17 #1 | `library_version` null, manifest null | B14a "One design in this site was improved since you shipped."; Updates: "One design has an update", row Three Up · DW-348's line · v1 → v2 | N/A |
+| Only a new design released | release N: one `new design` entry | nothing pending: no B14a, no step | N/A |
+| Project's preset changed | entry names `paper`; project's preset is `paper` | a row titled with the preset's name, no chip; mixed title and sentences | N/A |
+| A part every theme carries | entry kind `theme checker`, ids `gscan` | touches every project; row "Ghost's theme check" | N/A |
+| Not now | Updates step | wizard closes, focus back on Ship it; nothing posted; the next Ship it asks again | N/A |
+| Update and ship | consent pressed | `preflight` posted with `library`; job and deploy `kind` `library_update`, `library_version` the current release, manifest written at store | N/A |
+| Stale consent | a release landed after the page loaded | route 409 `library_update` with fresh rows | the step shows the server's rows and its title is said again |
+| Client knew nothing | page loaded before the release; no `library` posted | route 409 | the Updates view opens from Run checks; the rail grows |
+| Release during Ship it, touching | stale re-make; consented version behind; entries touch | Ship it ends failed `library_update`, nothing uploaded; `DEPLOY_WORDS.libraryMoved` | Run checks again → the route's 409 → the step |
+| Release during Ship it, not touching | stale; no entry touches | re-make ships as today | N/A |
+| Pending read fails | route cannot read the baseline | 502 "The library updates could not be read", nothing started | logged by code; the wizard's refusal line |
+| Dashboard read fails | deploys unreadable | no B14a on any card | logged; the page renders |
+| Roll back | an older version re-uploaded | no consent; it becomes the baseline, so the next deploy lists the changes since its release | N/A |
+| Phone, 390 | B14a pending | the block and its sentence, no button | N/A |
+| Guard: unit changed, no release | a design file edited | `check-library-release` fails naming the unit and its new digest | `--draft` prints the next release's skeleton |
+| Guard: released history edited | release 1's entry or digest changed | fails naming the commit that held it | N/A |
+| Guard: uncovered change | release N's delta has a unit no entry names | fails naming the unit | N/A |
+| Guard: bad shape | non-consecutive numbers, release 1 with entries, an unknown kind, empty or multi-line prose, empty ids | fails naming the release | N/A |
+
+</frozen-after-approval>
+
+## Code Map
+
+- `packages/library/CHANGELOG.json` -- NEW. `{ "releases": [{ "version": 1, "date": "YYYY-MM-DD", "entries": [], "digests":
+  {…} }] }`, where each `date` is the day that release is committed — the spine's path (`ARCHITECTURE-SPINE.md:542`).
+- `packages/library/src/changelog.ts` -- NEW, pure. Contents:
+  - the import, `with { type: 'json' }` as `packs.ts:11` does;
+  - `ENTRY_KINDS`, `Release`, `Entry`, `LIBRARY_VERSION`;
+  - `changelogFailures(c)` (shape), `foldDigests(releases)`;
+  - `entriesSince(since: number, c?)`, `touches(entry, { designs: ReadonlySet<string> | null, preset: string | null })`,
+    `designVersion(id, at, c?)`.
+
+  Re-exported from `src/index.ts`.
+- `packages/library/src/packs.ts:118-126` -- `PRESETS` / `presetOf`. A preset's id and name are row titles.
+- `packages/library/src/placement.ts` -- `byCategory` order (via `apps/web/lib/picker.ts:27-34`) orders the rows.
+- `packages/theme-compiler/gate/gscan.ts:24-27` -- `GSCAN`, the `gscan` unit. `fixtures/gscan/README.md:34`, step 5.
+- `tools/check-catalog.mjs:103-112,243` -- THE PATTERN: reads every committed file from git and fails on lost history. Controls
+  run first. Its run sits in the root `test` chain (`package.json:15`).
+- `apps/web/server/deploy/run.ts` -- the deploy writes:
+  - `:443-445` the deploy insert: add `kind: job.kind`, `library_version`;
+  - `:453` the stale reset: `library_version`, `variant_manifest: null`;
+  - `:491` the stored patch: `variant_manifest`, built from `read.input.templates` and `pageTwo`, as `:522-523` walks them;
+  - `:617-627` `start()`: takes `kind`, and the job insert carries it;
+  - `:714-731` `ship()`'s stale branch: the refusal goes before the claim, beside `linkRefusal`'s.
+
+  `DeployRow` (`:59-79`) and `JobRow` gain `library_version`, `variant_manifest` and `kind`.
+- `apps/web/server/deploy/deploy-io.ts:42,117-125` -- `DEPLOY_COLUMNS`. `deploys.baseline` gains `library_version`,
+  `variant_manifest` in its select, and an optional `except` (the route reads it before any row of its own).
+- `apps/web/server/library-updates.ts` -- NEW, server-only. `updatesFor({ since, manifest, preset }, c?) → LibraryUpdates | null`
+  shapes the rows. Design names come from `lib/pilots.ts:48`'s `pilot(id).name`, category titles from `categoryTitle`. The
+  changelog is a parameter, defaulting to the real one, so tests hand in their own. `pendingFor({ projectId, siteId, userId,
+  since? }, io)` is the baseline read plus `updatesFor`.
+- `apps/web/lib/library-updates.ts` -- NEW, client-safe. It holds:
+  - `LibraryUpdates = { version: string; rows: UpdateRow[] }` and `UpdateRow = { kind: 'design' | 'other'; title; lines: string[];
+    from?: number; to?: number }`;
+  - `UPDATE_WORDS`;
+  - `updatesTitle(rows)`, `updatesBody(rows)`, `noticeSentence(rows)`.
+- `apps/web/lib/live-content.ts:613` -- `inWords`, exported.
+- `apps/web/app/(app)/app/(authed)/projects/[id]/deploy/route.ts:61-82` -- the preflight arm. Reads `library` (a string or
+  absent, else 400). Calls `pendingFor`; it answers 502 when unread, and 409 `{ code: 'library_update', message: updatesTitle,
+  detail }` when pending and `library !== version`. Then `start({ …, kind })`.
+- `apps/web/lib/deploy.ts` -- the wizard's rules:
+  - `STEPS :41-48` gains `{ id: 'updates', label: UPDATE_WORDS.step }` before `check`;
+  - `stepsFor :54` takes `updates`;
+  - `afterSafety :1037` becomes the one onward rule: `'backup' | 'updates' | 'checks'`;
+  - `DEPLOY_WORDS :310` gains `libraryMoved`; `ShipState :855-903` gains `updates: LibraryUpdates | null`;
+  - `shipStateOf :915` passes it through, and the failed-code map (`:742-750`) gains `library_update`.
+- `apps/web/app/(app)/app/(authed)/projects/[id]/(editor)/read.ts:344,560` -- reads the baseline (the linked site's newest
+  accepted row with its version and manifest) and computes `updates` beside `shipStateOf`.
+- `apps/web/components/editor/deploy-wizard.tsx` -- the step:
+  - `local` (`:512`) gains `'updates'`; `consented: string | null` lives in the mount;
+  - `runChecks :697-731` posts `library`, and a 409 `library_update` sets the rows and opens the view;
+  - every onward press uses the one rule (`addSafety :769`, `continueSafety :772`, `confirmGate :826`, Destination's Next);
+  - the screen dispatch is `:2084-2090`;
+  - the D1 views (`:1705`, `:1876`) are the pattern for a step's markup.
+- `apps/web/app/(app)/app/(authed)/projects/[id]/(editor)/editor.tsx:2733-2758` -- `?export`'s read-once and answer-when-settled.
+  `?ship` mirrors it, through `openShip` (`:2608`).
+- `apps/web/app/(app)/app/(authed)/(dashboard)/page.tsx:62-78` -- the projects read gains `linked_site_id`, plus one deploys read
+  through the user's session: `project_id, site_id, library_version, variant_manifest`, uploaded or live, newest `accepted_at`
+  then `created_at`. The newest row per project on its linked site goes to `updatesFor`.
+- `apps/web/app/(app)/app/(authed)/project-card.tsx` -- gains `updates?: LibraryUpdates | null`; B14a's block goes under the
+  badge row. Tokens: `marigold-tint`, `marigold-ink`, `marigold-text`, `marigold-edge` (`globals.css:56,92,93`).
+- `apps/web/app/(app)/app/harness/editor/` + `lib/harness.ts` -- `x-inflozo-harness-ship: updates` gives a ShipState with rows.
+  Journeys answer the 409 through `plantDeploy` (`journey.spec.mjs`).
+- `packages/library/designs/a17/1/index.html:25` -- *(Q3, option 1)* `a17-1__photo` gains `loading="lazy"`. Its snapshot is
+  regenerated (`tools/check-snapshots.mjs`).
+- `tools/probe/run-verify-editor.cjs:17879` -- step 126's shape for walk step 127 and `STEP127_PLANT`. The count of plants at
+  `:640` gains it.
+
+## Tasks & Acceptance
+
+**Execution:**
+- [ ] `packages/library/src/changelog.ts`, `CHANGELOG.json`, `src/index.ts` -- the types, the fold, the pending rules and release
+  1 (every unit's digest, no entries). *(Q3, option 1)* Release 2 has one `design update` entry: ids `["a17/1"]`, prose "Author
+  photos now wait until a visitor scrolls near them, so long post grids load faster." -- the changelog.
+- [ ] `packages/library/src/changelog.test.ts` -- covers:
+  - the fold; null → release 1;
+  - every touch rule, including `new design` never touching, a null manifest, a preset, and the shared parts;
+  - `designVersion`;
+  - each `changelogFailures` case in the matrix.
+
+  Each assertion is seen red under a planted reversion.
+- [ ] `tools/check-library-release.mjs` -- the guard:
+  - computes the units' digests (sha256 over sorted relative paths and bytes; a preset over its canonical JSON);
+  - imports `GSCAN` and `changelogFailures`;
+  - compares the computed digests with the fold;
+  - checks coverage;
+  - walks git for edited releases.
+
+  Its controls run first: an in-memory edited unit and an in-memory edited release are each caught, and not caught with the check
+  removed. `--draft` prints the next release's skeleton. It prints its own totals and stores none.
+
+  Add it to the root `test` chain after `check-catalog.mjs`, and give it a row in `tools/doc-audit.py`'s catalogue, then
+  `--generate`.
+- [ ] `packages/library/designs/a17/1/index.html` + snapshot -- *(Q3, option 1)* DW-348's attribute. DW-348 closes and Story
+  10.54's card loses it (R-195).
+- [ ] `apps/web/server/library-updates.ts`, `apps/web/lib/library-updates.ts` -- the rows and the words (Design Notes). Export
+  `inWords`.
+- [ ] `apps/web/server/deploy/run.ts`, `deploy-io.ts` -- the writes; `start({ kind })`; Ship it's refusal; the baseline read.
+- [ ] `apps/web/app/(app)/app/(authed)/projects/[id]/deploy/route.ts` -- `library` validated; 409/502; the kind handed to
+  `start`.
+- [ ] `apps/web/lib/deploy.ts`, `read.ts`, `components/editor/deploy-wizard.tsx` -- the step, the rail, the onward rule, and the
+  409 path. On arrival focus goes to Update and ship. Esc and Not now close the wizard and focus returns to Ship it.
+- [ ] `editor.tsx` -- `?ship`, read once and answered once the lock settles. A reader meets D8g first.
+- [ ] `(dashboard)/page.tsx`, `project-card.tsx` -- the read and B14a.
+- [ ] Tests: `library-updates.test.ts` (new; rows and words: singular, plural, mixed, chip, category order); `deploy-run.test.ts`
+  (insert, reset and store write the three fields; `start` carries the kind; Ship it's touching and not-touching re-makes);
+  `deploy.test.ts` (the route's 400/409/502/202 and the onward rule); `read.test.ts` (`updates` through `shipStateOf`);
+  `busy.test.ts` stays green. Each 7.27 assertion is seen red under a planted reversion.
+- [ ] `tools/keyboard/journey.spec.mjs` -- 7.27:
+  - (a) Ship it → Next → Updates: title said, rows read, Not now closes with focus on Ship it; again → Update and ship posts
+    `library`;
+  - (b) a 409 from Run checks opens the step with the server's rows;
+  - (c) Ship it's `library_update` ending and Run checks again;
+  - (d) `?ship` opens the wizard once.
+
+  `floor.spec.mjs` -- the Updates step at 1440 and 820. Pointer rows only there.
+- [ ] `tools/probe/run-verify-editor.cjs` -- walk step 127 and `STEP127_PLANT` (Verification), written at Dev and run on the
+  owner's go.
+- [ ] Propagation:
+  - PRD FR-J14: a dated note on the kinds, the units, and null meaning release 1;
+  - the spine's AD-2: a dated rule on the release, the guard and the baseline;
+  - EXPERIENCE F4: the Updates step and the phone button;
+  - `docs/section-authoring.md`: a new "§6 · Cutting a library release";
+  - the gscan README's step 5: the tool;
+  - the epic context.
+
+  Then grep for `library_version` and `variant_manifest` to confirm every reader is named (standing rule: a propagation list
+  cannot audit itself).
+
+**Acceptance Criteria:**
+- Given a project whose newest accepted upload to its linked site recorded an older release, and an entry since that release
+  touches it, when Projects loads, then its card shows B14a with `noticeSentence` and Review and redeploy at 32px. That link opens
+  `/projects/{id}?ship=1`, which opens the wizard once.
+- Given that project, when Ship it → Next, then the Updates step draws B14b's rows, history line, actions and footnote, and the
+  rail reads Destination · Updates · Check · Ship · Live.
+- Given the step, when Update and ship is pressed, then the label reads "Starting…" with `aria-busy`, `preflight` carries
+  `library`, and the job and deploy rows are `kind = 'library_update'` with `library_version` = `LIBRARY_VERSION`. The
+  manifest names every placed instance's `designId` and template.
+- Given any deploy of a project with nothing pending, then it is `kind = 'normal'`, and still records `library_version` and its
+  manifest.
+- Given the library unchanged and the guard run, then it passes. Given any unit changed without a release, or a committed release
+  edited, then `pnpm check` fails naming it.
+- Given 390px, then B14a shows its sentence and no button.
+- Given B14a and the Updates step beside `B Missing Surfaces.dc.html` B14a `:1126-1135` and B14b `:1142-1184`, then they **match
+  the frame**: tokens, sizes, order and words. The only change is the frame's "Three" becoming the site's own number, in words.
+- Given every string this story adds, then none states a library total (count-agnostic).
+
+## Spec Change Log
+
+## Design Notes
+
+**The words (`UPDATE_WORDS`, R-170):**
+- notice: **Updates available**; `noticeDesigns(n)`: "One design in this site was improved since you shipped." / "{N, in words,
+  capitalised} designs in this site were improved since you shipped."; `noticeLibrary`: "Inflozo's library was improved since you
+  shipped."; **Review and redeploy**.
+- step: rail label **Updates**; `titleDesigns(n)`: "One design has an update" / "{N} designs have updates"; `titleLibrary`: "This
+  deploy includes library updates" (FR-J14's own words); `bodyDesigns`: the frame's "Your settings are kept. These are fixes to
+  the designs themselves, so the shapes may shift slightly."; `bodyLibrary`: "Your settings are kept. These are fixes to Inflozo's
+  library, so your site may shift slightly."; `history`: "The version you're on now stays in history and rolls back in one
+  click."; **Update and ship** (busy "Starting…"); **Not now**; "Nothing changes until you ship."; the chip `v{a} → v{b}`,
+  spoken "version {a} to version {b}".
+- shared rows: `strings` "Theme wording", `packs` "Style Packs", `modules` "Theme scripts", `icons` "Icons", `fonts` "Fonts",
+  `gscan` "Ghost's theme check"; a category row is titled with the category's title, and a preset row with its name.
+- The "designs" wording applies when every row is a design row. Otherwise the "library" wording applies.
+- `libraryMoved`: "Inflozo's library was updated after your checks ran. Run checks again to review what changed."
+- Rows: one per touched design, with its entries' lines in release order and its chip; then category rows; then preset rows;
+  then shared rows.
+
+**Routine calls, each told to the owner in one line:**
+- **Kinds:** the PRD's five, plus `design update` and `theme checker`.
+- **What counts as the library:** AD-2's data plus the pins. Product code is not the library.
+- **Release numbers** are integers, stored as text.
+- **The baseline is drift's:** the newest accepted upload of this project to the linked site.
+- **No accepted upload, or one from before this story:** no upload means nothing to consent to. A null version is release 1,
+  which is true by git. A null manifest counts as holding every design, which errs on the safe side.
+- **Rows name the design** (frame and F4), in category order.
+- **The Updates step is a wizard step**, not a second modal, and sits last before Check. It is never shown together with the
+  Safety net in practice: both need a previous upload state that the other excludes. The rail rule still allows both.
+- **Focus:** the step opens on Update and ship, because nothing ships until Ship it. The irreversible press stays Ship it.
+- **Fail closed:** a pending set the route cannot read refuses Run checks.
+- **The phone hides the button**, by R-298.
+- **The export** takes no consent and records no release: it changes no live site, and `exports` has no column for one.
+
+**Why the guard walks git:** the fold proves that the current library equals what the releases say. Only history proves that a
+release nobody may edit was not edited to hide a change.
+
+## Questions for the owner
+
+### Question 1 — Split Story 7.27 in two?
+
+The story has two halves, and each could ship alone.
+
+**The first half is the consent loop** (this spec):
+- Inflozo learns which library release each deploy used;
+- your project card says when something your site uses has been improved;
+- the Ship it window lists the changes and waits for your OK before anything is built.
+
+**The second half is the safety rules for changing the library later:**
+- a design is replaced in the picker but never deleted;
+- a section's settings can only be added to, or moved with a map that carries your choices across;
+- if that map ever fails on one section, the section falls back to its nearest design with a visible note;
+- the narrow "compatibility redeploy" that may skip the consent step when a Ghost update needs a fix.
+
+The second half also has an open puzzle. "Nearest design" is defined as the one sharing the most content fields, but every design
+in a category shares the same content fields, so that rule can never pick one.
+
+**Example:** after option 1 you can test the card's yellow box and the Updates step straight away. The "replaced, never deleted"
+rules are built next, before any design is actually replaced. No design is replaced before Epic 9.
+
+1. **Two stories, done in order. 7.27a is this spec. 7.27b, straight after, takes the backward-compatibility contract, the
+   nearest-design fallback (and its puzzle) and the compatibility redeploy's exemption, each criterion word for word. (RECOMMENDED)**
+2. Keep one story: this spec grows to hold both halves before Dev.
+
+**Ruled:** _(awaiting the owner)_
+
+### Question 2 — Which library changes need your OK before a redeploy?
+
+Inflozo's library will grow every month: new designs, improved designs, Style Pack fixes. Your site changes only when you ship. The
+question is which changes the Ship it window lists and asks you to approve, and which ones put the yellow box on your project
+card.
+
+**Example:** Inflozo adds a new header design. Your site uses Three Up and Inline Row, and no header at all. Next time you ship,
+does Ship it stop to say "This deploy includes library updates: a new header design"?
+
+1. **Only changes that reach your site: an improved design your site uses, your Style Pack, or a part every theme carries (its
+   wording, scripts, icons, fonts, Ghost's theme check). A new design elsewhere never asks. Your site doesn't change, so there is
+   nothing to approve. (RECOMMENDED)**
+2. Every library change since your last ship, including new designs your site doesn't use, listed every time.
+
+**Ruled:** _(awaiting the owner)_
+
+### Question 3 — What should the library's first real update be, so you can test this?
+
+Since the first deploy nothing in the library has changed, so after this story no project would ever show the yellow box or the
+Updates step. To see them on the real site, the library needs one real improvement.
+
+The smallest one waiting is **DW-348**, which today belongs to Story 10.54. On Three Up, each post card's main picture waits until
+the visitor scrolls near it, but the tiny author photo beside it loads at once. Adding one word to that photo (`loading="lazy"`)
+makes it wait too. Nothing you can see changes: long grids just load faster.
+
+**Example:** with option 1, your test project's card says "One design in this site was improved since you shipped." Ship it then
+lists "Three Up — Author photos now wait until a visitor scrolls near them, so long post grids load faster. — v1 → v2".
+
+1. **Move DW-348 into this story as the library's first release, so your test shows both screens with a real change. Story 10.54
+   no longer carries it. (RECOMMENDED)**
+2. Ship with no library change. Your test checks only that nothing new appears and that a ship works as before. You first see the
+   two screens at the first story that improves a design (Story 10.54 or 10.4).
+
+**Ruled:** _(awaiting the owner)_
+
+## Owner's manual test
+
+**Before you start:** Deploy plants a new Free test account on your go: `{plant address, filled at Deploy}`. It has:
+- a project **"Library test"** (`{project id}`) linked to T1 (`ghost6.inflozo.com`), whose Home has a **Three Up** section;
+- that project shipped to T1 once, recorded as release 1 — that is, before the library's first update (Question 3, option 1).
+
+T1 ends on casper; Deploy restores it after your test on your go.
+
+1. **URL:** `https://app.inflozo.com/sign-in`. **Screen:** Sign in. **Do:** sign in with the plant's address and open the link
+   that arrives. **Type:** `{plant address}`. **See:** Projects, with "Library test".
+2. **URL:** `https://app.inflozo.com/`. **Screen:** Projects. **See:** inside "Library test"'s card, a yellow box with ✦,
+   **Updates available**, "One design in this site was improved since you shipped." and a white **Review and redeploy** button.
+3. **On your phone:** the same URL, signed in as the plant. **See:** the yellow box and its sentence, and **no** Review and
+   redeploy button.
+4. **Do:** on the computer, press **Review and redeploy**. **See:** the editor of "Library test" opens with the Ship it window on
+   Destination (T1), and its steps read Destination · Updates · Check · Ship · Live. **Do:** press **Next**. **See:**
+   - **One design has an update**;
+   - "Your settings are kept. These are fixes to the designs themselves, so the shapes may shift slightly.";
+   - one row: **Three Up**, "Author photos now wait until a visitor scrolls near them, so long post grids load faster.", **v1 → v2**;
+   - "The version you're on now stays in history and rolls back in one click.";
+   - **Update and ship** (dark), **Not now**, and "Nothing changes until you ship."
+5. **Do:** press **Not now**. **See:** the window closes and nothing was built. The clock's History still shows one version.
+6. **Do:** press **Ship it**, then **Next**, then **Update and ship**. **See:** "Starting…", then the checks' rows. **Do:** press
+   **Ship it**. **See:** the window reaches **Live**.
+7. **URL:** `https://app.inflozo.com/`. **See:** "Library test"'s card has **no** yellow box.
+8. **URL:** the editor again. **Do:** press **Ship it**. **See:** no Updates step. The steps read Destination · Check · Ship · Live,
+   and the button on Destination reads **Run checks**. **Do:** close the window.
+
+## Verification
+
+**Commands:**
+- `pnpm check` -- expected: lint, typecheck and every test green, with `check-library-release` printing its controls caught and
+  the library equal to release {LIBRARY_VERSION}.
+- `node tools/check-library-release.mjs` after a planted one-byte change to `designs/a17/1/style.css` -- expected: it fails naming
+  `a17/1` and its new digest. Revert, and it passes. This is the control.
+- `pnpm keyboard --grep 7.27` -- expected: journeys 7.27 (a)–(d) and the floor rows pass. Then the whole run, once, with no new red.
+- `bash tools/matrix/run-matrix-gate.sh` -- *(Q3, option 1)* expected: A17 #1's cases unchanged, because a lazy author photo moves
+  no pixel. Any moved photograph is shown to the owner before a re-baseline (R-116).
+- `python3 tools/doc-audit.py --check` (twice) -- expected: green.
+
+**Real infrastructure (R-82):**
+- **Walk step 127**, on production and T1 with `T1_WRITES=1`, on the owner's in-session go. It plants a throwaway account whose
+  project ships to T1. Then, with the service role, it sets that deploy's `library_version` to `'1'` and `variant_manifest` to
+  null.
+- **What step 127 asserts:**
+  - the card's block and sentence;
+  - the wizard's Updates step with the Three Up row and `v1 → v2`;
+  - a Run checks posted without `library`, answered 409 `library_update`;
+  - Update and ship → Live;
+  - the new `deploys` row: `kind = 'library_update'`, `library_version` = the current release, and a `variant_manifest` naming
+    `a17/1` on `index.hbs`;
+  - the card's block gone;
+  - a second ship with no Updates step and `kind = 'normal'`.
+- **The step's control** is a second project of the same account that is up to date. It shows no block, and its Run checks without
+  `library` answers 202.
+- **Afterwards:** T1 is put back on casper with the staff token and the account is deleted.
+- **Vercel:** the deployment READY on `app.inflozo.com`.
+- **CI:** `check`, `rls` and `deploy` green on the Dev and Review heads, read through the public API.
