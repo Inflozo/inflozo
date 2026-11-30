@@ -1,5 +1,5 @@
 ---
-title: 'Story 7.27b — The backward-compatibility contract and the compatibility redeploy'
+title: 'Story 7.27b — The backward-compatibility contract'
 type: 'feature'
 created: '2026-11-30'
 status: 'ready-for-dev'
@@ -17,8 +17,8 @@ Behind the scenes, Inflozo can now retire a design from the Section Picker witho
 check stops every library change that would lose a setting a customer saved — a renamed or dropped setting must say where the
 saved choice goes, and the editor and every compile carry it there. Nothing else on your screens changes.
 
-**One question is open (Question 1):** whether the "compatibility redeploy" becomes its own Story 7.27c. This spec plans the
-recommended answer, so Dev builds the safety rules and the fallback only. **Question 1 is ruled before Dev starts.**
+**No question is open.** The owner ruled Question 1 option 1 on 2026-11-30 (R-303), which is what this spec planned: the
+"compatibility redeploy" is its own Story 7.27c, straight after this one, so Dev builds the safety rules and the fallback only.
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
 
@@ -306,7 +306,10 @@ in your history.
    distinguishes a compatibility redeploy from a library-update redeploy", word for word. (RECOMMENDED)**
 2. Keep one story: this spec grows to hold the compatibility redeploy before Dev, with its database change pushed first.
 
-**Ruled:** _(awaiting the owner)_
+**Ruled: option 1 (owner, 2026-11-30) — R-303.** *"Two stories, in order. 7.27b is this spec. 7.27c comes straight after it and
+takes the compatibility redeploy, plus the rule that the deploy record tells a compatibility redeploy apart from a library-update
+redeploy, word for word."* This spec is 7.27b, renamed "The backward-compatibility contract"; Story 7.27c's card in `epics.md`
+holds the moved criteria word for word, with what this Create found the path needs.
 
 ## Owner's manual test
 

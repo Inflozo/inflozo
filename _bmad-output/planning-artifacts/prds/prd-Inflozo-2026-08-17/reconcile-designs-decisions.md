@@ -6515,6 +6515,35 @@ change. Story 10.54 no longer carries it. (RECOMMENDED)"*
   - ✅ DW-348 re-owned to 7.27a;
   - ✅ `epics.md`: Story 10.54's card, Story 7.6's card and Story 7.27a's card.
 
+**R-303 — Story 7.27b is two stories, done in order: 7.27b the backward-compatibility contract; 7.27c the compatibility
+redeploy.** Story 7.27b's Create, Question 1, ruled **option 1** (owner, 2026-11-30): *"Two stories, in order. 7.27b is this
+spec. 7.27c comes straight after it and takes the compatibility redeploy, plus the rule that the deploy record tells a
+compatibility redeploy apart from a library-update redeploy, word for word. (RECOMMENDED)"*
+
+- **Why it was a question.** Each half ships alone, and moving a criterion is R-195's to rule:
+  - the contract: supersede as a changelog fact, append-only schemas or a total control map held by the release guard, the
+    map applied at every door, and the fallback for a section whose design cannot load;
+  - FR-C5's exempt redeploy, which needs a changelog kind, a record that nothing changed since the last ship (none exists:
+    `inputs_sha256` hashes the app's release in), the deploy route's lock lifted for it alone, and a press no frame draws — and
+    which no production site can show until a real compatibility fix exists (Story 9.1's watch finds the first).
+- **The rule.**
+  - **Story 7.27b**, renamed "The backward-compatibility contract", keeps the contract, the failed-migration fallback and
+    R-300's finding, with the tie-break stated at its Create.
+  - **Story 7.27c**, straight after it and before Story 9.1, takes word for word "a live site never changes except through a
+    user-initiated redeploy plus this confirmation, with one exemption …" and "the deploy record distinguishes a compatibility
+    redeploy from a library-update redeploy" (`deploys.kind = 'compat_redeploy'`), with a dated note of what 7.27b's Create
+    found the path needs.
+- **Declined.** Option 2, one story with a Schema push first.
+- **Not re-pointed:** Story 7.27a's done spec and R-300's entry, which name 7.27b as of their dates.
+- Targets:
+  - ✅ this entry;
+  - ✅ Story 7.27b's spec (renamed `spec-7-27b-the-backward-compatibility-contract.md`; Question 1's Ruled line);
+  - ✅ `epics.md`: Epic 7's preamble, Story 7.27a's card (two annotations), Story 7.27b's card (renamed), Story 7.27c's card;
+  - ✅ `sprint-status.yaml` (7.27b's key renamed, 7.27c added);
+  - ✅ `prd.md` FR-J14's dated note;
+  - ✅ `epic-7-context.md`;
+  - ✅ `apps/web/lib/deploy.ts`' `DeployKind` comment.
+
 ## B · Approved decisions superseded by this session
 
 Standing rule: D1–D39 were settled on 2026-08-24 and are not reopened — **except** where step 4a

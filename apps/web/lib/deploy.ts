@@ -224,7 +224,7 @@ export type DeployCode =
   | 'library_update'
 
 /** STORY 7.27a — `deploy_kind` (the schema's enum): `library_update` is a deploy the customer consented to pending library updates
- *  for; `compat_redeploy` stays reserved for Story 7.27b's compatibility redeploy; a Roll back replays a stored row and writes none */
+ *  for; `compat_redeploy` stays reserved for Story 7.27c's compatibility redeploy (R-303); a Roll back replays a stored row and writes none */
 export type DeployKind = 'normal' | 'rollback' | 'snapshot_restore' | 'compat_redeploy' | 'library_update'
 
 /** AD-24's envelope. Story 7.20a: a capture's answer also names the request it failed on and Ghost's status (B12b's inset) */

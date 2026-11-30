@@ -3098,9 +3098,20 @@ overwritten, routes uploaded automatically, and every theme setting and translat
 >
 > 1. the backward-compatibility contract (supersede, never delete; append-only schemas or a migration map; the catalog
 >    inside it), the failed-migration fallback with its visible notice and R-300's finding that "greatest content-schema
->    overlap" never decides, and the compatibility redeploy's narrow exemption — **Story 7.27b**;
+>    overlap" never decides, and the compatibility redeploy's narrow exemption — **Story 7.27b** *(the exemption → Story
+>    7.27c, R-303)*;
 > 2. the record that distinguishes a compatibility redeploy from a library-update redeploy — pasted into **Stories 7.27a and
->    7.27b** both.
+>    7.27b** both *(7.27b's copy → Story 7.27c, R-303)*.
+>
+> **Moved from Story 7.27b by its Question 1 (owner, 2026-11-30, R-303), word for word (R-195).** Story 7.27b is split once
+> more: **Story 7.27b** keeps the backward-compatibility contract and the failed-migration fallback; **Story 7.27c**, straight
+> after it, takes
+>
+> 1. the compatibility redeploy's narrow exemption, and
+> 2. the record that distinguishes a compatibility redeploy from a library-update redeploy (`deploys.kind = 'compat_redeploy'`),
+>
+> with what Story 7.27b's Create found the path needs. Every "Story 7.27b" this file wrote about the compatibility redeploy
+> before this ruling now names Story 7.27c.
 >
 > **Moved from Story 10.54 by Story 7.27's Question 3 (owner, 2026-11-30, R-302), word for word (R-195):** A17 #1's author
 > photo taking `loading="lazy"` (DW-348) — **Story 7.27a**, as the library's first release with an entry.
@@ -4852,9 +4863,9 @@ design elsewhere shows no notice and adds no confirm step, and the deploy still 
 **And** **a live site never changes except through a user-initiated redeploy plus this confirmation**, with one
 exemption: the compatibility redeploy, which re-ships a design that already ran — and **that exemption is narrow
 and carries only the compatibility fix**, never a pending library advance, a Style Pack change or an unconfirmed
-design update *(the exemption's path → Story 7.27b, R-300; until it lands every redeploy a pending release touches asks)*
+design update *(the exemption's path → Story 7.27c, R-300 and R-303; until it lands every redeploy a pending release touches asks)*
 **And** the deploy record **distinguishes a compatibility redeploy from a library-update redeploy**, so the two
-cannot be conflated after the fact *(R-300: in 7.27b too — 7.27a writes `library_update`, 7.27b `compat_redeploy`)*
+cannot be conflated after the fact *(R-300: in 7.27c too, by R-303 — 7.27a writes `library_update`, 7.27c `compat_redeploy`)*
 **And** the backward-compatibility contract holds: **designs are never deleted, only superseded** — hidden from
 the Picker, placed instances keep rendering — schema changes are append-only or ship a migration map, and the
 string catalog is inside the contract too *(→ Story 7.27b, R-300)*
@@ -4875,11 +4886,12 @@ Story 7.6's Create, 2026-10-08: `loading` is each design's own attribute, since 
 
 **FRs:** FR-J14. · **Frame:** `B Missing Surfaces.dc.html` B14a · B14b. · **Owner test:** yes.
 
-### Story 7.27b: The backward-compatibility contract and the compatibility redeploy
+### Story 7.27b: The backward-compatibility contract
 
 *(Split from Story 7.27 by its Question 1 — owner, 2026-11-30, **R-300**. Every criterion below moved here word for word, or
 is pasted from Story 7.27a where it names both redeploys, but the dated finding, which is R-300's own; it runs straight after
-Story 7.27a, whose changelog and deploy record it builds on.)*
+Story 7.27a, whose changelog and deploy record it builds on. Split again by its own Question 1 — owner, 2026-11-30, **R-303**:
+the compatibility redeploy and its record moved to **Story 7.27c**, straight after this one, word for word.)*
 
 As a user whose site was built from designs Inflozo keeps improving,
 I want the library to change without ever breaking a section I placed,
@@ -4903,12 +4915,46 @@ Create states the tie-break, or asks the owner (R-83) — today an unknown desig
 **And** **a live site never changes except through a user-initiated redeploy plus this confirmation**, with one
 exemption: the compatibility redeploy, which re-ships a design that already ran — and **that exemption is narrow
 and carries only the compatibility fix**, never a pending library advance, a Style Pack change or an unconfirmed
+design update *(→ Story 7.27c, R-303)*
+**And** the deploy record **distinguishes a compatibility redeploy from a library-update redeploy**, so the two
+cannot be conflated after the fact *(pasted from Story 7.27a, R-300: this story writes `deploys.kind = 'compat_redeploy'`)*
+*(→ Story 7.27c, R-303)*
+
+**FRs:** FR-J14 (the contract). · **Frame:** none drawn for the fallback's notice — extrapolated at this story's Create from
+the nearest drawn notice (R-74): D5a's Layers row, as Story 5.19's feedless note is. · **Owner test:** yes.
+
+### Story 7.27c: The compatibility redeploy
+
+*(Split from Story 7.27b by its Question 1 — owner, 2026-11-30, **R-303**. Both criteria below moved here word for word from
+Story 7.27b, the second pasted there from Story 7.27a; the dated finding is Story 7.27b's Create's. It runs straight after
+Story 7.27b, whose contract it relies on, and before Story 9.1, whose compatibility watch recommends a redeploy.)*
+
+As a user whose live site a Ghost update has broken,
+I want to redeploy only the fix Inflozo shipped for it,
+So that staying compatible never makes me accept anything else.
+
+**Acceptance Criteria:**
+
+**Given** a library release after a project's last deploy (Story 7.27a's changelog) whose only change reaching the project's
+site is a compatibility fix
+**When** the user redeploys
+**Then** **a live site never changes except through a user-initiated redeploy plus this confirmation**, with one
+exemption: the compatibility redeploy, which re-ships a design that already ran — and **that exemption is narrow
+and carries only the compatibility fix**, never a pending library advance, a Style Pack change or an unconfirmed
 design update
 **And** the deploy record **distinguishes a compatibility redeploy from a library-update redeploy**, so the two
 cannot be conflated after the fact *(pasted from Story 7.27a, R-300: this story writes `deploys.kind = 'compat_redeploy'`)*
+**And** *(Story 7.27b's Create, 2026-11-30 — what the path needs, found there)* FR-C5's exemption has three parts — no edit
+lock (FR-D18), no FR-J14 confirm, and no FR-L3 Pro-section exit block on a lapsed account — and "a redeploy that would also
+carry unshipped editor changes is an ordinary deploy and is gated normally". Nothing built answers any of them yet: the
+changelog has no kind for a compatibility fix (`ENTRY_KINDS`), nothing records that a project holds no unshipped change since
+drift's baseline (`inputs_sha256` hashes the app's release in, so it moves with every app deploy), the deploy route refuses
+Pre-flight and Ship it without the lock (`deploy/route.ts`' 423), and no frame draws the press. This story's Create decides
+each — a database change pushes first as `Schema` (R-99) — and its owner test names how a compatibility fix reaches production
+when none exists before Story 9.1's watch finds one.
 
-**FRs:** FR-J14 (the contract) · FR-C5 (the compatibility redeploy). · **Frame:** none drawn for the fallback's notice —
-extrapolated at this story's Create from the nearest drawn notice (R-74). · **Owner test:** yes.
+**FRs:** FR-C5 (the compatibility redeploy). · **Frame:** none drawn — extrapolated at this story's Create from the nearest
+drawn surface (R-74). · **Owner test:** yes.
 
 ### Story 7.28: Credits and white-label
 
