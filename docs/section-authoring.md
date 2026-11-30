@@ -2038,7 +2038,7 @@ reason, so it cannot reach a site outside a release *(the review, 2026-11-30)*.
 1. Make the change, then run `node tools/check-library-release.mjs --draft` (Node 24). It prints the next release's skeleton:
    its number, today's date, the digest of every unit you changed, and an entry to fill.
 2. Fill one entry per change: its **kind** — `new design`, `superseded design`, `schema migration`, `catalog key`,
-   `Style Pack`, `design update` or `theme checker` — the **ids** it touches (the unit names above; a `catalog key` entry names
+   `Style Pack`, `design update`, `theme checker` or *(Story 7.27c)* `compatibility fix` (below) — the **ids** it touches (the unit names above; a `catalog key` entry names
    its keys, and covers `strings`), and **one line of prose in the language of the problem it solved**, the sentence a
    customer recognises their own bug in: "Author photos now wait until a visitor scrolls near them, so long post grids load
    faster." Never a count of the library's designs, categories or presets — the copy is count-agnostic.
@@ -2108,3 +2108,22 @@ the owner's to decide first.
 app older than a placed design). It opens as the nearest design — the category's designs offered on its template, the one
 keeping most of its stored settings, then the lower number — with the old values parked under the old id and a note at the head
 of Layers on every canvas; the next save stores it. Nothing for an author to do: it is why a map must be total.
+
+### A compatibility fix, and the last design of a category *(Story 7.27c, 2026-11-30 — FR-C5, R-304, R-305)*
+
+**`compatibility fix` has one meaning:** a change that restores a design's behaviour under a Ghost release — Ghost changed
+something, and the design no longer does what it did. Nothing else is one: an improvement is a `design update`, however small.
+**File it as a release of its own** — no other entry beside it — and name the units it changed, as a `design update` does (the
+check holds it to the same rules, and the design's version moves). It matters because it is the one kind a customer can ship
+without being asked: while every change pending for their site is a compatibility fix and they edited nothing since their last
+ship, the Projects card says **Compatibility fix ready** and **Redeploy the fix** skips the Updates step and works from a second
+tab. A fix filed beside an improvement makes that redeploy an ordinary one, which asks; an improvement filed as a fix would ship
+to sites without asking — never do that. Never commit a pretend fix to test the path (R-304): the first real one does.
+
+**Never supersede the last design of a category on a template** *(R-305)*. `pnpm check` fails naming the category, the template
+and the release when a release's supersede entries leave a category with no design offered on a template (or the membership
+canvases, or a Routes Manager template) it had one on — a stored section of that category there would have no design to fall
+back to. Add its successor first, in an earlier release or the same one.
+
+**Roll forward, never back past a release that adds a category.** An app rolled back to before a category existed cannot draw a
+section of it: the editor, the export and Ship it refuse that project until the app is restored. Fix forward instead.

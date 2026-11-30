@@ -9,7 +9,7 @@ import { verifyRoutesAction } from '@/app/(app)/app/(authed)/sites/actions'
 import { ResultChip, VersionChip } from '@/components/kit/badge'
 import { Button, buttonClasses, SplitButton } from '@/components/kit/button'
 import { closeOnBackdrop, openOnCancel, wideTitle } from '@/components/kit/dialog'
-import { greyedProps, ring } from '@/components/kit/greyed'
+import { greyedProps, ReadOnly, ring } from '@/components/kit/greyed'
 import { AlertCircle, AlertTriangle, Bolt, Check, ChevronDown, ChevronRight, ChevronUp, Copy, Download, ExternalLink, Eye, HistoryClock, InfoCircle, Refresh, Upload, X } from '@/components/kit/icons'
 import { TextInput } from '@/components/kit/input'
 import { RadioCard } from '@/components/kit/radio-card'
@@ -19,7 +19,7 @@ import { glyphOf, LayerThumb } from '@/components/kit/layers-row'
 import { RoutesFallback } from '@/components/routes-fallback'
 import {
   onward, BACKUP_WORDS as BW, backupOwed, CANCELLABLE, CHECK_FAILED, checkRows, DEPLOY_WORDS as W, endingOf, EXPORT_WORDS, GHOST_PLANS_HELP, isMoving, isSnapshotError, POSTS_CHECKED, SAFETY_PICTURE, SAFETY_WORDS as SN,
-  movedFrom, safetyOffered, SNAPSHOT_WORDS as SNAP, STAGE_NAMES, stepNumber, stepOf, stepsFor, themeSize, UNSTOPPABLE, uploadOnlyBlock, versionNumber, type DeployRequest, type DeployView, type Mode,
+  movedFrom, safetyOffered, SNAPSHOT_WORDS as SNAP, STAGE_NAMES, stepNumber, stepOf, stepsFor, themeSize, UNSTOPPABLE, updatesOwed as owedFor, uploadOnlyBlock, versionNumber, type DeployRequest, type DeployView, type Mode,
   type RailStep, type ShipState, type Stage, type Step, type Timings,
 } from '@/lib/deploy'
 import {
@@ -42,7 +42,7 @@ import { downloadHref, ROUTES_FALLBACK_WORDS as RW } from '@/lib/routes-upload'
 import { HISTORY_WORDS as HW } from '@/lib/retention'
 import { followSigned } from '@/lib/signed-download'
 import { SignedDownload } from '@/components/signed-download'
-import { UPDATE_WORDS as UW, updatesBody, updatesOf, updatesTitle, type LibraryUpdates } from '@/lib/library-updates'
+import { COMPAT_WORDS as CW, compatLine, UPDATE_WORDS as UW, updatesBody, updatesOf, updatesTitle, type LibraryUpdates } from '@/lib/library-updates'
 
 /* ───────── STORY 7.18a — SHIP IT AND THE DEPLOY WIZARD (FR-J8, AD-20's F-075), from the export (R-74):
  *
@@ -75,7 +75,14 @@ import { UPDATE_WORDS as UW, updatesBody, updatesOf, updatesTitle, type LibraryU
  * STORY 7.27a — B14b (`B Missing Surfaces.dc.html:1142-1184`, EXPERIENCE A9 item 12) is the wizard's Updates step, inside S8's own
  * modal and rail as D1's steps are drawn (extrapolated: no frame draws B14b inside the wizard), last before Check: the pending
  * library updates for the site (`ShipState.updates`, or the rows the route's 409 hands back), Update and ship — Run checks with the
- * consented release (`library`) — and Not now, which closes the wizard with nothing posted. */
+ * consented release (`library`) — and Not now, which closes the wizard with nothing posted.
+ *
+ * STORY 7.27c — FR-C5'S COMPATIBILITY REDEPLOY (`ShipState.updates.compat`, `compatOn`): no Updates step is owed (`updatesOwed`), so
+ * Destination goes straight to Run checks, which sends no `library`; the fix is named on Destination under the site row instead —
+ * B14a's block without its button (extrapolated, `B Missing Surfaces.dc.html:1126-1135`), `COMPAT_WORDS.line` and one
+ * `compatLine` per change. A session READING ALONG (`readOnly`) may open the wizard for it — the route needs no lock for a
+ * compatibility redeploy — and its Destination's site switch is greyed (R-192): a site change writes the project. A route that
+ * no longer finds it the fix answers as before (409 → the Updates step, or 423 → `LOCK_COPY.reading`). */
 
 /** what the editor asked the wizard to open on — the ▾ menu's row or Ship it's own press (Deploy & activate) */
 export type ShipRequest = { mode: Mode; n: number }
@@ -414,6 +421,7 @@ export function DeployWizard({
   downloadRoutes,
   onExport,
   onClose,
+  readOnly = false,
 }: {
   request: ShipRequest
   projectId: string
@@ -472,6 +480,9 @@ export function DeployWizard({
   onExport: () => void
   /** the wizard closed; `shipped` when a job reached its ending, so the bar re-reads its label and versions */
   onClose: (shipped: boolean) => void
+  /** STORY 7.27c — this tab reads along (another session holds the edit lock): opened only for a compatibility redeploy, whose
+   *  Destination greys the site switch (R-192) */
+  readOnly?: boolean
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const body = useRef<HTMLDivElement>(null)
@@ -528,12 +539,12 @@ export function DeployWizard({
    *  agreed to in this mount, sent with every Run checks after it */
   const [updates, setUpdates] = useState<LibraryUpdates | null>(() => ship?.updates ?? null)
   const [consented, setConsented] = useState<string | null>(null)
-  const steps = stepsFor({ safety, backup, updates: updates !== null })
+  const steps = stepsFor({ safety, backup, updates })
   /** …confirmed in this mount (Run checks on Backup): Destination then shows Run checks, and the rail keeps Backup ticked */
   const [backupDone, setBackupDone] = useState(false)
   /** Destination's press is Next while a step before the checks is still to come (D1a `:89`) — the Safety net, Backup, or Story
-   *  7.27a's Updates not yet consented to — else Run checks */
-  const updatesOwed = updates !== null && consented === null
+   *  7.27a's Updates not yet consented to (Story 7.27c: never a compatibility redeploy's, `owedFor`) — else Run checks */
+  const updatesOwed = owedFor(updates) && consented === null
   const nextOwed = (safety && !safeAnswered) || (backup && !backupDone) || updatesOwed
   /** the gate's ticks, kept while the wizard stays mounted (Back to Destination keeps them) */
   const [ticks, setTicks] = useState<GateTicks>(NO_TICKS)
@@ -768,7 +779,7 @@ export function DeployWizard({
   /** THE ONE ONWARD RULE's press (`onward`): Backup while owed, then Updates while pending and not consented to, else the checks —
    *  and a Run checks that is refused goes back to Destination, which says why. `confirmed` is a Backup confirmed in this very press */
   const goOn = async (over: { confirmed?: boolean } = {}): Promise<void> => {
-    const next = onward({ backup, confirmed: over.confirmed ?? backupDone, updates: updates !== null, consented: consented !== null })
+    const next = onward({ backup, confirmed: over.confirmed ?? backupDone, updates, consented: consented !== null })
     if (next !== 'checks') return setLocal(next)
     if ((await runChecks()) === 'refused' && alive.current) setLocal('destination')
   }
@@ -1062,7 +1073,7 @@ export function DeployWizard({
       type="button"
       id="deploy-switch"
       onClick={openPicker}
-      className={`shrink-0 border-l border-line pl-[11px] text-control-label font-medium text-ink-soft transition-colors duration-160 hover:text-ink ${ring}`}
+      className={`shrink-0 border-l border-line pl-[11px] text-control-label font-medium text-ink-soft transition-colors duration-160 hover:text-ink disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:text-ink-soft ${ring}`}
     >
       {W.switchSite}
     </button>
@@ -1235,8 +1246,24 @@ export function DeployWizard({
               <span className="truncate font-mono text-helper-caption text-ink-soft [font-variant-ligatures:none]">{host}</span>
             </span>
             {chipOf(site.capability)}
-            {switchLink}
+            {/* Story 7.27c — R-192: a session reading along changes no site (a switch writes the project) */}
+            <ReadOnly on={readOnly}>{switchLink}</ReadOnly>
           </div>
+          {updates?.compat ? (
+            // STORY 7.27c — the compatibility fix, named in place of the Updates step it never shows: B14a's block without its button
+            // (`B Missing Surfaces.dc.html:1126-1135`, measure for measure as the card's) — ✦, the line, one row per change
+            <div data-compat-line className="flex flex-col gap-2 rounded-[10px] bg-marigold-tint p-[11px_12px]">
+              <div className="flex items-start gap-2">
+                <span aria-hidden className="shrink-0 pt-px text-[11px] text-marigold-text">✦</span>
+                <div className="flex flex-col gap-[3px]">
+                  <span data-compat-title className="text-[12.5px] font-semibold text-marigold-ink">{CW.line}</span>
+                  {compatLine(updates.rows).map((line, i) => (
+                    <span key={i} data-compat-row className="text-[11.5px] leading-[1.45] text-marigold-text">{line}</span>
+                  ))}
+                </div>
+              </div>
+            </div>
+          ) : null}
           {site.capability === 'preview_only' ? (
             // STORY 7.26 — S8a′ (`S8 Deploy.dc.html:245-262`) in place of B15's panel: the plan takes no custom theme, so the theme
             // is downloaded instead — Download theme closes the wizard and opens the export (`onExport`), and Ghost's own guide to

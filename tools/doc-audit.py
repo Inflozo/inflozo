@@ -1374,7 +1374,9 @@ DOCS = [
   'digest re-recorded, an entry naming a unit its release did not change, a change filed as a new design), a file in no '
   'unit, and an entry naming no unit; and Story 7.27b\'s, in memory over A17 #1\'s shape: a value a release offered gone '
   'with no map, a compile target lost, a content prop retyped (each not caught by the map rules), a map with no schema '
-  'migration entry (the same map named passing), and a map whose source is still offered. '
+  'migration entry (the same map named passing), and a map whose source is still offered; and Story 7.27c\'s (R-305): '
+  'a release superseding the last design of a category offered on a file, named with the category, the file and the release, '
+  'not caught with the supersede set taken out of the rule, and passing beside a second design. '
   'Then it runs packages/library/src/changelog.ts\'s shape and coverage rules over packages/library/CHANGELOG.json, '
   "computes every library unit's digest from the files git lists (AD-2's data plus the GSCAN pin: each design, each "
   "category's content.json, each preset, the rest of packs.json, the string catalog, the modules, the icons, the font "
@@ -1384,7 +1386,9 @@ DOCS = [
   "Since Story 7.27b it holds FR-J14's backward-compatibility contract (src/contract.ts): each release's design.json and "
   'content.json, read at the commit that first holds that release, against the library now — targets, contexts and '
   'content props only grow, a universal narrowing only grows, and a control or value leaves only through the design\'s '
-  'migrations map, held total and not live and named by a schema migration entry. --draft prints the next release\'s '
+  'migrations map, held total and not live and named by a schema migration entry. Since Story 7.27c (R-305) no release '
+  'may supersede the last design of a category offered on a file (each native template, the membership canvases and a '
+  'Routes Manager template). --draft prints the next release\'s '
   'skeleton. Also covers packages/library/CHANGELOG.json, src/changelog.ts and src/contract.ts, which the catalogue cannot '
   'index (the package BASES gap). It stores no count: it prints them.'),
  ('tools/check-snapshots.mjs', 'tool', 'The pilot snapshots, checked by execution',

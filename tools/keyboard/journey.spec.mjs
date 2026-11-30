@@ -13141,3 +13141,172 @@ test('7.27b · (a) a planted Home holding a design id the library does not hold 
   await expect(page.locator('[data-layer-row]', { hasText: 'Grid' })).toHaveCount(0)
   await expect(canvas.locator('[class~="a17-1"]'), 'Grid was drawn as Three Up').toHaveCount(planted - 1)
 })
+
+/* ── Story 7.27c — FR-C5's compatibility redeploy: no Updates step, the fix named on Destination, and a session reading along ships it
+   The harness's `x-inflozo-harness-ship: compat` is `shipped` whose baseline is at the newest real release, with Three Up on it and a
+   fingerprint equal to the project's now, under a HANDED changelog whose one release more is a compatibility fix on Three Up
+   (`HARNESS_FIX_LOG`, `lib/harness.ts` — no real fix exists, R-304): the rows are `compatOn`'s own, asked here the same way. The route
+   that judges the request again is never reached here (`plantDeploy` answers it); the real one is walk step 129's. */
+
+const { HARNESS_FIX_LOG } = await import(new URL('../../apps/web/lib/harness.ts', import.meta.url).href)
+/** what the harness's `compat` shape carries, as the server's one rule answers it */
+const COMPAT = await UPD_SERVER.compatOn({
+  connected: true,
+  baseline: { library_version: String(HARNESS_FIX_LOG.releases.length - 1), variant_manifest: [{ sectionId: 'harness', designId: 'a17/1', template: 'index.hbs' }], edits_sha256: 'harness' },
+  preset: 'paper',
+  edits: async () => 'harness',
+}, HARNESS_FIX_LOG)
+/** Destination names the fix: B14a's block without its button, `COMPAT_WORDS.line` and one `compatLine` per change */
+async function expectCompatLine(page) {
+  const line = wizard(page).locator('[data-compat-line]')
+  await expect(line).toHaveCount(1)
+  await expect(line.locator('[data-compat-title]')).toHaveText(UPD.COMPAT_WORDS.line)
+  await expect(line.locator('[data-compat-row]')).toHaveText(UPD.compatLine(COMPAT.rows))
+  await expect(line.locator('a, button'), 'the line drops B14a\'s button').toHaveCount(0)
+}
+
+test('7.27c · (a) a compatibility redeploy, holding the lock: Destination names the fix under the site row and offers Run checks — no Updates step on the rail — and Run checks posts no `library`, then checks; a Ship it whose re-make found the project changed says `compatChanged` on Check', async ({ page }) => {
+  expect(COMPAT?.compat, 'the control: the harness\'s handed fix is a compatibility redeploy by the server\'s own rule').toBe(true)
+  expect(COMPAT.rows[0]).toMatchObject({ kind: 'design', title: LIB_DESIGN_NAME('a17/1') })
+  await page.setExtraHTTPHeaders({ 'x-inflozo-harness-ship': 'compat' })
+  const changed = DEPLOY.deployError('compat_changed', { host: '' })
+  const sent = await plantDeploy(page, { preflight: PREFLIGHT, ship: [viewOf('failed', CHECKED, { error: changed, deploy: deployOf({ status: 'failed' }) })] })
+  await open(page)
+  await openWizard(page)
+  await expect(wizard(page)).toHaveAttribute('data-deploy-wizard', 'destination')
+  await expect(wizard(page).locator('ol li'), 'no Updates step: Destination · Check · Ship · Live').toHaveText(DEPLOY.stepsFor({ safety: false, backup: false, updates: COMPAT }).map((s, i) => new RegExp(`^${i + 1}\\s*${s.label}$`)))
+  await expect(wizard(page).locator('ol li')).toHaveCount(DEPLOY.stepsFor({ safety: false, backup: false }).length)
+  await expectCompatLine(page)
+  // under the site row, before the theme row
+  const order = await wizard(page).evaluate((d) => ['#deploy-switch', '[data-compat-line]', '[data-theme-name]'].map((s) => d.querySelector(s).getBoundingClientRect().top))
+  expect(order[1] > order[0] && order[2] > order[1], 'the line sits under the site row').toBe(true)
+  await expect(page.locator('#deploy-next'), 'nothing is owed before the checks').toHaveCount(0)
+  await expect(page.locator('#deploy-switch'), 'holding the lock, the site switch is live').toBeEnabled()
+  await runChecks(page)
+  expect(sent.map((b) => [b.intent, Object.hasOwn(b, 'library')]), 'Run checks sends no consent').toEqual([['preflight', false]])
+  // the project changed between the checks and Ship it: the re-make sent nothing, and the wizard says so on Check
+  const ship = page.locator('#deploy-ship')
+  await expect(ship).not.toHaveAttribute('aria-disabled', 'true', { timeout: 15_000 })
+  await ship.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#deploy-ship-reason')).toHaveText(DW.compatChanged, { timeout: 15_000 })
+  await expect(wizard(page)).toHaveAttribute('data-deploy-wizard', 'check')
+  await expect.poll(() => deploySaid(page)).toContain(DW.compatChanged)
+})
+
+test('7.27c · (b) reading along: Ship it opens the wizard itself — no take-over is asked — its site switch greyed (R-192), the fix named, and Run checks posts with no `library`; Download theme still meets D8g (the export is never exempt)', async ({ page }) => {
+  await page.setExtraHTTPHeaders({ 'x-inflozo-harness-ship': 'compat', 'x-inflozo-harness-lock': 'reader' })
+  const sent = await plantDeploy(page, { preflight: PREFLIGHT })
+  await open(page)
+  await openWizard(page)
+  await expect(page.locator('dialog:has(#editor-ship-takeover-title)'), 'no D8g for a compatibility redeploy').toBeHidden()
+  await expect(wizard(page)).toHaveAttribute('data-deploy-wizard', 'destination')
+  await expectCompatLine(page)
+  const sw = page.locator('#deploy-switch')
+  await expect(sw, 'a site change writes the project: greyed while reading along').toBeDisabled()
+  expect(await sw.evaluate((b) => Number(getComputedStyle(b).opacity)), 'visibly').toBeLessThan(1)
+  await runChecks(page)
+  expect(sent.map((b) => [b.intent, Object.hasOwn(b, 'library')])).toEqual([['preflight', false]])
+  expect(typeof sent[0].session === 'string' && sent[0].session.length > 0, 'with this tab\'s session, which holds no lock').toBe(true)
+  await page.keyboard.press('Escape')
+  await expect(wizard(page)).toHaveCount(0)
+  // Download theme: D8g in its own words, as before this story
+  await page.locator('#editor-ship + button').focus()
+  await page.keyboard.press('Enter')
+  await expect(shipMenu(page).locator('li button').first()).toBeFocused()
+  const row = shipMenu(page).locator('li button').nth(2)
+  await expect(row).toContainText(EW.row)
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  await expect(row).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('dialog:has(#editor-export-takeover-title)')).toBeVisible()
+  await expect(page.locator('#editor-export-takeover-title')).toHaveText(LOCK.LOCK_COPY.exportTitle)
+  // the control: the same tab with an ORDINARY pending set (`updates`) meets D8g at Ship it, as before
+  await page.keyboard.press('Escape')
+  await page.setExtraHTTPHeaders({ 'x-inflozo-harness-ship': 'updates', 'x-inflozo-harness-lock': 'reader' })
+  await open(page)
+  await shipIt(page).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('dialog:has(#editor-ship-takeover-title)')).toBeVisible()
+  await expect(wizard(page)).toHaveCount(0)
+})
+
+/** the compatibility fix's rows, as the route answers them once the request is no longer only the fix: the same rows, no `compat` */
+const ORDINARY = { version: COMPAT.version, rows: COMPAT.rows }
+
+test('7.27c · (c) the matrix\'s "Unsynced edit in the holder tab": a page loaded as a compatibility redeploy with an edit left unsent — Run checks flushes the edit FIRST, the route (no longer only the fix) answers 409 `library_update` with its rows, and the Updates step opens: the rail grows, its title said, Update and ship focused', async ({ page }) => {
+  await page.setExtraHTTPHeaders({ 'x-inflozo-harness-ship': 'compat' })
+  const order = []
+  let landed = 0
+  await page.route('**/sync', (route) => {
+    order.push('sync')
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ applied: true, revision: ++landed }) })
+  })
+  const consent = await askedConsent(page, ORDINARY)
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && DEPLOY_PATH.test(new URL(r.url()).pathname)) order.push('deploy')
+  })
+  await open(page)
+  const { page: own } = await rows(page)
+  await select(page, own[0])
+  await page.keyboard.press('ControlOrMeta+d')
+  await expect.poll(async () => (await rows(page)).page.length).toBe(own.length + 1)
+  expect(order, 'the edit is left unsent (the harness keeps autosave off)').toEqual([])
+  await openWizard(page)
+  // the page still says compatibility redeploy: no Updates step yet, the fix named, Run checks offered
+  await expect(wizard(page).locator('ol li')).toHaveCount(DEPLOY.stepsFor({ safety: false, backup: false }).length)
+  await expectCompatLine(page)
+  await page.locator('#deploy-run').focus()
+  await page.keyboard.press('Enter')
+  await expectUpdatesStep(page, ORDINARY)
+  await expect(wizard(page).locator('ol li'), 'the rail grows').toHaveText(DEPLOY.stepsFor({ safety: false, backup: false, updates: true }).map((s) => new RegExp(`${s.label}$`)))
+  await expect(wizard(page).locator('ol li[aria-current="step"]')).toHaveText(new RegExp(`${UW.step}$`))
+  await expect(page.locator('#deploy-update-ship')).toBeFocused()
+  await expect.poll(() => deploySaid(page), { message: 'its title said as it opens (UX-DR12)' }).toBe(UPD.updatesTitle(ORDINARY.rows))
+  expect(order.slice(0, 2), 'the flush sent the edit before Run checks posted').toEqual(['sync', 'deploy'])
+  expect(consent.asked.map((b) => Object.hasOwn(b, 'library')), 'the compatibility redeploy\'s Run checks asked no consent').toEqual([false])
+})
+
+test('7.27c · (d) the matrix\'s "Read-only, no longer compat": reading along on a page loaded as a compatibility redeploy that no longer is one — Run checks is answered 423, Destination says the lock\'s reading sentence, the wizard stays on Destination, and nothing else is posted', async ({ page }) => {
+  await page.setExtraHTTPHeaders({ 'x-inflozo-harness-ship': 'compat', 'x-inflozo-harness-lock': 'reader' })
+  const sent = []
+  const syncs = []
+  await page.route((url) => DEPLOY_PATH.test(url.pathname), (route) => {
+    const req = route.request()
+    if (req.method() === 'POST') sent.push(req.postDataJSON())
+    return route.fulfill({ status: 423, headers: { 'Cache-Control': 'no-store' }, body: 'This session does not hold the edit lock' })
+  })
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && new URL(r.url()).pathname.endsWith('/sync')) syncs.push(r.url())
+  })
+  await open(page)
+  await openWizard(page)
+  await expect(page.locator('dialog:has(#editor-ship-takeover-title)')).toBeHidden()
+  await expectCompatLine(page)
+  await runChecksRefused(page, LOCK.LOCK_COPY.reading)
+  await expect(page.locator('#deploy-run'), 'pressable again').not.toHaveAttribute('aria-busy', 'true')
+  await page.waitForTimeout(600)
+  expect(sent.map((b) => [b.intent, Object.hasOwn(b, 'library')]), 'one Run checks, and nothing after it').toEqual([['preflight', false]])
+  expect(syncs, 'a tab reading along sends nothing').toEqual([])
+  await expect(wizard(page)).toHaveAttribute('data-deploy-wizard', 'destination')
+})
+
+test('7.27c · (e) the matrix\'s "Fix only, read-only tab", its Ship it: reading along, after Run checks, Ship it posts `ship` with this tab\'s own session — no take-over asked — and the wizard moves on to Live', async ({ page }) => {
+  await page.setExtraHTTPHeaders({ 'x-inflozo-harness-ship': 'compat', 'x-inflozo-harness-lock': 'reader' })
+  const sent = await plantDeploy(page, { preflight: PREFLIGHT, ship: [UPLOADING, ACTIVATING, LIVE_ENDING] })
+  await open(page)
+  await openWizard(page)
+  await expect(page.locator('dialog:has(#editor-ship-takeover-title)'), 'no D8g at Ship it').toBeHidden()
+  await runChecks(page)
+  const ship = page.locator('#deploy-ship')
+  await expect(ship).not.toHaveAttribute('aria-disabled', 'true', { timeout: 15_000 })
+  await ship.focus()
+  await page.keyboard.press('Enter')
+  await expect(wizard(page)).toHaveAttribute('data-deploy-wizard', 'live', { timeout: 20_000 })
+  expect(sent.map((b) => b.intent), 'Run checks, then Ship it').toEqual(['preflight', 'ship'])
+  expect(typeof sent[0].session === 'string' && sent[0].session.length > 0).toBe(true)
+  expect(sent[1].session, 'Ship it with this tab\'s own session, which holds no lock').toBe(sent[0].session)
+  expect(sent[1].job).toBe('job-718')
+  await expect(page.locator('dialog:has(#editor-ship-takeover-title)'), 'still no take-over').toBeHidden()
+})

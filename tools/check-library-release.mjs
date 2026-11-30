@@ -36,7 +36,12 @@
 //     contexts and content props only grow, a universal narrowing only grows, and a control or a value leaves only through the
 //     design's own `migrations` map — held total and not live, and named by a `schema migration` entry in the release it
 //     changed in. Release 1 is the baseline; history before it is not compared;
-//  6. prints the totals.
+//  6. STORY 7.27c (R-305, DW-414) — holds that NO RELEASE SUPERSEDES THE LAST DESIGN OF A CATEGORY OFFERED ON A FILE: for every
+//     category and every file a design may sit on (`NATIVE_FILES`, the membership files and a Routes Manager template), when one
+//     of its designs is offered there with nothing superseded (`offeredOn`), one is still offered there with the releases'
+//     supersede set — else a stored section of that category on that file has no nearest design and `docRefusal` stops the
+//     editor, the export and Ship it ("Nothing fits"). Each failure names the category, the file and the release that emptied it;
+//  7. prints the totals.
 //
 //     node tools/check-library-release.mjs           (Node 24: it imports the packages' TypeScript)
 //     node tools/check-library-release.mjs --draft   prints the next release's skeleton and exits 0
@@ -54,6 +59,8 @@ const DRAFT = process.argv.includes('--draft')
 const { changelogFailures, foldDigests, CATEGORY_ID, DESIGN_ID, ENTRY_KINDS, SHARED_UNITS } = await import(join(LIBRARY, 'src/changelog.ts'))
 const { mapEntryFailures, mapFailures, schemaFailures } = await import(join(LIBRARY, 'src/contract.ts'))
 const { GSCAN } = await import(join(REPO, 'packages/theme-compiler/gate/gscan.ts'))
+const { NATIVE_FILES, offeredOn } = await import(join(LIBRARY, 'src/placement.ts'))
+const { MEMBERSHIP_FILES } = await import(join(LIBRARY, 'src/vocabulary.ts'))
 const TEXT = readFileSync(join(REPO, CHANGELOG_PATH), 'utf8')
 const CHANGELOG = JSON.parse(TEXT)
 
@@ -239,6 +246,36 @@ function contractFailures(states, now) {
   return out
 }
 
+// ─── 6 · Story 7.27c (R-305) — no release supersedes the last design of a category offered on a file ─────────────
+
+/** every file a design may sit on: the native templates, the membership canvases and one Routes Manager template (a design
+ *  listing `custom-{name}.hbs` sits on every one of them alike, `compilesTo`) */
+const PLACED_ON = [...NATIVE_FILES, ...MEMBERSHIP_FILES, 'custom-any-route.hbs']
+/** 6 — over `designs` (id → design.json) and a changelog's releases, oldest first: each category × file a design is offered on
+ *  with nothing superseded and, from some release on, none with what the releases up to it supersede — named once, at that
+ *  release. `offered` is `offeredOn`, handed in so a control can take the supersede set out of it */
+function lastDesignFailures(designs, changelog, offered = offeredOn) {
+  const entries = Object.entries(designs).map(([id, d]) => ({ id, compileTarget: d.compileTarget ?? [], bindingContext: d.bindingContext ?? [] }))
+  const categories = [...new Set(entries.map((e) => e.id.split('/')[0]))]
+  const out = []
+  const named = new Set()
+  const superseded = new Set()
+  for (const release of changelog.releases ?? []) {
+    for (const e of release.entries ?? []) if (e?.kind === 'superseded design') for (const id of e.ids ?? []) superseded.add(id)
+    for (const category of categories) {
+      const mine = entries.filter((e) => e.id.startsWith(`${category}/`))
+      for (const file of PLACED_ON) {
+        const key = `${category} · ${file}`
+        if (named.has(key) || !mine.some((e) => offered(e, file, new Set()))) continue
+        if (mine.some((e) => offered(e, file, superseded))) continue
+        named.add(key)
+        out.push(`${category} · ${file} — release ${release.version} supersedes the last design of this category offered on this file; a stored section of it there would have no design to fall back to (R-305): keep one, or add its successor first`)
+      }
+    }
+  }
+  return out
+}
+
 // ─── --draft: the next release's skeleton ────────────────────────────────────────────────────────────────────
 
 const UNITS = computeUnits()
@@ -407,6 +444,16 @@ check('control — 7.27b: a map whose source is still offered is named — and n
   mustPass([...schemaFailures(SUBJECT, next, 1), ...states.slice(1).flatMap(({ release, state }) => mapEntryFailures(SUBJECT, state, release))], /./, 'a live source')
   return caught
 })
+// Story 7.27c (R-305) — over A17 #1's shape again: superseded alone, it is the last of its category offered on its files; beside a
+// second design offered where it is, superseding it leaves one. In memory, so a library edited on disk leaves the control its result
+const SUPERSEDING = { releases: [{ version: 1, entries: [], digests: {} }, { version: 2, entries: [{ kind: 'superseded design', ids: ['a17/1'], prose: 'x' }], digests: {} }] }
+check('control — 7.27c (R-305): a release superseding the last design of a category offered on a file is named with the category, the file and the release — and not with the supersede set taken out of the rule; a second design offered there passes', () => {
+  const caught = mustFail(lastDesignFailures(SUBJECT.designs, SUPERSEDING), /^a17 · home\.hbs — release 2 supersedes the last design of this category offered on this file/, 'the last design superseded')
+  mustFail(lastDesignFailures(SUBJECT.designs, SUPERSEDING), /^a17 · custom-any-route\.hbs — release 2/, 'the last design superseded, on a Routes Manager template')
+  mustPass(lastDesignFailures(SUBJECT.designs, SUPERSEDING, (e, file) => offeredOn(e, file, new Set())), /./, 'the last design superseded')
+  mustPass(lastDesignFailures({ ...SUBJECT.designs, 'a17/2': SUBJECT.designs['a17/1'] }, SUPERSEDING), /./, 'a successor beside it')
+  return caught
+})
 check('control — the Review: a unit a release recorded that cannot be read is named, never left out', () => {
   // the reader's own path, at a commit that holds no such design: the state says it was not read, and the contract fails
   const state = stateOf(['a17/1', 'a17/98'], null)
@@ -447,6 +494,11 @@ check('Story 7.27b — every schema a release held still holds now, or a total m
   if (f.length) throw new Error(f.join('\n'))
   const fromDisk = states.filter((s) => s.commit === null).map((s) => s.release.version)
   return `each release read at the commit that first holds it${fromDisk.length > 0 ? `, release ${fromDisk.join(', ')} from the disk (not committed yet)` : ''}${SHALLOW ? ' — a SHALLOW clone, so only what it holds' : ''}`
+})
+
+check('Story 7.27c (R-305) — no release supersedes the last design of a category offered on a file', () => {
+  const f = lastDesignFailures(NOW.designs, CHANGELOG)
+  if (f.length) throw new Error(f.join('\n'))
 })
 
 // ── the totals, printed and stored nowhere ────────────────────────────────────────────────────────────────────

@@ -15,8 +15,12 @@
 
 import changelogJson from '../CHANGELOG.json' with { type: 'json' }
 
-/** FR-J14's kinds — the PRD's five, plus FR-C5's own "design update" and Story 7.7's gscan-pin "theme checker". */
-export const ENTRY_KINDS = ['new design', 'superseded design', 'schema migration', 'catalog key', 'Style Pack', 'design update', 'theme checker'] as const
+/** FR-J14's kinds — the PRD's five, plus FR-C5's own "design update" and Story 7.7's gscan-pin "theme checker". STORY 7.27c — and
+ *  FR-C5's "compatibility fix": a change that restores a design's behaviour under a Ghost release, filed as a release of its own
+ *  (`docs/section-authoring.md` §6). It is held exactly as a `design update` is — it names units its release changed and covers
+ *  their digests, `touches` treats it as every touching kind, and `designVersion` counts it, since it changes what a site draws.
+ *  Only `fixOnly` reads the kind: a redeploy whose every pending entry is one may skip FR-J14's confirm (`compatOn`). */
+export const ENTRY_KINDS = ['new design', 'superseded design', 'schema migration', 'catalog key', 'Style Pack', 'design update', 'theme checker', 'compatibility fix'] as const
 export type EntryKind = (typeof ENTRY_KINDS)[number]
 
 /** The parts every theme carries — each a unit of its own, and an entry naming one touches every project (R-301). In the
@@ -152,6 +156,11 @@ export function touches(entry: Entry, project: { designs: ReadonlySet<string> | 
     || (DESIGN_ID.test(id) && (project.designs === null || project.designs.has(id)))
     || (CATEGORY_ID.test(id) && (project.designs === null || [...project.designs].some((d) => d.startsWith(`${id}/`)))))
 }
+
+/** STORY 7.27c — FR-C5'S NARROW EXEMPTION, as the entries say it: at least one, and every one a `compatibility fix`. A pending
+ *  design update, Style Pack entry, theme checker or any other kind beside the fix makes the redeploy an ordinary one, which asks
+ *  (`server/library-updates.ts`' `compatOn`, which also holds the project unchanged since its baseline). */
+export const fixOnly = (entries: readonly Entry[]): boolean => entries.length > 0 && entries.every((e) => e.kind === 'compatibility fix')
 
 /** A DESIGN'S VERSION at release `at`: 1, plus the number of releases up to `at` whose entries name it — a `new design` entry
  *  and (Story 7.27b) a `superseded design` one aside, since neither changes what a site draws. Derived, stored nowhere — the

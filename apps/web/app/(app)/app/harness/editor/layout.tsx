@@ -18,9 +18,9 @@ import { imagePool, linkResources, paywallSamples, samples } from '@/lib/control
 import { storedCards } from '@/lib/cards'
 import { CANVASES, canvasesOf, routeCanvasOf, SITE, templateKeyOf, type RouteCanvas } from '@/lib/editor'
 import { themeNameOf, type ShipState } from '@/lib/deploy'
-import { HARNESS } from '@/lib/harness'
+import { HARNESS, HARNESS_FIX_LOG } from '@/lib/harness'
 import { carriesMemberVisibility, pilot, pilotIds, resolveDoc } from '@/lib/pilots'
-import { updatesFor } from '@/server/library-updates'
+import { compatOn, updatesFor } from '@/server/library-updates'
 import { harnessAct, harnessAddToken, harnessCheck, harnessConfirm, harnessDecline, harnessHistory, harnessPin, harnessReread, harnessRestore, harnessRoutes, harnessSwitch, harnessTheme } from './actions'
 import { standIns } from '../stand-ins'
 import { GHOST_5_SITE, HARNESS_PROJECT, HARNESS_SITES, MEMBERS_OFF_SITE, SURFACES_LATER_SITE, SURFACES_SITE } from './sites'
@@ -209,6 +209,12 @@ import { GHOST_5_SITE, HARNESS_PROJECT, HARNESS_SITES, MEMBERS_OFF_SITE, SURFACE
  * wizard's Updates step (B14b) shows between Destination and Check. A Run checks the route refuses for consent (409) is the
  * journey's to answer through `page.route`, as every other answer of the deploy route.
  *
+ * STORY 7.27c — and `compat`: `shipped` whose baseline was built from the newest release with Three Up on it and a fingerprint equal
+ * to the project's now, under a HANDED changelog with one release more whose only entry is a compatibility fix on Three Up
+ * (`HARNESS_FIX_LOG`, `lib/harness.ts` — no real fix exists, R-304): the rows are `compatOn`'s own, `compat: true`, so the wizard
+ * shows no Updates step and names the fix on Destination, and a session reading along (`x-inflozo-harness-lock: reader`) opens
+ * the wizard rather than D8g. The route that judges it again is never reached here; the real one is walk step 129's.
+ *
  * STORY 7.27b — `x-inflozo-harness-fallback: on` plants on Home a section "Grid" stored with a design id the library does not hold
  * (`a17/99`, Per row Two — an older app's rollback could leave one), and hands Home through the server's own door, `resolveDoc`:
  * the editor opens on the nearest design (Three Up) with the old values parked under the old id, and `fallbacks` gives Layers its
@@ -396,7 +402,7 @@ export default async function EditorHarness({ children }: { children: ReactNode 
     ...(await storedCards(asked.get('x-inflozo-harness-cards') === 'malformed' ? { divider: { glyph: 'on', icon: 'zz-no-such-icon' } } : null)),
     // Story 7.18a — the site Ship it ships to, by header (above), and the templates Checking's pass line names, from the
     // harness's own library as `read.ts` derives them
-    ship: withDrift(withBackup(withPreflight(shipOf(asked.get('x-inflozo-harness-ship'), requiredTemplates((id) => entries[id])), asked.get('x-inflozo-harness-preflight')), asked.get('x-inflozo-harness-backup'), asked.get('x-inflozo-harness-token')), asked.get('x-inflozo-harness-drift')),
+    ship: withDrift(withBackup(withPreflight(await shipOf(asked.get('x-inflozo-harness-ship'), requiredTemplates((id) => entries[id])), asked.get('x-inflozo-harness-preflight')), asked.get('x-inflozo-harness-backup'), asked.get('x-inflozo-harness-token')), asked.get('x-inflozo-harness-drift')),
     // Story 7.27b — the planted Grid's fallback, as `read.ts` hands it
     ...(fallen === null ? {} : { fallbacks: fallen.fallbacks }),
   }
@@ -468,7 +474,7 @@ const HARNESS_ROUTES: RoutesConfig = {
  *  harness's own unanswering address (`sites.ts`), so View site names it and nothing is reached. `shipped` has uploaded
  *  before and the site shows another theme (Deploy only free); `live` is R-264 (a)'s case — this project's theme is the one
  *  live on the site, so Deploy only is greyed */
-function shipOf(shape: string | null, required: readonly string[]): ShipState {
+async function shipOf(shape: string | null, required: readonly string[]): Promise<ShipState> {
   // Story 7.20a — confirmed and self-hosted on every shape: the Backup step is `withBackup`'s, by its own header
   const site = { id: HARNESS_SITES.linked, host: 'harness.example', url: 'https://127.0.0.1:9', version: '6.58.0', source: null, locale: 'en', staff: false, declined: false, backupConfirmed: true, hosting: 'self' as const }
   // Story 7.18b — the picker's rows: the linked site, one another project holds (Question 1's confirm) and one set to German
@@ -490,6 +496,12 @@ function shipOf(shape: string | null, required: readonly string[]): ShipState {
   if (shape === 'shipped' || shape === 'live') return { ...base, linkedSiteId: site.id, site: { ...site, capability: 'full' }, n: 3, prev: 2, shipped: true, liveHere: shape === 'live', newTheme: false }
   // Story 7.27a — `shipped`, its baseline built from release 1 with Three Up on Home: the changelog since is pending
   if (shape === 'updates') return { ...base, linkedSiteId: site.id, site: { ...site, capability: 'full' }, n: 3, prev: 2, shipped: true, liveHere: false, newTheme: false, updates: updatesFor({ since: 1, manifest: [{ sectionId: 'harness', designId: 'a17/1', template: 'index.hbs' }], preset: 'paper' }) }
+  // Story 7.27c — `shipped`, its baseline at the newest release with Three Up on it and the project's fingerprint unchanged, under a
+  // handed changelog whose one release more is a compatibility fix on Three Up: `compatOn`'s own rows, `compat: true`
+  if (shape === 'compat') {
+    const baseline = { library_version: String(HARNESS_FIX_LOG.releases.length - 1), variant_manifest: [{ sectionId: 'harness', designId: 'a17/1', template: 'index.hbs' }], edits_sha256: 'harness' }
+    return { ...base, linkedSiteId: site.id, site: { ...site, capability: 'full' }, n: 3, prev: 2, shipped: true, liveHere: false, newTheme: false, updates: await compatOn({ connected: true, baseline, preset: 'paper', edits: async () => 'harness' }, HARNESS_FIX_LOG) }
+  }
   // Story 7.18c — DW-381: the sites read failed (`sites: null`), linked as `full` or with no site
   if (shape === 'sites-failed') return { ...base, linkedSiteId: site.id, sites: null, site: { ...site, capability: 'full' }, n: 1, prev: null, shipped: false, liveHere: false }
   if (shape === 'sites-failed-unlinked') return { ...base, linkedSiteId: null, sites: null, site: null, n: 1, prev: null, shipped: false, liveHere: false }

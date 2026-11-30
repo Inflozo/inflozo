@@ -5,9 +5,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Changelog } from '@inflozo/library'
 import { presetOf } from '@inflozo/library/packs'
-import { noticeSentence, UPDATE_WORDS, updatesBody, updatesOf, updatesTitle, type UpdateRow } from './lib/library-updates.ts'
+import { COMPAT_WORDS, compatLine, compatSentence, noticeSentence, UPDATE_WORDS, updatesBody, updatesOf, updatesTitle, type UpdateRow } from './lib/library-updates.ts'
 import { pilot } from './lib/pilots.ts'
-import { baselineRead, designsOf, pendingFor, presetIdIn, updatesFor, updatesOnBaseline } from './server/library-updates.ts'
+import { baselineRead, compatOn, designsOf, pendingFor, presetIdIn, updatesFor, updatesOnBaseline } from './server/library-updates.ts'
 
 const design = (title: string): UpdateRow => ({ kind: 'design', title, lines: ['x'], from: 1, to: 2 })
 const other = (title: string): UpdateRow => ({ kind: 'other', title, lines: ['x'] })
@@ -90,14 +90,16 @@ test('a part every theme carries touches every project: a site carrying no desig
 
 test('pendingFor: no baseline (a first deploy to the site) is nothing; a null release is release 1; a read that fails throws (the route\'s 502)', async () => {
   const io = (base: unknown) => ({ deploys: { baseline: async () => base as never } })
-  assert.equal(await pendingFor({ projectId: 'p', siteId: 's', userId: 'u', preset: null }, io(null), LOG), null)
-  const fromNull = await pendingFor({ projectId: 'p', siteId: 's', userId: 'u', preset: null }, io({ library_version: null, variant_manifest: grid }), LOG)
+  // RE-EXPECTED by Story 7.27c: the route hands the site's connection and the project's fingerprint (`compatOn`'s)
+  const P = { projectId: 'p', siteId: 's', userId: 'u', preset: null, connected: true, edits: async () => null }
+  assert.equal(await pendingFor(P, io(null), LOG), null)
+  const fromNull = await pendingFor(P, io({ library_version: null, variant_manifest: grid }), LOG)
   assert.deepEqual(fromNull?.rows[0], { kind: 'design', title: pilot('a17/1').name, lines: ['Photos wait.', 'Cards even.'], from: 1, to: 3 })
-  assert.equal(await pendingFor({ projectId: 'p', siteId: 's', userId: 'u', preset: null }, io({ library_version: '4', variant_manifest: grid }), LOG), null, 'the control: up to date')
-  await assert.rejects(pendingFor({ projectId: 'p', siteId: 's', userId: 'u', preset: null }, { deploys: { baseline: async () => { throw new Error('db') } } }, LOG))
+  assert.equal(await pendingFor(P, io({ library_version: '4', variant_manifest: grid }), LOG), null, 'the control: up to date')
+  await assert.rejects(pendingFor(P, { deploys: { baseline: async () => { throw new Error('db') } } }, LOG))
   // the route reads before any row of its own, so it asks with no `except`
   let asked: unknown
-  await pendingFor({ projectId: 'p', siteId: 's', userId: 'u', preset: null }, { deploys: { baseline: async (a) => { asked = a; return null } } }, LOG)
+  await pendingFor(P, { deploys: { baseline: async (a) => { asked = a; return null } } }, LOG)
   assert.deepEqual(asked, { projectId: 'p', siteId: 's', userId: 'u' })
 })
 
@@ -115,32 +117,33 @@ test('the readers: a manifest\'s designs (null is every design), a stored preset
   assert.equal(updatesOf('No site to ship to'), null)
 })
 
-test('THE ONE READING (the review): none on a disconnected site, with no read, a failed read or no baseline row; a pre-7.27a row is release 1 with every design; and the baseline\'s one query, in drift\'s order', () => {
+test('THE ONE READING (the review): none on a disconnected site, with no read, a failed read or no baseline row; a pre-7.27a row is release 1 with every design; and the baseline\'s one query, in drift\'s order', async () => {
   const row = { data: [{ library_version: null, variant_manifest: null }], error: null }
   // releases 1 and 2 alone: Three Up improved, nothing else
   const two: Changelog = { releases: LOG.releases.slice(0, 2) }
-  const at = (over: Partial<Parameters<typeof updatesOnBaseline>[0]>) => updatesOnBaseline({ read: row, stylePack: { preset: 'paper' }, connected: true, where: 'test', ...over }, two)
-  assert.deepEqual(at({})?.rows.map((r) => r.title), [pilot('a17/1').name], 'a pre-7.27a baseline: release 1, every design — Three Up has an update')
-  assert.equal(at({ connected: false }), null, 'a disconnected site: nothing ships there, so nothing is offered')
-  assert.equal(at({ read: null }), null, 'no site, no read')
-  assert.equal(at({ read: { data: [], error: null } }), null, 'no baseline: a first deploy to the site')
+  // RE-EXPECTED by Story 7.27c: the reading is `compatOn`'s, so it is awaited and handed the project's fingerprint
+  const at = (over: Partial<Parameters<typeof updatesOnBaseline>[0]>) => updatesOnBaseline({ read: row, stylePack: { preset: 'paper' }, connected: true, where: 'test', edits: async () => null, ...over }, two)
+  assert.deepEqual((await at({}))?.rows.map((r) => r.title), [pilot('a17/1').name], 'a pre-7.27a baseline: release 1, every design — Three Up has an update')
+  assert.equal(await at({ connected: false }), null, 'a disconnected site: nothing ships there, so nothing is offered')
+  assert.equal(await at({ read: null }), null, 'no site, no read')
+  assert.equal(await at({ read: { data: [], error: null } }), null, 'no baseline: a first deploy to the site')
   const said: unknown[] = []
   const was = console.error
   console.error = (...a: unknown[]) => void said.push(a)
   try {
-    assert.equal(at({ read: { data: null, error: { code: '57014' } } }), null, 'a failed read is none — the route asks again')
+    assert.equal(await at({ read: { data: null, error: { code: '57014' } } }), null, 'a failed read is none — the route asks again')
   } finally {
     console.error = was
   }
   assert.deepEqual(said, [['test: the library baseline could not be read', { code: '57014' }]], 'and it is logged by code')
-  assert.equal(at({ read: { data: [{ library_version: '2', variant_manifest: [] }], error: null } }), null, 'at the newest release: nothing pending')
+  assert.equal(await at({ read: { data: [{ library_version: '2', variant_manifest: [] }], error: null } }), null, 'at the newest release: nothing pending')
   // the query: recorded call by call on a fake client
   const calls: unknown[][] = []
   const chain: Record<string, (...a: unknown[]) => unknown> = {}
   for (const m of ['from', 'select', 'eq', 'in', 'order', 'limit']) chain[m] = (...a: unknown[]) => (calls.push([m, ...a]), chain)
   baselineRead(chain as never, 'p1', 's1')
   assert.deepEqual(calls, [
-    ['from', 'deploys'], ['select', 'library_version, variant_manifest'], ['eq', 'project_id', 'p1'], ['eq', 'site_id', 's1'], ['in', 'status', ['uploaded', 'live']],
+    ['from', 'deploys'], ['select', 'library_version, variant_manifest, edits_sha256'], ['eq', 'project_id', 'p1'], ['eq', 'site_id', 's1'], ['in', 'status', ['uploaded', 'live']],
     ['order', 'accepted_at', { ascending: false, nullsFirst: false }], ['order', 'created_at', { ascending: false }], ['limit', 1],
   ])
 })
@@ -152,11 +155,12 @@ test('B14a on Projects: the connected sites beside the projects, then each shown
   assert.match(page, /supabase\.from\('sites'\)\.select\('id'\)\.is\('disconnected_at', null\)/)
   assert.match(page, /const on = p\.linked_site_id !== null && connected\.has\(p\.linked_site_id\)/)
   assert.match(page, /const read = on \? await baselineRead\(supabase, p\.id, p\.linked_site_id as string\) : null/)
-  assert.match(page, /updatesOnBaseline\(\{ read, stylePack: p\.style_pack, connected: on, where: 'dashboard' \}\)/)
+  // RE-EXPECTED by Story 7.27c: awaited (`compatOn`), with the card's project's fingerprint on the user's own session
+  assert.match(page, /await updatesOnBaseline\(\{ read, stylePack: p\.style_pack, connected: on, where: 'dashboard', edits: \(\) => editsNow\(supabase, \{ projectId: p\.id, userId: user\.id \}\) \}\)/)
   assert.match(page, /updates=\{updates\.get\(project\.id\) \?\? null\}/)
   assert.doesNotMatch(page, /from\('deploys'\)/, 'no account-wide deploys read: one baseline row per card')
   const card = readFileSync('app/(app)/app/(authed)/project-card.tsx', 'utf8')
-  assert.match(card, /\{updates === null \? null : \(\s*<div data-updates /)
+  assert.match(card, /\{updates === null \? null : \(\s*<div data-updates=/)
   assert.match(card, /href=\{reviewPath\(project\.id\)\}/)
   assert.match(card, /<h2 id=\{`project-name-\$\{project\.id\}`\}/)
   assert.match(card, /aria-describedby=\{`project-name-\$\{project\.id\}`\}/)
@@ -199,3 +203,114 @@ test('7.27b\'s Review: the note\'s rows — one per section still showing the de
   assert.equal(fallbackNotes([], doc()), fallbackNotes([f('i1')], doc()))
 })
 
+
+/* ───────── STORY 7.27c — FR-C5's compatibility redeploy: one rule (`compatOn`) and its words ───────── */
+
+/** release 1 the baseline; release 2 one compatibility fix on Three Up; release 3 the same fix beside a design update on Three Up,
+ *  a Style Pack entry and Ghost's theme check (any of which makes the redeploy ordinary); release 4 a fix on a design the site
+ *  does not carry */
+const FIX = (ids: string[], prose = 'Photos line up again.') => ({ kind: 'compatibility fix' as const, ids, prose })
+const FIX_LOG: Changelog = { releases: [LOG.releases[0]!, { version: 2, date: '2026-12-01', digests: {}, entries: [FIX(['a17/1'])] }] }
+const plus = (entry: Changelog['releases'][number]['entries'][number]): Changelog => ({ releases: [...FIX_LOG.releases, { version: 3, date: '2026-12-02', digests: {}, entries: [entry] }] })
+const ELSEWHERE: Changelog = { releases: [LOG.releases[0]!, { version: 2, date: '2026-12-01', digests: {}, entries: [FIX(['a4/13'])] }] }
+
+/** a baseline at release 1 carrying Three Up, its fingerprint `stored`; `now` the project's fingerprint, read only when asked */
+async function judged(o: { stored?: string | null; now?: string | null; connected?: boolean; baseline?: null; preset?: string | null } = {}, c: Changelog = FIX_LOG) {
+  let reads = 0
+  const baseline = o.baseline === null ? null : { library_version: '1', variant_manifest: grid, edits_sha256: o.stored === undefined ? 'f1' : o.stored }
+  const answer = await compatOn({ connected: o.connected ?? true, baseline, preset: o.preset ?? 'paper', edits: async () => (reads++, o.now === undefined ? 'f1' : o.now) }, c)
+  return { answer, reads }
+}
+
+test('7.27c compatOn — fix only, nothing edited since the baseline: `updatesFor`\'s rows with compat; the fingerprint read once', async () => {
+  const { answer, reads } = await judged()
+  assert.deepEqual(answer, { ...updatesFor({ since: 1, manifest: grid, preset: 'paper' }, FIX_LOG), compat: true })
+  assert.deepEqual(answer?.rows, [{ kind: 'design', title: pilot('a17/1').name, lines: ['Photos line up again.'], from: 1, to: 2 }])
+  assert.equal(reads, 1)
+})
+
+test('7.27c compatOn — narrow: an edit since the ship (the customer\'s own Style Pack included — it moves the fingerprint) is the ordinary deploy, its rows plain', async () => {
+  const { answer, reads } = await judged({ now: 'f2' })
+  assert.deepEqual(answer, updatesFor({ since: 1, manifest: grid, preset: 'paper' }, FIX_LOG), 'the same rows, no compat: the Updates step asks')
+  assert.equal(answer?.compat, undefined)
+  assert.equal(reads, 1)
+  assert.equal((await judged({ now: null })).answer?.compat, undefined, 'a fingerprint that could not be read is never equal')
+})
+
+test('7.27c compatOn — narrow: a fix beside any other kind pending, in any release since, is the ordinary deploy — and the fingerprint is never read', async () => {
+  for (const other of [
+    { kind: 'design update' as const, ids: ['a17/1'], prose: 'Cards even.' },
+    { kind: 'Style Pack' as const, ids: ['paper'], prose: 'Paper is calmer.' },
+    { kind: 'theme checker' as const, ids: ['gscan'], prose: 'A newer check.' },
+    { kind: 'schema migration' as const, ids: ['a17'], prose: 'Grids keep their picks.' },
+    { kind: 'catalog key' as const, ids: ['nav.menu'], prose: 'Menu reads better.' },
+  ]) {
+    const { answer, reads } = await judged({}, plus(other))
+    assert.ok(answer !== null && answer.compat === undefined, `a ${other.kind} beside the fix asks`)
+    assert.ok(answer.rows.length >= 1)
+    assert.equal(reads, 0, 'not fix-only: no fingerprint is read')
+  }
+  // the control: a new design beside the fix touches nothing, so it stays the fix
+  assert.equal((await judged({}, plus({ kind: 'new design', ids: ['a17/2'], prose: 'A new grid.' }))).answer?.compat, true)
+})
+
+test('7.27c compatOn — a fix elsewhere (a design the site does not carry) is nothing pending; an old baseline (null fingerprint) never compat; no baseline and a disconnected site are nothing', async () => {
+  const elsewhere = await judged({}, ELSEWHERE)
+  assert.equal(elsewhere.answer, null, 'the ordinary deploy, `normal`: nothing touches the site')
+  assert.equal(elsewhere.reads, 0)
+  const old = await judged({ stored: null })
+  assert.deepEqual(old.answer, updatesFor({ since: 1, manifest: grid, preset: 'paper' }, FIX_LOG), 'a baseline from before 7.27c: asked')
+  assert.equal(old.reads, 0, 'null is never equal, so nothing is read')
+  assert.equal((await judged({ baseline: null })).answer, null, 'a first deploy to the site: nothing pending (7.27a)')
+  const off = await judged({ connected: false })
+  assert.equal(off.answer, null, 'nothing ships to a disconnected site')
+  assert.equal(off.reads, 0)
+})
+
+test('7.27c — pendingFor and the one reading carry compat: the route\'s door and the card\'s, each over the stored fingerprint; a fingerprint that fails to read is logged and counted as not equal', async () => {
+  const io = { deploys: { baseline: async () => ({ library_version: '1', variant_manifest: grid, edits_sha256: 'f1' }) } }
+  const P = { projectId: 'p', siteId: 's', userId: 'u', preset: 'paper', connected: true }
+  assert.equal((await pendingFor({ ...P, edits: async () => 'f1' }, io, FIX_LOG))?.compat, true)
+  assert.equal((await pendingFor({ ...P, edits: async () => 'f2' }, io, FIX_LOG))?.compat, undefined)
+  assert.equal((await pendingFor({ ...P, connected: false, edits: async () => 'f1' }, io, FIX_LOG)), null)
+  const read = { data: [{ library_version: '1', variant_manifest: grid, edits_sha256: 'f1' }], error: null }
+  const on = (edits: () => Promise<string | null>) => updatesOnBaseline({ read, stylePack: { preset: 'paper' }, connected: true, where: 'test', edits }, FIX_LOG)
+  assert.equal((await on(async () => 'f1'))?.compat, true)
+  const said: unknown[] = []
+  const was = console.error
+  console.error = (...a: unknown[]) => void said.push(a)
+  try {
+    const failed = await on(async () => { throw Object.assign(new Error('db'), { code: '57014' }) })
+    assert.ok(failed !== null && failed.compat === undefined, 'the ordinary rows: the route asks again')
+  } finally {
+    console.error = was
+  }
+  assert.deepEqual(said, [['test: the project\'s fingerprint could not be read, so no compatibility redeploy is offered', { code: '57014' }]])
+  // a pre-7.27c baseline row has no fingerprint: never compat
+  assert.equal((await updatesOnBaseline({ read: { data: [{ library_version: '1', variant_manifest: grid }], error: null }, stylePack: { preset: 'paper' }, connected: true, where: 'test', edits: async () => 'f1' }, FIX_LOG))?.compat, undefined)
+})
+
+test('7.27c — the words (R-170): B14a\'s compat form, the wizard\'s line and Ship it\'s refusal, one name — "compatibility fix" — and no library total', () => {
+  assert.equal(COMPAT_WORDS.notice, 'Compatibility fix ready')
+  assert.equal(compatSentence([design('Three Up')]), 'One design in this site was fixed for a change in Ghost. Redeploying ships only the fix.')
+  assert.equal(compatSentence([design('A'), design('B')]), 'Two designs in this site were fixed for a change in Ghost. Redeploying ships only the fix.')
+  assert.equal(compatSentence([design('A'), other('Theme scripts')]), "Inflozo's library was fixed for a change in Ghost. Redeploying ships only the fix.")
+  assert.equal(COMPAT_WORDS.redeploy, 'Redeploy the fix')
+  assert.equal(COMPAT_WORDS.line, 'Only the compatibility fix ships')
+  assert.deepEqual(compatLine([{ kind: 'design', title: 'Three Up', lines: ['Photos line up again.', 'Cards even.'], from: 1, to: 2 }, other('Theme scripts')]), ['Three Up: Photos line up again.', 'Three Up: Cards even.', 'Theme scripts: x'])
+  assert.equal(COMPAT_WORDS.changed, 'Your project changed after the checks, so this is no longer only the fix. Run the checks again.')
+  const words = JSON.stringify([...Object.values(COMPAT_WORDS).map((w) => (typeof w === 'function' ? (w as (n: number) => string)(3) : w)), compatSentence([design('A')])])
+  assert.doesNotMatch(words, /\b(hundreds|library of|\d+ (designs|sections|categories|presets) in (the|Inflozo))/i)
+  assert.doesNotMatch(words, /compat(?!ibility)|update fix|ghost fix/i, 'one name: "compatibility fix"')
+  // the 409's rows are never a compatibility redeploy's
+  assert.equal(updatesOf({ code: 'library_update', detail: { version: '2', rows: [design('A')], compat: true } })?.compat, undefined)
+})
+
+test('7.27c — B14a\'s compat form on the card: the same block and button, in the compatibility words, while `compat`', async () => {
+  const { readFileSync } = await import('node:fs')
+  const card = readFileSync('app/(app)/app/(authed)/project-card.tsx', 'utf8')
+  assert.match(card, /data-updates=\{updates\.compat \? 'compat' : ''\}/)
+  assert.match(card, /\{updates\.compat \? COMPAT_WORDS\.notice : UPDATE_WORDS\.notice\}/)
+  assert.match(card, /\{updates\.compat \? compatSentence\(updates\.rows\) : noticeSentence\(updates\.rows\)\}/)
+  assert.match(card, /\{updates\.compat \? COMPAT_WORDS\.redeploy : UPDATE_WORDS\.review\}/)
+})

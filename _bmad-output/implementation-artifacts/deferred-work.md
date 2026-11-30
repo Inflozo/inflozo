@@ -11157,7 +11157,14 @@ reason: intermittent under load on both heads' harness, a test-side hold; the pr
 plain: If Inflozo's app is ever rolled back past a release that added a whole new kind of section (or past the day every design of
   a kind was retired for a page), a project holding one will not open, export or ship until the app is restored; a rollback past
   a new design of a known kind is handled (Story 7.27b).
-status: open
+status: done 2026-11-30 (Story 7.27c)
+resolution: Story 7.27c's Dev (2026-11-30), R-305 as ruled: `tools/check-library-release.mjs` refuses a release whose supersede
+  entries leave a category with no design `offeredOn` a file it had one on — every native template, the membership canvases and a
+  Routes Manager template — naming the category, the file and the release (`lastDesignFailures`; its in-memory control over A17
+  #1's shape caught, not caught with the supersede set taken out of the rule, and passing beside a second design), so "every design
+  of the category superseded" can never strand a stored section. A stored section of a category the app does not know keeps
+  `docRefusal`'s refusal, and `docs/section-authoring.md` §6 says "roll forward, never back past a release that adds a category".
+  PRD FR-J14 and the spine's AD-2 carry the dated line.
 severity: medium
 origin: Story 7.27b's Review (2026-11-30), the Blind Hunter, the Edge Case Hunter and the Acceptance Auditor. The spec's own
   I/O row "Nothing fits — an unknown category, or no current design of it compiles to the file → `docRefusal`'s refusal, as today"

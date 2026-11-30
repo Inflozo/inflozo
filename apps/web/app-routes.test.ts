@@ -64,6 +64,8 @@ const HARNESS_ONLY = [
   // Story 7.19 — S11e's Manage keys window, so the token box's R-280 sentences are read in a browser
   join('harness', 'keys', 'page.tsx'),
   join('harness', 'pilots', 'page.tsx'),
+  // Story 7.27c — B14a's compat form on the real ProjectCard, so the floor rows measure it (no real fix exists to plant, R-304)
+  join('harness', 'card', 'page.tsx'),
 ]
 
 test('every page under /app is inside the (authed) group, or named as public here', () => {

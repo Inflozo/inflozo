@@ -4,6 +4,7 @@ import { isUuid } from '@/lib/editor'
 import { updatesTitle } from '@/lib/library-updates'
 import { currentUser, supabaseServer } from '@/lib/supabase/server'
 import { DEPLOY_IO } from '@/server/deploy/deploy-io'
+import { editsNow } from '@/server/deploy/project-input'
 import { holdsLock } from '@/server/edit-lock'
 import { activate, cancel, compileBudget, preflight, ship, siteLimit, start, uploadOnlyRefused, view } from '@/server/deploy/run'
 import { pendingFor, presetIdIn } from '@/server/library-updates'
@@ -35,6 +36,14 @@ import { pendingFor, presetIdIn } from '@/server/library-updates'
  * envelope as JSON, `message` the step's title and `detail` the rows, so a wizard that knew nothing (or a stale consent) opens the
  * step on the server's own rows. A pending set that cannot be read is a 502 and nothing starts (fail closed). The job then carries
  * its kind: `library_update` when it started over consented updates, else `normal`.
+ *
+ * STORY 7.27c — FR-C5'S COMPATIBILITY REDEPLOY: the one exemption from both. Run checks asks `compatOn` (through `pendingFor`: the
+ * site connected, a baseline, every pending entry a `compatibility fix`, and the project's fingerprint now — `editsNow`, on the
+ * user's own session — equal to the baseline's). When it holds, the job starts with no `library` and no lock, as
+ * `compat_redeploy`; a Ship it or a re-activate on a job of that kind needs no lock either. Every other request is judged
+ * exactly as before: a session without the lock is read only far enough to learn whether its request is a compatibility
+ * redeploy, and is answered 423 otherwise — so the 423 now follows the compat arm. Download theme (`export/route.ts`) is never
+ * exempt. Everything else still gates a compatibility redeploy: drift, R-295's budget, FR-J11's limit, both gates.
  *
  * THE WORK IS `server/deploy/run.ts`'s, over `DEPLOY_IO`; this file only judges the request, the lock and the job's stage.
  */
@@ -72,31 +81,45 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (library !== undefined && typeof library !== 'string') return no(400, 'Bad library')
 
   const act = intent as DeployIntent
-  if (act !== 'cancel' && !(await holdsLock(projectId, session))) return no(423, 'This session does not hold the edit lock')
+  // Story 7.27c — the lock is asked once; a session without it goes on only as far as its compatibility redeploy is judged (below)
+  const held = act === 'cancel' || (await holdsLock(projectId, session))
+  const locked = () => no(423, 'This session does not hold the edit lock')
 
   if (act === 'preflight') {
     // the project's linked site, through the user's own session: RLS decides that the project is theirs at all
-    // …and its Style Pack, which FR-J14's touch rule asks (Story 7.27a)
-    const { data, error } = await (await supabaseServer()).from('projects').select('linked_site_id, style_pack').eq('id', projectId).maybeSingle()
-    if (error) return no(502, 'The project could not be read')
-    if (!data) return no(404, 'Not found')
-    if (typeof data.linked_site_id !== 'string') return no(409, 'No site to ship to')
+    // …and its Style Pack, which FR-J14's touch rule asks (Story 7.27a), and (Story 7.27c) whether the site is connected
+    const sb = await supabaseServer()
+    const [{ data, error }, connectedSites] = await Promise.all([
+      sb.from('projects').select('linked_site_id, style_pack').eq('id', projectId).maybeSingle(),
+      sb.from('sites').select('id').is('disconnected_at', null),
+    ])
+    if (error) return held ? no(502, 'The project could not be read') : locked()
+    if (!data) return held ? no(404, 'Not found') : locked()
+    if (typeof data.linked_site_id !== 'string') return held ? no(409, 'No site to ship to') : locked()
+    const siteId = data.linked_site_id
+    // Story 7.27a — what is pending for the site; Story 7.27c — and whether it is a compatibility redeploy (`compatOn`): a sites read
+    // that failed counts as not connected, the safe side
+    const connected = (connectedSites.data ?? []).some((site) => site.id === siteId)
+    const pending = await pendingFor({ projectId, siteId, userId: user.id, preset: presetIdIn(data.style_pack), connected, edits: () => editsNow(sb, { projectId, userId: user.id }) }, DEPLOY_IO).catch((e: unknown) => {
+      console.error('projects/deploy: the library updates could not be read', { code: (e as { code?: string } | null)?.code })
+      return undefined
+    })
+    if (pending === undefined) return held ? no(502, 'The library updates could not be read') : locked()
+    const compat = pending?.compat === true
+    // Story 7.27c — a session reading along starts only a compatibility redeploy
+    if (!held && !compat) return locked()
     const budget = await compileBudget({ userId: user.id }, DEPLOY_IO).catch((e: unknown) => {
       console.error('projects/deploy: the compile budget could not be read', { code: (e as { code?: string } | null)?.code })
       return undefined
     })
     if (budget === undefined) return no(502, 'The compile budget could not be read')
     if (budget !== null) return json(429, budget)
-    // Story 7.27a — pending library updates start nothing without the customer's word for this release
-    const pending = await pendingFor({ projectId, siteId: data.linked_site_id, userId: user.id, preset: presetIdIn(data.style_pack) }, DEPLOY_IO).catch((e: unknown) => {
-      console.error('projects/deploy: the library updates could not be read', { code: (e as { code?: string } | null)?.code })
-      return undefined
-    })
-    if (pending === undefined) return no(502, 'The library updates could not be read')
-    if (pending !== null && library !== pending.version) return json(409, { code: 'library_update', message: updatesTitle(pending.rows), detail: pending })
+    // Story 7.27a — pending library updates start nothing without the customer's word for this release; Story 7.27c — but the
+    // compatibility fix alone asks for none (FR-C5)
+    if (!compat && pending !== null && library !== pending.version) return json(409, { code: 'library_update', message: updatesTitle(pending.rows), detail: pending })
     let made
     try {
-      made = await start({ projectId, siteId: data.linked_site_id, userId: user.id, kind: pending === null ? 'normal' : 'library_update' }, DEPLOY_IO)
+      made = await start({ projectId, siteId, userId: user.id, kind: compat ? 'compat_redeploy' : pending === null ? 'normal' : 'library_update' }, DEPLOY_IO)
     } catch {
       return no(502, 'The deploy could not be started')
     }
@@ -106,7 +129,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   const row = await DEPLOY_IO.jobs.read(job as string, user.id).catch(() => null)
   // Story 7.26: an export's row (`site_id` null) is `projects/[id]/export`'s, never a deploy's
-  if (row === null || row.project_id !== projectId || row.site_id === null) return no(404, 'Not found')
+  if (row === null || row.project_id !== projectId || row.site_id === null) return held ? no(404, 'Not found') : locked()
+  // Story 7.27c — Ship it and re-activate of a compatibility redeploy need no lock (its Run checks was judged by `compatOn`, and
+  // Ship it's stale re-make judges it again); every other job's, as before
+  if (!held && row.kind !== 'compat_redeploy') return locked()
 
   if (act === 'cancel') return (await cancel({ jobId: row.id, userId: user.id }, DEPLOY_IO)) ? json(200, { job: row.id }) : no(409, 'Past cancelling')
   if (act === 'ship') {

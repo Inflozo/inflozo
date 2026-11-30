@@ -1,4 +1,4 @@
-import { byCategory, CATEGORY_ID, CHANGELOG, DESIGN_ID, designVersion, entriesSince, libraryVersion, releaseOf, SHARED_UNITS, touches, type Changelog, type SharedUnit } from '@inflozo/library'
+import { byCategory, CATEGORY_ID, CHANGELOG, DESIGN_ID, designVersion, entriesSince, fixOnly, libraryVersion, releaseOf, SHARED_UNITS, touches, type Changelog, type SharedUnit } from '@inflozo/library'
 import { presetOf } from '@inflozo/library/packs'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { UPDATE_WORDS, type LibraryUpdates, type UpdateRow } from '../lib/library-updates.ts'
@@ -87,42 +87,85 @@ export function updatesFor(a: { since: number; manifest: unknown; preset: string
   return { version: String(now), rows }
 }
 
-/** A baseline as `deploys.baseline` reads it (`server/deploy/deploy-io.ts`) */
-export type Baseline = { library_version: string | null; variant_manifest: unknown } | null
-/** THE READ AND THE RULE: the project's baseline on the site, then `updatesFor` — null when there is no baseline (a first deploy
- *  to the site) or nothing touches it. A read that fails throws: the route answers 502 and starts nothing (fail closed) */
+/** A baseline as `deploys.baseline` reads it (`server/deploy/deploy-io.ts`). STORY 7.27c — with its fingerprint of what the
+ *  customer edits (`edits_sha256`, `editsHash`), null on a deploy made before the story */
+export type Baseline = { library_version: string | null; variant_manifest: unknown; edits_sha256?: string | null } | null
+
+/**
+ * STORY 7.27c — FR-C5'S COMPATIBILITY REDEPLOY, ONE RULE, asked at every door: the route (Run checks without the lock or a
+ * consent), Ship it's stale re-make (`run.ts`, the baseline read `except` its own deploy), the editor's read (`read.ts`) and
+ * Projects (B14a's compat form). A redeploy is one when all four hold:
+ *   1. the project's linked site is connected (`connected` — nothing ships to a disconnected one);
+ *   2. it has a baseline (drift's: the newest upload Ghost accepted, R-287);
+ *   3. the entries pending for it (`pendingEntries`, R-301) are at least one, and every one a `compatibility fix` (`fixOnly`);
+ *   4. the project's fingerprint NOW (`edits`, `editsHash` over `editsRead`) equals the baseline's `edits_sha256`.
+ * Then the rows are `updatesFor`'s with `compat: true`; otherwise they are the plain rows (or null), and the redeploy is the
+ * ordinary one, which asks. NULL IS NEVER EQUAL: a baseline from before this story, or a fingerprint that could not be read, is
+ * the safe side. `edits` is read only when 1–3 hold — no fix pending, no read: today no reader pays for it.
+ *
+ * NARROW BY CONSTRUCTION: a pending design update, Style Pack entry, theme checker or any other kind beside the fix breaks 3, and
+ * any edit since the ship — the customer's own Style Pack included, which `projects.style_pack` carries — breaks 4. The page's
+ * `compat` is a hint: every door asks again on the rows as they stand, so a stale hint costs one more question, never a change
+ * shipped unasked.
+ */
+export async function compatOn(
+  a: { connected: boolean; baseline: Baseline; preset: string | null; edits: () => Promise<string | null> },
+  c: Changelog = CHANGELOG,
+): Promise<LibraryUpdates | null> {
+  if (!a.connected || a.baseline === null) return null
+  const at = { since: releaseOf(a.baseline.library_version), manifest: a.baseline.variant_manifest ?? null, preset: a.preset }
+  const updates = updatesFor(at, c)
+  const stored = a.baseline.edits_sha256 ?? null
+  if (updates === null || stored === null || !fixOnly(pendingEntries(at, c).map((p) => p.entry))) return updates
+  return (await a.edits()) === stored ? { ...updates, compat: true } : updates
+}
+
+/** THE READ AND THE RULE: the project's baseline on the site, then `compatOn` (Story 7.27c; `updatesFor`'s rows, `compat` when they
+ *  are a compatibility redeploy) — null when there is no baseline (a first deploy to the site) or nothing touches it. A read that
+ *  fails throws: the route answers 502 and starts nothing (fail closed) */
 export async function pendingFor(
-  a: { projectId: string; siteId: string; userId: string; preset: string | null; except?: string },
+  a: { projectId: string; siteId: string; userId: string; preset: string | null; except?: string; connected: boolean; edits: () => Promise<string | null> },
   io: { deploys: { baseline: (b: { projectId: string; siteId: string; userId: string; except?: string }) => Promise<Baseline> } },
   c: Changelog = CHANGELOG,
 ): Promise<LibraryUpdates | null> {
   const base = await io.deploys.baseline({ projectId: a.projectId, siteId: a.siteId, userId: a.userId, ...(a.except === undefined ? {} : { except: a.except }) })
-  return base === null ? null : updatesFor({ since: releaseOf(base.library_version), manifest: base.variant_manifest, preset: a.preset }, c)
+  return compatOn({ connected: a.connected, baseline: base, preset: a.preset, edits: a.edits }, c)
 }
 
 /** THE BASELINE'S READ through the user's own session (RLS decides the rows are theirs): this project's newest upload Ghost accepted
- *  on the site, drift's order (R-287) — `accepted_at`, then `created_at` — with the release it was built from and the designs it
- *  carried. One copy for Projects (B14a) and the editor (B14b at mount) */
+ *  on the site, drift's order (R-287) — `accepted_at`, then `created_at` — with the release it was built from, the designs it
+ *  carried and (Story 7.27c) its fingerprint of what the customer edits. One copy for Projects (B14a) and the editor (B14b at mount) */
 export const baselineRead = (sb: SupabaseClient, projectId: string, siteId: string) =>
-  sb.from('deploys').select('library_version, variant_manifest').eq('project_id', projectId).eq('site_id', siteId).in('status', ['uploaded', 'live'])
+  sb.from('deploys').select('library_version, variant_manifest, edits_sha256').eq('project_id', projectId).eq('site_id', siteId).in('status', ['uploaded', 'live'])
     .order('accepted_at', { ascending: false, nullsFirst: false }).order('created_at', { ascending: false }).limit(1)
 
 /** THE ONE READING of that answer (the review, 2026-11-30), so the card and the step can never disagree: none while the linked
  *  site is not connected (nothing ships there, and Ship it says so), none with no baseline (a first deploy to the site), else
- *  `updatesFor` over the baseline's release, its manifest and the project's preset. A read that failed is logged by code and
- *  counted as none — the deploy route reads again and refuses Run checks on what IT finds, so a failed read here never ships an
- *  update unasked */
-export function updatesOnBaseline(
-  a: { read: { data: unknown[] | null; error: { code?: string } | null } | null; stylePack: unknown; connected: boolean; where: string },
+ *  `compatOn` (Story 7.27c) over the baseline's release, its manifest, its fingerprint and the project's preset — `edits` the
+ *  project's fingerprint now, read only when the pending set is fix-only. A read that failed is logged by code and counted as none
+ *  (a fingerprint that failed, as not equal) — the deploy route reads again and judges Run checks on what IT finds, so a failed
+ *  read here never ships an update unasked */
+export async function updatesOnBaseline(
+  a: { read: { data: unknown[] | null; error: { code?: string } | null } | null; stylePack: unknown; connected: boolean; where: string; edits: () => Promise<string | null> },
   c: Changelog = CHANGELOG,
-): LibraryUpdates | null {
+): Promise<LibraryUpdates | null> {
   if (!a.connected || a.read === null) return null
   if (a.read.error) {
     console.error(`${a.where}: the library baseline could not be read`, { code: a.read.error.code })
     return null
   }
-  const base = a.read.data?.[0] as { library_version?: unknown; variant_manifest?: unknown } | undefined
-  return base === undefined ? null : updatesFor({ since: releaseOf(base.library_version), manifest: base.variant_manifest ?? null, preset: presetIdIn(a.stylePack) }, c)
+  const base = a.read.data?.[0] as { library_version?: unknown; variant_manifest?: unknown; edits_sha256?: unknown } | undefined
+  if (base === undefined) return null
+  const edits = () => a.edits().catch((e: unknown) => {
+    console.error(`${a.where}: the project's fingerprint could not be read, so no compatibility redeploy is offered`, { code: (e as { code?: string } | null)?.code })
+    return null
+  })
+  return compatOn({
+    connected: true,
+    baseline: { library_version: (base.library_version ?? null) as string | null, variant_manifest: base.variant_manifest ?? null, edits_sha256: typeof base.edits_sha256 === 'string' ? base.edits_sha256 : null },
+    preset: presetIdIn(a.stylePack),
+    edits,
+  }, c)
 }
 
 /** a stored `style_pack`'s preset, as the touch rule names it (`projects.style_pack.preset`), or null */

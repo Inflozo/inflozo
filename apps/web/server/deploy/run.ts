@@ -4,12 +4,12 @@ import { DEFAULT_LANGUAGE, isRtl } from '@inflozo/library/languages'
 import type { Finding, QualityVerdict, Verdict } from '@inflozo/theme-compiler/gate'
 import type { RoutesOutcome } from '../../lib/routes-upload.ts'
 import {
-  ACCOUNT_COMPILES_PER_HOUR, activateAnswer, CANCELLABLE, deployError, DEPLOY_WORDS, EXPORT_WORDS, exportPath, HOUR_MS, isMoving, isSnapshotError, overLimit, refusalWords, ROUTES_REASONS, SITE_DEPLOYS_PER_HOUR, snapshotError, thrownCode, uploadAnswer, versionNumber,
+  ACCOUNT_COMPILES_PER_HOUR, activateAnswer, CANCELLABLE, deployError, DEPLOY_WORDS, editsHash, EXPORT_WORDS, exportPath, HOUR_MS, isMoving, isSnapshotError, overLimit, refusalWords, ROUTES_REASONS, SITE_DEPLOYS_PER_HOUR, snapshotError, thrownCode, uploadAnswer, versionNumber,
   type DeployCode, type DeployError, type DeployKind, type DeployStatus, type DeployView, type ExportView, type Locked, type Mode, type PreflightFacts, type RoutesEnding, type SnapshotTiming, type Stage, type Timings,
 } from '../../lib/deploy.ts'
 import { hostOf } from '../../lib/connect-rule.ts'
 import { compareManifests, contentManifest, labelOf, LIVE_COPY_MAX_BYTES, liveCopyPath, liveManifest, type ContentManifest, type DriftCause, type DriftFile, type DriftRecord, type ManifestEntry } from '../../lib/drift.ts'
-import { pendingEntries, type Baseline } from '../library-updates.ts'
+import { compatOn, pendingEntries, type Baseline } from '../library-updates.ts'
 import type { Snapshot, SnapshotAnswer, SnapshotProgress } from '../snapshot.ts'
 import type { ProjectRead } from './project-input.ts'
 import { unzipTheme } from './zip.ts'
@@ -48,6 +48,13 @@ import { unzipTheme } from './zip.ts'
  * record of every section it draws (`variant_manifest`). Ship it's stale re-make — which would recompile against whatever library a
  * new release brought — refuses when a release since the checks' touches the project (`library_update`, nothing uploaded): the
  * customer runs the checks again and the route's 409 shows what changed. The export takes no consent and records no release.
+ *
+ * STORY 7.27c — FR-C5'S COMPATIBILITY REDEPLOY. Every artefact records a fingerprint of what the customer edits (`edits_sha256`,
+ * `editsHash` over `ProjectRead.edits`), written with it at Pre-flight and at a stale re-make and cleared with the rest at the
+ * re-make's reset — server-written only (AD-8). A job the route started as `compat_redeploy` (no lock, no consent: `compatOn`
+ * held) copies its kind to its deploy row at the insert, as every job does. Its stale re-make asks `compatOn` again, the baseline
+ * read `except` its own deploy, after `libraryMoved` (which runs first, for every job): a project changed since the checks, or
+ * any other kind now pending, is no longer only the fix — the deploy is failed, nothing is uploaded, `compat_changed`.
  */
 
 export type JobRow = {
@@ -93,6 +100,9 @@ export type DeployRow = {
   library_version?: string | null
   /** Story 7.27a — every section the theme draws (`CompiledTheme.placed`), written with the stored artefact; null before it */
   variant_manifest?: readonly PlacedRecord[] | null
+  /** Story 7.27c — `editsHash` over the rows the customer edits, as this artefact compiled them; null before it is stored, and on a
+   *  deploy made before the story (null is never equal: `compatOn`) */
+  edits_sha256?: string | null
 }
 
 /** A deploy's row: its site always set. `firstRead` hands the deploy doors no other, so an export's row is never shipped */
@@ -477,11 +487,14 @@ async function compileAndCheck(io: DeployIo, job: SiteJob, c: Clock, existing: D
     // a stale artefact is re-made on the same row: the old object goes first
     if (deploy.artifact_path) await twice(io, 'artifact remove', () => io.artifacts.remove(deploy!.artifact_path as string))
     // Story 7.27a — re-made against the library as it stands now: its release, and no manifest until the new artefact is stored
-    const reset = { status: 'compiling' as const, version, theme_name: read.themeName, artifact_path: null, artifact_bytes: null, gscan: null, quality: null, inputs_sha256: null, preflight: null, content_manifest: null, library_version: releaseNow(io), variant_manifest: null }
+    // Story 7.27c — and no fingerprint until then either
+    const reset = { status: 'compiling' as const, version, theme_name: read.themeName, artifact_path: null, artifact_bytes: null, gscan: null, quality: null, inputs_sha256: null, preflight: null, content_manifest: null, library_version: releaseNow(io), variant_manifest: null, edits_sha256: null }
     await twice(io, 'deploy reset', () => io.deploys.update(deploy!.id, job.user_id, reset))
     deploy = { ...deploy, ...reset }
   }
   const hash = await io.hash(read.reads)
+  // Story 7.27c — FR-C5's fingerprint of what the customer edits, over the very rows this compile reads
+  const edits = await editsHash(read.edits)
 
   let theme: CompiledTheme
   try {
@@ -517,7 +530,8 @@ async function compileAndCheck(io: DeployIo, job: SiteJob, c: Clock, existing: D
   await twice(io, 'artifact put', () => io.artifacts.put(path, zip))
   const content_manifest = await contentManifest(theme.files, theme.sections)
   // Story 7.27a — and FR-J14's variant manifest: every section the theme draws, from the compiler's own record
-  const patch = { gscan, quality, preflight, artifact_path: path, artifact_bytes: zip.length, inputs_sha256: hash, settings_snapshot: read.site?.site_settings ?? null, content_manifest, variant_manifest: theme.placed }
+  // Story 7.27c — and the fingerprint of what the customer edits, the record a compatibility redeploy is judged against
+  const patch = { gscan, quality, preflight, artifact_path: path, artifact_bytes: zip.length, inputs_sha256: hash, settings_snapshot: read.site?.site_settings ?? null, content_manifest, variant_manifest: theme.placed, edits_sha256: edits }
   await twice(io, 'deploy stored', () => io.deploys.update(deploy!.id, job.user_id, patch))
   deploy = { ...deploy, ...patch }
   // Story 7.21 — the drift check, still inside `checking`; a Cancel pressed while it read is honoured after it, as today
@@ -750,6 +764,13 @@ async function shipHeld(a: { jobId: string; userId: string; mode: Mode; withoutS
       await twice(io, 'deploy failed', () => io.deploys.update(deploy!.id, job.user_id, { status: 'failed' }))
       return void (await fail(c, deployError('library_update', { host: '' })))
     }
+    // Story 7.27c — a compatibility redeploy re-made is asked again: nothing edited since the baseline and nothing but the fix
+    // pending, on the rows as they stand — else it is no longer only the fix, and nothing is uploaded (the checks again are the
+    // ordinary deploy, which asks). An app release alone leaves it the fix, and it ships as `compat_redeploy`
+    if (stale && job.kind === 'compat_redeploy' && !(await stillCompat(io, job, deploy, read))) {
+      await twice(io, 'deploy failed', () => io.deploys.update(deploy!.id, job.user_id, { status: 'failed' }))
+      return void (await fail(c, deployError('compat_changed', { host: '' })))
+    }
     // Story 7.21 — the server is the control: a found drift is never shipped over without the customer's word
     if (!stale && job.stage_timings?.drift?.kind === 'found' && a.overwrite !== true) return
     // Story 7.20a — the site's first upload, per site record: archive the live theme first, unless B12b's Deploy without a
@@ -841,6 +862,15 @@ async function libraryMoved(io: DeployIo, job: SiteJob, deploy: DeployRow, read:
   if (since >= libraryVersion(log)) return false
   const base = await twice(io, 'library baseline', () => io.deploys.baseline({ projectId: job.project_id, siteId: job.site_id, userId: job.user_id, except: deploy.id }))
   return base !== null && pendingEntries({ since, manifest: base.variant_manifest, preset: read.preset }, log).length > 0
+}
+
+/** STORY 7.27c — Ship it's stale re-make of a `compat_redeploy` job asks FR-C5's rule again (`compatOn`), over its baseline (the
+ *  newest accepted upload but its own deploy) and the project's fingerprint as this re-make read it */
+async function stillCompat(io: DeployIo, job: SiteJob, deploy: DeployRow, read: ProjectRead): Promise<boolean> {
+  const baseline = await twice(io, 'compat baseline', () => io.deploys.baseline({ projectId: job.project_id, siteId: job.site_id, userId: job.user_id, except: deploy.id }))
+  const edits = await editsHash(read.edits)
+  // connected: the re-make's read found the site (`compileInputOf` reads no disconnected one, and answers null)
+  return (await compatOn({ connected: true, baseline, preset: read.preset, edits: async () => edits }, io.changelog ?? CHANGELOG))?.compat === true
 }
 
 /** STORY 7.25 — A DOOR'S WORK UNDER ITS SITE'S LOCK (`io.lock`, keyed on the job's site). Not held within `LOCK_WAIT_MS` — or the

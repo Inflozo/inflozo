@@ -10,7 +10,8 @@ import { SETTING_WORDS } from '@inflozo/section-runtime/custom-settings'
 import {
   activateAnswer, onward, BACKUP_WORDS, backupOwed, CANCELLABLE, canonical, CHECK_FAILED, checkRows, DEPLOY_WORDS, deployError, endingOf, fileLabel, GHOST_PLANS_HELP, inputsHash,
   isSnapshotError, movedFrom, MOVING, placeOf, refusalWords, SAFETY_PICTURE, SAFETY_WORDS, safetyOffered, SNAPSHOT_CODES, SNAPSHOT_WORDS, snapshotError, STAGE_NAMES, stepNumber, stepOf, STEPS,
-  stepsFor, themeNameFor, themeNameOf, thrownCode, UNSTOPPABLE, uploadAnswer, versionLabel, versionNumber, versionOf, type ShipState,
+  stepsFor, themeNameFor, themeNameOf, thrownCode, UNSTOPPABLE, updatesOwed, uploadAnswer, versionLabel, versionNumber, versionOf, type ShipState,
+  editsHash,
   ACCOUNT_COMPILES_PER_HOUR, HOUR_MS, overLimit, SITE_DEPLOYS_PER_HOUR,
   BUDGET_FIRST, EXPORT_WORDS, exportDownloadPath, exportHref, exportPath,
 } from './lib/deploy.ts'
@@ -752,8 +753,8 @@ test('7.26 — the export\'s door: the lock (`holdsLock`) answers 423 BEFORE the
   assert.match(get, /row\.project_id !== projectId \|\| row\.site_id !== null\) return no\(404, 'Not found'\)/)
   assert.match(get, /exportView\(\{ jobId, userId: user\.id \}, DEPLOY_IO\)/)
   assert.match(get, /if \(row === undefined\) return no\(502, /, 'a failed read is a 502, never a 404')
-  // and the deploy route never moves an export's row
-  assert.match(DEPLOY_ROUTE, /row\.project_id !== projectId \|\| row\.site_id === null\) return no\(404, 'Not found'\)/)
+  // and the deploy route never moves an export's row (RE-EXPECTED by Story 7.27c: a session without the lock is answered 423 there)
+  assert.match(DEPLOY_ROUTE, /row\.project_id !== projectId \|\| row\.site_id === null\) return held \? no\(404, 'Not found'\) : locked\(\)/)
 })
 
 test('7.26 — the export\'s download: signed out `signInAnswer`; the project and its newest `exports` row on the caller\'s OWN session (RLS), none a 404; the project\'s one object signed for 60 seconds as inflozo-{slug}.zip; NoSuchKey a 404, any other failure a 502; `signedAnswer`; no bytes through the function', () => {
@@ -814,12 +815,14 @@ test('7.27a: Run checks takes `library` as a string or absent (else 400); with u
   assert.match(DEPLOY_ROUTE, /if \(library !== undefined && typeof library !== 'string'\) return no\(400, 'Bad library'\)/)
   const arm = sliceOf(DEPLOY_ROUTE, "if (act === 'preflight') {", 'return json(202, { job: made.id })')
   assert.match(arm, /\.select\('linked_site_id, style_pack'\)/, 'the preset the touch rule asks, on the caller\'s session')
-  const read = arm.indexOf('pendingFor({ projectId, siteId: data.linked_site_id, userId: user.id, preset: presetIdIn(data.style_pack) }, DEPLOY_IO)')
-  const unread = arm.indexOf("if (pending === undefined) return no(502, 'The library updates could not be read')")
-  const refuse = arm.indexOf("if (pending !== null && library !== pending.version) return json(409, { code: 'library_update', message: updatesTitle(pending.rows), detail: pending })")
-  const started = arm.indexOf("start({ projectId, siteId: data.linked_site_id, userId: user.id, kind: pending === null ? 'normal' : 'library_update' }, DEPLOY_IO)")
+  // RE-EXPECTED by Story 7.27c: the pending set is read BEFORE the budget — a session without the lock learns from it whether its
+  // request is a compatibility redeploy — and the 409 and the kind know the compat arm (Story 7.27c's own test, below)
+  const read = arm.indexOf('pendingFor({ projectId, siteId, userId: user.id, preset: presetIdIn(data.style_pack), connected, edits: () => editsNow(sb, { projectId, userId: user.id }) }, DEPLOY_IO)')
+  const unread = arm.indexOf("if (pending === undefined) return held ? no(502, 'The library updates could not be read') : locked()")
+  const refuse = arm.indexOf("if (!compat && pending !== null && library !== pending.version) return json(409, { code: 'library_update', message: updatesTitle(pending.rows), detail: pending })")
+  const started = arm.indexOf("start({ projectId, siteId, userId: user.id, kind: compat ? 'compat_redeploy' : pending === null ? 'normal' : 'library_update' }, DEPLOY_IO)")
   assert.ok(read > -1 && unread > read && refuse > unread && started > refuse, 'read, 502, 409, then start with the kind — in that order')
-  assert.ok(arm.indexOf('compileBudget(') < read, 'after the budget: a refused consent spends nothing either way')
+  assert.ok(arm.indexOf('compileBudget(') > unread && arm.indexOf('compileBudget(') < refuse, 'the budget between the read and the consent: a refused consent spends nothing either way')
   assert.ok(arm.indexOf("after(() => preflight(") > started, 'nothing handed on before the consent')
   // the other intents never ask: Ship it's own refusal is the stale re-make's (`run.ts`), and the export takes no consent
   assert.equal(DEPLOY_ROUTE.match(/pendingFor\(/g)?.length, 1)
@@ -845,7 +848,65 @@ test('7.27a: the real io reads what FR-J14 needs — each job\'s and deploy\'s k
   assert.match(io, /const DEPLOY_COLUMNS = '[^']*\bkind\b[^']*\blibrary_version\b/)
   assert.doesNotMatch(io, /const DEPLOY_COLUMNS = '[^']*variant_manifest/, 'the manifest is written with the artefact, never read back by the poll')
   const baseline = sliceOf(io, 'async baseline({ projectId, siteId, userId, except }) {', '\n    },')
-  assert.match(baseline, /\.select\('version, content_manifest, library_version, variant_manifest'\)/)
+  // RE-EXPECTED by Story 7.27c: and the baseline's fingerprint of what the customer edits (`compatOn`)
+  assert.match(baseline, /\.select\('version, content_manifest, library_version, variant_manifest, edits_sha256'\)/)
+  assert.match(baseline, /edits_sha256: row\.edits_sha256 \?\? null/)
   assert.match(baseline, /except === undefined \? q : q\.neq\('id', except\)/)
   assert.match(baseline, /library_version: row\.library_version \?\? null, variant_manifest: row\.variant_manifest \?\? null/)
+})
+
+// ── Story 7.27c — FR-C5's compatibility redeploy: the rail, the onward rule, the fingerprint and the route's compat arm ──────────
+
+test('7.27c: a compatibility redeploy\'s updates owe nothing — no Updates step on the rail, the onward rule goes straight to the checks; plain rows (and a 409\'s) still owe the step', () => {
+  const rows = { version: '2', rows: [{ kind: 'design' as const, title: 'Three Up', lines: ['Photos line up again.'], from: 1, to: 2 }] }
+  const compat = { ...rows, compat: true as const }
+  assert.equal(updatesOwed(compat), false)
+  assert.equal(updatesOwed(rows), true)
+  assert.equal(updatesOwed(true), true)
+  assert.equal(updatesOwed(null), false)
+  assert.equal(updatesOwed(undefined), false)
+  assert.deepEqual(stepsFor({ safety: false, backup: false, updates: compat }).map((s) => s.label), ['Destination', 'Check', 'Ship', 'Live'])
+  assert.deepEqual(stepsFor({ safety: false, backup: false, updates: rows }).map((s) => s.label), ['Destination', 'Updates', 'Check', 'Ship', 'Live'], 'the control: the rows owe it')
+  assert.equal(onward({ backup: false, confirmed: false, updates: compat, consented: false }), 'checks')
+  assert.equal(onward({ backup: false, confirmed: false, updates: rows, consented: false }), 'updates', 'the control')
+  assert.equal(onward({ backup: true, confirmed: false, updates: compat }), 'backup', 'Backup still comes first while owed')
+})
+
+test('7.27c: the fingerprint — `editsHash` is SHA-256 over the canonical JSON alone (no release, so it survives an app deploy), jsonb key order ignored; `compat_changed` is said in its words, on Check', async () => {
+  const a = { project: { name: 'Notes', style_pack: { preset: 'paper', fonts: 'x' } }, templates: [] }
+  const b = { templates: [], project: { style_pack: { fonts: 'x', preset: 'paper' }, name: 'Notes' } }
+  assert.equal(await editsHash(a), await editsHash(b), 'jsonb reorders keys: canonical JSON hashes them alike')
+  const { createHash } = await import('node:crypto')
+  assert.equal(await editsHash(a), createHash('sha256').update(canonical(a)).digest('hex'))
+  assert.notEqual(await editsHash(a), await inputsHash(a, 'release'), 'the staleness test hashes the release in; this does not')
+  assert.notEqual(await editsHash({ ...a, project: { ...a.project, name: 'Notes!' } }), await editsHash(a), 'the control: an edit moves it')
+  assert.deepEqual(deployError('compat_changed', { host: 'ghost6.inflozo.com' }), { code: 'compat_changed', message: DEPLOY_WORDS.compatChanged })
+  assert.equal(DEPLOY_WORDS.compatChanged, 'Your project changed after the checks, so this is no longer only the fix. Run the checks again.')
+  assert.equal(stepOf('failed', { compiling: { at: 'x', ms: 1 }, checking: { at: 'y', ms: 1 } }), 'check', 'no shipping stage was entered')
+})
+
+test('7.27c: the route\'s compat arm — the lock asked once (Cancel never); Run checks reads the pending set (with the site\'s connection and the fingerprint on the user\'s session) before the budget, a session without the lock is 423 unless it is a compatibility redeploy, which starts as `compat_redeploy` with no `library` asked; Ship it and re-activate of a `compat_redeploy` job need no lock, every other job\'s 423 as before', () => {
+  assert.match(DEPLOY_ROUTE, /const held = act === 'cancel' \|\| \(await holdsLock\(projectId, session\)\)/)
+  assert.doesNotMatch(DEPLOY_ROUTE, /if \(act !== 'cancel' && !\(await holdsLock/, 'the 423 is no longer answered before the compat arm')
+  assert.equal(DEPLOY_ROUTE.match(/holdsLock\(/g)?.length, 1, 'asked once')
+  const arm = sliceOf(DEPLOY_ROUTE, "if (act === 'preflight') {", 'return json(202, { job: made.id })')
+  assert.match(arm, /sb\.from\('sites'\)\.select\('id'\)\.is\('disconnected_at', null\)/, 'the connected sites, on the caller\'s session')
+  assert.match(arm, /const connected = \(connectedSites\.data \?\? \[\]\)\.some\(\(site\) => site\.id === siteId\)/)
+  const pending = arm.indexOf('pendingFor(')
+  const verdict = arm.indexOf('if (!held && !compat) return locked()')
+  const budget = arm.indexOf('compileBudget(')
+  assert.ok(pending > -1 && verdict > pending && budget > verdict, 'read, then the 423 for a session without the lock and no compatibility redeploy, then the budget')
+  assert.match(arm, /const compat = pending\?\.compat === true/)
+  assert.match(arm, /if \(!compat && pending !== null && library !== pending\.version\) return json\(409/, 'no consent asked of the fix alone')
+  assert.match(arm, /kind: compat \? 'compat_redeploy' : pending === null \? 'normal' : 'library_update'/)
+  // every refusal before the verdict is a 423 to a session without the lock: it learns nothing more than whether it may go on
+  for (const line of ["if (error) return held ? no(502, 'The project could not be read') : locked()", "if (!data) return held ? no(404, 'Not found') : locked()", "if (typeof data.linked_site_id !== 'string') return held ? no(409, 'No site to ship to') : locked()"]) assert.ok(arm.includes(line), line)
+  // Ship it and re-activate: by the job's own kind, after its read and before either arm
+  const rest = DEPLOY_ROUTE.slice(DEPLOY_ROUTE.indexOf('const row = await DEPLOY_IO.jobs.read('), DEPLOY_ROUTE.indexOf('export async function GET'))
+  const door = rest.indexOf("if (!held && row.kind !== 'compat_redeploy') return locked()")
+  assert.ok(door > -1 && door < rest.indexOf("if (act === 'cancel')") && door < rest.indexOf("if (act === 'ship')"), 'the job\'s kind decides, before Ship it and re-activate')
+  // the export is never exempt
+  const exportRoute = readFileSync('app/(app)/app/(authed)/projects/[id]/export/route.ts', 'utf8')
+  assert.match(exportRoute, /if \(!\(await holdsLock\(projectId, session\)\)\) return no\(423, /)
+  assert.doesNotMatch(exportRoute, /compat/)
 })

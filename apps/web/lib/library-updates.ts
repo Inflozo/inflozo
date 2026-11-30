@@ -21,8 +21,9 @@ import type { Fallback } from './pilots.ts'
  *  touches (a category, the project's Style Pack, a part every theme carries) — its name and what changed, no chip */
 export type UpdateRow = { kind: 'design' | 'other'; title: string; lines: string[]; from?: number; to?: number }
 /** What is pending for a project's site: the release the customer consents to (text, as `deploys.library_version` stores it)
- *  and the rows, in B14b's order. Null where nothing touches the site */
-export type LibraryUpdates = { version: string; rows: UpdateRow[] }
+ *  and the rows, in B14b's order. Null where nothing touches the site. STORY 7.27c — `compat: true` when they are a compatibility
+ *  redeploy (`server/library-updates.ts`' `compatOn`): no consent is asked, and the rows are the fix's */
+export type LibraryUpdates = { version: string; rows: UpdateRow[]; compat?: true }
 
 /** "one" → "One" */
 const capital = (s: string): string => `${s.slice(0, 1).toUpperCase()}${s.slice(1)}`
@@ -66,7 +67,38 @@ export const noticeSentence = (rows: readonly UpdateRow[]): string => {
   return n === null ? UPDATE_WORDS.noticeLibrary : UPDATE_WORDS.noticeDesigns(n)
 }
 
-/** The 409 the deploy route answers a Run checks without the customer's consent with — the rows, if its body carries them */
+/* ─── STORY 7.27c — FR-C5'S COMPATIBILITY REDEPLOY, AS THE CUSTOMER READS IT (R-170: one object, one name — "compatibility fix") ──
+ *
+ * Two surfaces, both extrapolated from B14a (`B Missing Surfaces.dc.html:1104-1140`), the notice for the same subject:
+ *   - THE PRESS — B14a's marigold block in the project card, in these words: ✦, "Compatibility fix ready", `compatSentence`, and
+ *     Redeploy the fix at 32px (`phone:hidden`, R-298), which opens Ship it as Review and redeploy does;
+ *   - THE LINE — the same block without its button, on the wizard's Destination under the site row: `line` then one `compatLine`
+ *     per change ("{Design}: {what changed}"), in place of the Updates step a compatibility redeploy never shows.
+ * COUNT-AGNOSTIC: the number is the customer's own site's designs, in words — never the library's size. */
+
+export const COMPAT_WORDS = {
+  // B14a's compat form
+  notice: 'Compatibility fix ready',
+  noticeDesigns: (n: number) =>
+    `${n === 1 ? 'One design in this site was' : `${capital(inWords(n))} designs in this site were`} fixed for a change in Ghost. Redeploying ships only the fix.`,
+  noticeLibrary: "Inflozo's library was fixed for a change in Ghost. Redeploying ships only the fix.",
+  redeploy: 'Redeploy the fix',
+  // the wizard's line on Destination
+  line: 'Only the compatibility fix ships',
+  /** Ship it's stale re-make found the project changed after a compatibility redeploy's checks (`compat_changed`) */
+  changed: 'Your project changed after the checks, so this is no longer only the fix. Run the checks again.',
+} as const
+
+/** B14a's compat sentence: the "designs" wording while every row is a design's, else the library's */
+export const compatSentence = (rows: readonly UpdateRow[]): string => {
+  const n = designs(rows)
+  return n === null ? COMPAT_WORDS.noticeLibrary : COMPAT_WORDS.noticeDesigns(n)
+}
+/** The wizard's line under its title: "{Design}: {what changed}", one per change, in B14b's row order */
+export const compatLine = (rows: readonly UpdateRow[]): string[] => rows.flatMap((r) => r.lines.map((line) => `${r.title}: ${line}`))
+
+/** The 409 the deploy route answers a Run checks without the customer's consent with — the rows, if its body carries them.
+ *  Never a compatibility redeploy's: the route asks no consent for one, so no rows it answers carry `compat` */
 export const updatesOf = (body: unknown): LibraryUpdates | null => {
   const b = body as { code?: unknown; detail?: { version?: unknown; rows?: unknown } } | null
   if (b?.code !== 'library_update' || typeof b.detail?.version !== 'string' || !Array.isArray(b.detail.rows) || b.detail.rows.length === 0) return null

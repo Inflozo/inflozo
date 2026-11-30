@@ -4,7 +4,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  CHANGELOG, changelogFailures, designVersion, entriesSince, foldDigests, LIBRARY_VERSION, libraryVersion, releaseOf, SHARED_UNITS, SUPERSEDED, supersededIn, touches,
+  CHANGELOG, changelogFailures, designVersion, entriesSince, ENTRY_KINDS, fixOnly, foldDigests, LIBRARY_VERSION, libraryVersion, releaseOf, SHARED_UNITS, SUPERSEDED, supersededIn, touches,
   type Changelog, type Entry,
 } from './changelog.ts'
 
@@ -206,4 +206,41 @@ test('7.27b: the superseded set is derived from the record — every id a supers
 test('7.27b: designVersion counts no superseded design entry — superseding changes nothing a site draws — and touches is false', () => {
   assert.equal(designVersion('a17/2', 5, SUPERSEDING), 1)
   assert.equal(touches(entry('superseded design', ['a17/2']), { designs: new Set(['a17/2']), preset: null }), false)
+})
+
+/* ───────── STORY 7.27c — the compatibility fix: held exactly as a design update is ───────── */
+
+/** release 5 fixes a17/1 for a Ghost release, as a release of its own */
+const FIXING: Changelog = { releases: [...LOG.releases, { version: 5, date: '2026-12-04', entries: [entry('compatibility fix', ['a17/1'], 'Photos line up again under Ghost 7.')], digests: { 'a17/1': h('f') } }] }
+
+test('7.27c: "compatibility fix" is the eighth kind, and a fix release passes every rule a design update does', () => {
+  assert.equal(ENTRY_KINDS.at(-1), 'compatibility fix')
+  assert.ok(ENTRY_KINDS.includes('design update'), 'beside the kind it is held like')
+  assert.deepEqual(changelogFailures(FIXING), [])
+  // …and is held to them: a fix naming a unit its release did not change, and a fix changing a unit it does not name
+  let c = structuredClone(FIXING) as never as { releases: Record<string, unknown>[] }
+  ;(c.releases[4]!['entries'] as Record<string, unknown>[])[0]!['ids'] = ['a4/13']
+  fails(c, /^release 5, entry 1 — names a4\/13, which this release did not change/)
+  fails(c, /^release 5 — a17\/1 changed and no entry names it/)
+  c = structuredClone(FIXING) as never as { releases: Record<string, unknown>[] }
+  c.releases[4]!['digests'] = {}
+  fails(c, /^release 5 — a release after the first records the digest/)
+})
+
+test('7.27c: a compatibility fix touches a site carrying its design (or its category), never one that does not — and counts in designVersion', () => {
+  assert.equal(touches(entry('compatibility fix', ['a17/1']), { designs: new Set(['a17/1']), preset: null }), true)
+  assert.equal(touches(entry('compatibility fix', ['a17/1']), { designs: new Set(['a4/13']), preset: null }), false, 'a fix elsewhere')
+  assert.equal(touches(entry('compatibility fix', ['a17/1']), { designs: null, preset: null }), true, 'a null manifest is every design')
+  assert.equal(designVersion('a17/1', 4, FIXING), 3)
+  assert.equal(designVersion('a17/1', 5, FIXING), 4, 'a fix changes what a site draws, so the design moves on a version')
+})
+
+test('7.27c: fixOnly — at least one entry, and every one a compatibility fix', () => {
+  const fix = entry('compatibility fix', ['a17/1'])
+  assert.equal(fixOnly([fix]), true)
+  assert.equal(fixOnly([fix, fix]), true)
+  assert.equal(fixOnly([]), false, 'nothing pending is no fix')
+  for (const other of ENTRY_KINDS.filter((k) => k !== 'compatibility fix')) assert.equal(fixOnly([fix, entry(other, ['a17/1'])]), false, `a ${other} beside the fix`)
+  assert.equal(fixOnly(entriesSince(4, FIXING).map((e) => e.entry)), true)
+  assert.equal(fixOnly(entriesSince(3, FIXING).map((e) => e.entry)), false, 'a theme checker and a design update pending too')
 })

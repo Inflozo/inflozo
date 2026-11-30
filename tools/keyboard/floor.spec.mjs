@@ -1843,3 +1843,85 @@ test.describe('7.27b · the fallback note at 1440', () => {
     expect(m.width, 'the row fills the panel, as D5a\'s does').toBe(m.listWidth)
   })
 })
+
+// ── Story 7.27c — B14a's compat form on the card, and the wizard's line on Destination, against B14a (`B Missing Surfaces.dc.html:
+// 1126-1135`) measure for measure: the block marigold-tint (#FFF4D6) at radius 10 with 11/12 padding and an 8px gap; ✦ 11px
+// marigold-text (#8A6100) 1px down; the title 12.5/600 marigold-ink (#5C4200); each sentence 11.5 at 1.45 in marigold-text; on the
+// card, the button 32 high, white, on a 1px marigold-edge (#E8D9AE) at radius 9, 12.5/600 marigold-ink. The line drops the button.
+// Only the words are new — measured beside 7.27a's Updates available block as the control. The keyboard rows are 7.27c (a)–(b)
+const marigoldBlock = (block) => {
+  const css = (el) => getComputedStyle(el)
+  const b = css(block)
+  const head = block.firstElementChild
+  const [star, words] = head.children
+  const [title, ...sentences] = words.children
+  const button = block.querySelector('a, button')
+  return {
+    block: [b.backgroundColor, b.borderTopLeftRadius, b.paddingTop, b.paddingLeft, b.rowGap],
+    head: [css(head).display, css(head).alignItems, css(head).columnGap],
+    star: [star.textContent, css(star).fontSize, css(star).color, css(star).paddingTop, star.getAttribute('aria-hidden')],
+    words: [css(words).rowGap],
+    title: [css(title).fontSize, css(title).fontWeight, css(title).color],
+    sentences: sentences.map((s) => [css(s).fontSize, css(s).lineHeight, css(s).color]),
+    button: button === null ? null : [Math.round(button.getBoundingClientRect().height), css(button).backgroundColor, css(button).borderTopWidth, css(button).borderTopColor, css(button).borderTopLeftRadius, css(button).fontSize, css(button).fontWeight, css(button).color],
+    texts: [title.textContent, ...sentences.map((s) => s.textContent), button?.textContent ?? null],
+  }
+}
+const B14A = {
+  block: ['rgb(255, 244, 214)', '10px', '11px', '12px', '8px'],
+  head: ['flex', 'flex-start', '8px'],
+  star: ['✦', '11px', 'rgb(138, 97, 0)', '1px', 'true'],
+  words: ['3px'],
+  title: ['12.5px', '600', 'rgb(92, 66, 0)'],
+  sentence: ['11.5px', '16.675px', 'rgb(138, 97, 0)'],
+  button: [32, 'rgb(255, 255, 255)', '1px', 'rgb(232, 217, 174)', '9px', '12.5px', '600', 'rgb(92, 66, 0)'],
+}
+test.describe('7.27c · B14a\'s compat form and the wizard\'s line at 1440', () => {
+  test.use({ hasTouch: false, isMobile: false })
+  test('the card\'s compat block is B14a\'s, in the compatibility words — beside 7.27a\'s Updates available as the control', async ({ page }) => {
+    const { COMPAT_WORDS: CW, UPDATE_WORDS: UW } = await import(new URL('../../apps/web/lib/library-updates.ts', import.meta.url).href)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/app/harness/card')
+    const compat = await page.locator('[data-harness-card="compat"] [data-updates]').evaluate(marigoldBlock)
+    const control = await page.locator('[data-harness-card="updates"] [data-updates]').evaluate(marigoldBlock)
+    for (const [name, m] of [['compat', compat], ['control', control]]) {
+      expect(m.block, `${name}: the block`).toEqual(B14A.block)
+      expect(m.head, `${name}: ✦ beside the words`).toEqual(B14A.head)
+      expect(m.star, `${name}: ✦`).toEqual(B14A.star)
+      expect(m.words).toEqual(B14A.words)
+      expect(m.title, `${name}: the title`).toEqual(B14A.title)
+      expect(m.sentences, `${name}: the sentence`).toEqual([B14A.sentence])
+      expect(m.button, `${name}: the button`).toEqual(B14A.button)
+    }
+    expect(compat.texts[0]).toBe(CW.notice)
+    expect(compat.texts[2]).toBe(CW.redeploy)
+    expect(control.texts[0], 'the control: 7.27a\'s words').toBe(UW.notice)
+    await expect(page.locator('[data-harness-card="compat"] [data-updates]')).toHaveAttribute('data-updates', 'compat')
+    // the place: inside the card, under the badge row, and the button a link into Ship it as Review and redeploy's
+    const href = await page.locator('[data-harness-card="compat"] [data-updates-review]').getAttribute('href')
+    expect(href).toMatch(/\/projects\/[0-9a-f-]{36}\?ship=1$/)
+  })
+  test('the wizard\'s line is B14a\'s block without its button, under Destination\'s site row', async ({ page }) => {
+    const { COMPAT_WORDS: CW } = await import(new URL('../../apps/web/lib/library-updates.ts', import.meta.url).href)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.setExtraHTTPHeaders({ 'x-inflozo-harness-ship': 'compat' })
+    await page.goto(HARNESS)
+    await painted(page)
+    await page.locator('#editor-ship').click()
+    const line = page.locator('dialog[data-deploy-wizard] [data-compat-line]')
+    const m = await line.evaluate(marigoldBlock)
+    expect(m.block).toEqual(B14A.block)
+    expect(m.head).toEqual(B14A.head)
+    expect(m.star).toEqual(B14A.star)
+    expect(m.title).toEqual(B14A.title)
+    expect(m.sentences.length, 'one row per change').toBeGreaterThan(0)
+    for (const s of m.sentences) expect(s).toEqual(B14A.sentence)
+    expect(m.button, 'the line drops the button').toBeNull()
+    expect(m.texts[0]).toBe(CW.line)
+    const place = await line.evaluate((el) => {
+      const site = document.getElementById('deploy-switch').closest('div')
+      return { after: site.getBoundingClientRect().bottom <= el.getBoundingClientRect().top, sameWidth: Math.round(site.getBoundingClientRect().width) === Math.round(el.getBoundingClientRect().width) }
+    })
+    expect(place, 'under the site row, as wide').toEqual({ after: true, sameWidth: true })
+  })
+})

@@ -11,6 +11,7 @@ import { packCells } from '@/lib/style-pack'
 import { currentUser, supabaseServer } from '@/lib/supabase/server'
 import type { LibraryUpdates } from '@/lib/library-updates'
 import { baselineRead, updatesOnBaseline } from '@/server/library-updates'
+import { editsNow } from '@/server/deploy/project-input'
 import { isSignOutFailed, SIGN_OUT_FAILED } from '../../sign-in/signed-out'
 import { isRestored, RESTORED, RESTORED_SENTENCE } from '../account/deletion-rule'
 import { nudgeDone } from '../account/nudge'
@@ -39,7 +40,11 @@ import { DuplicateScope } from '../project-menu'
    (`baselineRead`, one row) and the one reading (`updatesOnBaseline`). A disconnected site draws
    no block, as Ship it offers it no Updates step (the review, 2026-11-30); a failed read draws
    none, logged, and the page renders. One row per card, never the account's whole deploy history
-   (the review: that read was unbounded and PostgREST's row cap would have cut it silently). */
+   (the review: that read was unbounded and PostgREST's row cap would have cut it silently).
+
+   STORY 7.27c — the same reading is `compatOn`'s: where the only change pending is a compatibility fix
+   and nothing was edited since the ship, the block is B14a's compat form (Compatibility fix ready,
+   Redeploy the fix). The project's fingerprint (`editsNow`) is read only for such a card. */
 
 export const metadata: Metadata = {
   title: 'Projects · Inflozo',
@@ -99,7 +104,7 @@ export default async function Dashboard({
   const updates = new Map<string, LibraryUpdates | null>(await Promise.all(shown.map(async (p): Promise<[string, LibraryUpdates | null]> => {
     const on = p.linked_site_id !== null && connected.has(p.linked_site_id)
     const read = on ? await baselineRead(supabase, p.id, p.linked_site_id as string) : null
-    return [p.id, updatesOnBaseline({ read, stylePack: p.style_pack, connected: on, where: 'dashboard' })]
+    return [p.id, await updatesOnBaseline({ read, stylePack: p.style_pack, connected: on, where: 'dashboard', edits: () => editsNow(supabase, { projectId: p.id, userId: user.id }) })]
   })))
 
   // One clock for the whole render, so two cards written a millisecond apart never disagree

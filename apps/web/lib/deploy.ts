@@ -26,7 +26,7 @@ import { EVERY_PAGE } from './theme-settings.ts'
 import { RAIL_WORDS } from './translations.ts'
 import type { SwitchSite } from './site-switch.ts'
 import type { DriftRecord } from './drift.ts'
-import { UPDATE_WORDS, type LibraryUpdates } from './library-updates.ts'
+import { COMPAT_WORDS, UPDATE_WORDS, type LibraryUpdates } from './library-updates.ts'
 
 // ── the stages and the rail ─────────────────────────────────────────────────────────────────────────────────────────
 
@@ -52,11 +52,18 @@ export const STEPS = [
 export type Step = (typeof STEPS)[number]['id']
 export type RailStep = (typeof STEPS)[number]
 
+/** STORY 7.27c — ARE LIBRARY UPDATES OWED A CONSENT? Pending ones are (`true`, or the rows), unless they are a compatibility
+ *  redeploy (`compat`, `server/library-updates.ts`' `compatOn`): FR-C5's exemption asks nothing, so no Updates step is owed and
+ *  Destination names the fix instead. A 409's rows (`updatesOf`) are never one */
+export const updatesOwed = (updates: boolean | LibraryUpdates | null | undefined): boolean =>
+  updates === true || (typeof updates === 'object' && updates !== null && updates.compat !== true)
+
 /** STORY 7.19 / 7.20a — the rail a deploy shows: Safety net only where it is offered (`safetyOffered`) and Backup only where
  *  it is owed (`backupOwed`), each fixed for the wizard's mount so a step answered stays ticked; with neither, the four. STORY
- *  7.27a — and Updates only while library updates are pending for the site (`ShipState.updates`, or the route's 409) */
-export const stepsFor = (show: { safety: boolean; backup: boolean; updates?: boolean }): readonly RailStep[] =>
-  STEPS.filter((s) => (s.id !== 'safety' || show.safety) && (s.id !== 'backup' || show.backup) && (s.id !== 'updates' || show.updates === true))
+ *  7.27a — and Updates only while library updates are pending for the site (`ShipState.updates`, or the route's 409); STORY 7.27c
+ *  — never for a compatibility redeploy's (`updatesOwed`) */
+export const stepsFor = (show: { safety: boolean; backup: boolean; updates?: boolean | LibraryUpdates | null }): readonly RailStep[] =>
+  STEPS.filter((s) => (s.id !== 'safety' || show.safety) && (s.id !== 'backup' || show.backup) && (s.id !== 'updates' || updatesOwed(show.updates)))
 
 /** The stages a Cancel may stop (FR-J8, AD-20's F-075 — the policy `deploy_jobs_owner_cancel` holds the same four). Story
  *  7.20a adds `snapshotting`: the capture only READS Ghost, and `ship()` asks the flag once more before the upload (B12a). */
@@ -198,13 +205,22 @@ export function canonical(value: unknown): string {
   return `{${keys.map((k) => `${JSON.stringify(k)}:${canonical((value as Record<string, unknown>)[k])}`).join(',')}}`
 }
 
+const sha256 = async (text: string): Promise<string> =>
+  [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))].map((b) => b.toString(16).padStart(2, '0')).join('')
+
 /** THE STALENESS TEST (routine call 6): SHA-256 over the canonical JSON of every row the compile read, plus the release
  *  (`VERCEL_GIT_COMMIT_SHA` — a library, compiler or pack change arrives with a release). Ship it re-makes the artefact on
  *  the same row only when this moved. */
 export async function inputsHash(reads: unknown, release: string): Promise<string> {
-  const bytes = new TextEncoder().encode(`${canonical(reads)}\n${release}`)
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
-  return [...digest].map((b) => b.toString(16).padStart(2, '0')).join('')
+  return sha256(`${canonical(reads)}\n${release}`)
+}
+
+/** STORY 7.27c — THE FINGERPRINT OF WHAT THE CUSTOMER EDITS (`deploys.edits_sha256`, FR-C5's "no unshipped change since the
+ *  baseline"): SHA-256 over the canonical JSON of the rows the compile read that the customer edits — `editsRead`'s `edits`
+ *  (`server/deploy/project-input.ts`), never the Ghost version, the theme's number or name, or the RTL acknowledgement. Unlike
+ *  `inputsHash` it hashes no release, so it survives every app deploy and the Ghost upgrade that prompts a compatibility fix */
+export async function editsHash(edits: unknown): Promise<string> {
+  return sha256(canonical(edits))
 }
 
 // ── the envelope and the codes (AD-24) ──────────────────────────────────────────────────────────────────────────────
@@ -222,9 +238,12 @@ export type DeployCode =
   | 'deploy_rate_limited' | 'compile_budget'
   // Story 7.27a: a library release touching the project landed after the checks, so Ship it's re-make sent nothing (FR-J14)
   | 'library_update'
+  // Story 7.27c: a compatibility redeploy's project changed after the checks, so it is no longer only the fix and sent nothing (FR-C5)
+  | 'compat_changed'
 
 /** STORY 7.27a — `deploy_kind` (the schema's enum): `library_update` is a deploy the customer consented to pending library updates
- *  for; `compat_redeploy` stays reserved for Story 7.27c's compatibility redeploy (R-303); a Roll back replays a stored row and writes none */
+ *  for; STORY 7.27c — `compat_redeploy` is FR-C5's compatibility redeploy (every pending entry a `compatibility fix`, nothing edited
+ *  since the baseline: `compatOn`), which asked no consent and no edit lock; a Roll back replays a stored row and writes none */
 export type DeployKind = 'normal' | 'rollback' | 'snapshot_restore' | 'compat_redeploy' | 'library_update'
 
 /** AD-24's envelope. Story 7.20a: a capture's answer also names the request it failed on and Ghost's status (B12b's inset) */
@@ -464,6 +483,8 @@ export const DEPLOY_WORDS = {
   infrastructure: 'Something went wrong on our side before anything reached your site. Try again.',
   /** STORY 7.27a — Ship it's stale re-make found a library release since the checks that touches this site: nothing was sent */
   libraryMoved: "Inflozo's library was updated after your checks ran. Run checks again to review what changed.",
+  /** STORY 7.27c — a compatibility redeploy's stale re-make found the project changed since the checks: nothing was sent */
+  compatChanged: COMPAT_WORDS.changed,
   close: 'Close',
   // D2e
   notLiveTitle: "Your theme is on your site but isn't live yet.",
@@ -698,6 +719,9 @@ export function deployError(code: DeployCode, ctx: { host: string; version?: str
     // Story 7.27a — a release landed after the checks: run them again, and the Updates step says what changed
     case 'library_update':
       return { code, message: DEPLOY_WORDS.libraryMoved }
+    // Story 7.27c — the project changed after a compatibility redeploy's checks: run them again, where it is the ordinary deploy
+    case 'compat_changed':
+      return { code, message: DEPLOY_WORDS.compatChanged }
     // Story 7.20a — B12b's three causes, each with the request it failed on and Ghost's status
     case 'snapshot_needs_token':
     case 'snapshot_token_refused':
@@ -918,7 +942,10 @@ export type ShipState = {
   /** `requiredTemplates(library)`, for Checking's pass line */
   required: readonly string[]
   /** STORY 7.27a — the library updates pending for the linked site since its baseline (`server/library-updates.ts`' `updatesFor`):
-   *  the Updates step's rows, or null — nothing touches the site, a first deploy, or a read that failed (the route asks again) */
+   *  the Updates step's rows, or null — nothing touches the site, a first deploy, or a read that failed (the route asks again).
+   *  STORY 7.27c — through `compatOn`: `compat: true` when they are a compatibility redeploy (every pending entry a fix, nothing
+   *  edited since the baseline) — no Updates step, Destination names the fix, and a session reading along may ship it. A hint: the
+   *  route and Ship it's re-make judge it again on the rows as they stand */
   updates: LibraryUpdates | null
 }
 
@@ -1058,9 +1085,10 @@ export function backupOwed(ship: Pick<ShipState, 'site'> | null | undefined): bo
 
 /** THE ONE ONWARD RULE (Story 7.20a, widened by 7.27a): where a step before the checks goes on — D1c's Continue, a kept Add token,
  *  Backup's press and Destination's Next: to Backup while it is owed in this mount and not yet confirmed, then to Updates while
- *  updates are pending and not yet consented to (B14b, last before Check), else straight to the checks */
-export const onward = (a: { backup: boolean; confirmed: boolean; updates?: boolean; consented?: boolean }): 'backup' | 'updates' | 'checks' =>
-  a.backup && !a.confirmed ? 'backup' : a.updates === true && a.consented !== true ? 'updates' : 'checks'
+ *  updates are pending and not yet consented to (B14b, last before Check), else straight to the checks. STORY 7.27c — a
+ *  compatibility redeploy's updates owe nothing (`updatesOwed`): straight to the checks, which send no `library` */
+export const onward = (a: { backup: boolean; confirmed: boolean; updates?: boolean | LibraryUpdates | null; consented?: boolean }): 'backup' | 'updates' | 'checks' =>
+  a.backup && !a.confirmed ? 'backup' : updatesOwed(a.updates) && a.consented !== true ? 'updates' : 'checks'
 
 /** R-264 (a) — DEPLOY ONLY'S GUARD, the one rule the ▾ row, S8a's card and the server ask: while Inflozo's own record says
  *  this project's theme is the one live on the site, an upload under its frozen name (AD-19) replaces the live theme's

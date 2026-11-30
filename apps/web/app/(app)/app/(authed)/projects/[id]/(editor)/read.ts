@@ -28,6 +28,7 @@ import { requiredTemplates } from '@inflozo/theme-compiler'
 import { shipStateOf, type ShipState } from '@/lib/deploy'
 import { heldNames } from '@/server/deploy/held-names-io'
 import { baselineRead, updatesOnBaseline } from '@/server/library-updates'
+import { editsNow } from '@/server/deploy/project-input'
 
 /**
  * THE EDITOR'S TWO READS (Story 5.1), both through the user's own session, so RLS decides what exists for them — with one
@@ -381,6 +382,10 @@ export async function editorData(projectId: string): Promise<EditorData> {
   // read as the compile reads it — a glyph the icon set does not draw opens on Ghost's defaults too (`storedCards`, through `parseStoredCards`)
   const cards = await storedCards(cardsRow.data?.card_designs ?? null)
   if (cards.cardsRefused !== null) console.error('editorData: the stored card designs were refused, so the screen opens on Ghost\'s defaults', { sentence: cards.cardsRefused })
+  // Story 7.27a — the library updates pending for the linked site, read as Projects reads them (`updatesOnBaseline`); Story 7.27c —
+  // through `compatOn`, the project's fingerprint (`editsNow`, on the user's own session) read only when the pending set is fix-only.
+  // Connected: `shipStateOf` asks the site's connection itself, and keeps none for a disconnected one
+  const updates = await updatesOnBaseline({ read: shipRows?.[3] ?? null, stylePack: project?.style_pack ?? null, connected: true, where: 'editorData', edits: () => editsNow(sb, { projectId, userId: user.id }) })
 
   /* STORY 7.16b — THE ROUTES MANAGER'S TEMPLATES, AS CANVASES, and the paths that show each. A routing that cannot be read
      or does not parse counts as no route (routine call 12): D5f then says "stops shipping", and the routes page owns the
@@ -594,8 +599,7 @@ export async function editorData(projectId: string): Promise<EditorData> {
       // a failed read is "not live here" — Deploy only stays offered, and the server's own guard reads again
       liveHere: !shipRows?.[2].error && (shipRows?.[2].data?.[0] as { project_id?: unknown } | undefined)?.project_id === projectId,
       required: requiredTemplates(held),
-      // connected: `shipStateOf` asks the site's connection itself, and keeps none for a disconnected one
-      updates: updatesOnBaseline({ read: shipRows?.[3] ?? null, stylePack: project?.style_pack ?? null, connected: true, where: 'editorData' }),
+      updates,
     }),
   }
 }

@@ -12,7 +12,8 @@ import { createRequire } from 'node:module'
 import { readdirSync, readFileSync, realpathSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { defaultContent } from '@inflozo/section-runtime'
-import { compileInputOf } from './server/deploy/project-input.ts'
+import { compileInputOf, editsNow, editsRead } from './server/deploy/project-input.ts'
+import { editsHash } from './lib/deploy.ts'
 import { preflightFacts } from './server/deploy/run.ts'
 import { pilot } from './lib/pilots.ts'
 
@@ -301,4 +302,68 @@ test('7.27b: a stored design id this library does not hold ships as the nearest 
   assert.match(partial as string, /data-per-row="two"/, 'with its stored Per row')
   // the control: the raw stored doc, handed to the pure compiler, is still refused by its backstop
   assert.throws(() => compileTheme(new JSDOM('<body></body>').window.document, { ...read.input, templates: { 'home.hbs': { schemaVersion: 1, instances: [{ ...home.instances[1]!, designId: 'a17/99' }] } } }), /the library holds no design "a17\/99"/)
+})
+
+// ── Story 7.27c — the fingerprint of what the customer edits: one read for the compile and for every door (FR-C5) ──────────────
+
+test('7.27c: fingerprint parity — `editsRead` is the read `compileInputOf` itself reads through, so `editsNow` (any door) equals `editsHash` over the compile\'s `edits`; jsonb\'s key order is ignored; every read owned and ordered', async () => {
+  const rows = (over: Record<string, unknown> = {}) => ({
+    projects: { id: P, name: 'Field Notes', slug: 'field-notes', dark_enabled: true, posts_per_page: 9, style_pack: { preset: 'paper', fonts: 'serif' }, language: 'en', rtl_ack_at: null },
+    sites: { id: S, url: 'https://ghost6.inflozo.com', ghost_version: '6.58.0', capability: 'full', site_settings: null },
+    project_templates: [{ template_key: 'home', doc: doc(at('a17/1', { instanceId: 'fp-grid-00001', layerName: 'Grid', isMainFeed: true })) }],
+    custom_settings: [], translation_overrides: [{ catalog_key: 'nav.menu', value: 'Menu' }], project_treatments: null, routes_config: null, custom_templates: [],
+    deploys: [{ version: '1.0.0', activated: true, activated_at: '2026-10-01T00:00:00Z' }], project_site_bindings: { theme_name: 'inflozo-field-notes' },
+    ...over,
+  })
+  const filters: string[] = []
+  const read = await compileInputOf({ projectId: P, siteId: S, userId: U }, fakeDb(rows(), filters))
+  assert.ok(read !== null)
+  const stored = await editsHash(read.edits)
+  assert.equal(await editsNow(fakeDb(rows(), []), { projectId: P, userId: U }), stored, 'the door\'s fingerprint is the one the deploy stores')
+  assert.deepEqual((await editsRead(fakeDb(rows(), []), { projectId: P, userId: U }))?.edits, read.edits)
+  // `reads` is what it always was: the edits beside what the customer does not edit
+  assert.deepEqual(Object.keys(read.reads).sort(), ['cards', 'customs', 'major', 'n', 'overrides', 'project', 'routing', 'settings', 'templates', 'themeName'])
+  assert.deepEqual(Object.keys(read.edits).sort(), ['cards', 'customs', 'overrides', 'project', 'routing', 'settings', 'templates'])
+  // jsonb reorders keys: a Style Pack read back in another order is the same fingerprint
+  const reordered = rows({ projects: { rtl_ack_at: null, language: 'en', style_pack: { fonts: 'serif', preset: 'paper' }, posts_per_page: 9, dark_enabled: true, slug: 'field-notes', name: 'Field Notes', id: P } })
+  assert.equal(await editsNow(fakeDb(reordered, []), { projectId: P, userId: U }), stored)
+  // every read of the seven is owned and ordered as the compile's always were
+  const seven: string[] = []
+  await editsRead(fakeDb(rows(), seven), { projectId: P, userId: U })
+  assert.equal(seven.length, 7)
+  for (const f of seven) assert.match(f, new RegExp(`user_id=${U}`), f)
+  for (const [table, col] of [['project_templates', 'template_key'], ['custom_settings', 'position'], ['translation_overrides', 'catalog_key'], ['custom_templates', 'created_at']]) {
+    assert.ok(seven.some((f) => f.startsWith(`${table}:`) && f.includes(`order ${col}`)), `${table} ordered by ${col}`)
+  }
+  assert.equal(await editsNow(fakeDb(rows({ projects: null }), []), { projectId: P, userId: U }), null, 'not the caller\'s project: no fingerprint')
+})
+
+test('7.27c: the fingerprint\'s exclusions — the Ghost version, the theme\'s number, its name and the RTL acknowledgement each move `reads` and never `edits`; an edit, the Style Pack included, moves both', async () => {
+  const base = {
+    projects: { id: P, name: 'N', slug: 'n', dark_enabled: false, posts_per_page: 12, style_pack: { preset: 'paper' }, language: 'en', rtl_ack_at: null },
+    sites: { id: S, url: 'https://ghost6.inflozo.com', ghost_version: '6.58.0', capability: 'full', site_settings: null },
+    project_templates: [], custom_settings: [], translation_overrides: [], custom_templates: [], deploys: [], routes_config: null, project_site_bindings: null,
+  }
+  const of = async (over: Record<string, unknown>) => {
+    const read = await compileInputOf({ projectId: P, siteId: S, userId: U }, fakeDb({ ...base, ...over }, []))
+    assert.ok(read !== null)
+    return { reads: JSON.stringify(read.reads), edits: await editsHash(read.edits) }
+  }
+  const was = await of({})
+  for (const [what, over] of [
+    ['the Ghost version (it moves before a compatibility fix)', { sites: { ...base.sites, ghost_version: '7.0.0' } }],
+    ['the theme\'s number (it moves with each deploy)', { deploys: [{ version: '4.0.0', activated: false, activated_at: null }] }],
+    ['the theme\'s name (frozen per site)', { project_site_bindings: { theme_name: 'inflozo-n-2' } }],
+    ['the RTL acknowledgement (not a design)', { projects: { ...base.projects, rtl_ack_at: '2026-11-30T00:00:00Z' } }],
+  ] as const) {
+    const now = await of(over)
+    assert.notEqual(now.reads, was.reads, `${what} is in the staleness reads`)
+    assert.equal(now.edits, was.edits, `${what} is not an edit`)
+  }
+  for (const [what, over] of [
+    ['a stored doc', { project_templates: [{ template_key: 'home', doc: doc(at('a17/1', { isMainFeed: true })) }] }],
+    ['the customer\'s own Style Pack', { projects: { ...base.projects, style_pack: { preset: 'ink' } } }],
+    ['a translation', { translation_overrides: [{ catalog_key: 'nav.menu', value: 'Menu' }] }],
+    ['the project\'s name', { projects: { ...base.projects, name: 'N2' } }],
+  ] as const) assert.notEqual((await of(over)).edits, was.edits, `${what} is an edit`)
 })

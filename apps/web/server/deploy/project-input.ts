@@ -5,7 +5,7 @@ import { resolveStrings, type SectionRegistryEntry } from '@inflozo/library'
 import { parseDoc, type ProjectDoc } from '@inflozo/section-runtime'
 import { listsOf, parseRoutesConfig, routedOf, routesYaml, validateRoutes, type RouteProblem, type RoutesConfig } from '@inflozo/section-runtime/routes'
 import type { CompileInput, CompileSetting } from '@inflozo/theme-compiler'
-import { nextVersion, themeNameFor, versionNumber, versionOf } from '../../lib/deploy.ts'
+import { editsHash, nextVersion, themeNameFor, versionNumber, versionOf } from '../../lib/deploy.ts'
 import { canvasOfPageTwoKey, fileOf, fileOfKey, isRouteKey, routeCanvasOf, templateKeyOf } from '../../lib/editor.ts'
 import { docRefusal, pilot, pilotIds, resolveDoc } from '../../lib/pilots.ts'
 import { templatesOf } from '../../lib/routes.ts'
@@ -48,6 +48,8 @@ export type ProjectRead = {
   input: CompileInput
   /** the rows, as read — `inputsHash`'s input with the release */
   reads: Record<string, unknown>
+  /** STORY 7.27c — `reads`' editable subset, `editsRead`'s `edits`: `editsHash`'s input (`deploys.edits_sha256`) */
+  edits: Edits
   routing: { config: RoutesConfig | null; unreadable: boolean; problems: RouteProblem[] }
   /** the site shipped to — null only on Story 7.26's export, which reads with `siteId: null` */
   site: { url: string; ghost_version: string | null; capability: string; site_settings: unknown } | null
@@ -106,37 +108,89 @@ function must<T>(answer: { data: T; error: { code?: string } | null }, what: str
   return answer.data
 }
 
+type ProjectRow = { name: string; slug: string; dark_enabled: boolean; posts_per_page: number; style_pack: unknown; language: string; rtl_ack_at?: string | null }
+
+/** STORY 7.27c — `reads`' EDITABLE SUBSET: every row the compile read that the customer edits — the project (its name, slug,
+ *  dark mode, page size, Style Pack and language, never `rtl_ack_at`, an acknowledgement and not a design), the stored docs, the
+ *  custom settings, the translation overrides, the card designs, the routing and the Routes Manager templates' files. Never the
+ *  Ghost version (the very thing that moves before a compatibility fix), the theme's number (it moves with each deploy) or its
+ *  name (frozen per site) */
+export type Edits = {
+  project: Omit<ProjectRow, 'rtl_ack_at'>
+  templates: { template_key: string; doc: unknown }[]
+  settings: CompileSetting[]
+  overrides: { catalog_key: string; value: string }[]
+  cards: unknown
+  routing: unknown
+  customs: string[]
+}
+
 /* EVERY LIST READ IS ORDERED (the review, 2026-10-19): Postgres returns rows in no promised order, and the staleness hash
    is over these reads as read — two reads of unchanged rows in another order would hash apart and make Ship it re-compile.
    The settings keep the editor's own order (`read.ts`: position, then created_at), which is the order the compile is handed. */
-export async function compileInputOf(a: { projectId: string; siteId: string | null; userId: string }, db: SupabaseClient): Promise<ProjectRead | null> {
-  const { projectId, siteId, userId } = a
-  // Story 7.26 — what an export does not read answers as nothing, never as a query
-  const nothing = Promise.resolve({ data: null, error: null })
-  const none = Promise.resolve({ data: [], error: null })
-  const [project, site, templates, settings, overrides, treatments, routing, customs, deploys, binding, exported] = await Promise.all([
+/** STORY 7.27c — THE SEVEN ROW READS `reads` IS BUILT FROM, ordered and scoped by `user_id` (the service role's stand-in for RLS,
+ *  and the user's own session's no-op): the rows the compile needs, and `edits`, their editable subset — `editsHash`'s input.
+ *  ONE FUNCTION, which `compileInputOf` itself reads through, so the fingerprint a deploy stores and the one every door computes
+ *  now (`editsNow`) can never drift apart. Null when the project is not the caller's */
+export async function editsRead(db: SupabaseClient, a: { projectId: string; userId: string }) {
+  const { projectId, userId } = a
+  const [project, templates, settings, overrides, treatments, routing, customs] = await Promise.all([
     db.from('projects').select('id, name, slug, dark_enabled, posts_per_page, style_pack, language, rtl_ack_at').eq('id', projectId).eq('user_id', userId).maybeSingle(),
-    siteId === null ? nothing : db.from('sites').select('id, url, ghost_version, capability, site_settings').eq('id', siteId).eq('user_id', userId).is('disconnected_at', null).maybeSingle(),
     db.from('project_templates').select('template_key, doc').eq('project_id', projectId).eq('user_id', userId).order('template_key'),
     db.from('custom_settings').select('key, type, group_name, visibility_condition, bound_to, position').eq('project_id', projectId).eq('user_id', userId).order('position').order('created_at'),
     db.from('translation_overrides').select('catalog_key, value').eq('project_id', projectId).eq('user_id', userId).order('catalog_key'),
     db.from('project_treatments').select('card_designs').eq('project_id', projectId).eq('user_id', userId).maybeSingle(),
     db.from('routes_config').select('config').eq('project_id', projectId).eq('user_id', userId).maybeSingle(),
     db.from('custom_templates').select('id, filename, display_name, kind, created_at').eq('project_id', projectId).eq('user_id', userId).eq('kind', 'routes').order('created_at'),
-    siteId === null ? none : db.from('deploys').select('version, activated, activated_at').eq('project_id', projectId).eq('site_id', siteId).eq('user_id', userId).in('status', ['uploaded', 'live']),
-    siteId === null ? nothing : db.from('project_site_bindings').select('theme_name').eq('project_id', projectId).eq('site_id', siteId).eq('user_id', userId).maybeSingle(),
-    // Story 7.26 — the export's own numbering: every finished export of this project
-    siteId === null ? db.from('exports').select('version').eq('project_id', projectId).eq('user_id', userId) : none,
   ])
-  const p = must(project, 'the project') as { name: string; slug: string; dark_enabled: boolean; posts_per_page: number; style_pack: unknown; language: string; rtl_ack_at?: string | null } | null
-  const s = must(site, 'the site') as { url: string; ghost_version: string | null; capability: string; site_settings: unknown } | null
-  if (p === null || (siteId !== null && s === null)) return null
+  const p = must(project, 'the project') as ProjectRow | null
+  if (p === null) return null
   const rows = (must(templates, 'the templates') ?? []) as { template_key: string; doc: unknown }[]
   const settingRows = (must(settings, 'the custom settings') ?? []) as CompileSetting[]
   const overrideRows = (must(overrides, 'the translations') ?? []) as { catalog_key: string; value: string }[]
   const cardRow = must(treatments, 'the card designs') as { card_designs: unknown } | null
   const routingRow = must(routing, 'the routing') as { config: unknown } | null
   const routeTemplates = templatesOf(must(customs, 'the custom templates') as Parameters<typeof templatesOf>[0])
+  const rawRouting = routingRow?.config ?? {}
+  const { rtl_ack_at: _ack, ...edited } = p
+  const edits: Edits = {
+    project: edited,
+    templates: rows,
+    settings: settingRows,
+    overrides: overrideRows,
+    cards: cardRow?.card_designs ?? null,
+    routing: rawRouting,
+    customs: routeTemplates.map((t) => t.file),
+  }
+  return { project: p, cardRow, routeTemplates, edits }
+}
+
+/** STORY 7.27c — the project's fingerprint NOW (`editsHash` over `editsRead`'s `edits`), on whichever client the door reads with
+ *  (the route's and the editor's are the user's own session, the compile's the service role — the same rows either way); null when
+ *  the project is not the caller's. A failed read throws, as every read here */
+export async function editsNow(db: SupabaseClient, a: { projectId: string; userId: string }): Promise<string | null> {
+  const read = await editsRead(db, a)
+  return read === null ? null : editsHash(read.edits)
+}
+
+export async function compileInputOf(a: { projectId: string; siteId: string | null; userId: string }, db: SupabaseClient): Promise<ProjectRead | null> {
+  const { projectId, siteId, userId } = a
+  // Story 7.26 — what an export does not read answers as nothing, never as a query
+  const nothing = Promise.resolve({ data: null, error: null })
+  const none = Promise.resolve({ data: [], error: null })
+  const [edited, site, deploys, binding, exported] = await Promise.all([
+    // Story 7.27c — the rows the customer edits, through the one read the fingerprint is taken from
+    editsRead(db, { projectId, userId }),
+    siteId === null ? nothing : db.from('sites').select('id, url, ghost_version, capability, site_settings').eq('id', siteId).eq('user_id', userId).is('disconnected_at', null).maybeSingle(),
+    siteId === null ? none : db.from('deploys').select('version, activated, activated_at').eq('project_id', projectId).eq('site_id', siteId).eq('user_id', userId).in('status', ['uploaded', 'live']),
+    siteId === null ? nothing : db.from('project_site_bindings').select('theme_name').eq('project_id', projectId).eq('site_id', siteId).eq('user_id', userId).maybeSingle(),
+    // Story 7.26 — the export's own numbering: every finished export of this project
+    siteId === null ? db.from('exports').select('version').eq('project_id', projectId).eq('user_id', userId) : none,
+  ])
+  const s = must(site, 'the site') as { url: string; ghost_version: string | null; capability: string; site_settings: unknown } | null
+  if (edited === null || (siteId !== null && s === null)) return null
+  const { project: p, cardRow, routeTemplates, edits } = edited
+  const { templates: rows, settings: settingRows, overrides: overrideRows, routing: rawRouting } = edits
   const uploads = (must(deploys, 'the deploys') ?? []) as { version: string; activated: boolean; activated_at: string | null }[]
   const bound = (must(binding, 'the binding') as { theme_name: string } | null)?.theme_name ?? null
   // Story 7.24 — before the first accepted upload, the names every other project holds on this Ghost (any account): the rule
@@ -145,9 +199,8 @@ export async function compileInputOf(a: { projectId: string; siteId: string | nu
   const held = bound === null && siteId !== null ? await heldNamesIn(db, { siteId, userId, projectId }) : []
 
   // the routing, judged before the compile is asked anything: the same reader and validator the routes page saves through
-  const rawRouting = routingRow?.config ?? {}
   const parsed = parseRoutesConfig(rawRouting)
-  const files = routeTemplates.map((t) => t.file)
+  const files = edits.customs
   const problems = validateRoutes(rawRouting, { templates: files })
   const config = parsed.ok ? parsed.config : null
 
@@ -208,18 +261,10 @@ export async function compileInputOf(a: { projectId: string; siteId: string | nu
   }
   return {
     input,
-    reads: {
-      project: p,
-      major: s?.ghost_version ?? null,
-      templates: rows,
-      settings: settingRows,
-      overrides: overrideRows,
-      cards: cardRow?.card_designs ?? null,
-      routing: rawRouting,
-      customs: files,
-      n,
-      themeName,
-    },
+    // the edits, with what the customer does not edit beside them: the whole project row (its RTL acknowledgement too), the Ghost
+    // version, the number and the name — the same keys and values as before Story 7.27c split them
+    reads: { ...edits, project: p, major: s?.ghost_version ?? null, n, themeName },
+    edits,
     routing: { config, unreadable: !parsed.ok, problems },
     site: s,
     version: { n, prev: Number.isFinite(prev) ? prev : null },

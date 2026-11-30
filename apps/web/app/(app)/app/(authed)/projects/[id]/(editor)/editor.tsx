@@ -2597,6 +2597,11 @@ function EditorShell({
    * the ask survives that reload in THIS TAB's store (`SHIP_AFTER`), and the editor that comes back opens the wizard once it
    * is the holder. A refused take-over says its existing sentence and opens nothing.
    *
+   * STORY 7.27c — EXCEPT A COMPATIBILITY REDEPLOY (`ship.updates.compat`, FR-C5): the route needs no lock for one, so a session
+   * reading along opens the wizard itself (read-only: its site switch greyed, R-192), and no take-over is asked. Download theme
+   * is never exempt (`openExport`). The page's `compat` is a hint the route judges again: a project edited since answers 423 there,
+   * and the wizard says `LOCK_COPY.reading`. Run checks' flush sends nothing from a reading session (`flush` returns at once).
+   *
    * The wizard is a modal with no route (EXPERIENCE: modes are never in the address), mounted only while open, at the root
    * beside D8g so no hidden ancestor holds it. Run checks awaits the flush (`flushForShip`); "Fix in editor" is a link to that
    * canvas; closing it after a job ended re-reads the page (`router.refresh()`), so the bar's label and versions follow. */
@@ -2613,7 +2618,7 @@ function EditorShell({
   /** the mode D8g was asked from — the ▾ row or Ship it's own press */
   const shipAsked = useRef<ShipMode>('activate')
   const openShip = (mode: ShipMode) => {
-    if (!latest.current.lock.holder) {
+    if (!latest.current.lock.holder && ship?.updates?.compat !== true) {
       shipAsked.current = mode
       openOnCancel(shipTakeover.current)
       return
@@ -7119,6 +7124,7 @@ function EditorShell({
           downloadTheme={(siteId) => themeDownload(project.id, siteId)}
           downloadRoutes={(siteId) => routesDownload(project.id, siteId)}
           onExport={openExport}
+          readOnly={!lock.holder}
           onClose={(shipped) => {
             // a relink's kept ask is spent: an editor the re-read did not remount (the harness) never reopens it later
             tabStore()?.removeItem(SHIP_AFTER)

@@ -229,42 +229,42 @@ The wizard, its rail and every other step are otherwise S8 as built.
   copy: the protected list gains it, plus one existence assertion. RLS gate green, and red with the migration withheld.
 
 *Library:*
-- [ ] `packages/library/src/changelog.ts` + `changelog.test.ts` -- the kind, `fixOnly`; a fix release passes the rules, touches,
+- [x] `packages/library/src/changelog.ts` + `changelog.test.ts` -- the kind, `fixOnly`; a fix release passes the rules, touches,
   counts in `designVersion`. Each red under a planted reversion.
-- [ ] `tools/check-library-release.mjs` -- *(R-305)* no release supersedes the last design of a category offered on a
+- [x] `tools/check-library-release.mjs` -- *(R-305)* no release supersedes the last design of a category offered on a
   file; an in-memory control (A17 #1's shape, superseded) caught, and not caught with the rule removed.
 
 *Server:*
-- [ ] `lib/deploy.ts`, `server/deploy/project-input.ts`, `run.ts`, `deploy-io.ts` -- `editsHash`, `editsRead`, the writes, the
+- [x] `lib/deploy.ts`, `server/deploy/project-input.ts`, `run.ts`, `deploy-io.ts` -- `editsHash`, `editsRead`, the writes, the
   re-make's `compat_changed`.
-- [ ] `server/library-updates.ts` -- `compatOn`, `fixOnly`'s use, the baseline's column.
-- [ ] `deploy/route.ts` -- the compat arm and the lock rule.
+- [x] `server/library-updates.ts` -- `compatOn`, `fixOnly`'s use, the baseline's column.
+- [x] `deploy/route.ts` -- the compat arm and the lock rule.
 
 *UI:*
-- [ ] `lib/library-updates.ts` -- `COMPAT_WORDS`:
+- [x] `lib/library-updates.ts` -- `COMPAT_WORDS`:
   - B14a: "Compatibility fix ready", `compatSentence` ("One design in this site was fixed for a change in Ghost. Redeploying
     ships only the fix." / "{N} designs …" / "Inflozo's library was fixed …"), **Redeploy the fix**;
   - the line: "Only the compatibility fix ships", then "{Design}: {prose}" per row;
   - `compatChanged`: "Your project changed after the checks, so this is no longer only the fix. Run the checks again."
-- [ ] `read.ts`, `(dashboard)/page.tsx`, `project-card.tsx`, `deploy-wizard.tsx`, `editor.tsx` -- as the Code Map.
-- [ ] Harness `compat` shape.
+- [x] `read.ts`, `(dashboard)/page.tsx`, `project-card.tsx`, `deploy-wizard.tsx`, `editor.tsx` -- as the Code Map.
+- [x] Harness `compat` shape.
 
 *Tests (each seen red under a planted reversion):*
-- [ ] `deploy-run.test.ts` -- the compat job's kind on job and row; `edits_sha256` written and cleared; the re-make refusal and
+- [x] `deploy-run.test.ts` -- the compat job's kind on job and row; `edits_sha256` written and cleared; the re-make refusal and
   the app-release re-make that still ships.
-- [ ] `library-updates.test.ts` -- `compatOn`: every matrix row from "Fix only" to "No baseline", with handed changelogs.
-- [ ] `deploy-input.test.ts` -- fingerprint parity, and its exclusions (Ghost version, number, name, RTL ack).
-- [ ] `deploy.test.ts` -- `stepsFor` / `onward` with `compat`.
-- [ ] `busy.test.ts` -- green.
-- [ ] The route by its source, as `read.test.ts` holds doors: the 423 after the compat arm, `kind: 'compat_redeploy'`, `row.kind`
+- [x] `library-updates.test.ts` -- `compatOn`: every matrix row from "Fix only" to "No baseline", with handed changelogs.
+- [x] `deploy-input.test.ts` -- fingerprint parity, and its exclusions (Ghost version, number, name, RTL ack).
+- [x] `deploy.test.ts` -- `stepsFor` / `onward` with `compat`.
+- [x] `busy.test.ts` -- green.
+- [x] The route by its source, as `read.test.ts` holds doors: the 423 after the compat arm, `kind: 'compat_redeploy'`, `row.kind`
   on Ship it.
-- [ ] `tools/keyboard/journey.spec.mjs` 7.27c -- (a) holder: Destination's line, no Updates step, Run checks sends no `library`;
+- [x] `tools/keyboard/journey.spec.mjs` 7.27c -- (a) holder: Destination's line, no Updates step, Run checks sends no `library`;
   (b) read-only tab: Ship it opens the wizard, the site switch is greyed, Download theme still meets D8g. `floor.spec.mjs`: the
   card's compat block and the wizard's line against B14a's measures at 1440.
-- [ ] `tools/probe/run-verify-editor.cjs` -- walk step 129 (Verification), written at Dev and run on the owner's go at Review.
+- [x] `tools/probe/run-verify-editor.cjs` -- walk step 129 (Verification), written at Dev and run on the owner's go at Review.
 
 *Propagation:*
-- [ ] Dated notes:
+- [x] Dated notes:
   - PRD FR-C5 (as built) and FR-J14 (the eighth kind);
   - the spine's AD-2;
   - EXPERIENCE F4's exemption paragraph, plus two IA rows ("Compatibility Fix Notice" and "Compatibility line", undrawn,
@@ -274,8 +274,8 @@ The wizard, its rail and every other step are otherwise S8 as built.
   - the epic context.
 - [x] Story cards: 12.3's card already holds the FR-L3 exemption, and 9.1's card and Epic 9's preamble the owner's
   first test of Redeploy the fix, word for word.
-- [ ] Close DW-414 (R-305) once the guard rule and the guide's line land.
-- [ ] Then grep `compat_redeploy`, `ENTRY_KINDS`, `inputs_sha256` and `holdsLock(` to confirm every reader is named.
+- [x] Close DW-414 (R-305) once the guard rule and the guide's line land.
+- [x] Then grep `compat_redeploy`, `ENTRY_KINDS`, `inputs_sha256` and `holdsLock(` to confirm every reader is named.
 
 **Acceptance Criteria:**
 - Given a fix-only pending set and an unchanged project, when the customer presses Redeploy the fix and ships, then:
@@ -296,6 +296,36 @@ The wizard, its rail and every other step are otherwise S8 as built.
 - Given every string this story adds, then none states a library total.
 
 ## Spec Change Log
+
+- **2026-11-30, Dev — routine calls, each told to the owner in one line:**
+  - **`compatOn` takes the baseline, not the rows** (`{ connected, baseline, preset, edits }`): it computes `updatesFor`'s rows
+    itself, so no reader can hand it rows and a baseline that disagree; `edits` is a reader, called only once the site is
+    connected, a baseline holds a fingerprint and every pending entry is a fix — so no door pays for it today.
+  - **The route reads the user's connected sites beside the project** (one more query in the same round trip) for the rule's
+    "connected"; a sites read that fails counts as not connected — the ordinary deploy, the safe side.
+  - **The route reads the pending set before the budget**, since a session without the lock must learn from it whether it may
+    go on. The answers keep their order (the budget's 429 before the consent's 409), so a holder sees nothing new. Only a pending
+    set that cannot be read now answers its 502 before the budget is read *(corrected by the main session's audit: the first draft
+    of this line said the Updates step now came first, and the route says otherwise)*.
+  - **A session without the lock is answered 423 for every refusal before its verdict** (the project unread or not found, no site,
+    the pending set unread, a job not found): it learns nothing more than whether it may go on, as the spec's lock rule says.
+  - **A fingerprint that cannot be read** is logged and counted as not equal at the editor and Projects (the ordinary block and
+    step), and is the route's 502 — 423 for a session without the lock — exactly as an unread pending set already was.
+  - **R-305's guard covers the membership canvases too**, beside every native template and a Routes Manager template: each is a
+    file a design can be offered on, so a supersede emptying one would strand a section there just the same.
+  - **The card's compat block is measured on a harness page of its own** (`/app/harness/card`: the real `ProjectCard` twice, the
+    compat form and 7.27a's block as the control), because Projects needs a database and no real fix exists to plant on
+    production (R-304). It answers 404 in production like every harness page (HARNESS_ONLY, NO_SKELETON, walk step 79's list).
+  - **One handed changelog for every harness use** (`HARNESS_FIX_LOG`, `lib/harness.ts`): the real record plus one release whose
+    only entry is a compatibility fix on Three Up — the editor harness's `compat` shape, the card page and the journeys' expected
+    rows all read it; nothing in production does.
+  - **The site switch is greyed with R-192's own `ReadOnly`** (a disabled fieldset, the button at 35% opacity), as every other
+    editing control in a read-only editor is.
+  - **`DEPLOY_WORDS.compatChanged` is `COMPAT_WORDS.changed`** — one object holds the words (R-170); the wizard says it where it
+    says every Ship it refusal.
+  - **Walk step 129's owner-test plant uploads nothing to T1**, as the owner's test says: the service key records the ship (a
+    `live` row at release 1 carrying Three Up with today's fingerprint), its binding (so no Safety net) and the site's Backup
+    confirmation (so no Backup step).
 
 ## Design Notes
 
@@ -418,3 +448,89 @@ Tell Claude when you are done, and it deletes the account.
   - the control is the same project before the plant: no 409.
 - **Vercel** READY on `app.inflozo.com`; **CI** `check`, `rls`, `deploy` green on the Schema, Dev and Review heads.
 - **The compatibility redeploy end to end on production** waits for the first real fix (Question 1, option 1 → Story 9.1).
+
+**Executed — Dev (2026-11-30, Node 24.18.1):**
+- **Schema** (its own push, before this): `20261130120000_deploys_edits_sha256.sql`, the RLS gate green and red (exit 3) with it
+  withheld — the Schema commit's record above (8bde4634; its CI `check`, `rls` and `deploy` green, the render matrix green,
+  Vercel `dpl_HUMCCr3gkBPd1s6Z4cHxDmy2RZY4` READY). **Applied on production BEFORE the Dev push** (R-99), on the owner's
+  in-session go (AskUserQuestion, "1. Go", 2026-11-30): a scratch script reading `SUPABASE_DB_POOLER_URL` inside the process
+  ran the file in one transaction (`postgres` from `apps/web`). Read back: `deploys` went from 24 columns (last `accepted_at`) to
+  25, `edits_sha256` `text`, nullable, no default; its comment equal to the file's; `authenticated` INSERT false, UPDATE false,
+  SELECT true; and PostgREST (`SUPABASE_URL` + `SUPABASE_SECRET_KEY`) `GET /rest/v1/deploys?select=id,edits_sha256&limit=1` →
+  **200**, the value null — the schema cache holds it. The Dev code selects it in drift's baseline (`deploys.baseline`,
+  `baselineRead`), so a production without it would have answered every Run checks 502.
+- `pnpm check` -- **exit 0**: lint, typecheck and every package's tests with 0 failing (`apps/web` 1268). `check-library-release`
+  ran its controls first — R-305's among them, caught — then "Story 7.27c (R-305) — no release supersedes the last design of a
+  category offered on a file" and PASS at release 2.
+- **Planted reversions, each red on its own test and restored byte for byte** (a script swapping one anchor, running the file's
+  tests, restoring): the kind taken out of `ENTRY_KINDS`; `fixOnly` without "at least one"; `designVersion` skipping the fix;
+  `compatOn` without the fingerprint, without `fixOnly`, without "connected", and reading the fingerprint always; `updatesOwed`
+  ignoring `compat`; `editsHash` with a release in it; `compat_changed`'s words gone; `edits` keeping `rtl_ack_at`; the compile's
+  `edits` drifting from `editsRead`'s; no fingerprint written with the artefact; the reset keeping it; no compat re-ask at Ship
+  it; the route's reader door, its kind and its Ship it door; the compat sentence; the card's button words; `read.ts` handing no
+  fingerprint; and the guard's supersede set taken out of R-305's rule (its control went FAIL). 22 of 22 red.
+- **Keyboard:** `bash tools/keyboard/run-keyboard-gate.sh -g "7\.27c|uses no pointer" --repeat-each 2` → **10 of 10**: journeys
+  7.27c (a) (with Ship it's `compat_changed` on Check) and (b), both floor rows at 1440 and the sentinel, each twice. Planted
+  reversions, each red: the reader meeting D8g (`openShip` without `compat`) → (b); no compat line → (a), (b) and the floor's
+  line row; the switch live while reading along → (b); the rail growing for `compat` → (a). **The whole run once: 429 passed,
+  0 failed** (33.8 min; its (a) before the `compat_changed` lines were added, which the 10-of-10 run holds).
+- `pnpm build` + `node tools/check-traces.mjs` -- green: every route carries its files, no client chunk carries the font pool.
+- `python3 tools/doc-audit.py --check`, twice -- the first regenerated INDEX and the story board, the second PASS.
+- No matrix run: no design file changed.
+- **The propagation grep** (`compat_redeploy`, `ENTRY_KINDS`, `inputs_sha256`, `holdsLock(`, build output excluded): `compat_redeploy`
+  is written by the route and copied by `run.ts`, typed in `lib/deploy.ts`, the enum's in the base migration; `ENTRY_KINDS` is
+  `changelog.ts`' and the guard's; `inputs_sha256` keeps its meaning (`run.ts`, `deploy-io.ts`, the migrations, the RLS proof, the
+  walk); `holdsLock(` is the deploy route's (now asked once, before the compat arm), the export route's (unchanged — Download
+  theme is never exempt) and `switchSite`'s (the one wizard action that writes the project, greyed while reading along).
+- **Real infrastructure (R-82) at Dev:**
+  - **Supabase (production):** the Schema apply and its read-back above — the pooler (`SUPABASE_DB_POOLER_URL`) and PostgREST
+    (`SUPABASE_URL`, `SUPABASE_SECRET_KEY`), 200 with the column null. Nothing else written.
+  - **GitHub Actions (`GITHUB_TOKEN`, read-only) and Vercel (`VERCEL_TOKEN`, read):** the Schema head 8bde4634 — CI `check`,
+    `rls`, `deploy` success, the render matrix success, `dpl_HUMCCr3gkBPd1s6Z4cHxDmy2RZY4` READY.
+  - **T1, Resend, Dodo:** not touched. Walk step 129 and `STEP129_PLANT` are written (`node --check` passes, and their imports —
+    `project-input.ts`, both `library-updates.ts`, supabase-js from `apps/web` — were executed under Node 24) and never run. They
+    write to T1 (one ship and the put-back) and to production (a throwaway account, three Run checks, one row rewritten, a rename).
+    The main session runs them at the Review, on the owner's in-session go. Their fixture order was read: the ship and the
+    unedited Run checks come before the release-1 plant, so (b)'s 202 is a real control, and (d)'s 409 and 423 follow the plant.
+
+**Matrix audit (main session, 2026-11-30) — each row of the I/O & Edge-Case Matrix, and the check that ran in its state.** The first
+pass left five rows with no such check. The same subagent added each one, and each was seen red under its own planted reversion:
+journeys (c), (d), (e) and the two `deploy-run.test.ts` tests marked "the matrix's …".
+- *Fix only, unchanged, holder* -- the rule: `library-updates.test.ts` "compatOn — fix only"; the card: `library-updates.test.ts`
+  "B14a's compat form on the card" and floor "the card's compat block"; the wizard and Run checks without `library`: journey (a)
+  and `deploy.test.ts` "the route's compat arm"; the job and row kind: `deploy-run.test.ts` "a compatibility redeploy's job and its
+  deploy row".
+- *Fix only, read-only tab* -- journey (b): opens with no D8g, switch greyed, Run checks without `library`. Journey (e): Ship it
+  posts with the tab's own session and reaches Live. The doors (Ship it, re-activate by `row.kind`): `deploy.test.ts`.
+- *Fix only, edited since the ship* -- `library-updates.test.ts` "narrow: an edit since the ship"; the reader's D8g: journey (b)'s
+  control (the `updates` shape).
+- *Unsynced edit in the holder tab* -- journey (c): the flush first (`['sync', 'deploy']`), the 409's rows, then the Updates step.
+- *Fix plus another kind pending* -- `library-updates.test.ts` "narrow: a fix beside any other kind".
+- *Customer changed the Style Pack* -- the same "narrow: an edit" test (its Style Pack case), and `deploy-input.test.ts` "the
+  fingerprint's exclusions" (an edit, the Style Pack included, moves both hashes).
+- *Fix elsewhere*, *Old baseline*, *No baseline* -- `library-updates.test.ts` "a fix elsewhere … an old baseline … no baseline".
+- *Edit between checks and Ship it* -- `deploy-run.test.ts` "Ship it's stale re-make … `compat_changed`"; its words on Check:
+  journey (a).
+- *Non-fix release between checks and Ship it*, *App release between checks and Ship it* -- `deploy-run.test.ts` "an app release
+  alone … a release that is no fix landing first".
+- *Read-only, no longer compat* -- journey (d): the 423 says `LOCK_COPY.reading`, and nothing else is posted. The route's 423 for
+  this case: `deploy.test.ts`.
+- *Non-holder, nothing compat* -- `deploy.test.ts` "the route's compat arm" (the 423 after the verdict, and every other job's
+  Ship it).
+- *Holder's job resting elsewhere* -- `deploy-run.test.ts` "(the matrix's "Holder's job resting elsewhere")".
+- *Drift / budget / limit* -- `deploy-run.test.ts` "(the matrix's "Drift / budget / limit")" covers D3a and FR-J11. The budget is
+  held by `deploy.test.ts`' order: the verdict comes before `compileBudget`.
+- *Download theme, read-only* -- journey (b) (D8g in the export's words).
+- *Fingerprint parity* -- `deploy-input.test.ts` "fingerprint parity".
+- *Q2: last design superseded* -- `check-library-release`'s control "7.27c (R-305)", caught inside `pnpm check`.
+- *Q2: unknown category* -- unchanged: `docRefusal`'s existing tests (`pilots.test.ts`, 7.27b's "Nothing fits"), plus the
+  guide's line in `docs/section-authoring.md` §6.
+
+**The main session's own runs on the final tree (2026-11-30, Node 24.18.1):**
+- `pnpm check` -- exit 0. Tests: `packages/library` 323/323, `ghost-shim` 47/47, `section-runtime` 442/442, `theme-compiler`
+  228/228, `apps/web` 1270/1270. `check-library-release`: its controls first (R-305's caught), then PASS at release 2.
+- `bash tools/keyboard/run-keyboard-gate.sh -g "7\.27c|uses no pointer" --repeat-each 3` -- **24 passed**: journeys (a)–(e), both
+  floor rows and the sentinel, three times each.
+- `bash tools/keyboard/run-keyboard-gate.sh` (whole) -- **432 passed, 0 failed** (42.3 min).
+- `bash supabase/tests/run-rls-gate.sh` -- green, and exit 3 with the migration withheld (Schema).
+- `apps/web/next-env.d.ts`, rewritten by the harness's `next dev`, was restored and is not committed.

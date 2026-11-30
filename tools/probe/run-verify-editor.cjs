@@ -29,6 +29,10 @@
 //   STEP128_PLANT=<email> …   # Story 7.27b: step 128 as Deploy's plant, in a cut copy (steps 1–5 and 128): a NEW address — "Fallback
 //                   test" with no site, its Home holding "Grid" stored under a design id the library does not hold (a17/99, Per
 //                   row Two), the editor opened once to see the note, nothing edited. No T1 write
+//   STEP129_PLANT=<email> T1_WRITES=1 …   # Story 7.27c: step 129 as Deploy's plant, in a cut copy (steps 1–5 and 129): a NEW
+//                   address — "Compat test" linked to T1 with Three Up on Home, recorded by the service key as shipped at release 1
+//                   (a live row, its binding, its Backup confirmed, today's fingerprint), so Projects says Updates available.
+//                   NOTHING is uploaded to T1
 //   STEP124_PLANT=<a email>,<b email> T1_WRITES=1 …   # Story 7.24: step 124 as Deploy's plant, in a cut copy (steps 1–5 and 124):
 //                   two NEW addresses — A's "Name test" shipped Deploy only (`inflozo-name-test` on T1, unused); B's "Name test" linked
 //                   to T1, nothing shipped, its staff token stored through Manage keys and its Backup confirmed — B's Destination
@@ -537,6 +541,14 @@
 // Three Up at its stored Per row, Layers opening with `fallbackSentence`'s words on every canvas; (b) the Picker's Post Grids as
 // the control's; (c) Download theme 202 on both, the zip drawing Grid as Three Up; (d) an edit and ⌘S store `a17/1` with
 // `parkedControls['a17/99']`, and a reload shows no note. `STEP128_PLANT=<address>` is Deploy's plant instead.
+// Story 7.27c adds step 129, WRITING TO T1 and to production, so it runs only with `T1_WRITES=1` on the owner's in-session go: THE
+// COMPATIBILITY REDEPLOY'S RECORD AND ITS NARROWNESS (FR-C5, R-304 — no real fix exists, so the press is Story 9.1's). A throwaway
+// Free account U (`editor-harness-lc-…`) connects T1 with "Compat test" and ships it once: (a) its row `normal` with `edits_sha256`
+// equal to `editsNow` over its stored rows; (b) the control — unedited, a Run checks without `library` is 202 and its artefact
+// carries the same fingerprint; then that deploy recorded as release 1 carrying `a17/1`: (c) `compatOn` over these rows with a
+// handed fix-only changelog is compat, over the real record not; (d) Run checks without `library` 409, and a second tab without the
+// lock 423; (e) after a rename the fingerprint moves and `compatOn` answers the ordinary rows. `STEP129_PLANT=<address>` is Deploy's
+// plant instead, and uploads nothing.
 // Story 7.12 also RE-EXPECTS STEP 52: the rail's Theme settings and Translations are drawn, and only Credits and the rail's
 // three Ghost links (absent on a project with no site) stay absent.
 // Story 7.9 RE-EXPECTS STEP 52 and adds step 104, in contexts of its own. Step 52: Theme settings now carries Posts per page,
@@ -658,7 +670,7 @@ async function main() {
   const ids = []
   let browser = null
   let entitlementBack = null
-  // what a Deploy plant leaves on purpose (STEP120_PLANT, STEP121_PLANT, STEP122_PLANT, STEP123_PLANT, STEP124_PLANT, STEP126_PLANT, STEP127_PLANT, STEP128_PLANT), so the end-of-run counts expect it
+  // what a Deploy plant leaves on purpose (STEP120_PLANT, STEP121_PLANT, STEP122_PLANT, STEP123_PLANT, STEP124_PLANT, STEP126_PLANT, STEP127_PLANT, STEP128_PLANT, STEP129_PLANT), so the end-of-run counts expect it
   const plantKept = { users: 0, projects: 0 }
   try {
     // ── step 1 — the fixtures ──
@@ -6623,7 +6635,8 @@ async function main() {
     // ── step 79 — the harness does NOT exist in production (R-146) ──
     // Story 5.20 made the harness a layout with a page per canvas, so a canvas's page is refused too; Story 5.24b (DW-91)
     // added the page that throws on purpose for the gate's error-title test, and Story 5.24e (DW-303) the connect wizard's
-    for (const path of ['/harness/editor', '/harness/editor/paywall', '/harness/canvas', '/harness/error', '/harness/connect']) {
+    // Story 7.27c — and B14a's compat form on the real ProjectCard (`/harness/card`)
+    for (const path of ['/harness/editor', '/harness/editor/paywall', '/harness/canvas', '/harness/error', '/harness/connect', '/harness/card']) {
       const r = await context.request.get(at(path), { maxRedirects: 0 })
       check(`step 79 — R-146: ${path} answers 404 on the deployed site — the keyboard harness is the gate's alone`, r.status() === 404, `HTTP ${r.status()}`)
     }
@@ -19136,6 +19149,397 @@ async function main() {
         }
       }
       check('step 128 — the step\'s contexts recorded zero CSP violations', csp128.length === 0, JSON.stringify(csp128.slice(0, 3)))
+    }
+
+    /* ── step 129 — Story 7.27c: THE COMPATIBILITY REDEPLOY'S RECORD AND ITS NARROWNESS (FR-C5, R-304), WRITING TO T1 ──
+       Runs only with `T1_WRITES=1`, on the owner's in-session go worded for the whole run: one ship of "Compat test" to T1 through
+       the product (the first deploy's Safety net answered with the staff token, its Backup confirmed), three Run checks posted and
+       cancelled at rest, one deploy row rewritten and the project renamed with the service key, and the put-back of T1. No real
+       compatibility fix exists (R-304), so the press itself is Story 9.1's: this step holds what production can show today.
+       (a) THE RECORD: the ship's row reads kind `normal` with `edits_sha256` equal to `editsHash` over its stored rows (`editsNow` on
+           the service key — the one read `compileInputOf` itself reads through).
+       (b) THE FINGERPRINT HOLDS: a Run checks posted unedited, without `library`, is answered 202 (THE CONTROL: the same project before
+           the plant asks nothing) and its stored artefact carries the same fingerprint (cancelled at rest).
+       Then the service key records that deploy as built from release 1 carrying `a17/1` on `index.hbs`, its fingerprint kept.
+       (c) THE RULE OVER THESE ROWS: `compatOn` over the planted baseline and the project's fingerprint now, with a HANDED changelog
+           whose release after 1 is one compatibility fix on `a17/1`, answers compat; over the real record (release 2 is DW-348's
+           design update, no fix) it answers the ordinary rows.
+       (d) NARROWNESS: a Run checks posted without `library` is refused 409 `library_update` and no job is inserted; a second tab of the
+           same account, reading along (no lock), is refused 423.
+       (e) AN EDIT MOVES IT: the project renamed (the service key), a Run checks with the consented release is answered 202 and its
+           artefact's fingerprint differs from (a)'s and equals `editsNow` again; `compatOn` with the handed fix is now the ordinary
+           rows (cancelled at rest).
+       FINALLY: as step 127's — every job at rest, T1 put back and read back, objects removed, T1 disconnected, the account deleted,
+       users and projects counted back. `STEP129_PLANT=<email>` (with `T1_WRITES=1`, in a cut copy of steps 1–5 and this one) is
+       Deploy's plant for the owner's test instead, and UPLOADS NOTHING: that NEW account with "Compat test" (Three Up on Home) linked
+       to T1, a `live` deploy row recorded by the service key as made at release 1 carrying `a17/1` with today's fingerprint, its
+       binding and its Backup confirmed — so Projects says Updates available (release 2 is not a fix: an improvement still asks).
+       Keys are read in-process by NAME and scrubbed; never printed. SELF-CONTAINED. */
+    if (process.env.T1_WRITES !== '1') {
+      note('step 129 — NOT RUN', 'it writes to T1 (one ship through the product and the put-back) and to production (a throwaway account, three Run checks posted and cancelled, one deploy row rewritten as release 1, the project renamed): set T1_WRITES=1 on the owner\'s in-session go')
+    } else {
+      const imp129 = (f) => import(require('node:url').pathToFileURL(path.join(REPO, f)).href)
+      const [DEP129, CR129, PR129, AR129, RU129, GATE129, LU129, LUS129, PI129] = await Promise.all([
+        imp129('apps/web/lib/deploy.ts'), imp129('apps/web/lib/connect-rule.ts'), imp129('apps/web/lib/probe-rule.ts'), imp129('apps/web/server/ghost-admin/admin-rule.ts'),
+        imp129('apps/web/lib/routes-upload.ts'), imp129('apps/web/lib/backup-gate.ts'), imp129('apps/web/lib/library-updates.ts'), imp129('apps/web/server/library-updates.ts'),
+        imp129('apps/web/server/deploy/project-input.ts'),
+      ])
+      const UW129 = LU129.UPDATE_WORDS
+      const CW129 = LU129.COMPAT_WORDS
+      // the service key's own client for the fingerprint's one read (`editsRead`), as the compile reads it
+      const { createClient: client129 } = require(require.resolve('@supabase/supabase-js', { paths: [path.join(REPO, 'apps/web')] }))
+      const db129 = client129(SB, SECRET, { auth: { persistSession: false, autoRefreshToken: false } })
+      const until129 = async (read, test, ms) => {
+        const by = Date.now() + ms
+        for (;;) {
+          const v = await read()
+          if (test(v) || Date.now() > by) return v
+          await new Promise((r) => setTimeout(r, 500))
+        }
+      }
+      const CHANGELOG129 = JSON.parse(fs.readFileSync(path.join(REPO, 'packages/library/CHANGELOG.json'), 'utf8'))
+      const RELEASE129 = CHANGELOG129.releases?.at(-1)?.version
+      const DESIGN129 = 'a17/1'
+      if (!Number.isInteger(RELEASE129) || RELEASE129 < 2) throw new Error(`step 129: CHANGELOG.json's newest release (${RELEASE129}) is the baseline — nothing would be pending`)
+      if ((CHANGELOG129.releases ?? []).some((r) => r.entries.some((e) => e.kind === 'compatibility fix'))) note('step 129 — a real compatibility fix is in the record', 'the first test of Redeploy the fix is Story 9.1\'s (R-304): run it there; (c)\'s handed changelog still holds')
+      /** THE HANDED CHANGELOG (no real fix exists, R-304): release 1 as committed, then one release whose only entry is a compatibility
+       *  fix on Three Up — handed to `compatOn` in this process only, never written anywhere */
+      const FIX129 = { releases: [CHANGELOG129.releases[0], { version: 2, date: '2026-12-01', entries: [{ kind: 'compatibility fix', ids: [DESIGN129], prose: 'Photos line up again under a newer Ghost.' }], digests: { [DESIGN129]: 'f'.repeat(64) } }] }
+      const ENV129 = {}
+      const NAMES129 = ['GHOST6_URL', 'GHOST6_ADMIN_API_KEY', 'GHOST6_CONTENT_API_KEY', 'GHOST6_STAFF_ACCESS_TOKEN']
+      for (const line of fs.readFileSync(path.join(REPO, 'tools/probe/.env'), 'utf8').split('\n')) {
+        const m = /^([A-Z0-9_]+)=(.*)$/.exec(line)
+        if (m && NAMES129.includes(m[1]) && m[2].trim()) ENV129[m[1]] = m[2].trim()
+      }
+      const missing129 = NAMES129.filter((k) => !ENV129[k])
+      if (missing129.length) throw new Error(`step 129: ${missing129.join(', ')} not in tools/probe/.env`)
+      const SECRETS129 = [ENV129.GHOST6_ADMIN_API_KEY, ENV129.GHOST6_STAFF_ACCESS_TOKEN].flatMap((k) => [k, k.split(':')[1] ?? '']).concat([ENV129.GHOST6_CONTENT_API_KEY, SECRET ?? '']).filter((x) => x.length >= 8)
+      const scrub129 = (x) => SECRETS129.reduce((t, k) => t.split(k).join('<key>'), String(x))
+      const URL129 = CR129.normaliseSiteUrl(ENV129.GHOST6_URL)
+      const SLUG129 = 'compat-test'
+      const NAME129 = DEP129.themeNameFor({ slug: SLUG129, bound: null, held: [] })
+      const PLANT129 = (process.env.STEP129_PLANT ?? '').trim().toLowerCase()
+      const STOP129 = Symbol('step 129 planted')
+      const staff129 = async (method, p, body) => {
+        const { url, init } = AR129.adminRequest({ credential: ENV129.GHOST6_STAFF_ACCESS_TOKEN, siteUrl: ENV129.GHOST6_URL, method, path: p, body, major: 6 })
+        const r = await fetch(url, { ...init, signal: AbortSignal.timeout(90_000) })
+        const bytes = Buffer.from(await r.arrayBuffer())
+        let parsed = null
+        try { parsed = JSON.parse(bytes.toString('utf8')) } catch {}
+        return { ok: r.ok, status: r.status, body: parsed, bytes }
+      }
+      const themes129 = async () => {
+        const r = await staff129('GET', 'themes/').catch(() => null)
+        return r?.ok && Array.isArray(r.body?.themes) ? r.body.themes.map((t) => ({ name: t.name, active: t.active === true })) : null
+      }
+      const named129 = (ts) => (ts ?? []).filter((t) => t.name === NAME129 || t.name.startsWith(`${NAME129}-`)).map((t) => `${t.name}${t.active ? '*' : ''}`).sort()
+      const routesFile129 = async () => {
+        const r = await staff129('GET', RU129.ROUTES_PATH).catch(() => null)
+        return r?.ok ? r.bytes : null
+      }
+      const heldAtT1_129 = async () => {
+        const records = (await call('/rest/v1', `/sites?url=eq.${encodeURIComponent(URL129)}&select=id`)).body
+        if (!Array.isArray(records)) return null
+        if (records.length === 0) return []
+        const held = (await call('/rest/v1', `/project_site_bindings?site_id=in.(${records.map((r) => r.id).join(',')})&or=(theme_name.eq.${NAME129},theme_name.like.${NAME129}-*)&select=theme_name`)).body
+        return Array.isArray(held) ? held.map((b) => b.theme_name).sort() : null
+      }
+      const storage129 = { apikey: SECRET, Authorization: `Bearer ${SECRET}` }
+      const listed129 = (bucket, prefix) => fetch(`${SB}/storage/v1/object/list/${bucket}`, { method: 'POST', headers: { ...storage129, 'Content-Type': 'application/json' }, body: JSON.stringify({ prefix, limit: 100, offset: 0 }) })
+        .then((r) => r.json()).then((l) => (Array.isArray(l) ? l.filter((o) => typeof o?.name === 'string' && o.id !== null) : [])).catch(() => [])
+      const removeObject129 = (bucket, key) => fetch(`${SB}/storage/v1/object/${bucket}/${key}`, { method: 'DELETE', headers: storage129 }).then((r) => r.status).catch(() => 0)
+
+      const email129 = PLANT129 || `editor-harness-lc-${stamp}@inflozo.com`
+      const usersBefore129 = (await users())?.length ?? null
+      const projectsBefore129 = await projectCount()
+      let id129 = null
+      let site129 = null
+      let P129 = null
+      let theme129 = null
+      let prev129 = null
+      let start129 = []
+      let routesBefore129 = null
+      let pg129 = null
+      let planted129 = false
+      const ctxs129 = []
+      const csp129 = []
+
+      const JOB129 = 'id,stage,error,deploy_id,kind,cancel_requested'
+      const DEPLOY129 = 'id,version,status,activated,kind,library_version,variant_manifest,edits_sha256,accepted_at,created_at'
+      const job129 = async () => (P129 === null ? null : (await call('/rest/v1', `/deploy_jobs?project_id=eq.${P129}&select=${JOB129}&order=started_at.desc&limit=1`)).body?.[0] ?? null)
+      const jobById129 = async (id) => (await call('/rest/v1', `/deploy_jobs?id=eq.${id}&select=${JOB129}`)).body?.[0] ?? null
+      const jobCount129 = async () => {
+        const rows = (await call('/rest/v1', `/deploy_jobs?project_id=eq.${P129}&select=id`)).body
+        return Array.isArray(rows) ? rows.length : null
+      }
+      const deploy129 = async (id) => (id == null ? null : (await call('/rest/v1', `/deploys?id=eq.${id}&select=${DEPLOY129}`)).body?.[0] ?? null)
+      const siteRow129 = async () => (site129 === null ? null : (await call('/rest/v1', `/sites?id=eq.${site129}&select=id,disconnected_at`)).body?.[0] ?? null)
+      const atRest129 = (j) => j === null || !['queued', 'compiling', 'checking', 'snapshotting', 'uploading', 'activating'].includes(j.stage)
+      /** the project's fingerprint NOW, by the product's own read on the service key (`editsNow`) */
+      const editsNow129 = () => PI129.editsNow(db129, { projectId: P129, userId: id129 })
+      const wiz129 = (p) => p.evaluate(() => {
+        const d = document.querySelector('dialog[data-deploy-wizard]')
+        if (!d) return null
+        const box = d.querySelector('[data-check-rows]')
+        return { at: d.getAttribute('data-deploy-wizard'), reading: d.querySelector('#deploy-drift-reading') !== null, passes: box ? [...box.children].filter((c) => !c.hasAttribute('data-finding')).length : 0 }
+      }).catch(() => null)
+      const card129 = (p) => p.evaluate(() => {
+        const b = document.querySelector('[data-updates]')
+        if (!b) return null
+        const a = b.querySelector('a[data-updates-review]')
+        return { compat: b.getAttribute('data-updates'), title: b.querySelector('[data-updates-title]')?.textContent.trim() ?? null, sentence: b.querySelector('[data-updates-sentence]')?.textContent.trim() ?? null, review: a?.textContent.trim() ?? null, href: a?.getAttribute('href') ?? null }
+      }).catch(() => undefined)
+      const projects129 = async (p) => {
+        await p.goto(at('/'), { waitUntil: 'load' })
+        await p.waitForSelector('article', { timeout: 30000 }).catch(() => {})
+        return card129(p)
+      }
+      const context129 = async () => {
+        const ctx = steadyRequests(await browser.newContext({ viewport: { width: 1440, height: 900 } }))
+        ctxs129.push(ctx)
+        await recorder(ctx, csp129)
+        const pg = steady(await ctx.newPage())
+        pg.on('pageerror', (e) => note('pageerror 129', scrub129(String(e))))
+        await pg.goto(await magic(email129), { waitUntil: 'load' })
+        return pg
+      }
+      const connect129 = async (pg) => {
+        await pg.goto(at('/sites/connect?step=keys'), { waitUntil: 'load' })
+        await pg.locator('#s2b-api-url').fill(ENV129.GHOST6_URL)
+        await pg.locator('#s2b-admin-key').fill(ENV129.GHOST6_ADMIN_API_KEY)
+        await pg.locator('#s2b-content-key').fill(ENV129.GHOST6_CONTENT_API_KEY)
+        await pg.locator('form:has(#s2b-api-url) button[type="submit"]').click()
+        await pg.waitForURL((u) => !u.pathname.endsWith('/sites/connect'), { timeout: 60000 })
+        const use = pg.getByRole('button', { name: PR129.BRAND_COPY.use, exact: true })
+        if (await use.waitFor({ state: 'visible', timeout: 20000 }).then(() => true, () => false)) await use.click()
+        const linked = await until129(async () => (await call('/rest/v1', `/projects?user_id=eq.${id129}&select=id,linked_site_id`)).body ?? [], (ps) => ps.some((p) => p.linked_site_id !== null), 45000)
+        const site = linked.find((p) => p.linked_site_id !== null)?.linked_site_id ?? null
+        if (site === null) throw new Error('step 129: T1 did not connect')
+        for (const p of linked) await call('/rest/v1', `/projects?id=eq.${p.id}`, { method: 'DELETE' })
+        return site
+      }
+      const handBack129 = (p) => p.evaluate(async (url) => {
+        const id = sessionStorage.getItem('inflozo-lock-session')
+        if (!id) return
+        await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ intent: 'release', session: id }) })
+      }, `${PREFIX}/projects/${P129}/lock`).catch(() => {})
+      const editor129 = async (pg) => {
+        await pg.goto(at(`/projects/${P129}`), { waitUntil: 'load' })
+        await pg.waitForFunction(() => document.querySelector('section[aria-label="Canvas"] iframe')?.dataset.painted === 'home', null, { timeout: 30000 }).catch(() => {})
+      }
+      const closed129 = async (pg) => {
+        if (!(await pg.locator('dialog[data-deploy-wizard]').count().catch(() => 0))) return
+        await pg.keyboard.press('Escape').catch(() => {})
+        await pg.waitForFunction(() => !document.querySelector('dialog[data-deploy-wizard]'), null, { timeout: 15000 }).catch(() => {})
+      }
+      /** Run checks POSTed from a tab with its own lock session — `library` only when handed */
+      const preflight129 = (pg, library) => pg.evaluate(async ({ url, library }) => {
+        const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ intent: 'preflight', session: sessionStorage.getItem('inflozo-lock-session'), mode: 'activate', ...(library === null ? {} : { library }) }) })
+        const text = await r.text()
+        let body = null
+        try { body = JSON.parse(text) } catch {}
+        return { status: r.status, body }
+      }, { url: `${PREFIX}/projects/${P129}/deploy`, library: library ?? null }).catch(() => ({ status: 0, body: null }))
+      const cancel129 = (pg, job) => pg.evaluate(async ({ url, job }) => {
+        const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ intent: 'cancel', session: sessionStorage.getItem('inflozo-lock-session'), job }) })
+        return r.status
+      }, { url: `${PREFIX}/projects/${P129}/deploy`, job }).catch(() => 0)
+      /** a posted Run checks' job at rest at awaiting_ship: its stored artefact's row, read BEFORE the cancel abandons it */
+      const checked129 = async (pg, posted) => {
+        if (typeof posted.body?.job !== 'string') return { job: null, row: null, cancelled: null }
+        const job = await until129(() => jobById129(posted.body.job), (j) => j !== null && ['awaiting_ship', 'failed', 'cancelled'].includes(j.stage), 330000)
+        const row = await deploy129(job?.deploy_id)
+        const cancelled = await cancel129(pg, posted.body.job)
+        await until129(() => jobById129(posted.body.job), atRest129, 60000)
+        return { job, row, cancelled }
+      }
+      /** the first ship: Destination → Next → the Safety net's token → Backup's rows and confirm → Run checks → Ship it */
+      const firstShip129 = async (pg) => {
+        await editor129(pg)
+        await pg.locator('#editor-ship').click()
+        await until129(() => wiz129(pg), (w) => w?.at === 'destination', 20000)
+        await pg.locator('#deploy-next').click()
+        await until129(() => wiz129(pg), (w) => w?.at === 'safety', 15000)
+        await pg.locator('#deploy-token').fill(ENV129.GHOST6_STAFF_ACCESS_TOKEN)
+        await pg.locator('#deploy-add-token').click()
+        await until129(() => wiz129(pg), (w) => w?.at === 'backup', 60000)
+        for (const { id } of GATE129.GATE_ROWS) await pg.locator(`#deploy-gate-${id}`).check()
+        await pg.locator('#deploy-gate-confirm').check()
+        const was = (await job129())?.id ?? null
+        await pg.locator('#deploy-backup-run').click()
+        const pre = await until129(job129, (j) => j !== null && j.id !== was && ['awaiting_ship', 'failed', 'cancelled'].includes(j.stage), 180000)
+        if (pre?.stage !== 'awaiting_ship') throw new Error(`step 129: the checks ended ${pre?.stage ?? 'unread'} (${JSON.stringify(pre?.error ?? null)})`)
+        await until129(() => wiz129(pg), (w) => w?.at === 'check' && !w.reading && w.passes > 0, 60000)
+        await until129(() => pg.locator('#deploy-ship').getAttribute('aria-disabled').catch(() => 'true'), (v) => v !== 'true', 60000)
+        await pg.locator('#deploy-ship').click()
+        const end = await until129(job129, (j) => j?.id === pre.id && (j.stage === 'done' || j.stage === 'failed'), 300000)
+        if (end?.stage !== 'done') throw new Error(`step 129: the ship ended ${end?.stage ?? 'unread'} (${JSON.stringify(end?.error ?? null)})`)
+        await closed129(pg)
+        return { job: end, row: await deploy129(end.deploy_id) }
+      }
+      const manifest129 = [{ sectionId: 'compat-walk', designId: DESIGN129, template: 'index.hbs' }]
+
+      try {
+        start129 = (await themes129()) ?? []
+        prev129 = start129.find((t) => t.active)?.name ?? null
+        routesBefore129 = await routesFile129()
+        const held0 = await heldAtT1_129()
+        check(`step 129 — T1's live theme read with the staff token at the start (${prev129 ?? 'unread'}), not an Inflozo theme, routes.yaml read, and no ${NAME129}* theme on T1 nor any binding of that name at its address`,
+          prev129 !== null && !/^inflozo-/.test(prev129) && routesBefore129 !== null && named129(start129).length === 0 && Array.isArray(held0) && held0.length === 0,
+          JSON.stringify({ themes: start129.map((t) => `${t.name}${t.active ? '*' : ''}`), held: held0 }))
+        if (prev129 === null || /^inflozo-/.test(prev129) || routesBefore129 === null) throw new Error('step 129: T1 is not on its own theme — ask the owner before restoring it')
+        if (named129(start129).length !== 0 || !Array.isArray(held0) || held0.length !== 0) throw new Error(`step 129: ${NAME129} is already on T1 or held at its address — ask the owner`)
+        if (PLANT129) {
+          const all = await users()
+          if (all === null) throw new Error('step 129: the user list is unreadable, so the plant cannot tell its address is new')
+          if (all.some((u) => (u.email ?? '').toLowerCase() === PLANT129)) throw new Error(`step 129: the plant's address must be new, and ${PLANT129} already has an account`)
+        }
+        const made = await admin('/admin/users', { method: 'POST', body: JSON.stringify({ email: email129, email_confirm: true }) })
+        id129 = made.status === 200 ? made.body.id ?? null : null
+        if (!UUID.test(id129 ?? '')) throw new Error('step 129: the account was not made')
+        const pg = await context129()
+        pg129 = pg
+        site129 = await connect129(pg)
+        const seeded = await seed({ email: email129, name: 'Compat test' })
+        if (!seeded?.created) throw new Error('step 129: "Compat test" was not seeded')
+        P129 = seeded.id
+        await call('/rest/v1', `/projects?id=eq.${P129}`, { method: 'PATCH', body: JSON.stringify({ linked_site_id: site129 }) })
+        const linked = (await call('/rest/v1', `/projects?id=eq.${P129}&select=slug,linked_site_id,style_pack`)).body?.[0] ?? null
+        if (linked?.linked_site_id !== site129 || linked.slug !== SLUG129) throw new Error(`step 129: "Compat test" was not linked with the slug ${SLUG129} (${linked?.slug ?? 'unread'})`)
+        const home0 = (await call('/rest/v1', `/project_templates?project_id=eq.${P129}&template_key=eq.home&select=doc`)).body?.[0]?.doc ?? null
+        if (!home0?.instances?.some((i) => i.designId === DESIGN129)) throw new Error(`step 129: "Compat test"'s Home holds no ${DESIGN129}`)
+        theme129 = await productThemeName(DEP129, { projectId: P129, siteId: site129, slug: linked.slug })
+        const preset129 = LUS129.presetIdIn(linked.style_pack)
+
+        if (PLANT129) {
+          // UPLOADS NOTHING: the service key records a ship made at release 1 carrying Three Up, with today's fingerprint, its binding
+          // (so no Safety net) and its Backup confirmed (so no Backup step) — Projects then says Updates available
+          const now = new Date().toISOString()
+          const fp = await editsNow129()
+          const row = await call('/rest/v1', '/deploys', { method: 'POST', body: JSON.stringify({ project_id: P129, user_id: id129, site_id: site129, version: '1.0.0', theme_name: theme129, kind: 'normal', status: 'live', activated: true, activated_at: now, accepted_at: now, library_version: '1', variant_manifest: manifest129, edits_sha256: fp }) })
+          const bind = await call('/rest/v1', '/project_site_bindings', { method: 'POST', body: JSON.stringify({ project_id: P129, user_id: id129, site_id: site129, theme_name: theme129, first_upload_at: now }) })
+          const backup = await call('/rest/v1', `/sites?id=eq.${site129}`, { method: 'PATCH', body: JSON.stringify({ backup_confirmed_at: now }) })
+          if (row.status !== 201 || bind.status !== 201 || ![200, 204].includes(backup.status)) throw new Error(`step 129: the plant's rows were not written (deploy ${row.status}, binding ${bind.status}, site ${backup.status})`)
+          const want = LUS129.updatesFor({ since: 1, manifest: manifest129, preset: preset129 })
+          const cardP = await projects129(pg)
+          planted129 = check(`step 129 (plant) — ${PLANT129}: "Compat test" recorded as shipped at release 1 carrying ${DESIGN129} (nothing uploaded); Projects draws "${UW129.notice}" with "${LU129.noticeSentence(want?.rows ?? [])}" and ${UW129.review} — not "${CW129.notice}": release ${RELEASE129} is an improvement, not a fix`,
+            want !== null && cardP?.compat === '' && cardP.title === UW129.notice && cardP.sentence === LU129.noticeSentence(want.rows) && cardP.review === UW129.review, JSON.stringify(cardP))
+          await handBack129(pg)
+          if (planted129) {
+            plantKept.users += 1
+            plantKept.projects += 1
+            note('step 129 — PLANT for the owner\'s test', `${PLANT129} · "Compat test" <project id> = ${P129} · Projects ${at('/')} · editor ${at(`/projects/${P129}`)} · recorded as shipped at release 1 under ${theme129}; nothing on T1`)
+          }
+          throw STOP129
+        }
+
+        // ── 129a — the record: kind normal, and the fingerprint of the rows it compiled ──
+        const first = await firstShip129(pg)
+        const f0 = await editsNow129()
+        check(`step 129a — the first ship: done and live on T1 under ${theme129}; its row kind normal, and edits_sha256 equal to editsHash over the project's stored rows (editsNow, the service key)`,
+          first.row?.status === 'live' && first.row.kind === 'normal' && first.job.kind === 'normal' && typeof f0 === 'string' && first.row.edits_sha256 === f0,
+          JSON.stringify({ status: first.row?.status, kind: first.row?.kind, job: first.job.kind, stored: first.row?.edits_sha256?.slice(0, 12) ?? null, now: f0?.slice(0, 12) ?? null }))
+
+        // ── 129b — unedited, the same fingerprint; and THE CONTROL: before the plant, Run checks without `library` asks nothing ──
+        await editor129(pg)
+        const posted0 = await preflight129(pg, null)
+        const again = await checked129(pg, posted0)
+        check(`step 129b — the control: before the plant a Run checks posted without \`library\` is answered 202 (no 409), and its artefact, unedited, carries the same fingerprint (cancelled at rest: ${again.cancelled})`,
+          posted0.status === 202 && again.job?.stage === 'awaiting_ship' && again.job.kind === 'normal' && again.row?.edits_sha256 === f0,
+          JSON.stringify({ post: posted0.status, stage: again.job?.stage ?? null, kind: again.job?.kind ?? null, same: again.row?.edits_sha256 === f0 }))
+
+        // the plant: the ship recorded as built from release 1 carrying Three Up on Home's page 2, its fingerprint kept
+        const rewrite = await call('/rest/v1', `/deploys?id=eq.${first.row.id}`, { method: 'PATCH', body: JSON.stringify({ library_version: '1', variant_manifest: manifest129 }) })
+        const base = await deploy129(first.row.id)
+        if (![200, 204].includes(rewrite.status) || base?.library_version !== '1' || base.edits_sha256 !== f0) throw new Error(`step 129: the first deploy was not recorded as release 1 with its fingerprint (HTTP ${rewrite.status})`)
+
+        // ── 129c — the rule over these production rows ──
+        const handed = await LUS129.compatOn({ connected: true, baseline: base, preset: preset129, edits: editsNow129 }, FIX129)
+        const real = await LUS129.compatOn({ connected: true, baseline: base, preset: preset129, edits: editsNow129 })
+        check(`step 129c — compatOn over the planted baseline and the project's fingerprint now: with a handed changelog whose one release after 1 is a compatibility fix on ${DESIGN129}, compat; over the real record (release ${RELEASE129} an improvement), the ordinary rows`,
+          handed?.compat === true && handed.rows.some((r) => r.kind === 'design') && real !== null && real.compat === undefined,
+          JSON.stringify({ handed: handed && { compat: handed.compat ?? null, rows: handed.rows.map((r) => r.title) }, real: real && { compat: real.compat ?? null, rows: real.rows.map((r) => r.title) } }))
+
+        // ── 129d — narrowness: asked, and the lock still needed ──
+        const jobs1 = await jobCount129()
+        const refused = await preflight129(pg, null)
+        check(`step 129d — a Run checks posted without \`library\` is refused 409 library_update naming release ${RELEASE129}, and no job is inserted`,
+          refused.status === 409 && refused.body?.code === 'library_update' && String(refused.body.detail?.version) === String(RELEASE129) && refused.body.detail?.compat === undefined && (await jobCount129()) === jobs1,
+          JSON.stringify({ status: refused.status, code: refused.body?.code ?? null, version: refused.body?.detail?.version ?? null }))
+        const reader = await context129()
+        await reader.goto(at(`/projects/${P129}`), { waitUntil: 'load' })
+        await reader.waitForTimeout(4000)
+        const locked = await preflight129(reader, null)
+        const lockedAgain = await preflight129(reader, String(RELEASE129))
+        check('step 129d — a second tab of the same account, reading along (no lock), is refused 423 — with and without the consented release — and no job is inserted',
+          locked.status === 423 && lockedAgain.status === 423 && (await jobCount129()) === jobs1, JSON.stringify({ without: locked.status, consented: lockedAgain.status }))
+        await reader.context().close().catch(() => {})
+
+        // ── 129e — an edit moves the fingerprint, and the rule answers the ordinary rows ──
+        await call('/rest/v1', `/projects?id=eq.${P129}`, { method: 'PATCH', body: JSON.stringify({ name: 'Compat test, edited' }) })
+        const f1 = await editsNow129()
+        const posted1 = await preflight129(pg, String(RELEASE129))
+        const edited = await checked129(pg, posted1)
+        const after = await LUS129.compatOn({ connected: true, baseline: await deploy129(first.row.id), preset: preset129, edits: editsNow129 }, FIX129)
+        check(`step 129e — after an edit (the project renamed): a Run checks with release ${RELEASE129} consented is answered 202, its artefact's fingerprint differs from 129a's and equals editsNow again; compatOn with the handed fix answers the ordinary rows (cancelled at rest: ${edited.cancelled})`,
+          typeof f1 === 'string' && f1 !== f0 && posted1.status === 202 && edited.job?.kind === 'library_update' && edited.row?.edits_sha256 === f1 && after !== null && after.compat === undefined,
+          JSON.stringify({ moved: f1 !== f0, post: posted1.status, kind: edited.job?.kind ?? null, stored: edited.row?.edits_sha256 === f1, compat: after?.compat ?? null }))
+      } catch (e) {
+        if (e !== STOP129) check('step 129 — the step ran to its end', false, scrub129(String(e?.message ?? e).split('\n')[0]))
+      } finally {
+        if (pg129 !== null && P129 !== null) await handBack129(pg129)
+        for (const ctx of ctxs129) await ctx.close().catch(() => {})
+        if (P129 !== null) await until129(job129, atRest129, 330000).catch(() => {})
+        if (planted129) {
+          note('step 129 — the plant is left in place', `${PLANT129} keeps T1's site record and "Compat test", recorded as shipped at release 1; nothing was uploaded to T1, which still serves ${prev129}; the owner's test ends with the account deleted on his go`)
+        } else {
+          if (prev129 !== null) {
+            try {
+              const now = await themes129()
+              if (now !== null && now.find((t) => t.active)?.name !== prev129) await staff129('PUT', `themes/${encodeURIComponent(prev129)}/activate/`)
+              const startNames = new Set(start129.map((t) => t.name))
+              for (const t of (await themes129()) ?? []) if (/^inflozo-/.test(t.name) && !startNames.has(t.name)) await staff129('DELETE', `themes/${encodeURIComponent(t.name)}/`)
+              const routesNow = await routesFile129()
+              if (routesBefore129 !== null && routesNow !== null && Buffer.compare(routesBefore129, routesNow) !== 0) await staff129('POST', RU129.ROUTES_PATH, RU129.routesForm(routesBefore129.toString('utf8')))
+              const afterThemes = await themes129()
+              const routesAfter = await routesFile129()
+              check(`step 129 — finally: T1 put back with the staff token — ${prev129} active, every inflozo- theme the run uploaded deleted, routes.yaml byte for byte as at the start, read back`,
+                afterThemes !== null && afterThemes.find((t) => t.active)?.name === prev129 && afterThemes.every((t) => !/^inflozo-/.test(t.name) || startNames.has(t.name)) &&
+                routesAfter !== null && routesBefore129 !== null && Buffer.compare(routesAfter, routesBefore129) === 0,
+                JSON.stringify({ themes: (afterThemes ?? []).map((t) => `${t.name}${t.active ? '*' : ''}`), routes: `${routesBefore129?.length ?? 'unread'} → ${routesAfter?.length ?? 'unread'} bytes` }))
+            } catch (e) {
+              check('step 129 — finally: T1 put back', false, scrub129(String(e?.message ?? e).split('\n')[0]))
+            }
+          }
+          if (id129 !== null) {
+            if (site129 !== null) for (const o of await listed129('site-snapshots', `${id129}/${site129}`)) await removeObject129('site-snapshots', `${id129}/${site129}/${o.name}`)
+            const prefixes = P129 === null ? [] : [P129, `${P129}/live`]
+            for (const prefix of prefixes) for (const o of await listed129('deploy-artifacts', prefix)) await removeObject129('deploy-artifacts', `${prefix}/${o.name}`)
+            const row = await siteRow129().catch(() => null)
+            if (row !== null && row.disconnected_at === null) {
+              const ctx = steadyRequests(await browser.newContext({ viewport: { width: 1440, height: 900 } }))
+              try {
+                const pd = steady(await ctx.newPage())
+                await pd.goto(await magic(email129), { waitUntil: 'load' })
+                await pd.goto(at(`/sites/disconnect?site=${site129}`), { waitUntil: 'load' })
+                await pd.locator('form').getByRole('button', { name: CR129.DISCONNECT.menu, exact: true }).first().click()
+                await until129(siteRow129, (r) => r?.disconnected_at != null, 30000)
+              } catch {} finally {
+                await ctx.close().catch(() => {})
+              }
+            }
+            const leftObjects = [...(site129 === null ? [] : await listed129('site-snapshots', `${id129}/${site129}`)), ...(await Promise.all(prefixes.map((p) => listed129('deploy-artifacts', p)))).flat()]
+            const disconnected = site129 === null || (await siteRow129().catch(() => null))?.disconnected_at != null
+            const del = await admin(`/admin/users/${id129}`, { method: 'DELETE', body: '{}' })
+            const usersAfter = (await users())?.length ?? null
+            const projectsAfter = await projectCount()
+            check(`step 129 — finally: no object left under the account's prefixes, T1 disconnected, ${PLANT129 ? 'the failed plant\'s account' : 'U'} deleted (its sites, projects, jobs and deploys with it), users and projects counted back`,
+              leftObjects.length === 0 && disconnected && del.status === 200 && usersBefore129 !== null && usersAfter === usersBefore129 && projectsBefore129 !== null && projectsAfter === projectsBefore129,
+              `objects ${leftObjects.length}, disconnected ${disconnected}, HTTP ${del.status}, users ${usersBefore129} → ${usersAfter}, projects ${projectsBefore129} → ${projectsAfter}`)
+          }
+        }
+      }
+      check('step 129 — the step\'s contexts recorded zero CSP violations', csp129.length === 0, JSON.stringify(csp129.slice(0, 3)))
     }
 
     // ── step 9 — the skeleton streams first ──

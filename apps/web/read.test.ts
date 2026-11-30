@@ -206,7 +206,17 @@ test('7.27a: `updates` passes through shipStateOf for a connected site — none 
   // drift's baseline (R-287): the shared one-row read and the shared reading (`server/library-updates.ts`, executed in
   // `library-updates.test.ts`), the read fourth among the ship reads
   assert.match(read, /\.limit\(1\),\n(\s*\/\/[^\n]*\n)*\s*baselineRead\(sb, projectId, linked\),\n\s*\]\),/)
-  assert.match(read, /updates: updatesOnBaseline\(\{ read: shipRows\?\.\[3\] \?\? null, stylePack: project\?\.style_pack \?\? null, connected: true, where: 'editorData' \}\),/)
+  // RE-EXPECTED by Story 7.27c: the reading is `compatOn`'s, awaited before `shipStateOf` and handed the project's fingerprint on the
+  // user's own session (`editsNow`, read only when the pending set is fix-only); `shipStateOf` takes what it answered
+  assert.match(read, /const updates = await updatesOnBaseline\(\{ read: shipRows\?\.\[3\] \?\? null, stylePack: project\?\.style_pack \?\? null, connected: true, where: 'editorData', edits: \(\) => editsNow\(sb, \{ projectId, userId: user\.id \}\) \}\)/)
+  assert.match(read, /\n {6}updates,\n {4}\}\),/, 'handed to shipStateOf')
+  assert.ok(read.indexOf('const updates = await updatesOnBaseline(') < read.indexOf('ship: shipStateOf({'), 'computed before it')
+})
+
+test('7.27c: a compatibility redeploy\'s `updates` (`compat`) passes through shipStateOf for a connected site, and none on a disconnected one', () => {
+  const updates = { version: '2', rows: [{ kind: 'design' as const, title: 'Three Up', lines: ['Photos line up again.'], from: 1, to: 2 }], compat: true as const }
+  assert.deepEqual(shipStateOf(base({ updates })).updates, updates)
+  assert.equal(shipStateOf(base({ updates, site: { ...base().site, disconnected_at: '2026-11-30T00:00:00Z' } })).updates, null)
 })
 
 // Story 7.27b — FR-J14's contract at the editor's two doors. `editorData` reads Supabase and `next/headers`, so its order is held by

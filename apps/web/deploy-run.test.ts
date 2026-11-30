@@ -9,7 +9,7 @@ import { CompileRefusal } from '@inflozo/theme-compiler/refusal'
 import type { CompiledTheme } from '@inflozo/theme-compiler'
 import { LIBRARY_VERSION, type Changelog } from '@inflozo/library'
 import type { Finding, QualityVerdict, Verdict } from '@inflozo/theme-compiler/gate'
-import { ACCOUNT_COMPILES_PER_HOUR, DEPLOY_WORDS, endingOf, EXPORT_WORDS, exportPath, SITE_DEPLOYS_PER_HOUR, SNAPSHOT_WORDS, stepOf } from './lib/deploy.ts'
+import { ACCOUNT_COMPILES_PER_HOUR, DEPLOY_WORDS, editsHash, endingOf, EXPORT_WORDS, exportPath, SITE_DEPLOYS_PER_HOUR, SNAPSHOT_WORDS, stepOf } from './lib/deploy.ts'
 import type { RoutesOutcome } from './lib/routes-upload.ts'
 import { abandon, activate, cancel, compileBudget, exportTheme, exportView, preflight, preflightFacts, ship, siteLimit, start, startExport, STALLED_MS, uploadOnlyRefused, view, type DeployIo, type DeployRow, type JobRow } from './server/deploy/run.ts'
 import type { ProjectRead } from './server/deploy/project-input.ts'
@@ -30,6 +30,8 @@ type Answer = { ok: boolean; status: number; body: unknown; text: string }
 const okAnswer = (body: unknown = { themes: [{ name: 'inflozo-notes' }] }): Answer => ({ ok: true, status: 200, body, text: JSON.stringify(body) })
 const bad = (status: number, body: unknown = {}, text = JSON.stringify(body)): Answer => ({ ok: false, status, body, text })
 const adminError = (code: string) => Object.assign(new Error(code), { name: 'AdminError', code })
+/** Story 7.27c — the rows the customer edits, as a read hands them (`ProjectRead.edits`) */
+const EDITS = { project: { name: 'Notes', slug: 'notes', dark_enabled: true, posts_per_page: 6, style_pack: { preset: 'paper' }, language: 'en' }, templates: [], settings: [], overrides: [], cards: null, routing: {}, customs: [] } as ProjectRead['edits']
 /** Story 7.27a — the compiler's record, as a project with Three Up on Home compiles: Home and its page 2 (`index.hbs`) */
 const PLACED: CompiledTheme['placed'] = [{ sectionId: 'grid0001', designId: 'a17/1', template: 'home.hbs' }, { sectionId: 'grid0001', designId: 'a17/1', template: 'index.hbs' }]
 
@@ -112,6 +114,7 @@ function world(over: {
   const baseRead = (): ProjectRead & { site: NonNullable<ProjectRead['site']> } => ({
     input: { theme: { name: 'inflozo-notes', version: '1.0.0', description: 'Notes' }, language: 'en' } as ProjectRead['input'],
     reads: { project: 'p' },
+    edits: EDITS,
     routing: { config: null, unreadable: false, problems: [] },
     site: { url: 'https://ghost6.inflozo.com', ghost_version: '6.58.0', capability: 'full', site_settings: { brand: 1 } },
     version: { n: 1, prev: null },
@@ -163,7 +166,7 @@ function world(over: {
     },
     deploys: {
       insert: async (row) => {
-        const d = { id: id(), version: row.version, theme_name: row.theme_name, kind: row.kind, status: row.status, activated: false, artifact_path: null, artifact_bytes: null, gscan: null, quality: null, inputs_sha256: null, activated_at: null, preflight: null, content_manifest: null, library_version: row.library_version, variant_manifest: null }
+        const d = { id: id(), version: row.version, theme_name: row.theme_name, kind: row.kind, status: row.status, activated: false, artifact_path: null, artifact_bytes: null, gscan: null, quality: null, inputs_sha256: null, activated_at: null, preflight: null, content_manifest: null, library_version: row.library_version, variant_manifest: null, edits_sha256: null }
         deploys.set(d.id, d)
         events.push('deploy:insert')
         return { ...d }
@@ -190,7 +193,7 @@ function world(over: {
       baseline: async ({ except }) => {
         const accepted = [...deploys.values()].filter((d) => d.id !== except && (d.status === 'uploaded' || d.status === 'live'))
         const row = accepted.map((d, i) => ({ d, i })).sort((a, b) => (b.d.accepted_at ?? '').localeCompare(a.d.accepted_at ?? '') || b.i - a.i)[0]?.d
-        return row === undefined ? null : { version: row.version, content_manifest: row.content_manifest ?? null, library_version: row.library_version ?? null, variant_manifest: row.variant_manifest ?? null }
+        return row === undefined ? null : { version: row.version, content_manifest: row.content_manifest ?? null, library_version: row.library_version ?? null, variant_manifest: row.variant_manifest ?? null, edits_sha256: row.edits_sha256 ?? null }
       },
       // as `deploy-io.ts` reads it: this project's latest activated deploy other than `except` — only while the latest activated one
       // is still `live` (Story 7.23b's review: a restore demotes it)
@@ -2100,4 +2103,158 @@ test('7.27a: a release landed since the checks that touches the site — Ship it
   accepted(fresh, '1', null)
   await ship({ jobId: nj.id, userId: U, mode: 'activate' }, fresh.io)
   assert.equal(fresh.jobs.get(nj.id)?.stage, 'done', 'the same artefact the customer checked ships')
+})
+
+// ── Story 7.27c — the fingerprint every artefact records, and a compatibility redeploy's job and re-make (FR-C5) ─────────────────
+
+/** a synthetic record: release 2 is one compatibility fix on Three Up, release 3 (in `MOVED_LOG`) a design update on it */
+const FIX_LOG: Changelog = { releases: [LOG.releases[0]!, { version: 2, date: '2026-12-01', entries: [{ kind: 'compatibility fix', ids: ['a17/1'], prose: 'Photos line up again.' }], digests: {} }] }
+const MOVED_LOG: Changelog = { releases: [...FIX_LOG.releases, { version: 3, date: '2026-12-02', entries: [{ kind: 'design update', ids: ['a17/1'], prose: 'Cards even.' }], digests: {} }] }
+/** the drift baseline: a deploy Ghost took at release 1 carrying Three Up, its fingerprint `edits` */
+const shippedAt1 = (w: ReturnType<typeof world>, edits: string | null) => {
+  accepted(w, '1', [{ sectionId: 'grid0001', designId: 'a17/1', template: 'index.hbs' }])
+  const b = '00000000-0000-4000-8000-00000000b0b0'
+  w.deploys.set(b, { ...(w.deploys.get(b) as DeployRow), edits_sha256: edits })
+}
+/** a compatibility redeploy's checks: the job started as `compat_redeploy` (the route's `compatOn` held) and checked */
+const beginCompat = async (w: ReturnType<typeof world>) => {
+  const job = await start({ projectId: P, siteId: S, userId: U, kind: 'compat_redeploy' }, w.io)
+  await preflight({ jobId: job.id, userId: U }, w.io)
+  return w.jobs.get(job.id) as JobRow
+}
+
+test('7.27c: every artefact records the fingerprint of what the customer edits — `editsHash` over the read\'s `edits`, written with the artefact; a stale re-make clears it at its reset and writes the new one with the new artefact', async () => {
+  const w = world({ hash: ['h1', 'h2'] })
+  const job = await begin(w)
+  const id = job.deploy_id as string
+  assert.equal(w.deploys.get(id)?.edits_sha256, await editsHash(EDITS))
+  // the re-make reads an edited project: its reset clears the fingerprint, and the stored artefact carries the new one
+  const edited = { ...EDITS, project: { ...EDITS.project, name: 'Notes, edited' } }
+  const read = w.baseRead
+  w.io.read = async () => ({ ...read(), edits: edited })
+  const updates: Partial<DeployRow>[] = []
+  const was = w.io.deploys.update
+  w.io.deploys.update = async (did, u, patch) => {
+    updates.push(patch)
+    return was(did, u, patch)
+  }
+  await ship({ jobId: job.id, userId: U, mode: 'activate' }, w.io)
+  assert.equal(updates.find((p) => p.status === 'compiling')?.edits_sha256, null, 'cleared with the rest at the reset')
+  assert.equal(w.deploys.get(id)?.edits_sha256, await editsHash(edited))
+  assert.notEqual(await editsHash(edited), await editsHash(EDITS), 'the control: an edit moves it')
+  // a blocked Pre-flight stores no artefact, so no fingerprint
+  const blocked = world({ gscan: verdict([finding('error')]) })
+  const bj = await begin(blocked)
+  assert.equal(blocked.deploys.get(bj.deploy_id as string)?.edits_sha256, null)
+})
+
+test('7.27c: a compatibility redeploy\'s job and its deploy row are `compat_redeploy` — the row copies the job\'s kind at its insert — and an unchanged artefact ships as one, never asked again', async () => {
+  const w = world({ changelog: FIX_LOG })
+  shippedAt1(w, await editsHash(EDITS))
+  const job = await beginCompat(w)
+  assert.equal(job.kind, 'compat_redeploy')
+  assert.equal(w.deploys.get(job.deploy_id as string)?.kind, 'compat_redeploy')
+  await ship({ jobId: job.id, userId: U, mode: 'activate' }, w.io)
+  assert.equal(w.jobs.get(job.id)?.stage, 'done')
+  assert.equal(w.deploys.get(job.deploy_id as string)?.kind, 'compat_redeploy', 'recorded, so it cannot be conflated with a library update after the fact')
+  assert.equal(w.calls.filter((c) => c.item === 'theme_upload').length, 1)
+})
+
+test('7.27c: Ship it\'s stale re-make of a compatibility redeploy asks `compatOn` again — the project edited since the checks is no longer only the fix: the deploy fails `compat_changed` with its sentence and nothing is uploaded', async () => {
+  const w = world({ hash: ['h1', 'h2'], changelog: FIX_LOG })
+  shippedAt1(w, await editsHash(EDITS))
+  const job = await beginCompat(w)
+  const read = w.baseRead
+  w.io.read = async () => ({ ...read(), edits: { ...EDITS, templates: [{ template_key: 'home', doc: { edited: true } }] } })
+  const before = w.events.length
+  await ship({ jobId: job.id, userId: U, mode: 'activate' }, w.io)
+  const j = w.jobs.get(job.id) as JobRow
+  assert.equal(j.stage, 'failed')
+  assert.deepEqual(j.error, { code: 'compat_changed', message: DEPLOY_WORDS.compatChanged })
+  assert.equal(w.deploys.get(job.deploy_id as string)?.status, 'failed')
+  assert.equal(w.calls.length, 0, 'nothing uploaded')
+  assert.deepEqual(w.events.slice(before).filter((e) => e.startsWith('stage:') || e === 'compile'), ['stage:failed'], 'nothing re-made, no stage entered at Ship it')
+  assert.equal(stepOf(j.stage, j.stage_timings), 'check', 'the checks run again, where it is the ordinary deploy')
+  // the control: the same re-make of an ordinary job ships — the re-ask is the compatibility redeploy's alone
+  const o = world({ hash: ['h1', 'h2'], changelog: FIX_LOG })
+  shippedAt1(o, await editsHash(EDITS))
+  const oj = await begin(o)
+  o.io.read = async () => ({ ...o.baseRead(), edits: { ...EDITS, templates: [{ template_key: 'home', doc: { edited: true } }] } })
+  await ship({ jobId: oj.id, userId: U, mode: 'activate' }, o.io)
+  assert.equal(o.jobs.get(oj.id)?.stage, 'done')
+})
+
+test('7.27c: an app release alone between the checks and Ship it (stale, the rows equal, still only the fix) re-makes and ships as `compat_redeploy`; a release that is no fix landing first is 7.27a\'s `library_update`, asked before the compat re-ask', async () => {
+  const w = world({ hash: ['h1', 'h2'], changelog: FIX_LOG })
+  shippedAt1(w, await editsHash(EDITS))
+  const job = await beginCompat(w)
+  await ship({ jobId: job.id, userId: U, mode: 'activate' }, w.io)
+  assert.equal(w.jobs.get(job.id)?.stage, 'done')
+  assert.equal(w.deploys.get(job.deploy_id as string)?.kind, 'compat_redeploy')
+  assert.ok(w.events.filter((e) => e === 'compile').length === 2, 're-made')
+  // a design update since the checks: `libraryMoved` runs first, for every job
+  const m = world({ hash: ['h1', 'h2'], changelog: FIX_LOG })
+  shippedAt1(m, await editsHash(EDITS))
+  const mj = await beginCompat(m)
+  m.io.changelog = MOVED_LOG
+  await ship({ jobId: mj.id, userId: U, mode: 'activate' }, m.io)
+  assert.equal(m.jobs.get(mj.id)?.error?.code, 'library_update')
+  assert.equal(m.calls.length, 0)
+  // a baseline from before 7.27c (no fingerprint) is never equal: a stale compat re-make is refused, the safe side
+  const old = world({ hash: ['h1', 'h2'], changelog: FIX_LOG })
+  shippedAt1(old, null)
+  const oj = await beginCompat(old)
+  await ship({ jobId: oj.id, userId: U, mode: 'activate' }, old.io)
+  assert.equal(old.jobs.get(oj.id)?.error?.code, 'compat_changed')
+})
+
+test('7.27c (the matrix\'s "Holder\'s job resting elsewhere"): a compatibility redeploy\'s Run checks from a tab without the lock ABANDONS the holder\'s check resting at awaiting_ship for the same project × site, as any new Run checks does — its deploy row and object gone, its job cancelled — and the new job is `compat_redeploy`', async () => {
+  const w = world()
+  const resting = await begin(w)
+  const restingDeploy = resting.deploy_id as string
+  const restingObject = w.deploys.get(restingDeploy)?.artifact_path as string
+  assert.equal(resting.stage, 'awaiting_ship')
+  assert.equal(resting.kind, 'normal')
+  assert.ok(w.bucket.has(restingObject), 'the control: the holder\'s checked artefact is stored')
+  const compat = await start({ projectId: P, siteId: S, userId: U, kind: 'compat_redeploy' }, w.io)
+  assert.equal(w.jobs.get(resting.id)?.stage, 'cancelled', 'the holder\'s resting check is ended — its wizard reads it ended')
+  assert.equal(w.deploys.has(restingDeploy), false, 'its deploy row gone')
+  assert.equal(w.bucket.has(restingObject), false, 'its object gone')
+  assert.equal(compat.kind, 'compat_redeploy')
+  assert.equal(w.jobs.get(compat.id)?.kind, 'compat_redeploy')
+  await preflight({ jobId: compat.id, userId: U }, w.io)
+  assert.equal(w.deploys.get(w.jobs.get(compat.id)?.deploy_id as string)?.kind, 'compat_redeploy', 'and its own deploy row copies the kind')
+})
+
+test('7.27c (the matrix\'s "Drift / budget / limit"): a `compat_redeploy` job is gated as any other — a found drift (D3a) rests it at awaiting_ship with nothing uploaded unless `overwrite`, and FR-J11\'s per-site limit refuses its Ship it with the same envelope as a normal job\'s', async () => {
+  // D3a: shipped once (the baseline), then the live theme hand-edited in Ghost; the compatibility redeploy's checks find it
+  const edited = { ...SHIPPED, 'README.md': '# Edited in Ghost\n' }
+  const { w, state } = project({ live: [liveOf(edited)] })
+  await shipOnce(w)
+  state.bound = 'inflozo-notes'
+  const job = await start({ projectId: P, siteId: S, userId: U, kind: 'compat_redeploy' }, w.io)
+  await preflight({ jobId: job.id, userId: U }, w.io)
+  assert.equal(driftOf(w.jobs.get(job.id) as JobRow)?.kind, 'found')
+  const uploads = () => w.calls.filter((c) => c.item === 'theme_upload').length
+  const before = uploads()
+  await ship({ jobId: job.id, userId: U, mode: 'activate' }, w.io)
+  assert.equal(w.jobs.get(job.id)?.stage, 'awaiting_ship', 'rests on D3a: the exemption skips no drift check')
+  assert.equal(uploads(), before, 'nothing uploaded without the customer\'s word')
+  await ship({ jobId: job.id, userId: U, mode: 'activate', overwrite: true }, w.io)
+  assert.equal(w.jobs.get(job.id)?.stage, 'done', 'Overwrite and ship anyway ships it')
+  assert.equal(uploads(), before + 1)
+  assert.equal(w.deploys.get(w.jobs.get(job.id)?.deploy_id as string)?.kind, 'compat_redeploy')
+  // FR-J11: the route asks `siteLimit` of the job's site before it hands Ship it on, whatever the job's kind — the same refusal
+  const route = readFileSync('app/(app)/app/(authed)/projects/[id]/deploy/route.ts', 'utf8')
+  const shipArm = route.slice(route.indexOf("if (act === 'ship') {"), route.indexOf('after(() => ship(', route.indexOf("if (act === 'ship') {")))
+  assert.match(shipArm, /await siteLimit\(\{ siteId: row\.site_id, userId: user\.id \}, DEPLOY_IO\)/)
+  assert.doesNotMatch(shipArm, /compat|row\.kind/, 'no kind is exempt from the limit')
+  const resting = await start({ projectId: P, siteId: S, userId: U, kind: 'compat_redeploy' }, w.io)
+  const full = counts({ accepted: times(10, 48) })
+  const compatRefused = await siteLimit({ siteId: resting.site_id as string, userId: resting.user_id }, full.io)
+  const normal = await start({ projectId: P, siteId: S, userId: U }, w.io)
+  assert.deepEqual(compatRefused, { code: 'deploy_rate_limited', message: DEPLOY_WORDS.siteLimit('ghost6.inflozo.com', 12) })
+  assert.deepEqual(compatRefused, await siteLimit({ siteId: normal.site_id as string, userId: normal.user_id }, full.io), 'exactly as a normal job\'s')
+  // R-295's compile budget at Run checks is held by the route's own order (`deploy.test.ts`, 7.27c's route test): the compat arm's
+  // verdict comes BEFORE `compileBudget`, which then refuses a compatibility redeploy's Run checks as any other — no kind skips it
 })
