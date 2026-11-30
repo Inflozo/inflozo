@@ -2,10 +2,10 @@
 title: 'Story 7.27a — Library updates and the consent step'
 type: 'feature'
 created: '2026-11-30'
-status: 'in-progress'
+status: 'in-review'
 baseline_commit: '199f2ec65a2517f25da38787e92f27d290a5a7a8'
 owner_test: pending
-review_loop_iteration: 0
+review_loop_iteration: 1
 context: ['{project-root}/_bmad-output/implementation-artifacts/epic-7-context.md', '{project-root}/_bmad-output/implementation-artifacts/spec-7-26-theme-zip-export.md']
 ---
 
@@ -364,6 +364,80 @@ planned:
   the frame**: tokens, sizes, order and words. The only change is the frame's "Three" becoming the site's own number, in words.
 - Given every string this story adds, then none states a library total (count-agnostic).
 
+### Review Findings
+
+*Story 7.27a's Review (2026-11-30): five layers — Blind Hunter, Edge Case Hunter, Verification Gap and Acceptance Auditor as
+subagents, and the Real-infra verifier in the main session on the owner's in-session go (production's catalogue read through the
+pooler, CI and Vercel on the Dev head, and walk step 127 on production and T1 — Verification). The Dev head deployed green, so walk
+run 1 ran on it. No question for the owner, nothing deferred; the dismissed findings and why are listed after the patches. Each
+patch is Spec Change Log "Review".*
+
+- [x] [Review][Patch] **The guard's immutable-release check compared each release only with the NEWEST commit holding it** — and an
+  edit, once committed, IS the newest commit, so CI compared the edited release with itself and passed. Every committed copy is now
+  held to the record; a shallow clone is refused; the control commits the edit and is caught by the commit before it (and goes red
+  with the old rule planted back) [`tools/check-library-release.mjs` `historyFailures`]
+- [x] [Review][Patch] **A change to a design a site carries could be filed as a `new design`, which asks nobody** (`touches`), and
+  the guard passed it; a release could also re-record an unchanged digest (raising a design's version and asking for nothing) or
+  name a unit it did not change. `changelogFailures` now holds the changelog both ways, each rule seen red under its reversion
+  [`packages/library/src/changelog.ts` · `changelog.test.ts` · the guard's controls]
+- [x] [Review][Patch] **Files of the library outside every unit were skipped without a word**, so a new kind of library file
+  would reach a site outside any release; and a stray untracked-and-ignored file moved a digest CI cannot see. The units are read
+  from git's listing, and every file is in a unit or named in `NOT_THE_LIBRARY` with its reason [`tools/check-library-release.mjs`]
+- [x] [Review][Patch] **B14a showed on a card whose linked site is disconnected**, whose Review and redeploy opens a wizard with no
+  site and no Updates step (`shipStateOf` keeps none there). Projects now reads the connected sites and shares the editor's
+  reading [`(dashboard)/page.tsx`]
+- [x] [Review][Patch] **Projects read every accepted deploy of the account, manifests and all, with no limit** — growing with
+  history, and cut silently at PostgREST's row cap. One baseline row per shown card on a connected site, the editor's own read
+  [`(dashboard)/page.tsx` · `server/library-updates.ts` `baselineRead`]
+- [x] [Review][Patch] **The editor's mount-time `updates` and the card's were tested only by matching their source text.** One
+  reading (`updatesOnBaseline`: disconnected, no read, a failed read logged by code, no baseline row, a pre-7.27a row) and one
+  query (`baselineRead`, its calls recorded) are now executed [`server/library-updates.ts` · `library-updates.test.ts` · `read.test.ts`]
+- [x] [Review][Patch] Ship it's stale re-make was never run on the Style Pack branch, and `compileInputOf`'s `preset` never
+  asserted: a release naming the project's preset now fails `library_update`, one naming another preset ships, and the read's
+  preset is `paper` [`deploy-run.test.ts` · `deploy-input.test.ts`]
+- [x] [Review][Patch] Backup's press reading **Next** while updates are owed, and **Esc** on the Updates step, had no journey:
+  7.27a (e) walks both by the keyboard [`tools/keyboard/journey.spec.mjs`]
+- [x] [Review][Patch] B14b's caveat → rows and rows → history gaps were 18, the frame's 16 (`:1145`, `:1172`); the floor rows now
+  measure 16 · 16 · 18 [`deploy-wizard.tsx` `updatesView` · `floor.spec.mjs`]
+- [x] [Review][Patch] An address carrying both `?export` and `?ship` opened two windows; the export wins and the ship ask is
+  dropped [`editor.tsx`]
+- [x] [Review][Patch] Every card's Review and redeploy had the same accessible name; each is now described by its project's name
+  [`project-card.tsx`]
+- [x] [Review][Patch] `changelogFailures` threw a TypeError on a null entry instead of naming its release [`changelog.ts`]
+- [x] [Review][Patch] **Walk run 1's one FAIL was the walk's own read**: Update and ship's `textContent` carries the Kit's hidden
+  "Starting…" beside the label (the page was right). It reads `innerText` now, and the rows it expects come from the server's own
+  rule rather than a single hard-coded row [`tools/probe/run-verify-editor.cjs` step 127]
+- [x] [Review][Patch] A journey message restated a count ("four steps") [`journey.spec.mjs`]
+- [x] [Review][Patch] The manifest leaves out hidden sections, which the spec did not say — recorded (Spec Change Log, Review)
+
+**Dismissed, with the reason:**
+- A 409 whose body cannot be read falls to the no-site sentence, and its rows are not shape-checked: the envelope is our own route's
+  and always well formed; the one real skew, a tab opened before the Dev deploy, runs the old wizard, which no change here reaches.
+- Consent names the newest release, not the newest that touches the site, so a release elsewhere landing mid-session redraws the
+  same rows once: the spec's own rule ("compares it with `LIBRARY_VERSION`").
+- Consent per release rather than per row digest: the spec's rule; a Style Pack edited after the wizard opened is the customer's
+  own change.
+- `designVersion` counts `superseded design` entries: the spec's definition; what superseding changes is 7.27b's.
+- `DeployError.detail` is typed as text while the 409 sends rows: that body is the route's answer, never a job's error envelope,
+  and nothing draws it as text.
+- The stale re-make writes the deploy `failed` before failing the job: DW-374's `linkRefusal` shape, under the site's lock.
+- "The real io may not write kind": it spreads the row (`deploy-io.ts` `insert`), and walk 127 read `library_update` rows on
+  production.
+- "The route's 409/502/202 are tested only by source text": walk 127 executed the 409 and the 202 on production.
+- "Your settings are kept" before 7.27b's contract: no schema migration ships before 7.27b, which holds that contract.
+- "`LIB` is not imported in step 127": it is step 1's (`:701`), in the cut's kept region, and the step ran.
+- `DeployKind` restates the enum: production's `deploy_kind` was read at this Review and matches.
+- The unit table restated in the guide, the tool's header and the catalogue row: each updated with this Review's rules.
+- "`releaseOf`'s 'true by git' overclaims": checked, and false. Every unit's last change predates Story 7.18a's first deploys
+  (2026-10-18). `gscan.ts`'s 2026-10-19 change added `require`s, not a pin, and before it every Pre-flight on Vercel failed.
+- A compiler change reaching sites unasked: the spec's boundary ("A product fix rides every redeploy").
+- The inline history `<svg>` and the ✦: both are the frame's own (`:1173`, `:1128`).
+- B14b 600 wide inside the modal, where the frame's rows are 548: B12a/B12b's built convention for the same frame shape.
+- The 8px above B14a, where the frame's card has 11: the card's chrome, Story 13.5's.
+- **A project shipped before this story shows B14a and a Three Up row even when its site has no Three Up** — the spec's rule (a
+  null manifest counts as every design, the safe side), corrected by that project's next ship. The owner's test now says so
+  before he starts.
+
 ## Spec Change Log
 
 - **2026-11-30, Dev — routine calls, each told to the owner in one line:**
@@ -380,6 +454,24 @@ planned:
   - **B14a's hover is a new token**, `marigold-wash` `#FFFAEE` (the frame's `style-hover`, `:1134`), named in DESIGN.md.
   - **Walk step 127's control** is the same project after its first ship and before the rewrite (no block, a Run checks without
     `library` answered 202): R-299 allows one project per site, so a second project cannot link T1.
+
+- **2026-11-30, Review — routine calls, each told to the owner in one line:**
+  - **The manifest is what the theme DRAWS**: a hidden section is not drawn, so it is not placed and not in `variant_manifest`
+    (`compile.test.ts`, "the hidden section is not drawn, so not placed"). That is R-301's own rule — a change to a section the
+    site never shows reaches nothing — and the Acceptance Criteria's "every placed instance" reads as every drawn one.
+  - **The guard now holds the changelog honest both ways**: a later release records only units it changed, an entry names only
+    units its release changed, and a `new design` entry names only a design no earlier release holds (otherwise a change to Three
+    Up filed as a new design would ask nobody). `superseded design` is exempt from the second rule until 7.27b says what
+    superseding changes.
+  - **Every file of `packages/library` is in a unit or named outside the library with its reason** (`NOT_THE_LIBRARY`): the
+    record and the package files, generated files, sample data, editor-only data, code and tests, and the licence texts
+    (`fonts/licences/`, `icons/LICENSE-tabler.txt`) — shipped verbatim beside what they license, so a licence edit is a legal
+    obligation, never a design change a customer is asked about. The units are read from the files git lists (tracked, or new
+    and not ignored), so an ignored stray file on one machine never moves a digest.
+  - **Projects reads one baseline row per card**, exactly as the editor does (`baselineRead`, `updatesOnBaseline`), and only on a
+    connected linked site: a disconnected one draws no block, because Ship it offers it no Updates step.
+  - **Walk step 127's expected rows** come from the server's own rule (`updatesFor` over the rewritten baseline and the project's
+    preset), so a later release that touches more is expected, not a failure.
 
 ## Design Notes
 
@@ -493,6 +585,11 @@ lists "Three Up — Author photos now wait until a visitor scrolls near them, so
 
 T1 ends on casper; Deploy restores it after your test on your go.
 
+**Expect this on your own projects too (the Review):** a project you shipped before today may also show the yellow box and a
+**Three Up** row, even if its site has no Three Up. Deploys made before this story did not record which designs they carried, so
+Inflozo assumes every design, the safe side. That project's next ship records its designs, and the box then shows only real
+changes. A project linked to a disconnected site shows no box.
+
 1. **URL:** `https://app.inflozo.com/sign-in`. **Screen:** Sign in. **Do:** sign in with the plant's address and open the link
    that arrives. **Type:** `{plant address}`. **See:** Projects, with "Library test".
 2. **URL:** `https://app.inflozo.com/`. **Screen:** Projects. **See:** inside "Library test"'s card, a yellow box with ✦,
@@ -580,3 +677,58 @@ T1 ends on casper; Deploy restores it after your test on your go.
     production (a throwaway account, one deploy row rewritten as release 1). It runs at the Review, on the owner's in-session go,
     with `T1_WRITES=1`.
   - CI (`GITHUB_TOKEN`) and Vercel READY (`VERCEL_TOKEN`) are read on the Dev head at the Review.
+
+**Executed — Review (2026-11-30, Node 24.18.1; keys read in-process by their variable names, never on argv, no value printed):**
+- **The owner's in-session go first** (R-83, one ask with two questions, "1. Go" to both): walk step 127's whole run on production
+  and T1, up to three runs; and a read-only look at production's catalogue.
+- **Production's schema is at least as new as the code (R-99)** — `SUPABASE_DB_POOLER_URL`, a read-only scratch script on
+  `postgres` from `apps/web`:
+  - `deploys.kind` (`deploy_kind`, not null), `deploys.library_version` (text), `deploys.variant_manifest` (jsonb),
+    `deploys.accepted_at`, `deploy_jobs.kind` (`deploy_kind`, not null) and `projects.style_pack` (jsonb, not null) all exist.
+  - `deploy_kind` holds `normal, rollback, snapshot_restore, compat_redeploy, library_update`.
+  - `authenticated` has SELECT on `deploys.library_version` and `deploys.variant_manifest`.
+  - The control: a made-up `deploys.library_version_nope` reads as absent (0).
+  - Before the Dev code ran: 28 `deploys` rows, all `kind = 'normal'`, none with a release or a manifest.
+- **CI on the Dev head `f88feab3`** (`GITHUB_TOKEN`): `check`, `rls` and `deploy` succeeded, and so did the render matrix.
+  **Vercel** (`VERCEL_TOKEN`): `dpl_6R8roh55H3Ea2oDYvF9ciAcsiVEt` READY on production, built from `f88feab3`.
+- **Walk step 127, run 1, on that deployment** — a cut copy (steps 1–5, then 127, then the walk's `finally`) from a clean worktree
+  at `f88feab3`, `T1_WRITES=1`: **55 PASS, 1 FAIL**.
+  - The control (127a) held: at release 2 Projects drew no block, and a Run checks without `library` answered 202 with a `normal`
+    job, which was cancelled.
+  - The first ship's row was live at release 2, `normal`, its manifest naming `a17/1` on `index.hbs`. Its synthesised `author.hbs`
+    carries Three Up too.
+  - With the row rewritten to release 1 and no manifest:
+    - B14a was drawn with the sentence, Review and redeploy 32 high on `?ship=1`, and no button on an iPhone 13;
+    - Review and redeploy opened the wizard once on Destination, with Destination · Updates · Check · Ship · Live;
+    - a Run checks without `library` got 409 `library_update` naming release 2, and no job was inserted;
+    - Not now closed the wizard onto Ship it, with nothing started;
+    - Update and ship posted `library: "2"` and went live on T1, and the job and row read `library_update` at release 2 with
+      `a17/1` on `index.hbs`;
+    - then no block, and the next ship was `normal` with no Updates step.
+  - Finally T1 was back on casper: every theme the run uploaded deleted, `routes.yaml` 130 → 130 bytes byte for byte, read back.
+    T1 was disconnected and the account deleted, with users and projects counted back. Zero CSP violations.
+  - **The one FAIL was the walk's read, not the page.** The B14b check compared Update and ship's `textContent`, "Update and
+    shipStarting…", because the Kit's BusyLabel keeps the hidden busy word in the box. Every part drawn was right: the title, the
+    body, the Three Up row with DW-348's line and `v1 → v2`, the history line, the footnote, and focus on Update and ship. Fixed:
+    `innerText`, as the walk's other BusyLabel reads do (`:7151`, `:16077`). The expected rows are now the server's own
+    `updatesFor`.
+- **The guard, by hand.** One byte appended to `designs/a17/1/style.css` names `a17/1` with digest `b920ec8e…`, Dev's own figure.
+  Every control stays green while the disk is dirty, because the history control is held to the fold, not the disk. Restored,
+  the guard passes, and `--draft` says nothing changed. The old newest-commit-only history rule, planted back, turns the
+  committed-edit control red. Each of `changelogFailures`' new rules was planted out in turn, and `changelog.test.ts` went red
+  each time.
+- **Planted reversions of the new app tests, each red then restored:**
+  - `updatesOnBaseline` without its connected rule, and `baselineRead` without its `created_at` order (`library-updates.test.ts`);
+  - `libraryMoved` asking with no preset (`deploy-run.test.ts`);
+  - `compileInputOf` returning no preset (`deploy-input.test.ts`);
+  - Projects passing `connected: true` (`library-updates.test.ts`).
+- `pnpm check` on the Review tree: **exit 0**. Lint and typecheck passed, and every package's tests passed with 0 failing.
+  `check-library-release` ran its controls first, every one caught, then printed "PASS — the library equals release 2", reading
+  every file git lists.
+- **Keyboard (main session):** `bash tools/keyboard/run-keyboard-gate.sh -g "7\.27a" --repeat-each 2` passed **14 of 14**:
+  journeys (a)–(e), and B14b's floor rows at 1440 and 820 now measuring the frame's 16 · 16 · 18, each run twice.
+  `-g "uses no pointer"` passed. Planted reversions went red on all three new rows: Backup's press back to "Run checks", which
+  journey (e) caught ("Expected: Next, Received: Run checks"), and the rows' gap back to 18, which both floor rows caught. Then
+  the file was restored byte for byte.
+- **Next:** CI and Vercel on the Review head, then walk step 127 run 2 on that deployment. It is the same writes as run 1, so it
+  is asked of the owner again before it runs, and recorded in a second Review commit.

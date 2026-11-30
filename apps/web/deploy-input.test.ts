@@ -79,6 +79,8 @@ test('a stored project compiles through the shell into a theme both pinned gscan
   }, filters)
   const read = await compileInputOf({ projectId: P, siteId: S, userId: U }, db)
   assert.ok(read !== null)
+  // Story 7.27a's review — the stored Style Pack's preset, which Ship it's stale re-make asks FR-J14's touch rule about
+  assert.equal(read.preset, 'paper')
   // every read carries the owner
   for (const f of filters) assert.match(f, new RegExp(`user_id=${U}`), f)
   // …and its own project or site (the review, 2026-10-19): a read that lost that clause would compile another project's rows

@@ -143,3 +143,30 @@ test('coverage: a unit a release changed is named by one of its entries — stri
   c.releases[1]!['entries'] = [entry('catalog key', ['nav.menu'])]
   assert.deepEqual(changelogFailures(c), [], 'a catalog key entry covers strings')
 })
+
+test('the reverse (the review): a release records only real changes, its entries name only what it changed, and a new design is new', () => {
+  // a digest equal to the one the earlier releases left is no change — it would raise a design's version for nothing
+  let c = copy()
+  c.releases[3]!['digests'] = { gscan: h('8'), 'a17/1': h('5') }
+  fails(c, /^release 4 — a17\/1's digest is the one it already had/)
+  // an entry naming a unit its release did not change asks every site carrying it for a change that never happened
+  c = copy()
+  ;(c.releases[1]!['entries'] as Record<string, unknown>[]).push(entry('design update', ['a4/13'], 'Nothing.'))
+  fails(c, /^release 2, entry 2 — names a4\/13, which this release did not change/)
+  // a catalog key entry whose release did not change strings
+  c = copy()
+  ;(c.releases[1]!['entries'] as Record<string, unknown>[]).push(entry('catalog key', ['nav.menu']))
+  fails(c, /^release 2, entry 2 — a catalog key entry, and this release did not change strings/)
+  // a change to a design a site already carries, filed as a new design, would ask nobody (`touches`) — refused
+  c = copy()
+  ;(c.releases[1]!['entries'] as Record<string, unknown>[])[0]!['kind'] = 'new design'
+  fails(c, /^release 2, entry 1 — a17\/1 is not new/)
+  // a superseded design names a design whatever its digests (Story 7.27b says what superseding changes)
+  c = copy()
+  ;(c.releases[1]!['entries'] as Record<string, unknown>[]).push(entry('superseded design', ['a4/13']))
+  assert.deepEqual(changelogFailures(c), [])
+  // a malformed entry is a sentence naming its release, never a throw
+  c = copy()
+  ;(c.releases[1]!['entries'] as unknown[]).push(null)
+  fails(c, /^release 2, entry 2 — "undefined" is not a kind/)
+})

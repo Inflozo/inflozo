@@ -27,8 +27,7 @@ import { judgeOverrides } from '@inflozo/library/override'
 import { requiredTemplates } from '@inflozo/theme-compiler'
 import { shipStateOf, type ShipState } from '@/lib/deploy'
 import { heldNames } from '@/server/deploy/held-names-io'
-import { releaseOf } from '@inflozo/library'
-import { presetIdIn, updatesFor } from '@/server/library-updates'
+import { baselineRead, updatesOnBaseline } from '@/server/library-updates'
 
 /**
  * THE EDITOR'S TWO READS (Story 5.1), both through the user's own session, so RLS decides what exists for them — with one
@@ -352,7 +351,7 @@ export async function editorData(projectId: string): Promise<EditorData> {
       sb.from('deploys').select('project_id').eq('site_id', linked).eq('activated', true).eq('status', 'live').order('activated_at', { ascending: false }).limit(1),
       // Story 7.27a — FR-J14's baseline (drift's, R-287): this project's newest upload Ghost accepted on the site, with the release it
       // was built from and the designs it carried — what the Updates step compares the library with
-      sb.from('deploys').select('library_version, variant_manifest').eq('project_id', projectId).eq('site_id', linked).in('status', ['uploaded', 'live']).order('accepted_at', { ascending: false, nullsFirst: false }).order('created_at', { ascending: false }).limit(1),
+      baselineRead(sb, projectId, linked),
     ]),
     // Story 7.18b — the picker's rows: the user's CONNECTED sites, newest first as Sites lists them, and which of the user's
     // projects links each (FR-B5, DW-69's one project per site) — both through the user's own session, so RLS decides
@@ -578,7 +577,8 @@ export async function editorData(projectId: string): Promise<EditorData> {
       // a failed read is "not live here" — Deploy only stays offered, and the server's own guard reads again
       liveHere: !shipRows?.[2].error && (shipRows?.[2].data?.[0] as { project_id?: unknown } | undefined)?.project_id === projectId,
       required: requiredTemplates(held),
-      updates: updatesOn(shipRows?.[3] ?? null, project?.style_pack ?? null),
+      // connected: `shipStateOf` asks the site's connection itself, and keeps none for a disconnected one
+      updates: updatesOnBaseline({ read: shipRows?.[3] ?? null, stylePack: project?.style_pack ?? null, connected: true, where: 'editorData' }),
     }),
   }
 }
@@ -586,19 +586,6 @@ export async function editorData(projectId: string): Promise<EditorData> {
 /** STORY 7.18a — SHIP IT'S STATE FROM THE STORED ROWS, the rule itself in `lib/deploy.ts` since Story 7.18b, where `node --test`
  *  reaches it (`read.test.ts`, DW-378) — re-exported here, beside the reads that feed it. */
 export { shipStateOf }
-
-/** STORY 7.27a — the library updates pending for the linked site, from its baseline row: none with no baseline (a first deploy) or
- *  no site; a read that failed is logged and counted as none here — the deploy route reads again, and refuses Run checks (409) on
- *  what IT finds, so a failed read here never ships an update unasked */
-function updatesOn(row: { data: unknown[] | null; error: { code?: string } | null } | null, stylePack: unknown): ShipState['updates'] {
-  if (row === null) return null
-  if (row.error) {
-    console.error('editorData: the library baseline could not be read', { code: row.error.code })
-    return null
-  }
-  const base = row.data?.[0] as { library_version?: unknown; variant_manifest?: unknown } | undefined
-  return base === undefined ? null : updatesFor({ since: releaseOf(base.library_version), manifest: base.variant_manifest ?? null, preset: presetIdIn(stylePack) })
-}
 
 /** Story 7.10 — a failed settings read is none, logged by code, never a black editor (the prefs read's safe side). */
 function settingsRead(row: { data: unknown[] | null; error: { code?: string } | null }): StoredSetting[] {

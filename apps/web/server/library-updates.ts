@@ -1,5 +1,6 @@
 import { byCategory, CATEGORY_ID, CHANGELOG, DESIGN_ID, designVersion, entriesSince, libraryVersion, releaseOf, SHARED_UNITS, touches, type Changelog, type SharedUnit } from '@inflozo/library'
 import { presetOf } from '@inflozo/library/packs'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { UPDATE_WORDS, type LibraryUpdates, type UpdateRow } from '../lib/library-updates.ts'
 import { pilot, pilotIds } from '../lib/pilots.ts'
 
@@ -97,6 +98,31 @@ export async function pendingFor(
 ): Promise<LibraryUpdates | null> {
   const base = await io.deploys.baseline({ projectId: a.projectId, siteId: a.siteId, userId: a.userId, ...(a.except === undefined ? {} : { except: a.except }) })
   return base === null ? null : updatesFor({ since: releaseOf(base.library_version), manifest: base.variant_manifest, preset: a.preset }, c)
+}
+
+/** THE BASELINE'S READ through the user's own session (RLS decides the rows are theirs): this project's newest upload Ghost accepted
+ *  on the site, drift's order (R-287) — `accepted_at`, then `created_at` — with the release it was built from and the designs it
+ *  carried. One copy for Projects (B14a) and the editor (B14b at mount) */
+export const baselineRead = (sb: SupabaseClient, projectId: string, siteId: string) =>
+  sb.from('deploys').select('library_version, variant_manifest').eq('project_id', projectId).eq('site_id', siteId).in('status', ['uploaded', 'live'])
+    .order('accepted_at', { ascending: false, nullsFirst: false }).order('created_at', { ascending: false }).limit(1)
+
+/** THE ONE READING of that answer (the review, 2026-11-30), so the card and the step can never disagree: none while the linked
+ *  site is not connected (nothing ships there, and Ship it says so), none with no baseline (a first deploy to the site), else
+ *  `updatesFor` over the baseline's release, its manifest and the project's preset. A read that failed is logged by code and
+ *  counted as none — the deploy route reads again and refuses Run checks on what IT finds, so a failed read here never ships an
+ *  update unasked */
+export function updatesOnBaseline(
+  a: { read: { data: unknown[] | null; error: { code?: string } | null } | null; stylePack: unknown; connected: boolean; where: string },
+  c: Changelog = CHANGELOG,
+): LibraryUpdates | null {
+  if (!a.connected || a.read === null) return null
+  if (a.read.error) {
+    console.error(`${a.where}: the library baseline could not be read`, { code: a.read.error.code })
+    return null
+  }
+  const base = a.read.data?.[0] as { library_version?: unknown; variant_manifest?: unknown } | undefined
+  return base === undefined ? null : updatesFor({ since: releaseOf(base.library_version), manifest: base.variant_manifest ?? null, preset: presetIdIn(a.stylePack) }, c)
 }
 
 /** a stored `style_pack`'s preset, as the touch rule names it (`projects.style_pack.preset`), or null */

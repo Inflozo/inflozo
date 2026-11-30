@@ -1779,6 +1779,9 @@ test.describe('7.27a · the Updates step at 1440 and 820', () => {
           oneRow: Math.abs(mid(update) - mid(notNow)) <= 1 && Math.abs(mid(update) - mid(foot)) <= 2,
           footRight: foot.getBoundingClientRect().left > notNow.getBoundingClientRect().right,
           ordered: order.every((t, i) => i === 0 || t > order[i - 1]),
+          // the frame's rhythm: caveat → rows 16 (`:1145`), rows → history 16 (`:1172`), history → actions 18 (`:1176`)
+          gaps: [['[data-updates-body]', '[data-updates-rows]'], ['[data-updates-rows]', '[data-updates-history]'], ['[data-updates-history]', '#deploy-update-ship']]
+            .map(([a, b]) => Math.round(document.querySelector(b).getBoundingClientRect().top - document.querySelector(a).getBoundingClientRect().bottom)),
         }
       })
       expect(look.title).toEqual(['21px', '700'])
@@ -1794,6 +1797,7 @@ test.describe('7.27a · the Updates step at 1440 and 820', () => {
       expect(look.oneRow, 'Update and ship, Not now and the foot on one row').toBe(true)
       expect(look.footRight, 'the foot at the right').toBe(true)
       expect(look.ordered, 'the frame\'s order: title, caveat, rows, history, actions').toBe(true)
+      expect(look.gaps, 'the frame\'s rhythm: 16, 16, 18').toEqual([16, 16, 18])
       // the control: Not now by the pointer closes it, and Destination keeps S8's 520
       await page.locator('#deploy-updates-not-now').click()
       await expect(wizard).toHaveCount(0)

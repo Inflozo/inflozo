@@ -2137,13 +2137,15 @@ export function DeployWizard({
      primary), Not now and "Nothing changes until you ship." `:1176-1181`. Opens with focus on Update and ship: nothing ships until
      Ship it, which stays the irreversible press. Not now and Esc close the wizard and post nothing; the next Ship it asks again ── */
   const updatesView = updates === null ? null : (
-    <div data-updates-step className="flex flex-col gap-[18px]">
+    // the frame's rhythm (the review): 16 from the caveat to the rows `:1145` and from the rows to the history line `:1172`, 18 to
+    // the actions `:1176`; the rail sits 18 above, as D1's steps draw it
+    <div data-updates-step className="flex flex-col">
       <Rail at="updates" state="current" steps={steps} answered={{ safety: safeAnswered, backup: backupDone }} />
-      <div className="flex flex-col gap-[9px]">
+      <div className="mt-[18px] flex flex-col gap-[9px]">
         <h2 id="deploy-title" className="m-0 font-display text-[21px] font-bold tracking-[-0.02em] text-ink [text-wrap:pretty]">{updatesTitle(updates.rows)}</h2>
         <p data-updates-body className="text-[13.5px] leading-[1.6] text-ink-mid [text-wrap:pretty]">{updatesBody(updates.rows)}</p>
       </div>
-      <ul data-updates-rows className="m-0 flex list-none flex-col gap-2 p-0">
+      <ul data-updates-rows className="m-0 mt-4 flex list-none flex-col gap-2 p-0">
         {updates.rows.map((row, i) => (
           <li key={`${i}:${row.title}`} data-update-row data-update-kind={row.kind} className="flex items-center gap-[11px] rounded-[10px] border border-line p-[11px_13px]">
             <div className="flex min-w-0 flex-1 flex-col gap-[2px]">
@@ -2161,14 +2163,14 @@ export function DeployWizard({
           </li>
         ))}
       </ul>
-      <div data-updates-history className="flex items-center gap-[9px] rounded-[10px] border border-line bg-paper-raised p-[11px_13px]">
+      <div data-updates-history className="mt-4 flex items-center gap-[9px] rounded-[10px] border border-line bg-paper-raised p-[11px_13px]">
         <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" strokeWidth="1.6" strokeLinecap="round" className="shrink-0 stroke-ink-soft">
           <path d="M4 4v6h6" />
           <path d="M4 10a8 8 0 0113.6-2.6" />
         </svg>
         <span className="text-[12px] leading-[1.5] text-ink-mid">{UW.history}</span>
       </div>
-      <div className="flex flex-col gap-[6px]">
+      <div className="mt-[18px] flex flex-col gap-[6px]">
         <div className="flex flex-wrap items-center gap-[10px]">
           <Button
             id="deploy-update-ship"

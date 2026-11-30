@@ -18452,6 +18452,8 @@ async function main() {
         imp127('apps/web/lib/deploy.ts'), imp127('apps/web/lib/connect-rule.ts'), imp127('apps/web/lib/probe-rule.ts'), imp127('apps/web/server/ghost-admin/admin-rule.ts'),
         imp127('apps/web/lib/routes-upload.ts'), imp127('apps/web/lib/backup-gate.ts'), imp127('apps/web/lib/library-updates.ts'),
       ])
+      // the server's own rule, for the rows a release-1 baseline with no manifest should draw — never restated (the review)
+      const LUS127 = await imp127('apps/web/server/library-updates.ts')
       const { pilot: pilot127 } = await imp127('apps/web/lib/pilots.ts')
       const UW127 = LU127.UPDATE_WORDS
       const until127 = async (read, test, ms) => {
@@ -18558,7 +18560,8 @@ async function main() {
             kind: r.getAttribute('data-update-kind'), title: r.querySelector('[data-update-title]')?.textContent.trim() ?? null,
             lines: [...r.querySelectorAll('[data-update-line]')].map((l) => l.textContent.trim()), chip: r.querySelector('[data-update-chip]')?.textContent.trim() ?? null,
           })),
-          history: text('[data-updates-history]'), foot: text('[data-updates-foot]'), update: text('#deploy-update-ship'), notNow: text('#deploy-updates-not-now'),
+          // `innerText`: the Kit's BusyLabel keeps "Starting…" in the box beside the label it hides (walk run 1 of the review read both)
+          history: text('[data-updates-history]'), foot: text('[data-updates-foot]'), update: d.querySelector('#deploy-update-ship')?.innerText?.trim() ?? null, notNow: text('#deploy-updates-not-now'),
           focus: document.activeElement?.id ?? null,
           reading: d.querySelector('#deploy-drift-reading') !== null, passes: box ? [...box.children].filter((c) => !c.hasAttribute('data-finding')).length : 0,
         }
@@ -18735,7 +18738,12 @@ async function main() {
         const rewrite = await call('/rest/v1', `/deploys?id=eq.${first.row.id}`, { method: 'PATCH', body: JSON.stringify({ library_version: '1', variant_manifest: null }) })
         const back = await deploy127(first.row.id)
         if (![200, 204].includes(rewrite.status) || releaseOf127(back) !== '1' || back.variant_manifest !== null) throw new Error(`step 127: the first deploy was not recorded as release 1 (HTTP ${rewrite.status})`)
-        const wantRows = [{ kind: 'design', title: ROW127.title }]
+        // what the step should draw, from the server's own rule over the rewritten baseline (release 1, every design) and the
+        // project's stored preset — so a later release touching more is expected, not a failure (the review)
+        const style127 = (await call('/rest/v1', `/projects?id=eq.${P127}&select=style_pack`)).body?.[0]?.style_pack ?? null
+        const wantRows = (LUS127.updatesFor({ since: 1, manifest: null, preset: LUS127.presetIdIn(style127) })?.rows ?? [])
+          .map((r) => ({ kind: r.kind, title: r.title, lines: r.lines, chip: r.from === undefined ? null : UW127.chip(r.from, r.to) }))
+        if (!wantRows.some((r) => r.title === ROW127.title)) throw new Error(`step 127: the server's rule draws no ${ROW127.title} row for a release-1 baseline`)
         const want = wordsFor127(wantRows)
 
         if (PLANT127) {
@@ -18784,6 +18792,8 @@ async function main() {
         const three = step?.rows.find((r) => r.title === ROW127.title) ?? null
         check(`step 127b — B14b: "${want.title}", the designs' body, the ${ROW127.title} row with ${JSON.stringify(LINES127)} and ${ROW127.chip}, the history line, Update and ship focused, Not now and "${UW127.foot}"`,
           step?.title === want.title && step.body === want.body && step.rows.length === wantRows.length && three?.kind === 'design' && JSON.stringify(three.lines) === JSON.stringify(LINES127) &&
+          // every row the rule draws, in its order: kind, title, lines, and the chip (shown before its spoken twin)
+          wantRows.every((w, i) => step.rows[i]?.kind === w.kind && step.rows[i].title === w.title && JSON.stringify(step.rows[i].lines) === JSON.stringify(w.lines) && (w.chip === null ? step.rows[i].chip === null : step.rows[i].chip?.startsWith(w.chip) === true)) &&
           typeof three.chip === 'string' && three.chip.includes(ROW127.chip) && step.history === UW127.history && step.update === UW127.update && step.notNow === UW127.notNow &&
           step.foot === UW127.foot && step.focus === 'deploy-update-ship' && JSON.stringify(step.rail) === JSON.stringify(stepsWith),
           JSON.stringify(step))

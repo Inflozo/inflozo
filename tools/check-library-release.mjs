@@ -14,19 +14,21 @@
 //     `icons`                      icons/tabler.json
 //     `fonts`                      fonts/pool.json and fonts/files/
 //     `gscan`                      `GSCAN` (@inflozo/theme-compiler/gate), as canonical JSON
-//   Generated files (snapshots/, baselines/, baseline.json), sample data (orbit-weekly/), editor-only data (control-groups.json,
-//   contexts/, fixtures/) and code (src/, the compiler) are not the library: a product fix rides every redeploy;
+//   What is not the library — generated files, sample data, editor-only data, code, licence texts — is `NOT_THE_LIBRARY`'s list,
+//   each with its reason: a product fix rides every redeploy;
 // - the TOTALS are printed here and stored nowhere.
 //
 // What it does:
-//  1. runs changelog.ts's shape and coverage rules (`changelogFailures`);
+//  1. runs changelog.ts's shape and coverage rules, both ways (`changelogFailures`), and holds every file git lists under
+//     packages/library to a unit or to `NOT_THE_LIBRARY` — a new kind of library file cannot slip past the units (the review);
 //  2. computes every unit's digest — SHA-256 over its files' sorted relative paths, lengths and bytes, a JSON unit over its
 //     canonical JSON — and holds them equal to the fold of the releases, both ways: a unit changed, added or gone with no
 //     release fails naming it and its digest now (and `--draft` prints the next release's skeleton);
 //  3. holds every id an entry names to a unit the library has (a `catalog key` entry names catalog keys);
-//  4. reads every committed CHANGELOG.json from git and fails on a release edited or removed since, naming the commit that held
-//     it — the fold proves the library equals what the releases say; only history proves a release nobody may edit was not
-//     edited to hide a change;
+//  4. reads every committed CHANGELOG.json from git — a shallow clone refused — and holds EACH to the record as it stands, failing
+//     on a release edited or removed since and naming the commit that held it, so an edit that was itself committed is caught by
+//     the commit before it — the fold proves the library equals what the releases say; only history proves a release nobody may
+//     edit was not edited to hide a change;
 //  5. prints the totals.
 //
 //     node tools/check-library-release.mjs           (Node 24: it imports the packages' TypeScript)
@@ -34,8 +36,8 @@
 
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { dirname, join, relative, sep } from 'node:path'
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -49,14 +51,24 @@ const CHANGELOG = JSON.parse(TEXT)
 
 // ─── the units ───────────────────────────────────────────────────────────────────────────────────────────────
 
-const isDir = (p) => existsSync(p) && statSync(p).isDirectory()
-/** every file under `dir`, recursively, as its path relative to `base` with `/` separators */
-const filesUnder = (dir, base = dir) =>
-  readdirSync(dir).flatMap((name) => {
-    const p = join(dir, name)
-    return isDir(p) ? filesUnder(p, base) : [relative(base, p).split(sep).join('/')]
-  })
 const byCode = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
+/** EVERY FILE OF THE LIBRARY, as git sees the tree (the review, 2026-11-30): tracked, plus untracked and not ignored — so a stray
+ *  ignored file on one machine (an editor's swap file) never moves a digest CI cannot see, and a new design not yet added still
+ *  counts. Paths relative to packages/library, `/`-separated, sorted */
+const LISTED = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', 'packages/library'], { cwd: REPO, encoding: 'utf8' })
+  .split('\0').filter(Boolean).map((p) => p.slice('packages/library/'.length)).filter((rel) => existsSync(join(LIBRARY, rel))).sort(byCode)
+/** every listed file under `dir`, as its path relative to `dir` */
+const filesUnder = (dir) => LISTED.filter((rel) => rel.startsWith(`${dir}/`)).map((rel) => rel.slice(dir.length + 1))
+/** WHAT IS NOT THE LIBRARY, each with its reason — every listed file is in a unit or matches one of these, or the guard fails
+ *  naming it, so a new kind of library file cannot reach a site outside a release (the review, 2026-11-30) */
+const NOT_THE_LIBRARY = [
+  [/^(CHANGELOG\.json|package\.json|tsconfig\.json)$/, 'the record and the package'],
+  [/^(snapshots|baselines)\/|^baseline\.json$/, 'generated'],
+  [/^orbit-weekly\//, 'sample data'],
+  [/^(control-groups\.json|contexts\/|fixtures\/)/, 'editor-only data'],
+  [/^src\/|^icons\/tabler\.d\.json\.ts$|^modules\/.*\.test\./, 'code and tests'],
+  [/^fonts\/licences\/|^icons\/LICENSE-tabler\.txt$/, 'licence texts, shipped verbatim beside what they license'],
+]
 /** canonical JSON: keys sorted at every depth, so a unit's digest never depends on the order its keys were written in */
 const canonical = (v) =>
   v === null || typeof v !== 'object' ? JSON.stringify(v)
@@ -73,15 +85,14 @@ function filesDigest(files) {
 }
 const jsonDigest = (value) => createHash('sha256').update(canonical(value)).digest('hex')
 const read = (path) => readFileSync(join(LIBRARY, path))
-const dirUnit = (dir, keep = () => true) => filesDigest(filesUnder(join(LIBRARY, dir)).filter(keep).map((rel) => [rel, read(`${dir}/${rel}`)]))
+const dirUnit = (dir, keep = () => true) => filesDigest(filesUnder(dir).filter(keep).map((rel) => [rel, read(`${dir}/${rel}`)]))
 
-/** EVERY UNIT ON DISK, by its name — the designs and categories from the directory, the presets from packs.json */
+/** EVERY UNIT ON DISK, by its name — the designs and categories from the listing, the presets from packs.json */
 function computeUnits() {
   const units = {}
-  const designs = join(LIBRARY, 'designs')
-  for (const category of readdirSync(designs).sort(byCode).filter((c) => isDir(join(designs, c)))) {
-    if (existsSync(join(designs, category, 'content.json'))) units[category] = filesDigest([['content.json', read(`designs/${category}/content.json`)]])
-    for (const n of readdirSync(join(designs, category)).filter((n) => /^\d+$/.test(n) && isDir(join(designs, category, n)))) {
+  for (const category of [...new Set(LISTED.flatMap((rel) => /^designs\/(a\d+)\//.exec(rel)?.[1] ?? []))].sort(byCode)) {
+    if (LISTED.includes(`designs/${category}/content.json`)) units[category] = filesDigest([['content.json', read(`designs/${category}/content.json`)]])
+    for (const n of [...new Set(LISTED.flatMap((rel) => new RegExp(`^designs/${category}/(\\d+)/`).exec(rel)?.[1] ?? []))]) {
       units[`${category}/${n}`] = dirUnit(`designs/${category}/${n}`)
     }
   }
@@ -92,10 +103,22 @@ function computeUnits() {
   units.strings = filesDigest([['catalog.json', read('strings/catalog.json')]])
   units.modules = dirUnit('modules', (rel) => !/\.test\./.test(rel))
   units.icons = filesDigest([['tabler.json', read('icons/tabler.json')]])
-  units.fonts = filesDigest([['pool.json', read('fonts/pool.json')], ...filesUnder(join(LIBRARY, 'fonts/files')).map((rel) => [`files/${rel}`, read(`fonts/files/${rel}`)])])
+  units.fonts = filesDigest([['pool.json', read('fonts/pool.json')], ...filesUnder('fonts/files').map((rel) => [`files/${rel}`, read(`fonts/files/${rel}`)])])
   units.gscan = jsonDigest(GSCAN)
   return units
 }
+
+/** which unit a listed file is in, or null — the same paths `computeUnits` reads */
+const unitOfFile = (rel) =>
+  /^designs\/(a\d+)\/content\.json$/.exec(rel)?.[1]
+  ?? /^designs\/(a\d+\/\d+)\//.exec(rel)?.[1]
+  ?? (rel === 'packs/packs.json' ? 'packs' : rel === 'strings/catalog.json' ? 'strings' : rel === 'icons/tabler.json' ? 'icons'
+    : rel === 'fonts/pool.json' || rel.startsWith('fonts/files/') ? 'fonts' : rel.startsWith('modules/') && !/\.test\./.test(rel) ? 'modules' : null)
+
+/** 1b — every file of the library is in a unit or named as not the library */
+const coverageFailures = (listed) =>
+  listed.filter((rel) => unitOfFile(rel) === null && !NOT_THE_LIBRARY.some(([pattern]) => pattern.test(rel)))
+    .map((rel) => `packages/library/${rel} — in no unit and not named as outside the library; give it a unit or a reason in NOT_THE_LIBRARY`)
 
 // ─── the checks, each a list of sentences ────────────────────────────────────────────────────────────────────
 
@@ -122,30 +145,35 @@ function idFailures(changelog, units) {
   return out
 }
 
-/** 4 — a release once committed never changes and never leaves. `previous` is [{ commit, releases }], newest first, so the
- *  first commit met holding a release is the last that held it */
+/** 4 — a release once committed never changes and never leaves. `previous` is [{ commit, releases }], newest first. EVERY commit
+ *  is held to the record as it stands, not only the newest holding a release (the review, 2026-11-30: comparing the newest alone
+ *  passed an edit that had itself been committed, since the newest commit IS the edit); each release is named once, at the newest
+ *  commit that disagrees with it */
 function historyFailures(previous, current) {
   const out = []
   const now = new Map(current.releases.map((r) => [r.version, canonical(r)]))
-  const seen = new Set()
+  const named = new Set()
   for (const { commit, releases } of previous) {
     for (const r of releases) {
-      if (typeof r?.version !== 'number' || seen.has(r.version)) continue
-      seen.add(r.version)
+      if (typeof r?.version !== 'number' || named.has(r.version)) continue
       if (!now.has(r.version)) out.push(`release ${r.version} — committed at ${commit} and gone now; a committed release is never removed`)
       else if (now.get(r.version) !== canonical(r)) out.push(`release ${r.version} — edited since ${commit} held it; a committed release is immutable — record the change as a new release`)
+      else continue
+      named.add(r.version)
     }
   }
   return out
 }
 
-/** Every committed CHANGELOG.json, newest first. A shallow clone sees only what it holds; CI's check job is full. */
+/** Every committed CHANGELOG.json, newest first. A shallow clone cannot prove a release unedited, so it is refused rather than
+ *  read as a short history; CI's check job is full (`fetch-depth: 0`). */
 const committedChangelogs = () => {
   let commits
   try {
+    if (execFileSync('git', ['rev-parse', '--is-shallow-repository'], { cwd: REPO, encoding: 'utf8' }).trim() === 'true') throw new Error('a shallow clone')
     commits = execFileSync('git', ['log', '--format=%h', '--', CHANGELOG_PATH], { cwd: REPO, encoding: 'utf8' }).split('\n').filter(Boolean)
   } catch (err) {
-    throw new Error(`git history unreadable (${err.message.split('\n')[0]}) — the immutable-release check needs a checkout with history`)
+    throw new Error(`git history unreadable (${err.message.split('\n')[0]}) — the immutable-release check needs a checkout with its whole history`)
   }
   return commits.map((commit) => {
     let text
@@ -186,11 +214,11 @@ const mustPass = (failures, pattern, what) => {
   if (failures.some((f) => pattern.test(f))) throw new Error(`${what} was caught with its check removed — the catch is not the check's: ${JSON.stringify(failures)}`)
 }
 const clone = () => JSON.parse(TEXT)
-/** the record with one more release after its newest, re-recording `a17/1` at its digest on disk — so a control whose subject is
- *  a later release has one whatever the record holds */
+/** the record with one more release after its newest, changing `a17/1` to a digest no release holds — so a control whose subject
+ *  is a later release has a clean one whatever the record holds */
 const withLater = () => {
   const c = clone()
-  c.releases.push({ version: c.releases.length + 1, date: '2026-12-01', entries: [{ kind: 'design update', ids: ['a17/1'], prose: 'x' }], digests: { 'a17/1': UNITS['a17/1'] } })
+  c.releases.push({ version: c.releases.length + 1, date: '2026-12-01', entries: [{ kind: 'design update', ids: ['a17/1'], prose: 'x' }], digests: { 'a17/1': createHash('sha256').update('a later release').digest('hex') } })
   return c
 }
 
@@ -209,16 +237,19 @@ check('control — a unit added with no release, and a unit gone, are each named
   mustFail(unitFailures(FOLD, rest), /^a4\/13 — recorded by a release and gone/, 'a removed design')
   return mustFail(unitFailures(FOLD, { ...UNITS, 'a17/9': 'f'.repeat(64) }), /^a17\/9 — in the library with no release/, 'an unreleased design')
 })
-check('control — a committed release edited in memory to hide a change is named with the commit that held it, and not with the history check removed', () => {
+check('control — a committed release edited in memory to hide a change is named with the commit that held it, also when the edit is itself committed, and not with the history check removed', () => {
   // release 1's digest of a unit a later release recorded again: the fold is unchanged, so only history can see it
-  const committed = withLater()
+  const committed = clone()
   const edited = structuredClone(committed)
   const hidden = Object.keys(edited.releases[0].digests).find((u) => edited.releases.slice(1).some((r) => Object.hasOwn(r.digests, u)))
   if (hidden === undefined) throw new Error('no unit recorded twice to hide a change behind — the control has no subject')
   edited.releases[0].digests[hidden] = '0'.repeat(64)
   const previous = [{ commit: 'abc1234', releases: committed.releases }]
   const caught = mustFail(historyFailures(previous, edited), /^release 1 — edited since abc1234 held it/, 'an edited release')
-  mustPass([...changelogFailures(edited), ...unitFailures(foldDigests(edited.releases), UNITS), ...idFailures(edited, UNITS)], /./, 'an edited release')
+  // …held to the committed fold, not the disk, so a library edited on disk leaves this control its own result
+  mustPass([...changelogFailures(edited), ...unitFailures(foldDigests(edited.releases), FOLD), ...idFailures(edited, UNITS)], /./, 'an edited release')
+  // the edit committed: the newest commit holding release 1 IS the edit, and the one before it is what gives it away
+  mustFail(historyFailures([{ commit: 'def5678', releases: edited.releases }, ...previous], edited), /^release 1 — edited since abc1234 held it/, 'an edited release, committed')
   mustFail(historyFailures(previous, { releases: edited.releases.slice(1) }), /^release 1 — committed at abc1234 and gone now/, 'a removed release')
   return caught
 })
@@ -230,7 +261,7 @@ check('control — an uncovered change is named: a release whose digests hold a 
 })
 check('control — a strings change is covered by any catalog key entry, and by nothing else', () => {
   const c = withLater()
-  c.releases.at(-1).digests = { strings: 'b'.repeat(64) }
+  c.releases.at(-1).digests = { ...c.releases.at(-1).digests, strings: 'b'.repeat(64) }
   mustFail(changelogFailures(c), /— strings changed and no entry names it/, 'strings with no catalog key entry')
   c.releases.at(-1).entries.push({ kind: 'catalog key', ids: ['nav.menu'], prose: 'y' })
   mustPass(changelogFailures(c), /strings changed/, 'strings with a catalog key entry')
@@ -249,6 +280,22 @@ for (const [label, mutate, pattern] of [
     return mustFail(changelogFailures(c), pattern, label)
   })
 }
+check('control — the reverse: an unchanged digest re-recorded, an entry naming a unit its release did not change, and a change filed as a new design are each named', () => {
+  const same = withLater()
+  same.releases.at(-1).digests = { ...same.releases.at(-1).digests, 'a4/13': FOLD['a4/13'] }
+  same.releases.at(-1).entries.push({ kind: 'design update', ids: ['a4/13'], prose: 'x' })
+  mustFail(changelogFailures(same), /— a4\/13's digest is the one it already had/, 'an unchanged digest re-recorded')
+  const unchanged = withLater()
+  unchanged.releases.at(-1).entries.push({ kind: 'design update', ids: ['a4/13'], prose: 'x' })
+  mustFail(changelogFailures(unchanged), /— names a4\/13, which this release did not change/, 'an entry naming an unchanged unit')
+  const filed = withLater()
+  filed.releases.at(-1).entries[0].kind = 'new design'
+  return mustFail(changelogFailures(filed), /— a17\/1 is not new/, 'a change filed as a new design')
+})
+check('control — a file in no unit and not named as outside the library is named, and the library\'s own files are each placed', () => {
+  mustFail(coverageFailures([...LISTED, 'designs/a17/shared.css', 'presets/new.json']), /^packages\/library\/designs\/a17\/shared\.css — in no unit/, 'a file in no unit')
+  mustPass(coverageFailures(['designs/a17/1/index.html', 'designs/a17/content.json', 'packs/packs.json', 'fonts/files/x.woff2', 'modules/core.js', 'src/index.ts', 'modules/core.test.mjs']), /./, 'the units\' own files')
+})
 check('control — an entry naming no unit of the library is named', () =>
   mustFail(idFailures({ releases: [{ version: 2, entries: [{ kind: 'design update', ids: ['a17/99'], prose: 'x' }] }] }, UNITS), /"a17\/99" is no unit/, 'an id with no unit'))
 
@@ -260,6 +307,11 @@ check(`${CHANGELOG_PATH} has the shape, and every change a release recorded is n
 check('the library on disk equals the fold of the releases, unit by unit, both ways', () => {
   const f = unitFailures(FOLD, UNITS)
   if (f.length) throw new Error(f.join('\n'))
+})
+check('every file of packages/library is in a unit, or named as outside the library with its reason', () => {
+  const f = coverageFailures(LISTED)
+  if (f.length) throw new Error(f.join('\n'))
+  return `${LISTED.length} files listed by git`
 })
 check('every id an entry names is a unit of the library', () => {
   const f = idFailures(CHANGELOG, UNITS)

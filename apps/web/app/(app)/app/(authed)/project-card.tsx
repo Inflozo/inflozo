@@ -47,7 +47,7 @@ export function ProjectCard({
       <Placeholder stylePack={project.style_pack} />
       <div className="flex flex-col gap-2 p-[14px_16px]">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="min-w-0 truncate text-[15px] font-semibold text-ink tablet:text-ui">
+          <h2 id={`project-name-${project.id}`} className="min-w-0 truncate text-[15px] font-semibold text-ink tablet:text-ui">
             <Link
               href={canvasPath(project.id)}
               className="outline-none after:absolute after:inset-0 after:rounded after:content-[''] focus-visible:after:shadow-focus"
@@ -79,6 +79,8 @@ export function ProjectCard({
             <Link
               data-updates-review
               href={reviewPath(project.id)}
+              // every card's button says the same words: the project's name tells a screen reader's link list them apart (the review)
+              aria-describedby={`project-name-${project.id}`}
               className={`relative z-10 inline-flex h-8 items-center justify-center rounded-[9px] border border-marigold-edge bg-surface text-[12.5px] font-semibold text-marigold-ink transition-colors duration-160 hover:bg-marigold-wash phone:hidden ${ring}`}
             >
               {UPDATE_WORDS.review}

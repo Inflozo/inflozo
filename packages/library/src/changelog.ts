@@ -55,11 +55,18 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/
  *  - release 1 has no entries; every later release has at least one, and records at least one digest;
  *  - every entry's kind is `ENTRY_KINDS`', its `ids` non-empty strings, its prose one non-empty line;
  *  - every digest a SHA-256 in hex;
- *  - every unit a later release changed is named by one of its entries' ids — or, for `strings`, by any `catalog key` entry. */
+ *  - every unit a later release changed is named by one of its entries' ids — or, for `strings`, by any `catalog key` entry;
+ *  - and the reverse (the review, 2026-11-30): a later release records only units it CHANGED (a digest equal to the one the
+ *    releases before it left is no change), every id an entry names is a unit that release changed (a `catalog key` entry's
+ *    release changes `strings`), and a `new design` entry names only a unit no earlier release holds — so no kind that asks
+ *    nobody (`touches`) can carry a change to a design a site already has, and no entry asks for a change that never happened.
+ *    `superseded design` is exempt from the second rule until Story 7.27b says what superseding changes. */
 export function changelogFailures(c: unknown): string[] {
   const out: string[] = []
   const releases = (c as { releases?: unknown } | null)?.releases
   if (!Array.isArray(releases) || releases.length === 0) return ['CHANGELOG.json holds no releases']
+  /** every unit's digest as the releases before the one being read left it */
+  const folded: Record<string, string> = {}
   releases.forEach((raw, i) => {
     const r = raw as Partial<Release> | null
     const at = `release ${typeof r?.version === 'number' ? r.version : `#${i + 1}`}`
@@ -81,13 +88,30 @@ export function changelogFailures(c: unknown): string[] {
       if (!Array.isArray(entry?.ids) || entry.ids.length === 0 || entry.ids.some((id) => typeof id !== 'string' || id.trim() === '')) out.push(`${where} — its ids are empty`)
       if (typeof entry?.prose !== 'string' || entry.prose.trim() === '' || /[\r\n]/.test(entry.prose)) out.push(`${where} — its prose is not one line`)
     })
-    if (i === 0) return
-    const named = new Set(entries.flatMap((e) => (Array.isArray((e as Entry).ids) ? (e as Entry).ids : [])))
-    const catalogKey = entries.some((e) => (e as Entry).kind === 'catalog key')
-    for (const unit of Object.keys(digests)) {
-      if (named.has(unit) || (unit === 'strings' && catalogKey)) continue
-      out.push(`${at} — ${unit} changed and no entry names it`)
+    if (i > 0) {
+      const named = new Set(entries.flatMap((e) => (Array.isArray((e as Entry | null)?.ids) ? (e as Entry).ids : [])))
+      const catalogKey = entries.some((e) => (e as Entry | null)?.kind === 'catalog key')
+      for (const unit of Object.keys(digests)) {
+        if (folded[unit] === digests[unit]) out.push(`${at} — ${unit}'s digest is the one it already had: a release records only the units it changed`)
+        if (named.has(unit) || (unit === 'strings' && catalogKey)) continue
+        out.push(`${at} — ${unit} changed and no entry names it`)
+      }
+      entries.forEach((e, j) => {
+        const entry = e as Partial<Entry> | null
+        if (!Array.isArray(entry?.ids)) return
+        const where = `${at}, entry ${j + 1}`
+        if (entry.kind === 'catalog key') {
+          if (!Object.hasOwn(digests, 'strings')) out.push(`${where} — a catalog key entry, and this release did not change strings`)
+          return
+        }
+        for (const id of entry.ids) {
+          if (typeof id !== 'string') continue
+          if (entry.kind === 'new design' && Object.hasOwn(folded, id)) out.push(`${where} — ${id} is not new: a "new design" entry names only a unit this release adds`)
+          if (entry.kind !== 'superseded design' && !Object.hasOwn(digests, id)) out.push(`${where} — names ${id}, which this release did not change`)
+        }
+      })
     }
+    for (const [unit, hash] of Object.entries(digests)) if (typeof hash === 'string') folded[unit] = hash
   })
   return out
 }

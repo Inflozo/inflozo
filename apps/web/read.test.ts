@@ -203,8 +203,8 @@ test('7.27a: `updates` passes through shipStateOf for a connected site — none 
   assert.equal(shipStateOf(base({ updates, siteId: null, site: null })).updates, null)
   const { readFileSync } = await import('node:fs')
   const read = readFileSync('app/(app)/app/(authed)/projects/[id]/(editor)/read.ts', 'utf8')
-  // drift's baseline (R-287): this project's newest accepted upload on the linked site, its release and manifest
-  assert.match(read, /sb\.from\('deploys'\)\.select\('library_version, variant_manifest'\)\.eq\('project_id', projectId\)\.eq\('site_id', linked\)\.in\('status', \['uploaded', 'live'\]\)\.order\('accepted_at', \{ ascending: false, nullsFirst: false \}\)\.order\('created_at', \{ ascending: false \}\)\.limit\(1\)/)
-  assert.match(read, /updates: updatesOn\(shipRows\?\.\[3\] \?\? null, project\?\.style_pack \?\? null\),/)
-  assert.match(read, /updatesFor\(\{ since: releaseOf\(base\.library_version\), manifest: base\.variant_manifest \?\? null, preset: presetIdIn\(stylePack\) \}\)/)
+  // drift's baseline (R-287): the shared one-row read and the shared reading (`server/library-updates.ts`, executed in
+  // `library-updates.test.ts`), the read fourth among the ship reads
+  assert.match(read, /\.limit\(1\),\n(\s*\/\/[^\n]*\n)*\s*baselineRead\(sb, projectId, linked\),\n\s*\]\),/)
+  assert.match(read, /updates: updatesOnBaseline\(\{ read: shipRows\?\.\[3\] \?\? null, stylePack: project\?\.style_pack \?\? null, connected: true, where: 'editorData' \}\),/)
 })

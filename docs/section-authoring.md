@@ -2029,7 +2029,9 @@ newest is `LIBRARY_VERSION`.
 Generated files (`snapshots/`, `baselines/`, `baseline.json`), the sample publication, editor-only data and code are not the
 library: a compiler or app fix needs no release and rides every redeploy, as it always has. `pnpm check` runs
 `tools/check-library-release.mjs`, which fails naming any unit whose bytes differ from what the releases record, so a design
-cannot change without one.
+cannot change without one. It reads the files git sees (tracked, or new and not ignored), and **every one of them is in a unit or
+named in its `NOT_THE_LIBRARY` list with a reason** — a new kind of library file fails the check until it is given a unit or a
+reason, so it cannot reach a site outside a release *(the review, 2026-11-30)*.
 
 **How.**
 
@@ -2041,9 +2043,14 @@ cannot change without one.
    customer recognises their own bug in: "Author photos now wait until a visitor scrolls near them, so long post grids load
    faster." Never a count of the library's designs, categories or presets — the copy is count-agnostic.
 3. Append the release to the end of `CHANGELOG.json` and run `pnpm check`. Every unit the release changed must be named by an
-   entry, and the folded digests must equal the library on disk.
+   entry, and the folded digests must equal the library on disk. The reverse holds too *(the review, 2026-11-30)*: a release
+   records only units it actually changed, an entry names only units its release changed (a `catalog key` entry's release
+   changes `strings`), and a `new design` entry names only a design no earlier release holds — so a change to a design a site
+   already carries can never be filed under a kind that asks nobody.
 4. **Never edit a committed release** — not its prose, not its digests. The check reads every committed `CHANGELOG.json` from
-   git and fails naming the commit that held the release as it was. A mistake is corrected by the next release.
+   git, holds each of them to the record as it stands — so an edit that was itself committed is still caught by the commit
+   before it — and fails naming the commit that held the release as it was. A shallow clone is refused. A mistake is corrected
+   by the next release.
 
 **What the customer then sees.** Only a change that reaches their site asks (R-301): an entry naming a design their last deploy
 shipped (or its category), their Style Pack, or a part every theme carries (`packs`, `strings`, `modules`, `icons`, `fonts`,

@@ -1366,14 +1366,18 @@ DOCS = [
   "Story 7.27a's check of FR-J14's machine-readable changelog, run by pnpm test after check-catalog and therefore by CI. "
   'Controls first, each handed a broken subject and required to fail naming it — and, where it says so, not to fail with '
   'the check taken out: a design edited in memory (named with its new digest), a unit added with no release and a unit '
-  'gone, a committed release edited to hide a change (named with the commit that held it) and a release removed, an '
+  'gone, a committed release edited to hide a change (named with the commit that held it, also when the edit is itself '
+  'committed) and a release removed, an '
   'uncovered change, a strings change covered by a catalog key entry and by nothing else, each bad shape (non-consecutive '
-  'numbers, release 1 with an entry, an unknown kind, empty or multi-line prose, empty ids) and an entry naming no unit. '
+  'numbers, release 1 with an entry, an unknown kind, empty or multi-line prose, empty ids), the reverse (an unchanged '
+  'digest re-recorded, an entry naming a unit its release did not change, a change filed as a new design), a file in no '
+  'unit, and an entry naming no unit. '
   'Then it runs packages/library/src/changelog.ts\'s shape and coverage rules over packages/library/CHANGELOG.json, '
-  "computes every library unit's digest from disk (AD-2's data plus the GSCAN pin: each design, each category's "
-  "content.json, each preset, the rest of packs.json, the string catalog, the modules, the icons, the font pool and "
-  "the gscan pins) and holds them equal to the fold of the releases both ways, holds every entry id to a unit, and reads "
-  'every committed CHANGELOG.json from git so a committed release is never edited. --draft prints the next release\'s '
+  "computes every library unit's digest from the files git lists (AD-2's data plus the GSCAN pin: each design, each "
+  "category's content.json, each preset, the rest of packs.json, the string catalog, the modules, the icons, the font "
+  "pool and the gscan pins) and holds them equal to the fold of the releases both ways, holds every listed file to a unit "
+  "or a named reason (NOT_THE_LIBRARY), holds every entry id to a unit, and holds every committed CHANGELOG.json from git "
+  'to the record (a shallow clone refused) so a committed release is never edited. --draft prints the next release\'s '
   'skeleton. Also covers packages/library/CHANGELOG.json and src/changelog.ts, which the catalogue cannot index (the '
   'package BASES gap). It stores no count: it prints them.'),
  ('tools/check-snapshots.mjs', 'tool', 'The pilot snapshots, checked by execution',

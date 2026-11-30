@@ -7,7 +7,7 @@ import type { Changelog } from '@inflozo/library'
 import { presetOf } from '@inflozo/library/packs'
 import { noticeSentence, UPDATE_WORDS, updatesBody, updatesOf, updatesTitle, type UpdateRow } from './lib/library-updates.ts'
 import { pilot } from './lib/pilots.ts'
-import { designsOf, pendingFor, presetIdIn, updatesFor } from './server/library-updates.ts'
+import { baselineRead, designsOf, pendingFor, presetIdIn, updatesFor, updatesOnBaseline } from './server/library-updates.ts'
 
 const design = (title: string): UpdateRow => ({ kind: 'design', title, lines: ['x'], from: 1, to: 2 })
 const other = (title: string): UpdateRow => ({ kind: 'other', title, lines: ['x'] })
@@ -115,17 +115,51 @@ test('the readers: a manifest\'s designs (null is every design), a stored preset
   assert.equal(updatesOf('No site to ship to'), null)
 })
 
-test('B14a on Projects: one deploys read on the caller\'s session in drift\'s baseline order, the first row of each project on ITS linked site its baseline; a failed read draws no block; the card draws the block only with updates, its button a link to `?ship=1` above the card\'s own link, hidden on a phone (R-298)', async () => {
+test('THE ONE READING (the review): none on a disconnected site, with no read, a failed read or no baseline row; a pre-7.27a row is release 1 with every design; and the baseline\'s one query, in drift\'s order', () => {
+  const row = { data: [{ library_version: null, variant_manifest: null }], error: null }
+  // releases 1 and 2 alone: Three Up improved, nothing else
+  const two: Changelog = { releases: LOG.releases.slice(0, 2) }
+  const at = (over: Partial<Parameters<typeof updatesOnBaseline>[0]>) => updatesOnBaseline({ read: row, stylePack: { preset: 'paper' }, connected: true, where: 'test', ...over }, two)
+  assert.deepEqual(at({})?.rows.map((r) => r.title), [pilot('a17/1').name], 'a pre-7.27a baseline: release 1, every design — Three Up has an update')
+  assert.equal(at({ connected: false }), null, 'a disconnected site: nothing ships there, so nothing is offered')
+  assert.equal(at({ read: null }), null, 'no site, no read')
+  assert.equal(at({ read: { data: [], error: null } }), null, 'no baseline: a first deploy to the site')
+  const said: unknown[] = []
+  const was = console.error
+  console.error = (...a: unknown[]) => void said.push(a)
+  try {
+    assert.equal(at({ read: { data: null, error: { code: '57014' } } }), null, 'a failed read is none — the route asks again')
+  } finally {
+    console.error = was
+  }
+  assert.deepEqual(said, [['test: the library baseline could not be read', { code: '57014' }]], 'and it is logged by code')
+  assert.equal(at({ read: { data: [{ library_version: '2', variant_manifest: [] }], error: null } }), null, 'at the newest release: nothing pending')
+  // the query: recorded call by call on a fake client
+  const calls: unknown[][] = []
+  const chain: Record<string, (...a: unknown[]) => unknown> = {}
+  for (const m of ['from', 'select', 'eq', 'in', 'order', 'limit']) chain[m] = (...a: unknown[]) => (calls.push([m, ...a]), chain)
+  baselineRead(chain as never, 'p1', 's1')
+  assert.deepEqual(calls, [
+    ['from', 'deploys'], ['select', 'library_version, variant_manifest'], ['eq', 'project_id', 'p1'], ['eq', 'site_id', 's1'], ['in', 'status', ['uploaded', 'live']],
+    ['order', 'accepted_at', { ascending: false, nullsFirst: false }], ['order', 'created_at', { ascending: false }], ['limit', 1],
+  ])
+})
+
+test('B14a on Projects: the connected sites beside the projects, then each shown card on a connected linked site read and read once, exactly as the editor reads it; the card draws the block only with updates, its button a link to `?ship=1` above the card\'s own link, described by the project\'s name, hidden on a phone (R-298)', async () => {
   const { readFileSync } = await import('node:fs')
   const page = readFileSync('app/(app)/app/(authed)/(dashboard)/page.tsx', 'utf8')
   assert.match(page, /\.select\('id, name, style_pack, updated_at, linked_site_id'\)/)
-  assert.match(page, /\.from\('deploys'\)\s*\.select\('project_id, site_id, library_version, variant_manifest'\)\s*\.in\('status', \['uploaded', 'live'\]\)\s*\.order\('accepted_at', \{ ascending: false, nullsFirst: false \}\)\s*\.order\('created_at', \{ ascending: false \}\)/)
-  assert.match(page, /rows\.find\(\(r\) => r\.project_id === p\.id && r\.site_id === p\.linked_site_id\)/)
-  assert.match(page, /const rows = baselines\.error \? \[\] : \(baselines\.data \?\? \[\]\)/)
-  assert.match(page, /updates=\{updatesOf\(project\)\}/)
+  assert.match(page, /supabase\.from\('sites'\)\.select\('id'\)\.is\('disconnected_at', null\)/)
+  assert.match(page, /const on = p\.linked_site_id !== null && connected\.has\(p\.linked_site_id\)/)
+  assert.match(page, /const read = on \? await baselineRead\(supabase, p\.id, p\.linked_site_id as string\) : null/)
+  assert.match(page, /updatesOnBaseline\(\{ read, stylePack: p\.style_pack, connected: on, where: 'dashboard' \}\)/)
+  assert.match(page, /updates=\{updates\.get\(project\.id\) \?\? null\}/)
+  assert.doesNotMatch(page, /from\('deploys'\)/, 'no account-wide deploys read: one baseline row per card')
   const card = readFileSync('app/(app)/app/(authed)/project-card.tsx', 'utf8')
   assert.match(card, /\{updates === null \? null : \(\s*<div data-updates /)
   assert.match(card, /href=\{reviewPath\(project\.id\)\}/)
+  assert.match(card, /<h2 id=\{`project-name-\$\{project\.id\}`\}/)
+  assert.match(card, /aria-describedby=\{`project-name-\$\{project\.id\}`\}/)
   assert.match(card, /className=\{`relative z-10 inline-flex h-8 [^`]*phone:hidden/)
   assert.match(card, /noticeSentence\(updates\.rows\)/)
   assert.match(card, /export const reviewPath = \(id: string\): string => `\$\{canvasPath\(id\)\}\?ship=1`/)

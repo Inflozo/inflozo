@@ -2063,6 +2063,18 @@ test('7.27a: a release landed since the checks that touches the site — Ship it
   accepted(unknown, null, null)
   await ship({ jobId: uj.id, userId: U, mode: 'activate' }, unknown.io)
   assert.equal(unknown.jobs.get(uj.id)?.error?.code, 'library_update')
+  // the Style Pack (the review): a release since the checks naming the project's preset (the read's `preset`, Paper) touches it,
+  // whatever designs the site carries; the control, one naming another preset, ships
+  const packLog = (preset: string): Changelog => ({ releases: [LOG.releases[0]!, { version: 2, date: '2026-12-01', entries: [{ kind: 'Style Pack', ids: [preset], prose: 'A preset fixed.' }], digests: {} }] })
+  for (const [preset, want] of [['paper', 'failed'], ['ink', 'done']] as const) {
+    const pw = world({ hash: ['h1', 'h2'], changelog: packLog(preset) })
+    const pj = await begin(pw)
+    pw.deploys.set(pj.deploy_id as string, { ...(pw.deploys.get(pj.deploy_id as string) as DeployRow), library_version: '1' })
+    accepted(pw, '1', [{ sectionId: 'news0001', designId: 'a22/1', template: 'index.hbs' }])
+    await ship({ jobId: pj.id, userId: U, mode: 'activate' }, pw.io)
+    assert.equal(pw.jobs.get(pj.id)?.stage, want, `a Style Pack entry on ${preset}, the project's preset being paper`)
+    if (want === 'failed') assert.equal(pw.jobs.get(pj.id)?.error?.code, 'library_update')
+  }
   // the controls — each ships
   const elsewhere = world({ hash: ['h1', 'h2'], changelog: LOG })
   const ej = await begin(elsewhere)

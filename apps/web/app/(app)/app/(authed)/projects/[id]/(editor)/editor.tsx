@@ -2765,11 +2765,12 @@ function EditorShell({
    *  first, in the ask's own words (`openExport`, `openShip`) */
   useEffect(() => {
     if (!lockLanded.current || (lock.holder && heldGeneration.current === null)) return
+    // one window per load: an address asking both (by hand — no link builds one) opens the export, never two modals (the review)
     if (exportAsked.current) {
       exportAsked.current = false
+      shipLinked.current = false
       openExport()
-    }
-    if (shipLinked.current) {
+    } else if (shipLinked.current) {
       shipLinked.current = false
       openShip('activate')
     }
