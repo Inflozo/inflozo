@@ -229,6 +229,14 @@ test('7.27c compatOn — fix only, nothing edited since the baseline: `updatesFo
   assert.equal(reads, 1)
 })
 
+test('7.27c compatOn — two fix releases since the ship (the review): still only the fix, one row from the baseline\'s version to now with both changes', async () => {
+  const two = plus(FIX(['a17/1'], 'Captions sit right again.'))
+  const { answer, reads } = await judged({}, two)
+  assert.equal(answer?.compat, true)
+  assert.deepEqual(answer?.rows, [{ kind: 'design', title: pilot('a17/1').name, lines: ['Photos line up again.', 'Captions sit right again.'], from: 1, to: 3 }])
+  assert.equal(reads, 1)
+})
+
 test('7.27c compatOn — narrow: an edit since the ship (the customer\'s own Style Pack included — it moves the fingerprint) is the ordinary deploy, its rows plain', async () => {
   const { answer, reads } = await judged({ now: 'f2' })
   assert.deepEqual(answer, updatesFor({ since: 1, manifest: grid, preset: 'paper' }, FIX_LOG), 'the same rows, no compat: the Updates step asks')
@@ -254,7 +262,7 @@ test('7.27c compatOn — narrow: a fix beside any other kind pending, in any rel
   assert.equal((await judged({}, plus({ kind: 'new design', ids: ['a17/2'], prose: 'A new grid.' }))).answer?.compat, true)
 })
 
-test('7.27c compatOn — a fix elsewhere (a design the site does not carry) is nothing pending; an old baseline (null fingerprint) never compat; no baseline and a disconnected site are nothing', async () => {
+test('7.27c compatOn — a fix elsewhere (a design the site does not carry) is nothing pending; an old baseline (null fingerprint) never compat; no baseline is nothing, and a disconnected site the plain rows', async () => {
   const elsewhere = await judged({}, ELSEWHERE)
   assert.equal(elsewhere.answer, null, 'the ordinary deploy, `normal`: nothing touches the site')
   assert.equal(elsewhere.reads, 0)
@@ -262,8 +270,11 @@ test('7.27c compatOn — a fix elsewhere (a design the site does not carry) is n
   assert.deepEqual(old.answer, updatesFor({ since: 1, manifest: grid, preset: 'paper' }, FIX_LOG), 'a baseline from before 7.27c: asked')
   assert.equal(old.reads, 0, 'null is never equal, so nothing is read')
   assert.equal((await judged({ baseline: null })).answer, null, 'a first deploy to the site: nothing pending (7.27a)')
+  // the review: not connected (or a sites read that failed) is never compat, and never "nothing pending" — the rows stand, so the
+  // route's consent still asks (null started the job as `normal` with the updates unconsented)
   const off = await judged({ connected: false })
-  assert.equal(off.answer, null, 'nothing ships to a disconnected site')
+  assert.deepEqual(off.answer, updatesFor({ since: 1, manifest: grid, preset: 'paper' }, FIX_LOG), 'not compat, the rows plain: asked')
+  assert.equal(off.answer?.compat, undefined)
   assert.equal(off.reads, 0)
 })
 
@@ -272,7 +283,8 @@ test('7.27c — pendingFor and the one reading carry compat: the route\'s door a
   const P = { projectId: 'p', siteId: 's', userId: 'u', preset: 'paper', connected: true }
   assert.equal((await pendingFor({ ...P, edits: async () => 'f1' }, io, FIX_LOG))?.compat, true)
   assert.equal((await pendingFor({ ...P, edits: async () => 'f2' }, io, FIX_LOG))?.compat, undefined)
-  assert.equal((await pendingFor({ ...P, connected: false, edits: async () => 'f1' }, io, FIX_LOG)), null)
+  const off = await pendingFor({ ...P, connected: false, edits: async () => 'f1' }, io, FIX_LOG)
+  assert.ok(off !== null && off.compat === undefined && off.rows.length > 0, 'the route\'s door: a site not connected still asks (409), never starts unasked')
   const read = { data: [{ library_version: '1', variant_manifest: grid, edits_sha256: 'f1' }], error: null }
   const on = (edits: () => Promise<string | null>) => updatesOnBaseline({ read, stylePack: { preset: 'paper' }, connected: true, where: 'test', edits }, FIX_LOG)
   assert.equal((await on(async () => 'f1'))?.compat, true)

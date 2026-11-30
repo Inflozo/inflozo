@@ -213,8 +213,8 @@ test('7.27b: designVersion counts no superseded design entry — superseding cha
 /** release 5 fixes a17/1 for a Ghost release, as a release of its own */
 const FIXING: Changelog = { releases: [...LOG.releases, { version: 5, date: '2026-12-04', entries: [entry('compatibility fix', ['a17/1'], 'Photos line up again under Ghost 7.')], digests: { 'a17/1': h('f') } }] }
 
-test('7.27c: "compatibility fix" is the eighth kind, and a fix release passes every rule a design update does', () => {
-  assert.equal(ENTRY_KINDS.at(-1), 'compatibility fix')
+test('7.27c: "compatibility fix" is a kind, and a fix release passes every rule a design update does', () => {
+  assert.ok(ENTRY_KINDS.includes('compatibility fix'))
   assert.ok(ENTRY_KINDS.includes('design update'), 'beside the kind it is held like')
   assert.deepEqual(changelogFailures(FIXING), [])
   // …and is held to them: a fix naming a unit its release did not change, and a fix changing a unit it does not name

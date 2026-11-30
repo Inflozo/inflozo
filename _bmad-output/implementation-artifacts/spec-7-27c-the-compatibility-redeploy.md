@@ -2,10 +2,10 @@
 title: 'Story 7.27c — The compatibility redeploy'
 type: 'feature'
 created: '2026-11-30'
-status: 'in-progress'
+status: 'in-review'
 baseline_commit: '12483d79366ba1a8a137d546244c462572234095'
 owner_test: pending
-review_loop_iteration: 0
+review_loop_iteration: 1
 context: ['{project-root}/_bmad-output/implementation-artifacts/epic-7-context.md', '{project-root}/_bmad-output/implementation-artifacts/spec-7-27a-library-updates-and-the-consent-step.md', '{project-root}/_bmad-output/implementation-artifacts/spec-7-27b-the-backward-compatibility-contract.md']
 ---
 
@@ -295,6 +295,76 @@ The wizard, its rail and every other step are otherwise S8 as built.
 - *(R-305)* Given a release superseding the last design of a category offered on a file, then `pnpm check` fails naming it.
 - Given every string this story adds, then none states a library total.
 
+### Review Findings
+
+*Story 7.27c's Review (2026-11-30): five layers — Blind Hunter, Edge Case Hunter, Verification Gap and Acceptance Auditor as
+subagents, and the Real-infra verifier (CI, Vercel, production's catalogue and deploy rows and public pages read by a read-only
+subagent; walk step 129 on production and T1 in the main session, on the owner's in-session go — Verification). No question for the
+owner; one finding deferred with a named owner; the dismissed findings and why follow the patches. Each patch is Spec Change Log
+"Review".*
+
+- [x] [Review][Patch] **Run checks skipped FR-J14's consent when the sites read failed, or the site was disconnected** (every
+  layer): `compatOn` answered null for "not connected", so the route's `pendingFor` said nothing was pending, the 409 never came,
+  and the job started `normal` — Pre-flight's service read found the site and compiled the unconsented release, and a fresh
+  artefact never meets `libraryMoved`. Not connected is now never compat but keeps its rows (the route asks, as 7.27a left it), and
+  a failed sites read is logged [`server/library-updates.ts` `compatOn` · `deploy/route.ts` · `library-updates.test.ts`]
+- [x] [Review][Patch] **An edit synced while the checks ran could ship as the fix, with no lock** (Blind, Edge, Verification Gap,
+  Acceptance): the route judged `compatOn`, then Pre-flight read the rows later (`after()`); an edit in between was in the
+  artefact while its hash stayed unmoved, and `stillCompat` ran only on a stale re-make — so a reading tab shipped it as
+  `compat_redeploy`. A Roll back since the checks (a new baseline) went unseen the same way. Every Ship it of a `compat_redeploy`
+  job now asks `compatOn` again over the fingerprint of what would ship — the stored artefact's own — and fails `compat_changed`
+  with nothing uploaded [`server/deploy/run.ts` `shipHeld` · `stillCompat` · `deploy-run.test.ts`]
+- [x] [Review][Patch] **A stale re-make re-asked over one read and compiled a later one** (Edge, Acceptance): an edit between Ship
+  it's read and the re-make's was in the new artefact unjudged. The re-made artefact is judged again by its own fingerprint
+  [`server/deploy/run.ts` · `deploy-run.test.ts`]
+- [x] [Review][Patch] **Production never checked that the doors read the same fingerprint the compile stores** (Blind,
+  Verification Gap): the route, the editor and Projects read it on the customer's own session (RLS and column grants on), step 129
+  only on the service key. Walk 129a now computes `editsNow` on a real signed-in client and compares it with the stored row; the
+  control is the publishable key with no session [`tools/probe/run-verify-editor.cjs`]
+- [x] [Review][Patch] **The card's compat sentence was asserted by no executed test** (Verification Gap): the floor row now holds
+  it, red when the card says 7.27a's sentence under the compat title [`tools/keyboard/floor.spec.mjs`]
+- [x] [Review][Patch] `compatOn` was untested with two fix releases pending (Blind) [`library-updates.test.ts`]
+- [x] [Review][Patch] **Counts written down** (Blind, Acceptance; CLAUDE.md "counts are derived"): "the eighth kind", "the kinds are
+  eight", "the seven row reads", and tests pinning the kind's position and the reads' number. Reworded in the live documents and the
+  code; the tests assert membership. This spec's frozen Boundaries keep their words [`prd.md` · `ARCHITECTURE-SPINE.md` ·
+  `epic-7-context.md` · `project-input.ts` · `changelog.test.ts` · `deploy-input.test.ts`]
+- [x] [Review][Patch] The release guard's control printed one case under another case's label (Blind) [`check-library-release.mjs`]
+- [x] [Review][Patch] Walk 129's lines said "cancelled at rest" where Cancel answers 409 at `awaiting_ship` (walk run 1)
+  [`run-verify-editor.cjs`]
+- [x] [Review][Defer] Re-activate on an `uploaded` row followed by a newer upload makes the newer file live (Ghost keeps one per
+  theme name) and records the older row live; 7.27c lets a reading tab press it on a `compat_redeploy` job (Edge) → DW-418
+  (Story 9.1, before the first real fix; pasted into its card)
+
+**Dismissed, with the reason:**
+- "Redeploying ships only the fix" while an app release rides along: the matrix row "App release between checks and Ship it" and
+  7.27a's "a product fix rides every redeploy".
+- A fix's "a release of its own" lives only in the guide: it fails safe — a fix beside any other entry is not fix-only, so it asks;
+  a fix on a part every theme carries is a fix for every site, which `compatSentence`'s library wording exists for.
+- A reading tab's compat Run checks abandons the holder's resting check: the matrix row "Holder's job resting elsewhere".
+- A holder's failed fingerprint read is the route's 502, the editor's "not equal": the Spec Change Log's routine call — fail closed,
+  as an unread pending set already was.
+- The route reads before a reader's 423, and an unread pending set's 502 now precedes the budget's 429: the Spec Change Log's
+  routine call; the holder's answers keep their order.
+- The route's compat arm is held by its source and by journeys that stub it: the spec's own task ("The route by its source"); its
+  rule is executed (`compatOn`, `pendingFor` — the first patch moved the fail-open into that executed rule), and the press end to end
+  on production is Story 9.1's (R-304).
+- After `compat_changed`, a reading tab's "Run the checks again" meets a 423, and the line stays until the page re-reads: Design
+  Notes — a stale hint costs one more question, and the 423 says `LOCK_COPY.reading`.
+- Only the site switch is greyed for a reading tab: it may ship (FR-C5), and Overwrite and ship anyway is part of shipping; a Backup
+  owed again after a reconnect still asks — confirming a backup is the customer's word about the site, not an edit of the project.
+- FR-J14's body still lists the PRD's first five kinds: the PRD's convention since 7.27a — kinds arrive as dated notes.
+- Projects and the editor read the fingerprint's rows again: only while a fix is pending, and none is (R-304).
+- The fingerprint hashes stored rows, not resolved docs: a save that only re-stores a migrated doc moves it — the ordinary deploy,
+  the safe side.
+- `edits.project` carries the project's `id`: constant per project; the verifier executed equality on production rows.
+- The harness's compat baseline written three ways, `lib/harness.ts` importing the record: harness-only (no client file imports it).
+- The compat card at a phone width, `?ship=1` into a reading tab: the same classes as 7.27a's block, and the same `openShip` that
+  journey (b) holds.
+- The test named "Drift / budget / limit" holds the budget by the route's order: its comment says so; the name is the matrix row's.
+- `sprint-status.yaml` still `in-progress`: this project's practice — Done is the Record prompt's (R-80); DW-414 closed with
+  R-305's guard at Dev, which walk 129 does not touch.
+- The column comment's "null before 7.27c": a baseline is an accepted upload, and every one stores its artefact and fingerprint.
+
 ## Spec Change Log
 
 - **2026-11-30, Dev — routine calls, each told to the owner in one line:**
@@ -326,6 +396,17 @@ The wizard, its rail and every other step are otherwise S8 as built.
   - **Walk step 129's owner-test plant uploads nothing to T1**, as the owner's test says: the service key records the ship (a
     `live` row at release 1 carrying Three Up with today's fingerprint), its binding (so no Safety net) and the site's Backup
     confirmation (so no Backup step).
+
+- **2026-11-30, Review — routine calls, each told to the owner in one line:**
+  - **A site not connected is never a compatibility redeploy, and its updates still ask** (`compatOn` keeps the rows): before, the
+    route read "nothing pending" and skipped the confirm when the sites read failed. The Dev line above on the sites read is now
+    true.
+  - **Every Ship it of a compatibility redeploy is judged again**, over what would ship (the stored artefact's fingerprint, and a
+    re-made one's after the re-make), not only a stale one — an edit made while the checks ran, or a Roll back since, makes it the
+    ordinary deploy.
+  - **Walk 129 also checks your own signed-in session reads the same fingerprint** the compile stores.
+  - **Counts reworded** in the PRD, the spine, the epic context, a code comment and two tests; this spec's frozen text keeps its own.
+  - **Re-activate's gap goes to Story 9.1** (DW-418), the first time a reading tab could reach it.
 
 ## Design Notes
 
@@ -534,3 +615,54 @@ journeys (c), (d), (e) and the two `deploy-run.test.ts` tests marked "the matrix
 - `bash tools/keyboard/run-keyboard-gate.sh` (whole) -- **432 passed, 0 failed** (42.3 min).
 - `bash supabase/tests/run-rls-gate.sh` -- green, and exit 3 with the migration withheld (Schema).
 - `apps/web/next-env.d.ts`, rewritten by the harness's `next dev`, was restored and is not committed.
+
+**Executed — Review, real infrastructure (R-82), on the owner's in-session go (2026-11-30: walk 129 "1. Go, up to 3 runs
+(RECOMMENDED)"; database reads "1. Go, read only (RECOMMENDED)"); Node 24.18.1; keys by their variable names, read in-process,
+never on argv, no value printed:**
+- **CI on the Dev head `02be9541`** (`GITHUB_TOKEN`, read only): run 46451523356 — `rls`, `check`, `deploy` success; the Render
+  matrix 46451523181 success. **Vercel** (`VERCEL_TOKEN`, `VERCEL_TEAM_ID`, `VERCEL_PROJECT`): `dpl_2vt6cu1hhu2wdUknAQS1QinAoet1`
+  READY on production, built from `02be9541`, aliased to `app.inflozo.com`, `inflozo.com` and `www.inflozo.com`.
+- **Walk run 1 of 3 — steps 1–5 and 129 on production and T1, at the Dev head** (a cut copy from a clean detached worktree at
+  `02be9541`, `tools/probe/.env` linked in, never copied; the launcher reading `SUPABASE_URL`, `SUPABASE_SECRET_KEY`,
+  `VERCEL_TOKEN`, `VERCEL_TEAM_ID`, step 129 its `GHOST6_*` names itself): **0 FAIL, 50 PASS.** The walk named the READY deployment
+  built from its HEAD; then:
+  - T1 read with the staff token at the start: `casper` live, no `inflozo-compat-test*` theme, no binding of that name;
+  - 129a: the first ship of "Compat test" done and live on T1 under `inflozo-compat-test`; its row `normal`, its `edits_sha256`
+    equal to `editsNow` over the stored rows (service key);
+  - 129b (the control, before the plant): Run checks without `library` 202, `normal`, its artefact the same fingerprint;
+  - 129c: `compatOn` over the planted release-1 baseline — with the handed fix-only changelog, compat with Three Up's row; over the
+    real record (release 2 an improvement), the ordinary rows;
+  - 129d: Run checks without `library` 409 `library_update` naming release 2, no job inserted; a second tab reading along 423, with
+    and without the consented release, no job inserted;
+  - 129e: after the rename, Run checks with release 2 consented 202, `library_update`, its artefact's fingerprint moved and equal to
+    `editsNow` again; `compatOn` with the handed fix the ordinary rows;
+  - finally: T1 put back — `casper` live, the run's `inflozo-` theme deleted, `routes.yaml` 130 → 130 bytes byte for byte, read
+    back; no object left, T1 disconnected, the account deleted, users 31 → 31, projects 24 → 24; zero CSP violations; A and B
+    deleted, users 29 → 29, projects 22 → 22.
+- **The Real-infra verifier (read-only subagent; every database script in `begin read only`, `transaction_read_only = on`):**
+  - CI for the Schema head `8bde4634` (run 46428238242 green, matrix green) and the Dev head (above), with two negative controls —
+    a made-up sha answered `total_count=0`, and a known failed run read `failure`; the Schema deployment now holds no aliases.
+  - **R-99 held:** production's `deploys.edits_sha256` is `text`, nullable, no default, the last column, its comment equal to the
+    migration's; `authenticated` INSERT false, UPDATE false, SELECT true, `anon` SELECT false; `deploys.kind` and `deploy_jobs.kind`
+    are `deploy_kind` holding `compat_redeploy`; every column the diff selects, filters or writes exists (12 tables), and
+    `authenticated` may SELECT every column the user-session reads touch, RLS on; PostgREST `select=id,edits_sha256` 200. Controls:
+    `edits_sha512` absent in the catalogue and 400 `42703` at PostgREST; no `compat_fix` enum value. Applied (by transaction id)
+    between about 12:33Z and 13:37Z, before the Dev push (15:32Z) and the Dev deploy (16:11Z).
+  - **Deploy rows:** every one made before the Dev deploy has a null fingerprint (the control); none since but the walk's own
+    (fingerprinted, then deleted with its account); no `compat_redeploy` row exists (R-304). The product's `editsNow` over a real
+    pre-Dev project: a 64-hex hash, stable across reads, equal to `sha256(canonical(edits))` computed apart and to
+    `compileInputOf`'s; `null` for the wrong user and for no project; an edited field hashes apart.
+  - **Public pages:** `app.inflozo.com/` 307 to sign-in; `inflozo.com` 200; `/harness/card` 404 with none of its words (the
+    route is built, `HARNESS` off), `/app/harness/card` 308 to it; the control `/harness/editor` 404 in the same shape.
+  - `supabase/tests/rls.sql` byte-identical to `RLS-TEST.sql`; the migration's column and comment equal `SCHEMA.sql`'s. No finding.
+- **The main session's runs on the review tree:**
+  - `pnpm check` -- exit 0. Tests: `packages/library` 323/323, `ghost-shim` 47/47, `section-runtime` 442/442, `theme-compiler`
+    228/228, `apps/web` 1273/1273. `check-library-release`: its controls first (R-305's caught), then PASS.
+  - `bash tools/keyboard/run-keyboard-gate.sh -g "7\.27c|uses no pointer"` -- 8 passed: both floor rows (the card's sentence now
+    held), journeys (a)–(e) and the sentinel.
+  - **Planted reversions, each red and restored byte for byte:** `compatOn` answering null when not connected (2 tests red); the
+    compat re-ask on a stale re-make only (the "EVERY Ship it" test red); the re-made artefact's check removed (the "stale re-make
+    … own fingerprint" test red); the card's compat sentence swapped for 7.27a's (the floor row red: received "One design in this
+    site was improved since you shipped.").
+- **Walk run 2 at the Review head** (with 129a's own-session read): after this push deploys — its result is appended in a second
+  Review commit.

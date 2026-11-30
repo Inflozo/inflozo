@@ -52,7 +52,7 @@ import { unzipTheme } from './zip.ts'
  * STORY 7.27c — FR-C5'S COMPATIBILITY REDEPLOY. Every artefact records a fingerprint of what the customer edits (`edits_sha256`,
  * `editsHash` over `ProjectRead.edits`), written with it at Pre-flight and at a stale re-make and cleared with the rest at the
  * re-make's reset — server-written only (AD-8). A job the route started as `compat_redeploy` (no lock, no consent: `compatOn`
- * held) copies its kind to its deploy row at the insert, as every job does. Its stale re-make asks `compatOn` again, the baseline
+ * held) copies its kind to its deploy row at the insert, as every job does. Every Ship it of it asks `compatOn` again (the Review: not only a stale one), the baseline
  * read `except` its own deploy, after `libraryMoved` (which runs first, for every job): a project changed since the checks, or
  * any other kind now pending, is no longer only the fix — the deploy is failed, nothing is uploaded, `compat_changed`.
  */
@@ -764,10 +764,12 @@ async function shipHeld(a: { jobId: string; userId: string; mode: Mode; withoutS
       await twice(io, 'deploy failed', () => io.deploys.update(deploy!.id, job.user_id, { status: 'failed' }))
       return void (await fail(c, deployError('library_update', { host: '' })))
     }
-    // Story 7.27c — a compatibility redeploy re-made is asked again: nothing edited since the baseline and nothing but the fix
-    // pending, on the rows as they stand — else it is no longer only the fix, and nothing is uploaded (the checks again are the
+    // Story 7.27c — a compatibility redeploy is asked again at EVERY Ship it (the review: not only a stale one — an edit synced
+    // between the route's verdict and Pre-flight's read is in the artefact while its hash is unmoved, and a Roll back since moves
+    // the baseline): nothing edited since the baseline and nothing but the fix pending — the stored artefact's own fingerprint, or
+    // a stale one's rows as they stand — else it is no longer only the fix, and nothing is uploaded (the checks again are the
     // ordinary deploy, which asks). An app release alone leaves it the fix, and it ships as `compat_redeploy`
-    if (stale && job.kind === 'compat_redeploy' && !(await stillCompat(io, job, deploy, read))) {
+    if (job.kind === 'compat_redeploy' && !(await stillCompat(io, job, deploy, read.preset, stale ? await editsHash(read.edits) : deploy.edits_sha256 ?? null))) {
       await twice(io, 'deploy failed', () => io.deploys.update(deploy!.id, job.user_id, { status: 'failed' }))
       return void (await fail(c, deployError('compat_changed', { host: '' })))
     }
@@ -789,6 +791,12 @@ async function shipHeld(a: { jobId: string; userId: string; mode: Mode; withoutS
       if (again.kind !== 'clean') return
       deploy = again.deploy
       read = again.read
+      // Story 7.27c (the review) — the re-made artefact judged by its own fingerprint: an edit synced after the re-ask above and
+      // before the re-make's read is in it, and is never shipped as the fix
+      if (job.kind === 'compat_redeploy' && !(await stillCompat(io, job, deploy, read.preset, deploy.edits_sha256 ?? null))) {
+        await twice(io, 'deploy failed', () => io.deploys.update(deploy!.id, job.user_id, { status: 'failed' }))
+        return void (await fail(c, deployError('compat_changed', { host: '' })))
+      }
       // Story 7.21 — re-made and re-read: a drift found now, without the customer's word, rests on D3a and ships nothing
       if (c.timings.drift?.kind === 'found' && a.overwrite !== true) return void (await c.end('awaiting_ship', { error: null }))
       await c.enter(capture ? 'snapshotting' : 'uploading')
@@ -864,13 +872,12 @@ async function libraryMoved(io: DeployIo, job: SiteJob, deploy: DeployRow, read:
   return base !== null && pendingEntries({ since, manifest: base.variant_manifest, preset: read.preset }, log).length > 0
 }
 
-/** STORY 7.27c — Ship it's stale re-make of a `compat_redeploy` job asks FR-C5's rule again (`compatOn`), over its baseline (the
- *  newest accepted upload but its own deploy) and the project's fingerprint as this re-make read it */
-async function stillCompat(io: DeployIo, job: SiteJob, deploy: DeployRow, read: ProjectRead): Promise<boolean> {
+/** STORY 7.27c — Ship it of a `compat_redeploy` job asks FR-C5's rule again (`compatOn`), over its baseline (the newest accepted
+ *  upload but its own deploy) and `edits`, the fingerprint of what would ship: the stored artefact's, or a stale re-make's rows */
+async function stillCompat(io: DeployIo, job: SiteJob, deploy: DeployRow, preset: string | null, edits: string | null): Promise<boolean> {
   const baseline = await twice(io, 'compat baseline', () => io.deploys.baseline({ projectId: job.project_id, siteId: job.site_id, userId: job.user_id, except: deploy.id }))
-  const edits = await editsHash(read.edits)
-  // connected: the re-make's read found the site (`compileInputOf` reads no disconnected one, and answers null)
-  return (await compatOn({ connected: true, baseline, preset: read.preset, edits: async () => edits }, io.changelog ?? CHANGELOG))?.compat === true
+  // connected: Ship it's read found the site (`compileInputOf` reads no disconnected one, and answers null)
+  return (await compatOn({ connected: true, baseline, preset, edits: async () => edits }, io.changelog ?? CHANGELOG))?.compat === true
 }
 
 /** STORY 7.25 — A DOOR'S WORK UNDER ITS SITE'S LOCK (`io.lock`, keyed on the job's site). Not held within `LOCK_WAIT_MS` — or the

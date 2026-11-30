@@ -327,13 +327,13 @@ test('7.27c: fingerprint parity — `editsRead` is the read `compileInputOf` its
   // jsonb reorders keys: a Style Pack read back in another order is the same fingerprint
   const reordered = rows({ projects: { rtl_ack_at: null, language: 'en', style_pack: { fonts: 'serif', preset: 'paper' }, posts_per_page: 9, dark_enabled: true, slug: 'field-notes', name: 'Field Notes', id: P } })
   assert.equal(await editsNow(fakeDb(reordered, []), { projectId: P, userId: U }), stored)
-  // every read of the seven is owned and ordered as the compile's always were
-  const seven: string[] = []
-  await editsRead(fakeDb(rows(), seven), { projectId: P, userId: U })
-  assert.equal(seven.length, 7)
-  for (const f of seven) assert.match(f, new RegExp(`user_id=${U}`), f)
+  // every read is owned and ordered as the compile's always were — exactly the tables the editable rows come from
+  const reads: string[] = []
+  await editsRead(fakeDb(rows(), reads), { projectId: P, userId: U })
+  assert.deepEqual(reads.map((f) => f.split(':')[0]).sort(), ['custom_settings', 'custom_templates', 'project_templates', 'project_treatments', 'projects', 'routes_config', 'translation_overrides'])
+  for (const f of reads) assert.match(f, new RegExp(`user_id=${U}`), f)
   for (const [table, col] of [['project_templates', 'template_key'], ['custom_settings', 'position'], ['translation_overrides', 'catalog_key'], ['custom_templates', 'created_at']]) {
-    assert.ok(seven.some((f) => f.startsWith(`${table}:`) && f.includes(`order ${col}`)), `${table} ordered by ${col}`)
+    assert.ok(reads.some((f) => f.startsWith(`${table}:`) && f.includes(`order ${col}`)), `${table} ordered by ${col}`)
   }
   assert.equal(await editsNow(fakeDb(rows({ projects: null }), []), { projectId: P, userId: U }), null, 'not the caller\'s project: no fingerprint')
 })

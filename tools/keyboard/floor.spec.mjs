@@ -1894,6 +1894,8 @@ test.describe('7.27c · B14a\'s compat form and the wizard\'s line at 1440', () 
       expect(m.button, `${name}: the button`).toEqual(B14A.button)
     }
     expect(compat.texts[0]).toBe(CW.notice)
+    // the review: the sentence too — the card's one pending change is the harness's fix on one design of the site
+    expect(compat.texts[1]).toBe(CW.noticeDesigns(1))
     expect(compat.texts[2]).toBe(CW.redeploy)
     expect(control.texts[0], 'the control: 7.27a\'s words').toBe(UW.notice)
     await expect(page.locator('[data-harness-card="compat"] [data-updates]')).toHaveAttribute('data-updates', 'compat')

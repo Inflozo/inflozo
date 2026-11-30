@@ -128,7 +128,7 @@ export type Edits = {
 /* EVERY LIST READ IS ORDERED (the review, 2026-10-19): Postgres returns rows in no promised order, and the staleness hash
    is over these reads as read — two reads of unchanged rows in another order would hash apart and make Ship it re-compile.
    The settings keep the editor's own order (`read.ts`: position, then created_at), which is the order the compile is handed. */
-/** STORY 7.27c — THE SEVEN ROW READS `reads` IS BUILT FROM, ordered and scoped by `user_id` (the service role's stand-in for RLS,
+/** STORY 7.27c — THE ROW READS `reads` IS BUILT FROM, ordered and scoped by `user_id` (the service role's stand-in for RLS,
  *  and the user's own session's no-op): the rows the compile needs, and `edits`, their editable subset — `editsHash`'s input.
  *  ONE FUNCTION, which `compileInputOf` itself reads through, so the fingerprint a deploy stores and the one every door computes
  *  now (`editsNow`) can never drift apart. Null when the project is not the caller's */

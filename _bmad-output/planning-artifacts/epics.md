@@ -5493,6 +5493,10 @@ So that I can start using Headers on my own site.
 **And** *(given an owner by Story 7.27b's Review, 2026-11-30)* before any release ships a control map (`migrations`) that renames
 or drops a control, a custom setting bound to that control (`bound_to.controlKey`) is carried through the map where the settings are
 read, or the release guard refuses the map until it is — so a promoted Ghost setting never silently stops driving its section (DW-416)
+**And** *(given an owner by Story 7.27c's Review, 2026-11-30)* before the first real compatibility fix reaches a customer, a
+Re-activate whose deploy is not the newest accepted upload for its project × site is refused with a sentence of its own — for the
+lock holder and for a tab reading along on a `compat_redeploy` job alike — since Ghost keeps one file per theme name and an older row
+re-activated would put the newer upload live while History records the older one (DW-418)
 **And** *(moved from Story 7.10 by its Question 4, ruled option 1, owner, 2026-10-10, word for word — R-195)* the owner's test includes the hand test of **promoting a picture** — Story 7.10 builds it and proves it by machine, but no design on a real project takes a picture the customer chooses until A1's authored logo (DW-150), so it cannot run on the live site before this story. It runs on a header from this story that shows its own logo (if none of this story's four prints the authored `logo`, the hand test travels with it to the story that does, word for word), on the real site after this story's Deploy, on a laptop at full width:
 
 | # | URL | Screen | What to do | Dummy data | What you should see |

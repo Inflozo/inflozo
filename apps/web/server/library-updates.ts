@@ -93,14 +93,15 @@ export type Baseline = { library_version: string | null; variant_manifest: unkno
 
 /**
  * STORY 7.27c — FR-C5'S COMPATIBILITY REDEPLOY, ONE RULE, asked at every door: the route (Run checks without the lock or a
- * consent), Ship it's stale re-make (`run.ts`, the baseline read `except` its own deploy), the editor's read (`read.ts`) and
+ * consent), every Ship it of such a job (`run.ts`, the baseline read `except` its own deploy, over the fingerprint of what would
+ * ship), the editor's read (`read.ts`) and
  * Projects (B14a's compat form). A redeploy is one when all four hold:
  *   1. the project's linked site is connected (`connected` — nothing ships to a disconnected one);
  *   2. it has a baseline (drift's: the newest upload Ghost accepted, R-287);
  *   3. the entries pending for it (`pendingEntries`, R-301) are at least one, and every one a `compatibility fix` (`fixOnly`);
  *   4. the project's fingerprint NOW (`edits`, `editsHash` over `editsRead`) equals the baseline's `edits_sha256`.
  * Then the rows are `updatesFor`'s with `compat: true`; otherwise they are the plain rows (or null), and the redeploy is the
- * ordinary one, which asks. NULL IS NEVER EQUAL: a baseline from before this story, or a fingerprint that could not be read, is
+ * ordinary one, which asks — a site not connected included (1 breaks compat, never the rows: the route's consent still stands). NULL IS NEVER EQUAL: a baseline from before this story, or a fingerprint that could not be read, is
  * the safe side. `edits` is read only when 1–3 hold — no fix pending, no read: today no reader pays for it.
  *
  * NARROW BY CONSTRUCTION: a pending design update, Style Pack entry, theme checker or any other kind beside the fix breaks 3, and
@@ -112,11 +113,13 @@ export async function compatOn(
   a: { connected: boolean; baseline: Baseline; preset: string | null; edits: () => Promise<string | null> },
   c: Changelog = CHANGELOG,
 ): Promise<LibraryUpdates | null> {
-  if (!a.connected || a.baseline === null) return null
+  if (a.baseline === null) return null
   const at = { since: releaseOf(a.baseline.library_version), manifest: a.baseline.variant_manifest ?? null, preset: a.preset }
   const updates = updatesFor(at, c)
   const stored = a.baseline.edits_sha256 ?? null
-  if (updates === null || stored === null || !fixOnly(pendingEntries(at, c).map((p) => p.entry))) return updates
+  // the review: a site not connected (or a sites read that failed) is never compat — but its pending rows still stand, so the
+  // route's FR-J14 consent still asks (7.27a); answering null here started the job as `normal`, consent skipped
+  if (!a.connected || updates === null || stored === null || !fixOnly(pendingEntries(at, c).map((p) => p.entry))) return updates
   return (await a.edits()) === stored ? { ...updates, compat: true } : updates
 }
 

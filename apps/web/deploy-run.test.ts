@@ -2148,7 +2148,7 @@ test('7.27c: every artefact records the fingerprint of what the customer edits �
   assert.equal(blocked.deploys.get(bj.deploy_id as string)?.edits_sha256, null)
 })
 
-test('7.27c: a compatibility redeploy\'s job and its deploy row are `compat_redeploy` — the row copies the job\'s kind at its insert — and an unchanged artefact ships as one, never asked again', async () => {
+test('7.27c: a compatibility redeploy\'s job and its deploy row are `compat_redeploy` — the row copies the job\'s kind at its insert — and an unchanged artefact ships as one, its own fingerprint still the baseline\'s', async () => {
   const w = world({ changelog: FIX_LOG })
   shippedAt1(w, await editsHash(EDITS))
   const job = await beginCompat(w)
@@ -2182,6 +2182,45 @@ test('7.27c: Ship it\'s stale re-make of a compatibility redeploy asks `compatOn
   o.io.read = async () => ({ ...o.baseRead(), edits: { ...EDITS, templates: [{ template_key: 'home', doc: { edited: true } }] } })
   await ship({ jobId: oj.id, userId: U, mode: 'activate' }, o.io)
   assert.equal(o.jobs.get(oj.id)?.stage, 'done')
+})
+
+test('7.27c (the review): EVERY Ship it of a compatibility redeploy is asked again, not only a stale one — an edit synced between the route\'s verdict and Pre-flight\'s read is in the artefact while its hash is unmoved, and a Roll back since moves the baseline: each fails `compat_changed`, nothing uploaded', async () => {
+  const edited = { ...EDITS, templates: [{ template_key: 'home', doc: { edited: true } }] }
+  // the edit lands before Pre-flight reads: the artefact carries it, and Ship it finds nothing stale
+  const w = world({ changelog: FIX_LOG })
+  shippedAt1(w, await editsHash(EDITS))
+  const read = w.baseRead
+  w.io.read = async () => ({ ...read(), edits: edited })
+  const job = await beginCompat(w)
+  assert.equal(w.deploys.get(job.deploy_id as string)?.edits_sha256, await editsHash(edited), 'the artefact carries the edit')
+  await ship({ jobId: job.id, userId: U, mode: 'activate' }, w.io)
+  assert.deepEqual(w.jobs.get(job.id)?.error, { code: 'compat_changed', message: DEPLOY_WORDS.compatChanged })
+  assert.equal(w.deploys.get(job.deploy_id as string)?.status, 'failed')
+  assert.equal(w.calls.length, 0, 'nothing uploaded')
+  // a Roll back since the checks: the baseline is now an upload with another fingerprint
+  const r = world({ changelog: FIX_LOG })
+  shippedAt1(r, await editsHash(EDITS))
+  const rj = await beginCompat(r)
+  const b = '00000000-0000-4000-8000-00000000b0b0'
+  r.deploys.set(b, { ...(r.deploys.get(b) as DeployRow), edits_sha256: 'an-older-fingerprint' })
+  await ship({ jobId: rj.id, userId: U, mode: 'activate' }, r.io)
+  assert.equal(r.jobs.get(rj.id)?.error?.code, 'compat_changed')
+  assert.equal(r.calls.length, 0)
+})
+
+test('7.27c (the review): a stale re-make of a compatibility redeploy is judged again by the re-made artefact\'s own fingerprint — an edit synced after Ship it\'s re-ask and before the re-make\'s read fails `compat_changed`, nothing uploaded', async () => {
+  const w = world({ hash: ['h1', 'h2'], changelog: FIX_LOG })
+  shippedAt1(w, await editsHash(EDITS))
+  const job = await beginCompat(w)
+  const read = w.baseRead
+  let reads = 0
+  // Ship it's own read sees the project unedited (the re-ask holds); the re-make's read, a moment later, sees the edit
+  w.io.read = async () => (reads++ === 0 ? read() : { ...read(), edits: { ...EDITS, templates: [{ template_key: 'home', doc: { edited: true } }] } })
+  await ship({ jobId: job.id, userId: U, mode: 'activate' }, w.io)
+  assert.ok(reads >= 2, 're-made')
+  assert.deepEqual(w.jobs.get(job.id)?.error, { code: 'compat_changed', message: DEPLOY_WORDS.compatChanged })
+  assert.equal(w.deploys.get(job.deploy_id as string)?.status, 'failed')
+  assert.equal(w.calls.length, 0, 'nothing uploaded')
 })
 
 test('7.27c: an app release alone between the checks and Ship it (stale, the rows equal, still only the fix) re-makes and ships as `compat_redeploy`; a release that is no fix landing first is 7.27a\'s `library_update`, asked before the compat re-ask', async () => {
@@ -2232,6 +2271,10 @@ test('7.27c (the matrix\'s "Drift / budget / limit"): a `compat_redeploy` job is
   const { w, state } = project({ live: [liveOf(edited)] })
   await shipOnce(w)
   state.bound = 'inflozo-notes'
+  // the review: every compat Ship it is asked again, so the rule must hold here — the baseline recorded at release 1 carrying Three
+  // Up, its fingerprint as shipped, and release 2 one compatibility fix on it
+  w.io.changelog = FIX_LOG
+  for (const [id, d] of w.deploys) if (d.status === 'live') w.deploys.set(id, { ...d, library_version: '1', variant_manifest: [{ sectionId: 'grid0001', designId: 'a17/1', template: 'index.hbs' }] })
   const job = await start({ projectId: P, siteId: S, userId: U, kind: 'compat_redeploy' }, w.io)
   await preflight({ jobId: job.id, userId: U }, w.io)
   assert.equal(driftOf(w.jobs.get(job.id) as JobRow)?.kind, 'found')

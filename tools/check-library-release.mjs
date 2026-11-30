@@ -450,7 +450,7 @@ const SUPERSEDING = { releases: [{ version: 1, entries: [], digests: {} }, { ver
 check('control — 7.27c (R-305): a release superseding the last design of a category offered on a file is named with the category, the file and the release — and not with the supersede set taken out of the rule; a second design offered there passes', () => {
   const caught = mustFail(lastDesignFailures(SUBJECT.designs, SUPERSEDING), /^a17 · home\.hbs — release 2 supersedes the last design of this category offered on this file/, 'the last design superseded')
   mustFail(lastDesignFailures(SUBJECT.designs, SUPERSEDING), /^a17 · custom-any-route\.hbs — release 2/, 'the last design superseded, on a Routes Manager template')
-  mustPass(lastDesignFailures(SUBJECT.designs, SUPERSEDING, (e, file) => offeredOn(e, file, new Set())), /./, 'the last design superseded')
+  mustPass(lastDesignFailures(SUBJECT.designs, SUPERSEDING, (e, file) => offeredOn(e, file, new Set())), /./, 'the supersede set taken out of the rule')
   mustPass(lastDesignFailures({ ...SUBJECT.designs, 'a17/2': SUBJECT.designs['a17/1'] }, SUPERSEDING), /./, 'a successor beside it')
   return caught
 })

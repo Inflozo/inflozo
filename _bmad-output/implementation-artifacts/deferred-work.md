@@ -11225,3 +11225,21 @@ owner: Story 15.1 (the editor's hardening pass) — resolve the kept docs throug
   old values) before `vanishedDesign` judges them, so only that section changes and the journal survives.
 location: `apps/web/app/(app)/app/(authed)/projects/[id]/(editor)/editor.tsx` (the hydrate's `vanishedDesign`), `lib/journal.ts`
 reason: pre-existing, needs a rollback with unsent work to reach, and touches AD-15's hydrate, which deserves its own journeys.
+
+### DW-418: Re-activate can make a newer upload live while recording an older one, and a tab reading along may press it on a compatibility redeploy
+
+plain: If a theme was uploaded but not made live, and a newer version was uploaded after it, pressing Re-activate on the older one
+  actually makes the newer one live (Ghost keeps one file per theme name) and History records the older one as live; once a real
+  compatibility fix exists, a second tab without the editor could press it too.
+status: open
+severity: medium
+origin: Story 7.27c's Review (2026-11-30), the Edge Case Hunter. `activateHeld` (`run.ts`) activates `deploy.theme_name` — the
+  project's frozen name on the site (AD-19) — whose file is whatever was uploaded LAST, then `goLive` marks THIS deploy row live.
+  Pre-existing since Story 7.18a/7.23a for the lock holder (an `uploaded` row followed by a Deploy only); 7.27c lets a session
+  without the lock re-activate a `compat_redeploy` job (`deploy/route.ts`, `row.kind`), so the holder's newer, edited upload could
+  go live from a reading tab. Unreachable on production until a real compatibility fix exists (R-304).
+owner: Story 9.1 (the first real compatibility fix, whose end-to-end Review on production R-304 moved there) — before that fix
+  reaches a customer, refuse a Re-activate whose deploy is not the newest accepted upload for its project × site (for the holder and
+  the reader alike), with its own sentence for the wizard.
+location: `apps/web/server/deploy/run.ts` (`activate`, `activateHeld`, `goLive`), `apps/web/app/(app)/app/(authed)/projects/[id]/deploy/route.ts` (the `row.kind` door)
+reason: the root is pre-existing and needs a new refusal with words of its own; the 7.27c path cannot be reached until Story 9.1.

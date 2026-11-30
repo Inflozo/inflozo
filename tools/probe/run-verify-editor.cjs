@@ -19157,7 +19157,9 @@ async function main() {
        cancelled at rest, one deploy row rewritten and the project renamed with the service key, and the put-back of T1. No real
        compatibility fix exists (R-304), so the press itself is Story 9.1's: this step holds what production can show today.
        (a) THE RECORD: the ship's row reads kind `normal` with `edits_sha256` equal to `editsHash` over its stored rows (`editsNow` on
-           the service key — the one read `compileInputOf` itself reads through).
+           the service key — the one read `compileInputOf` itself reads through). And (the review) THE DOORS' READ: every door that
+           judges compat (the route, the editor, Projects) reads the fingerprint on the customer's OWN session, so `editsNow` over a
+           real signed-in client (RLS and the column grants on) equals it; THE CONTROL: a client with no session reads no project.
        (b) THE FINGERPRINT HOLDS: a Run checks posted unedited, without `library`, is answered 202 (THE CONTROL: the same project before
            the plant asks nothing) and its stored artefact carries the same fingerprint (cancelled at rest).
        Then the service key records that deploy as built from release 1 carrying `a17/1` on `index.hbs`, its fingerprint kept.
@@ -19206,7 +19208,7 @@ async function main() {
        *  fix on Three Up — handed to `compatOn` in this process only, never written anywhere */
       const FIX129 = { releases: [CHANGELOG129.releases[0], { version: 2, date: '2026-12-01', entries: [{ kind: 'compatibility fix', ids: [DESIGN129], prose: 'Photos line up again under a newer Ghost.' }], digests: { [DESIGN129]: 'f'.repeat(64) } }] }
       const ENV129 = {}
-      const NAMES129 = ['GHOST6_URL', 'GHOST6_ADMIN_API_KEY', 'GHOST6_CONTENT_API_KEY', 'GHOST6_STAFF_ACCESS_TOKEN']
+      const NAMES129 = ['GHOST6_URL', 'GHOST6_ADMIN_API_KEY', 'GHOST6_CONTENT_API_KEY', 'GHOST6_STAFF_ACCESS_TOKEN', 'SUPABASE_PUBLISHABLE_KEY']
       for (const line of fs.readFileSync(path.join(REPO, 'tools/probe/.env'), 'utf8').split('\n')) {
         const m = /^([A-Z0-9_]+)=(.*)$/.exec(line)
         if (m && NAMES129.includes(m[1]) && m[2].trim()) ENV129[m[1]] = m[2].trim()
@@ -19277,6 +19279,17 @@ async function main() {
       const atRest129 = (j) => j === null || !['queued', 'compiling', 'checking', 'snapshotting', 'uploading', 'activating'].includes(j.stage)
       /** the project's fingerprint NOW, by the product's own read on the service key (`editsNow`) */
       const editsNow129 = () => PI129.editsNow(db129, { projectId: P129, userId: id129 })
+      /** the review — a client holding the customer's OWN session (a magic link's token verified over the publishable key), as the
+       *  route, the editor and Projects read; with `signedIn: false`, the control: the publishable key and no session at all */
+      const ownClient129 = async (signedIn = true) => {
+        const own = client129(SB, ENV129.SUPABASE_PUBLISHABLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } })
+        if (!signedIn) return own
+        const link = await admin('/admin/generate_link', { method: 'POST', body: JSON.stringify({ type: 'magiclink', email: email129 }) })
+        if (link.status !== 200 || !link.body?.hashed_token) throw new Error(`step 129: generate_link answered HTTP ${link.status}`)
+        const { error } = await own.auth.verifyOtp({ token_hash: link.body.hashed_token, type: 'magiclink' })
+        if (error) throw new Error(`step 129: the customer's own session did not start (${error.message})`)
+        return own
+      }
       const wiz129 = (p) => p.evaluate(() => {
         const d = document.querySelector('dialog[data-deploy-wizard]')
         if (!d) return null
@@ -19439,12 +19452,19 @@ async function main() {
         check(`step 129a — the first ship: done and live on T1 under ${theme129}; its row kind normal, and edits_sha256 equal to editsHash over the project's stored rows (editsNow, the service key)`,
           first.row?.status === 'live' && first.row.kind === 'normal' && first.job.kind === 'normal' && typeof f0 === 'string' && first.row.edits_sha256 === f0,
           JSON.stringify({ status: first.row?.status, kind: first.row?.kind, job: first.job.kind, stored: first.row?.edits_sha256?.slice(0, 12) ?? null, now: f0?.slice(0, 12) ?? null }))
+        const own129 = await ownClient129()
+        const fOwn = await PI129.editsNow(own129, { projectId: P129, userId: id129 })
+        const fAnon = await PI129.editsNow(await ownClient129(false), { projectId: P129, userId: id129 }).catch((e) => `threw ${e?.code ?? 'an error'}`)
+        await own129.auth.signOut().catch(() => {})
+        check('step 129a — the doors\' read: editsNow on the customer\'s OWN session (RLS and the column grants on, as the route, the editor and Projects read) equals the stored fingerprint; the control — the publishable key with no session — reads no project (none, or refused), so no fingerprint',
+          typeof fOwn === 'string' && fOwn === first.row?.edits_sha256 && (fAnon === null || /^threw/.test(String(fAnon))),
+          JSON.stringify({ own: fOwn === first.row?.edits_sha256 ? 'equal' : (fOwn?.slice(0, 12) ?? null), anon: fAnon }))
 
         // ── 129b — unedited, the same fingerprint; and THE CONTROL: before the plant, Run checks without `library` asks nothing ──
         await editor129(pg)
         const posted0 = await preflight129(pg, null)
         const again = await checked129(pg, posted0)
-        check(`step 129b — the control: before the plant a Run checks posted without \`library\` is answered 202 (no 409), and its artefact, unedited, carries the same fingerprint (cancelled at rest: ${again.cancelled})`,
+        check(`step 129b — the control: before the plant a Run checks posted without \`library\` is answered 202 (no 409), and its artefact, unedited, carries the same fingerprint (left at awaiting_ship: its Cancel answered ${again.cancelled}, past cancelling)`,
           posted0.status === 202 && again.job?.stage === 'awaiting_ship' && again.job.kind === 'normal' && again.row?.edits_sha256 === f0,
           JSON.stringify({ post: posted0.status, stage: again.job?.stage ?? null, kind: again.job?.kind ?? null, same: again.row?.edits_sha256 === f0 }))
 
@@ -19481,7 +19501,7 @@ async function main() {
         const posted1 = await preflight129(pg, String(RELEASE129))
         const edited = await checked129(pg, posted1)
         const after = await LUS129.compatOn({ connected: true, baseline: await deploy129(first.row.id), preset: preset129, edits: editsNow129 }, FIX129)
-        check(`step 129e — after an edit (the project renamed): a Run checks with release ${RELEASE129} consented is answered 202, its artefact's fingerprint differs from 129a's and equals editsNow again; compatOn with the handed fix answers the ordinary rows (cancelled at rest: ${edited.cancelled})`,
+        check(`step 129e — after an edit (the project renamed): a Run checks with release ${RELEASE129} consented is answered 202, its artefact's fingerprint differs from 129a's and equals editsNow again; compatOn with the handed fix answers the ordinary rows (left at awaiting_ship: its Cancel answered ${edited.cancelled}, past cancelling)`,
           typeof f1 === 'string' && f1 !== f0 && posted1.status === 202 && edited.job?.kind === 'library_update' && edited.row?.edits_sha256 === f1 && after !== null && after.compat === undefined,
           JSON.stringify({ moved: f1 !== f0, post: posted1.status, kind: edited.job?.kind ?? null, stored: edited.row?.edits_sha256 === f1, compat: after?.compat ?? null }))
       } catch (e) {

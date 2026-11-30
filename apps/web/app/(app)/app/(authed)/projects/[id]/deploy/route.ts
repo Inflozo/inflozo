@@ -98,8 +98,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (typeof data.linked_site_id !== 'string') return held ? no(409, 'No site to ship to') : locked()
     const siteId = data.linked_site_id
     // Story 7.27a — what is pending for the site; Story 7.27c — and whether it is a compatibility redeploy (`compatOn`): a sites read
-    // that failed counts as not connected, the safe side
+    // that failed counts as not connected — never compat, and its pending rows still ask (the review: `compatOn` keeps them)
     const connected = (connectedSites.data ?? []).some((site) => site.id === siteId)
+    if (connectedSites.error) console.error('projects/deploy: the connected sites could not be read, so this is no compatibility redeploy', { code: connectedSites.error.code })
     const pending = await pendingFor({ projectId, siteId, userId: user.id, preset: presetIdIn(data.style_pack), connected, edits: () => editsNow(sb, { projectId, userId: user.id }) }, DEPLOY_IO).catch((e: unknown) => {
       console.error('projects/deploy: the library updates could not be read', { code: (e as { code?: string } | null)?.code })
       return undefined
@@ -131,7 +132,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   // Story 7.26: an export's row (`site_id` null) is `projects/[id]/export`'s, never a deploy's
   if (row === null || row.project_id !== projectId || row.site_id === null) return held ? no(404, 'Not found') : locked()
   // Story 7.27c — Ship it and re-activate of a compatibility redeploy need no lock (its Run checks was judged by `compatOn`, and
-  // Ship it's stale re-make judges it again); every other job's, as before
+  // every Ship it judges it again over what would ship — `run.ts`' `stillCompat`); every other job's, as before
   if (!held && row.kind !== 'compat_redeploy') return locked()
 
   if (act === 'cancel') return (await cancel({ jobId: row.id, userId: user.id }, DEPLOY_IO)) ? json(200, { job: row.id }) : no(409, 'Past cancelling')
