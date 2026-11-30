@@ -9616,6 +9616,11 @@ badge, and **there is never an upgrade sheet on clicking the badge** (UX-DR19)
 
 **And** *(given an owner by Story 7.26's Create, 2026-11-27)* the export's door is the POST of `projects/[id]/export/route.ts` (`startExport`), beside Run checks' in `projects/[id]/deploy/route.ts`: the sheet blocks both before any job row is made, so "export gating mirrors deploy gating exactly" stays true.
 
+**And** *(given an owner by Story 7.27c's Create, 2026-11-30 — FR-C5, pasted word for word, R-195)* a compatibility redeploy "is
+not blocked by FR-L3's Pro-section exit rule on a lapsed account": the sheet never blocks Run checks' compatibility arm in
+`projects/[id]/deploy/route.ts` (`compatOn` holds, the job's kind `compat_redeploy`), nor a Ship it or a re-activate of a
+`compat_redeploy` job — and every other Run checks, Ship it and export is gated as above.
+
 **FRs:** FR-L3 (the exit gates). · **Frame:** `B Missing Surfaces.dc.html` B13a. · **Owner test:** yes.
 
 ### Story 12.4: Downgrade, and block-until-resolved
