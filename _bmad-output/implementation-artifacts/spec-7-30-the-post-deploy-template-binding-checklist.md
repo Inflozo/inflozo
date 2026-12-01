@@ -517,21 +517,22 @@ Its step 2 still says "pick Landing", the one you already did, and never names G
 
 ## Owner's manual test
 
-**Before you start:** after this story deploys, on your go, Deploy plants a test account. Its sign-in, project id and the
-deployed URL are filled in here at Deploy.
-- **`umngkmr+binding730@gmail.com`**, on Free, connected to our test site `ghost6.inflozo.com`.
-- Its project, **"Binding test"**, has two templates of its own, **Long Read** and **Landing**. Each has one section, and no route
+**Before you start:** Deploy planted a new test account on your go (2026-12-01, about 10:41 PM your time). The story is live
+as `dpl_BGEukEovo8pWLVx89RjQ1GyWBbeu` on `app.inflozo.com`.
+- **`umngkmr+binding730b@gmail.com`**, on Free, connected to our test site `ghost6.inflozo.com`. *(Not `binding730`: that address
+  was already made by a sign-in at 10:09 PM, before the plant, and is empty. You chose a new address, option 1.)*
+- Its project, **"Binding test"** (`99ae378a-cacf-4ddb-803e-d8225ebbad02`), has two templates of its own, **Long Read** and **Landing**. Each has one section, and no route
   shows either.
 - Nothing is uploaded to `ghost6.inflozo.com` yet, so it shows Casper.
 
 Use a laptop at full width. You also need to sign in to Ghost Admin on `ghost6.inflozo.com` (your own login).
 
 1. **URL:** `https://app.inflozo.com/sign-in`. **Screen:** Sign in. **Do:** sign in, then open the link that arrives. **Type:**
-   `umngkmr+binding730@gmail.com`. **See:** Projects, with "Binding test".
-2. **URL:** `https://app.inflozo.com/projects/<project id>`. **Screen:** the editor. **Do:** open the Template switcher (top
+   `umngkmr+binding730b@gmail.com`. **See:** Projects, with "Binding test".
+2. **URL:** `https://app.inflozo.com/projects/99ae378a-cacf-4ddb-803e-d8225ebbad02`. **Screen:** the editor. **Do:** open the Template switcher (top
    centre). **See:** Long Read and Landing under "FROM ROUTES & TEMPLATES". There is no "Template checklist" row yet, because
    nothing has been shipped.
-3. **Same page. Do:**
+3. **URL:** `https://app.inflozo.com/projects/99ae378a-cacf-4ddb-803e-d8225ebbad02` (the same editor). **Do:**
    1. Press **Ship it**, then **Run checks**, then **Ship it**.
    2. When asked about backing up the live theme, press **Deploy without a snapshot**, and wait.
 
@@ -545,9 +546,9 @@ Use a laptop at full width. You also need to sign in to Ghost Admin on `ghost6.i
    - Two unticked rows: **Landing** `custom-landing.hbs` and **Long Read** `custom-long-read.hbs`.
    - The sketch "WHAT YOU WILL SEE IN GHOST" (under the steps, because the wizard is narrow, whatever your window).
    - At the bottom, **Open Ghost pages**.
-4. **Same screen. Do:** press **Open Ghost pages**. **See:** a new tab on `https://ghost6.inflozo.com/ghost/#/pages/`, the Pages
+4. **URL:** `https://app.inflozo.com/projects/99ae378a-cacf-4ddb-803e-d8225ebbad02` (the same success screen). **Do:** press **Open Ghost pages**. **See:** a new tab on `https://ghost6.inflozo.com/ghost/#/pages/`, the Pages
    list in Ghost (sign in to Ghost first if it asks).
-5. **In that Ghost tab. Do:**
+5. **URL:** `https://ghost6.inflozo.com/ghost/#/pages/` (the Ghost tab step 4 opened). **Do:**
    1. Press **New page** and type the title. **Type:** `Binding test page`.
    2. Open the page's **Settings** (the sidebar button in the editor). In **Template**, pick **Long Read**.
    3. Publish the page, then open it on the site.
@@ -555,19 +556,19 @@ Use a laptop at full width. You also need to sign in to Ghost Admin on `ghost6.i
    **See:**
    - The Template dropdown lists Default, then Landing and Long Read.
    - The published page shows the section you placed on Long Read in Inflozo.
-6. **Back in the Inflozo tab. Do:** tick **Long Read**, then press **Done**. **See:** the box fills dark with a white tick and the
+6. **URL:** `https://app.inflozo.com/projects/99ae378a-cacf-4ddb-803e-d8225ebbad02` (back in the Inflozo tab, still on the success screen). **Do:** tick **Long Read**, then press **Done**. **See:** the box fills dark with a white tick and the
    row's words go grey, at once. The window closes.
-7. **URL:** `https://app.inflozo.com/projects/<project id>`. **Do:** open the Template switcher. **See:** a last row **Template
+7. **URL:** `https://app.inflozo.com/projects/99ae378a-cacf-4ddb-803e-d8225ebbad02`. **Do:** open the Template switcher. **See:** a last row **Template
    checklist** with **1** beside it. Press it. **See:** the same card in a window, with Long Read ticked and Landing not, and
    step 2 now says "…and pick Landing from the Template dropdown." (the one left, R-315). Close it, reload the page, and open it
    again: still ticked.
 8. **URL:** `https://app.inflozo.com/sites`. **Screen:** Sites. **See:** on the `ghost6.inflozo.com` card, at the bottom, an
    open **Template checklist** with "1 of 2 done" and the same card. **Do:** tick **Landing**, then reload. **See:** the line
    reads "2 of 2 done" and is closed. Open it: both are ticked.
-9. **URL:** `https://app.inflozo.com/projects/<project id>`. **Do:** ship again: **Ship it**, then **Run checks**, then **Ship
+9. **URL:** `https://app.inflozo.com/projects/99ae378a-cacf-4ddb-803e-d8225ebbad02`. **Do:** ship again: **Ship it**, then **Run checks**, then **Ship
    it**. **See:** confetti and "Live!…" with **no** checklist card (Question 2, option 1). The switcher's "Template checklist"
    row is still there, with no number.
-10. **URL:** `https://app.inflozo.com/projects/<project id>/routes`. **Screen:** Routes & Templates. **Do:** on Long Read's row,
+10. **URL:** `https://app.inflozo.com/projects/99ae378a-cacf-4ddb-803e-d8225ebbad02/routes`. **Screen:** Routes & Templates. **Do:** on Long Read's row,
     press its **⋯** menu, then **Delete**. **See:** "Delete Long Read?" and "Long Read has shipped. Deleting it can't be undone, and
     its name can't be used again. Its design goes with it." (R-314). **Do:** press **Delete**. **See:** Long Read leaves the list,
     and no Undo appears. **Do:** press **+ New template** and type `Long Read`. **See:** it is refused: "custom-long-read.hbs was
@@ -576,7 +577,7 @@ Use a laptop at full width. You also need to sign in to Ghost Admin on `ghost6.i
 **When you are done,** say so. On your go, Claude:
 - deletes "Binding test page" in Ghost;
 - puts Casper back on `ghost6.inflozo.com`;
-- deletes the test account.
+- deletes the test account, and the empty `umngkmr+binding730@gmail.com` with it.
 
 The one-day reminder is not shown anywhere yet, because the notifications bell is Story 13.4's. Claude checks its row on
 production instead (Verification).
@@ -735,3 +736,51 @@ TICKED (both rows ticked).
 **Local gates on the Review's patches:** `pnpm check` exit 0 (apps/web 1328/1328, the new pass-4 claim test and the source pins
 among them). Control: with `.eq('deploys.site_id', siteId)` removed from the carried-tick read, the source-pins test failed; restored,
 it passed. `bash tools/keyboard/run-keyboard-gate.sh --grep "7\.30 ·"`: 6/6.
+
+### Deploy results (2026-12-01)
+
+**Deployment: `dpl_BGEukEovo8pWLVx89RjQ1GyWBbeu`** (`inflozo-c7i8dvi8l-umangkagathara.vercel.app`), READY, target production, built
+from `2594dfe6` (the Review's head: R-314's delete words and R-315's first unticked row), aliased to `app.inflozo.com`, `inflozo.com`
+and `www.inflozo.com`.
+- Read with `VERCEL_TOKEN`, `VERCEL_TEAM_ID` and `VERCEL_PROJECT` (`v6/deployments`, `v13/deployments/{id}` and
+  `v13/deployments/app.inflozo.com`), keys read inside the process, none printed. `https://app.inflozo.com/sign-in` and
+  `https://inflozo.com/` answered 200.
+- **CI on `2594dfe6`, green** (`GITHUB_TOKEN`, read only): run 46693515393 (`rls`, `check` with the whole `pnpm keyboard`, `deploy`),
+  and the Render matrix 46693515652. *The run before it, `ba7cc297` (docs only: the Review's real-infra results), went red in
+  `pnpm keyboard` on one journey of Story 5.23a ("every whole-page change repaints the whole page…", `Error: a subject`; 438
+  passed), so it deployed nothing. Nothing 7.30 touches. The same journey passed on `717ae3b3` before it and on `2594dfe6` after it,
+  so it is recorded as a hold, not a defect.*
+- **Schema:** applied at the Schema phase (`20261201120000_template_binding.sql`, production 25 → 27 columns, read back) and used
+  on production since (Review's walk 131 read both columns back, and the nudge claimed through `binding_nudged_at`). `git log
+  01feb37f..2594dfe6 -- supabase/` holds no later migration. The RLS gate is green on this head: CI's `rls` job ran
+  `bash supabase/tests/run-rls-gate.sh` (and `check-schemas-off-rest.py`), success.
+
+**The owner's test plant, on his in-session go ("1. Go, new address (RECOMMENDED)", up to 3 tries), run in the main session:**
+- **The address.** Before the ask, production's users were listed (GET only, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, read inside the
+  process): the spec's `umngkmr+binding730@gmail.com` already existed, made by one sign-in at 16:39:48Z, two minutes after the Review
+  push, with no project, no site and no job. The owner chose a new address, `umngkmr+binding730b@gmail.com`, and the owner's test
+  now names it. The empty `binding730` account is deleted at the clean-up.
+- **How:** walk step 131 with `STEP131_PLANT=umngkmr+binding730b@gmail.com` and `T1_WRITES=1`, as a cut copy (steps 1–5, hand back,
+  then 131, then the walk's `finally`), from the main tree at `2594dfe6` (clean under `packages apps tools/probe`). The cut and its
+  launcher lived in `tools/probe-debug/` only for the run and were deleted after; never committed. The launcher read
+  `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `VERCEL_TOKEN` and `VERCEL_TEAM_ID` inside the process, and the step read its own `GHOST6_*`
+  keys. The walk confirmed Vercel serving its HEAD before it started.
+- **Run 1 of 3: 0 FAIL, 43 PASS**, no `stall` note.
+  - **Start:** T1 read with the staff token: `casper*`, `racer`, `source`, `inflozo-ghost6`; no `inflozo-binding-test*` or
+    `inflozo-bare-test*` theme and no binding of those names.
+  - **The fixture:** U, Free, connected T1 through the wizard. "Binding test" (`99ae378a-cacf-4ddb-803e-d8225ebbad02`) was linked
+    to T1 with Long Read and Landing designed (one Three Up section each) and no route. Its Safety net was answered Not now and its
+    Backup confirmed, so its first ship rests on B12b and the owner presses **Deploy without a snapshot**, as step 3 says. Its theme
+    name is `inflozo-binding-test`.
+  - Zero CSP violations. The step-1 throwaways were deleted: users 30 → 31 and projects 22 → 23 (one each kept by the plant).
+    **Nothing was uploaded to T1**, which still serves Casper.
+- **Read back afterwards, GET only** (`SUPABASE_URL`, `SUPABASE_SECRET_KEY`; key columns printed only as held or not):
+  `umngkmr+binding730b@gmail.com` confirmed, entitlement `free`. One project, "Binding test" (slug `binding-test`), its templates
+  `site`, `home`, `post`, `custom:custom-landing.hbs` and `custom:custom-long-read.hbs`, `linked_site_id` set to its site record for
+  `https://ghost6.inflozo.com`: Ghost 6.58.0, capability `full`, healthy, not disconnected, Admin and Content keys held, no staff
+  token, Safety net declined and Backup confirmed. No deploy job, no deploy, no checklist row and no `deployed_template_names`.
+- **Owed after the owner's test, on his go:** delete "Binding test page" in Ghost; put T1 back on Casper with
+  `GHOST6_STAFF_ACCESS_TOKEN` (the `inflozo-binding-test` theme his ships upload deleted, `routes.yaml` checked); then delete both
+  `umngkmr+binding730b@gmail.com` (its site record, keys, deploys and checklist rows with it) and the empty
+  `umngkmr+binding730@gmail.com`.
+- **The owner's test (R-80): pending.**
