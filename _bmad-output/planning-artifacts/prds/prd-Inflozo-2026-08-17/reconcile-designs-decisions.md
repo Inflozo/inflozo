@@ -6663,6 +6663,49 @@ picks one name (R-170). (RECOMMENDED)"*
   - ✅ `epics.md`: Epic 9's preamble, Story 9.9's card, Story 7.28's card;
   - ✅ `epic-7-context.md`.
 
+**R-309 — The "theme too big" message and the image packed into the theme are hand-tested at Story 9.1.** Story 7.29's Create,
+Question 1, ruled **option 1** (owner, 2026-12-01): *"Move the hand test, word for word, to Story 9.1, with the test of your logo
+being packed into the theme. If none of 9.1's headers prints your own logo, it travels with that logo to the story that does. This
+story is proven by our automated checks, by planted images in our real storage and by our test Ghost site, and it is done when it
+deploys green. (RECOMMENDED)"*
+
+- **Why it was a question.** Story 7.4's Question 1 (owner, 2026-10-08) moved the over-budget message's hand test to Story 7.29 and
+  left 7.29's planning to decide how to prove it before Epic 8's pictures exist. At 7.29's Create nothing can make a theme too big:
+  there is no upload until Epic 8, no library design declares an `image` prop until Story 9.1 (A1's authored logo, DW-150), and a
+  theme of fonts and code is about 2 MB. Moving a hand test is the owner's call (R-195), as R-80 makes the test his.
+- **The rule.** Story 7.29 is `owner_test: none` and Done on its Deploy commit. Its four-step hand test — his own logo served from
+  `…/assets/images/…` on T1, and the walk's planted **Too big** project stopped in Pre-flight naming its image — is in Story 9.1's
+  card word for word, with 7.10's clause: if none of 9.1's headers prints the authored logo, it travels with it.
+- **Declined.** Option 2, holding Story 7.29 open until Story 9.1 ships (Epic 7's closing story would wait on Epics 8 and 9).
+  Option 3, a test-only switch lowering the limit for one planted account (the message would name no image, and the switch would
+  live on the real site).
+- Targets:
+  - ✅ this entry;
+  - ✅ Story 7.29's spec (Question 1's Ruled line, `## Owner's manual test`, `owner_test: none`);
+  - ✅ `epics.md`: Story 7.29's card, Story 9.1's card (the hand test word for word), Epic 9's preamble list;
+  - ✅ `epic-7-context.md`.
+
+**R-310 — A theme may be at most 45 MB zipped.** Story 7.29's Create, Question 2, ruled **option 1** (owner, 2026-12-01): *"45 MB —
+just under today's storage ceiling. Nothing to change and nothing extra to pay. (RECOMMENDED)"*
+
+- **Why it was a question.** FR-J3 sets the budget "below the lowest observed" limit. The lowest on the path is not Ghost's (1 GiB
+  compressed, 512 MiB per entry, 4 GiB unpacked on 6.58.0; nginx `1g` on T1, MEASUREMENTS §15h) but our own store's: every artefact
+  is put to `deploy-artifacts` before Ship it, History and the export read it, and the project's `fileSizeLimit` is 50 MiB (read at
+  Story 7.22's Dev with the owner's go). Raising that ceiling was already the owner's call (Story 7.22), and the limit is one a
+  customer meets, as R-295's compile budget was.
+- **The rule.** `THEME_BUDGET` is 90% of the lowest observed limit in each dimension, whole MiB down: **45 MiB** zipped (the store's
+  50 MiB), shown "45.0 MB"; **230 MiB** unpacked (the drift reader's `LIVE_MAX_BYTES`, 256 MiB), which also bounds one file. Story
+  7.29's §94 probe re-measures T1, and a lower observation recomputes a row by the same rule. Ghost(Pro)'s theme limit is unmeasured
+  (DW-421, Story 15.7).
+- **Declined.** Option 2, raising the store to 200 MB for 180 MB themes (storage per kept version, slower deploys, Ghost(Pro)
+  unknown). Option 3, 20 MB.
+- Targets:
+  - ✅ this entry;
+  - ✅ Story 7.29's spec (Question 2's Ruled line; Design Notes § Ruled values);
+  - ✅ `epics.md`: Story 7.29's card;
+  - ✅ `epic-7-context.md`;
+  - ☐ `prd.md` FR-J3's dated note, `packages/theme-compiler/src/budget.ts` and `deferred-work.md` DW-421 — Story 7.29's Dev.
+
 ## B · Approved decisions superseded by this session
 
 Standing rule: D1–D39 were settled on 2026-08-24 and are not reopened — **except** where step 4a

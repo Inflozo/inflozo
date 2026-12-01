@@ -15,8 +15,9 @@ After this story, every image you place in a section travels inside the theme In
 so a phone downloads the small one and your live site never fetches a picture from Inflozo; in the editor the same image
 is shown straight from Inflozo's storage. Before every deploy and every theme download, Pre-flight now weighs the whole
 theme, and a theme too big to send stops on a red row that names the images taking the most room, links to where they sit,
-and keeps Ship it greyed. You will not see any of it yet: no section can hold an image of your own until the image library
-(Epic 8) and the first headers with a logo (Story 9.1), so the hand test moves there if you agree (Question 1).
+and keeps Ship it greyed; a theme may be at most 45 MB. You will not see any of it yet: no section can hold an image of your
+own until the image library (Epic 8) and the first headers with a logo (Story 9.1), so you ruled that the hand test moves
+there (Question 1).
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
 
@@ -44,11 +45,12 @@ One pure measure checks the three limits after the zip, and a guard checks the r
 downloaded. Over a limit, Pre-flight blocks on a check row naming what takes the most room, for both deploy and export.
 
 The canvas route serves a real asset id from Storage through a short-lived signed URL. The T1 recorder proves Ghost serving
-the bundled files and records Ghost's real limits; the limits live in one table (Design Notes § Planned values).
+the bundled files and records Ghost's real limits; the limits live in one table (Design Notes § Ruled values).
 
-**Two questions are open** (R-83), and both must be ruled before Dev starts. This spec plans each recommended option:
-- Question 1 — where the over-budget message's hand test runs;
-- Question 2 — how big a theme may be.
+**No question is open.** The owner ruled both option 1 on 2026-12-01 ("1, 1"), which is what this spec planned:
+- **R-309** — the over-budget message's hand test moves word for word to Story 9.1, with the test of the logo packed into the
+  theme; this story is `owner_test: none`, Done on its Deploy commit;
+- **R-310** — a theme may be at most 45 MB (45 MiB), under today's 50 MiB storage ceiling.
 
 ## Boundaries & Constraints
 
@@ -211,8 +213,8 @@ the bundled files and records Ghost's real limits; the limits live in one table 
 
 ## Tasks & Acceptance
 
-**Dev gate:** Questions 1 and 2 are ruled before any task starts. This plan builds the recommended option of each, and both
-rulings land in one table (Design Notes § Planned values).
+**Dev gate:** none left. Questions 1 and 2 were ruled option 1 (R-309, R-310), which is what this plan builds; R-310's numbers
+live in one table (Design Notes § Ruled values).
 
 **Execution:**
 - [ ] `packages/section-runtime/src/core.ts` — the picture the runtime writes:
@@ -247,7 +249,7 @@ rulings land in one table (Design Notes § Planned values).
   - rule 4's refusals: a candidate outside the set, a missing file, and no `sizes`;
   - only referenced files ship;
   - move the URL-handing tests to `pictures`.
-- [ ] `packages/theme-compiler/src/budget.ts` (new, exported) -- `THEME_BUDGET` (Design Notes § Planned values) and
+- [ ] `packages/theme-compiler/src/budget.ts` (new, exported) -- `THEME_BUDGET` (Design Notes § Ruled values) and
   `themeBudget(files, zipBytes, record)`:
   - it returns `null`, or `{ over: 'zip' | 'entry' | 'unpacked', size, limit, file?, top }`;
   - it checks in that order;
@@ -307,7 +309,8 @@ rulings land in one table (Design Notes § Planned values).
   - **`epics.md`:**
     - 7.29's card as landed;
     - 8.1's card: append the contract, dated;
-    - 9.1's card: the moved hand test word for word (Question 1), plus Epic 9's preamble list (R-195);
+    - 9.1's card and Epic 9's preamble list: the moved hand test, word for word — already pasted when R-309 was recorded
+      (2026-12-01); Dev only checks the words still match this spec's `## Owner's manual test`;
     - 15.7's card: DW-421's criterion, word for word;
     - the Epic 7 preamble.
   - **EXPERIENCE.md**'s Pre-flight row: the over-budget block, the second block after RTL.
@@ -346,7 +349,7 @@ rulings land in one table (Design Notes § Planned values).
 
 ## Design Notes
 
-### Planned values (Question 2's recommended option; one table, so a different ruling changes only this table)
+### Ruled values (R-310 — owner, 2026-12-01; one table, so a later change touches only this table)
 
 | Limit | Lowest observed | Where it was observed | `THEME_BUDGET` |
 |---|---|---|---|
@@ -435,7 +438,9 @@ your Ghost (`…/assets/images/…`), not from Inflozo.
 3. **Test it now with a test switch that lowers the limit for one planted account.** The message would then name only "Fonts"
    and "Everything else", never an image, and we would have a test-only switch living on the real site.
 
-**Ruled:** _(awaiting the owner)_
+**Ruled: option 1 (owner, 2026-12-01) — R-309.** In his words: *"1, 1"*. The hand test, with the test of his logo packed into the
+theme, is pasted word for word into Story 9.1's card and Epic 9's preamble list (R-195); this story is `owner_test: none` and Done on
+its Deploy commit.
 
 ### Question 2 — How big may a theme be?
 
@@ -454,14 +459,15 @@ because their images live in Ghost, not in the theme.
    - Ghost(Pro)'s own theme ceiling is still unknown and might refuse such a theme anyway.
 3. **20 MB** — deploys stay fast and Ghost(Pro) is less likely to refuse, but a gallery-heavy home page could hit it.
 
-**Ruled:** _(awaiting the owner)_
+**Ruled: option 1 (owner, 2026-12-01) — R-310.** In his words: *"1, 1"*. `THEME_BUDGET.zip` is 45 MiB, shown "45.0 MB", and the
+store's 50 MiB ceiling stays; Design Notes § Ruled values holds the three numbers.
 
 ## Owner's manual test
 
-None in this story under Question 1's recommended option: nothing on the live site can make a theme too big, or put an image of
-yours in a section, until Story 9.1 (`owner_test: none`, Done on its Deploy commit). If ruled option 1, this test moves word for
-word to Story 9.1's card at Dev (R-195). It runs on the real site after 9.1's Deploy, on a laptop at full width. The walk plants
-**Too big**, a project whose header logo is a planted 46 MB image.
+None in this story (R-309, owner, 2026-12-01): nothing on the live site can make a theme too big, or put an image of yours in
+a section, until Story 9.1 (`owner_test: none`, Done on its Deploy commit). This test moved word for word to Story 9.1's card when
+R-309 was recorded (R-195). It runs on the real site after 9.1's Deploy, on a laptop at full width. The walk plants **Too big**,
+a project whose header logo is a planted 46 MB image.
 
 | # | URL | Screen | What to do | Dummy data | What you should see |
 |---|-----|--------|------------|------------|---------------------|

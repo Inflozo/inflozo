@@ -5036,8 +5036,10 @@ same extract refusing a name of 254 bytes or more, and a symlink; each error car
 2026-10-08: Starter 5 MB, Publisher 100 MB, Business 250 MB, Custom 1 GB), and it names no theme limit.
 
 **FRs:** FR-K5; FR-J3's pictures and theme-size budget (from Story 7.4); FR-J5's bundled-asset `srcset` (from Story 7.6). · **Frame:** `S8 Deploy.dc.html` S8b — the
-over-budget message surfaces in Pre-flight (from Story 7.4). · **Owner test:** yes (the over-budget message) — Story 7.4's
-hand test, moved word for word. · **Verification:** a deployed theme on T1 rendering its bundled images; upload limits
+over-budget message surfaces in Pre-flight (from Story 7.4). · **Owner test:** none — the over-budget message's hand test
+(Story 7.4's, moved here word for word) moved on, word for word, to Story 9.1 with the test of the owner's logo packed into the
+theme, by Question 1 (owner, 2026-12-01, R-309); the theme-size budget is **45 MiB** zipped, under the store's 50 MiB, by
+Question 2 (owner, 2026-12-01, R-310). · **Verification:** a deployed theme on T1 rendering its bundled images; upload limits
 probed on T1 (R-238 — the Ghost 5 half is DW-326's).
 
 ### Story 7.30: The post-deploy template-binding checklist
@@ -5460,6 +5462,11 @@ button, link column, social row, inline newsletter form.
 > section's own switch needs a footer, and the first is A3 #1 Minimal Line: **Story 9.9** carries *"the A3 footer sections'
 > credit toggle is this same per-project setting surfaced in context — Pro-gated, locked on for Free with the reason shown"*.
 >
+> **Moved in from Story 7.29 by its Question 1 (owner, 2026-12-01, R-309), word for word, so none is missed (R-195).** Story
+> 7.29 bundles the customer's images into the theme and stops a theme over the 45 MB limit (R-310) in Pre-flight, proven by
+> machine, but no section takes an image of the customer's until A1's authored logo: **Story 9.1** carries the owner's hand test of
+> both — his logo served from inside the theme, and the planted **Too big** project stopped in Pre-flight naming its image.
+>
 > **Each category's Layers picture — DW-281 (Story 5.24e's Dev, 2026-10-02).** A category's first story adds its Layers picture,
 > extrapolated from S4 and D8's five (R-74); A1, A3, A4, A17 and A22 have theirs (Story 5.24e), and A2's nearest is
 > B7's announcement glyph. Until a category's first story lands, its rows and rail tiles draw Hero's.
@@ -5528,6 +5535,21 @@ edit since its last ship — its card says **Compatibility fix ready** with **Re
 Updates step and names the fix on its first screen, a second tab's Ship it opens that window without taking over, and the shipped
 row's kind is `compat_redeploy`; this story's Review runs the compatibility redeploy end to end on production and T1 (R-82). If no
 real compatibility fix exists by this story's owner test, its Create says so and asks the owner where the test goes (R-83).
+
+**And** *(moved from Story 7.29 by its Question 1, ruled option 1, owner, 2026-12-01, word for word — R-309, R-195)* the owner's
+test includes the hand test of **an image packed into the theme, and a theme too big to send** — Story 7.29 builds both and proves
+them by machine, on planted images in production's storage and on T1, but no design on a real project takes an image the customer
+chooses until A1's authored logo (DW-150), and a theme of fonts and code alone never nears the 45 MB limit (R-310), so it cannot
+run on the live site before this story. It runs on a header from this story that shows its own logo (if none of this story's four
+prints the authored `logo`, the hand test travels with it to the story that does, word for word), on the real site after this
+story's Deploy, on a laptop at full width; the walk plants **Too big**, a project whose header logo is a planted 46 MB image:
+
+| # | URL | Screen | What to do | Dummy data | What you should see |
+|---|-----|--------|------------|------------|---------------------|
+| 1 | `https://app.inflozo.com/projects/<your project's id>` | Editor | Click a header from Story 9.1 that shows its own logo, and choose one of your uploaded images as its **Logo**. | any image you uploaded | The canvas shows your image at once. |
+| 2 | the same page | Deploy | Press **Deploy**, choose the test site `ghost6.inflozo.com`, press **Run checks**, then **Ship it**. Open the live site, right-click the logo and choose **Open image in new tab**. | — | Pre-flight passes, and **Theme compiled** shows a size under 45.0 MB. The new tab's address is on `ghost6.inflozo.com` and contains `/assets/images/`: the image travels inside your theme, not from Inflozo. |
+| 3 | `https://app.inflozo.com/projects/<Too big's id>` | Deploy | Open the planted project **Too big**, press **Deploy**, choose `ghost6.inflozo.com`, press **Run checks**. | — | Pre-flight stops on a red row: "Your theme is 46.3 MB, and a theme can be at most 45.0 MB." Under it: "These take the most room: Huge logo — 46.0 MB. Use smaller or fewer images, then run the checks again." **Fix in editor** sits on the row, and **Ship it** is greyed. |
+| 4 | the same | Editor | Press **Fix in editor**, remove the header's logo, then **Deploy** → **Run checks** again. | — | The editor opens on the page with that header. After the logo is gone, Pre-flight passes. |
 
 **FRs:** FR-G1, FR-G4, FR-G5, FR-G6 (for A1); FR-C5 (the compatibility watch), FR-P2's compatibility carve-out (the one email that watch may send), FR-B7 (the `ghost_compat` rows); FR-F1 (button icons and the Icon Picker's canvas entry, R-121). · **Frame:** `A1-<n> <Name>.dc.html` · `A1-0 Category Proof.dc.html` · `P0-2 Icon Slot and Picker.dc.html` (the icon slot and button icons, as R-104 reshapes the picker). The compatibility notice is a transactional send and an in-app row, not a drawn surface; `S3 Dashboard.dc.html` S3e + `B Missing Surfaces.dc.html` B21 are Story 13.4's reader over it. · **Owner test:** yes. · **Verification:** deployed and rendered on T1 and T3 (R-82), plus a real Resend send for the broadcast.
 
