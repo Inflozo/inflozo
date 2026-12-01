@@ -293,7 +293,9 @@ export default async function Sites({
         .order('sites(disconnected_at)', { ascending: false }),
       /* STORY 7.30 — FR-I6's CHECKLIST ON THE SITE CARD: every live deploy of the user's (RLS), newest activation first, each with the
          custom templates it shipped and its checklist rows — the card's disclosure reads each site's newest. Through the caller's own
-         session: the tenant reads `deploys` and its own checklist rows. */
+         session: the tenant reads `deploys` and its own checklist rows.
+         ponytail: every activation stays `live` (only Restore original demotes), so this reads the user's whole live history to keep
+         one row per site; a `limit(1)` read per listed site is the upgrade once a history makes the page slow (the review, 2026-12-01) */
       supabase
         .from('deploys')
         .select('id, site_id, emitted_custom_templates, template_binding_checklist(filename, marked_done_at)')

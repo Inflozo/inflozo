@@ -382,7 +382,7 @@ export const TemplateSwitcher = memo(function TemplateSwitcher({
                 }}
                 glyph={<ListCheck size={15} className="shrink-0 text-ink-soft" />}
                 name={BINDING_WORDS.name}
-                count={unticked === 0 ? undefined : <CountBadge n={unticked} words={BINDING_WORDS.progress(binding.rows.length - unticked, binding.rows.length)} />}
+                count={unticked === 0 ? undefined : <CountBadge n={unticked} words={BINDING_WORDS.left(unticked)} />}
                 caption={BINDING_WORDS.title}
               />
             </li>

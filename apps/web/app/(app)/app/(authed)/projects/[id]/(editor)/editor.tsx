@@ -939,6 +939,11 @@ function EditorShell({
     rows: storedBinding.rows.map((r) => ({ ...r, done: bindingTicks[`${storedBinding.deployId}:${r.file}`] ?? r.done })),
   }), [storedBinding, checklistSite, bindingTicks])
   const openChecklist = useCallback(() => setChecklistOpen(true), [])
+  // a re-read that takes the checklist away (a Restore original, a disconnect) closes its dialog for good, so a later checklist
+  // never opens one nobody asked for (the review, 2026-12-01)
+  useEffect(() => {
+    if (checklist === null) setChecklistOpen(false)
+  }, [checklist])
   /** a tick that landed, from either host — the dialog's card or the Live ending's — laid over the read by deploy and file: a ship
    *  re-reads the page before the user ticks on its Live ending, so the switcher's count must hear the tick from the card itself */
   const bindingMarked = useCallback((deployId: string, file: string, done: boolean) => setBindingTicks((was) => ({ ...was, [`${deployId}:${file}`]: done })), [])

@@ -1,4 +1,4 @@
-// Story 7.22 — AD-33's artifact-retention job (`lib/artifact-sweep.ts`), its three passes over fake deps, the spec's sweep rows:
+// Story 7.22 — AD-33's artifact-retention job (`lib/artifact-sweep.ts`), its passes over fake deps, the spec's sweep rows:
 // DW-380's stranded checks, DW-374's dead zips, a project over its cap, and the controls (a check resting on the linked site, the
 // drift check's live copies) untouched. The route's door, schedule and queries are read from its source below; the real run is walk
 // step 120's (production, on the owner's go).
@@ -13,7 +13,7 @@ const ROUTE = 'app/api/cron/prune-artifacts/route.ts'
 const quiet = { log: () => {}, error: () => {} }
 const job = (id: string, over: Partial<Resting> = {}): Resting => ({ id, userId: 'u', projectId: 'p', siteId: 'a', deployId: `d-${id}`, linkedSiteId: 'a', ...over })
 
-/** Fake deps over the three passes; every call recorded in order. */
+/** Fake deps over every pass; every call recorded in order. */
 function deps(over: Partial<{
   resting: Resting[] | Error; dead: Dead[] | Error; held: Held[] | Error; abandonFails: string[]; claimedFirst: string[]; dropFails: string[]; dropped: string[]; prune: Record<string, { pruned: number; failed: number } | Error>
   /** Story 7.30 — pass 4: the candidates, each one's re-read by id, the claims another run took first, and inserts that fail */
@@ -180,12 +180,20 @@ test('the route: the door before any read, `force-dynamic`, the ceiling stated p
   assert.doesNotMatch(flat, /listV2|drainPrefix|\/live\//)
   assert.equal(CRON_PATH, '/api/cron/prune-artifacts')
   // Story 7.30 — pass 4's candidates: live, activated, a custom template shipped, neither stamp set, activated before the cut, paged
-  assert.match(flat, /\.eq\('status', 'live'\) \.eq\('activated', true\) \.neq\('emitted_custom_templates', '\{\}'\) \.is\('binding_opened_at', null\) \.is\('binding_nudged_at', null\) \.lt\('activated_at', before\.toISOString\(\)\)/)
+  assert.match(flat, /\.eq\('status', 'live'\) \.eq\('activated', true\) \.neq\('emitted_custom_templates', '\{\}'\) \.is\('binding_opened_at', null\) \.is\('binding_nudged_at', null\) \.is\('template_binding_checklist\.marked_done_at', null\) \.lt\('activated_at', before\.toISOString\(\)\)/)
+  // …and only a deploy holding an UNTICKED row (the review, 2026-12-01): the embed is `!inner`, so all-ticked and routed-only drop out
+  assert.match(flat, /binding_nudged_at, template_binding_checklist!inner\(filename\)'\)/)
   assert.match(flat, /\.range\(from, to\)[^;]*'unopened'/, 'unopened pages')
   // …newest activation first, so the never-due candidates (all ticked, routed-only, superseded, disconnected) never fill the batch
   assert.match(flat, /\.lt\('activated_at', before\.toISOString\(\)\) \.order\('activated_at', \{ ascending: false \}\) \.order\('id', \{ ascending: false \}\) \.range\(from, to\)/)
   // …re-read on the candidate's own user: the site's newest live deploy, its rows, a CONNECTED site
   assert.match(flat, /from\('sites'\)\.select\('url'\)\.eq\('id', row\.siteId\)\.eq\('user_id', row\.userId\)\.is\('disconnected_at', null\)/)
+  // …the newest live deploy ON THAT SITE compared with the candidate itself, and its rows read on its own user in the card's order,
+  // a null stamp read as unticked (the review: a flipped mapping would nudge the finished and spare the unfinished)
+  assert.match(flat, /from\('deploys'\)\.select\('id'\)\.eq\('site_id', row\.siteId\)\.eq\('user_id', row\.userId\)\.eq\('activated', true\)\.eq\('status', 'live'\)\.order\('activated_at', \{ ascending: false \}\)\.limit\(1\)/)
+  assert.match(flat, /newestLive: \(newest\.data as \{ id: string \}\[\] \| null\)\?\.\[0\]\?\.id === row\.id/)
+  assert.match(flat, /\.eq\('id', row\.id\)\.eq\('user_id', row\.userId\)\.eq\('template_binding_checklist\.user_id', row\.userId\)\.maybeSingle\(\)/)
+  assert.match(flat, /rows: bindingRows\(held\?\.template_binding_checklist \?\? \[\], held\?\.emitted_custom_templates \?\? \[\]\)/)
   // the claim: a compare-and-set from null, never over an opened checklist, before the insert
   assert.match(flat, /\.update\(\{ binding_nudged_at: at \}\) \.eq\('id', row\.id\) \.eq\('user_id', row\.userId\) \.is\('binding_nudged_at', null\) \.is\('binding_opened_at', null\) \.select\('id'\)/)
   assert.match(flat, /from\('notifications'\)\.insert\(nudge\)/)
@@ -251,6 +259,18 @@ test('pass 4: a claim lost to a parallel run means no insert; an insert that fai
   const next = await runSweep(broken.d, quiet, () => NOW)
   assert.equal(broken.calls.filter((c) => c === `notify:${D1}`).length, 1, 'the claim stands: never a second insert')
   assert.equal(next.failed, 0)
+})
+
+test('pass 4: a payload AD-25 refuses is refused BEFORE the claim — counted red, nothing claimed, so a fixed run can still nudge it (the review, 2026-12-01)', async () => {
+  const bad = deps({ unopened: [candidate(D1, { projectId: 'not-a-uuid' })], facts: { [D1]: due() } })
+  const t = await runSweep(bad.d, quiet, () => NOW)
+  assert.equal(t.failed, 1)
+  assert.equal(t.nudged, 0)
+  assert.ok(!bad.calls.includes(`claim:${D1}`), 'no claim spent')
+  // the control: the same candidate with its real project id is claimed and nudged
+  const good = deps({ unopened: [candidate()], facts: { [D1]: due() } })
+  assert.equal((await runSweep(good.d, quiet, () => NOW)).nudged, 1)
+  assert.ok(good.calls.includes(`claim:${D1}`))
 })
 
 test('pass 4 runs last and a read that fails counts without stopping the others; a re-read that throws counts and claims nothing', async () => {

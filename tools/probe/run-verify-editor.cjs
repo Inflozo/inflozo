@@ -20081,7 +20081,7 @@ async function main() {
        walk those), with "Binding test" linked: three Routes Manager templates — Long Read and Landing designed and named by no route,
        Archive designed and shown at /archive/ by a route — each holding one section (a17/1), all planted by the service key.
        (a) THE LIVE ENDING: shipped (the site's first upload, no token: B12b's Deploy without a snapshot), the wizard ends on confetti and
-           "Live!" with B19 inline below them — two rows, Long Read and Landing by Ghost's label and file, never Archive (R-312) — and
+           "Live!" with B19 inline below them — two rows, Landing and Long Read (the compile's order, by file name) by Ghost's label and file, never Archive (R-312) — and
            "Open Ghost pages" at `{T1}/ghost/#/pages/` in a new tab. Read back: the deploy's `emitted_custom_templates` all three, two
            checklist rows unticked, `binding_opened_at` set, `deployed_template_names` all three (DW-423). On T1 with the staff token:
            the active theme is the shipped one and its templates list both unrouted files; `{T1}/ghost/` answers the admin.
@@ -20137,6 +20137,9 @@ async function main() {
       /** the three templates: two no route names, one the routing shows at /archive/ */
       const TPL131 = [{ name: 'Long Read', file: 'custom-long-read.hbs' }, { name: 'Landing', file: 'custom-landing.hbs' }, { name: 'Archive', file: 'custom-archive.hbs' }]
       const UNROUTED131 = TPL131.slice(0, 2).map((t) => t.file)
+      /** the card's rows in the COMPILE's order, which emits a theme's files by name (Review run 2, 2026-12-01: `emitted_custom_templates`
+       *  read back as archive, landing, long-read — so Landing leads, whatever order the templates were made in) */
+      const ORDER131 = [...UNROUTED131].sort()
       const staff131 = async (method, p, body) => {
         const { url, init } = AR131.adminRequest({ credential: ENV131.GHOST6_STAFF_ACCESS_TOKEN, siteUrl: ENV131.GHOST6_URL, method, path: p, body, major: 6 })
         const r = await fetch(url, { ...init, signal: AbortSignal.timeout(90_000) })
@@ -20148,7 +20151,8 @@ async function main() {
       /** T1's themes with the staff token, each with the custom templates Ghost read from it (`templates`, the Template select's list) */
       const themes131 = async () => {
         const r = await staff131('GET', 'themes/').catch(() => null)
-        return r?.ok && Array.isArray(r.body?.themes) ? r.body.themes.map((t) => ({ name: t.name, active: t.active === true, templates: (t.templates ?? []).map((x) => x.filename).filter((f) => typeof f === 'string') })) : null
+        // Ghost names a template by its file WITHOUT `.hbs` and by its label (Review run 2: `custom-landing`, read on T1 6.58.0)
+        return r?.ok && Array.isArray(r.body?.themes) ? r.body.themes.map((t) => ({ name: t.name, active: t.active === true, templates: (t.templates ?? []).map((x) => x.filename).filter((f) => typeof f === 'string'), labels: (t.templates ?? []).map((x) => x.name) })) : null
       }
       const ours131 = (ts) => (ts ?? []).filter((t) => BASES131.some((b) => t.name === b || t.name.startsWith(`${b}-`))).map((t) => `${t.name}${t.active ? '*' : ''}`).sort()
       const routesFile131 = async () => {
@@ -20247,8 +20251,18 @@ async function main() {
         const ended = (j) => j?.id === pre.id && (j.stage === 'done' || j.stage === 'failed')
         let end = await until131(() => shipJob131(p), (j) => ended(j) || (j?.id === pre.id && j.stage === 'awaiting_ship' && j.error?.code === 'snapshot_needs_token'), 300000)
         if (end?.stage === 'awaiting_ship' && end.error?.code === 'snapshot_needs_token') {
-          await pg.locator('#deploy-without').waitFor({ state: 'visible', timeout: 30000 })
-          await pg.locator('#deploy-without').click()
+          // Review run 1 (2026-12-01): the press landed while the button still read `aria-disabled` from Ship it's own press, and
+          // sent nothing for five minutes (Vercel's request rows: no POST after B12b drew) — so wait for it to be live, and re-press
+          // once if no POST went (Run checks' way above)
+          const without = pg.locator('#deploy-without')
+          await without.waitFor({ state: 'visible', timeout: 30000 })
+          await until131(() => without.getAttribute('aria-disabled').catch(() => 'true'), (v) => v !== 'true', 30000)
+          const went = sent()
+          await without.click()
+          if (!(await went)) {
+            note('step 131 — Deploy without a snapshot sent nothing in 10 s, pressed once more', JSON.stringify(await wiz131(pg)))
+            await without.click()
+          }
           end = await until131(() => shipJob131(p), ended, 300000)
         }
         if (end?.stage !== 'done') throw new Error(`step 131: the ship ended ${end?.stage ?? 'unread'} (${JSON.stringify(end?.error ?? null)})`)
@@ -20366,10 +20380,10 @@ async function main() {
         // ── 131a — the Live ending: confetti, then B19 inline, two rows; the database and T1 read back ──
         const first = await ship131(A131)
         const e1 = await ending131(U131.pg)
-        check(`step 131a — shipped live: the Live ending keeps its confetti and "${DEP131.DEPLOY_WORDS.liveTitle}" and ends on B19 inline (no modal of its own), before Done — "${BW131.title}", "${BW131.cantSee}", two rows, Long Read and Landing with their files, never Archive (R-312), and "${BW131.open}" at ${ORIGIN131}/ghost/#/pages/ in a new tab, said to a screen reader`,
+        check(`step 131a — shipped live: the Live ending keeps its confetti and "${DEP131.DEPLOY_WORDS.liveTitle}" and ends on B19 inline (no modal of its own), before Done — "${BW131.title}", "${BW131.cantSee}", two rows, Landing and Long Read (the compile's order) with their files, never Archive (R-312), and "${BW131.open}" at ${ORIGIN131}/ghost/#/pages/ in a new tab, said to a screen reader`,
           first.row?.status === 'live' && e1?.confetti === true && e1.title === DEP131.DEPLOY_WORDS.liveTitle && e1.card === true && e1.modal === false && e1.beforeDone === true &&
-          e1.heading === BW131.title && e1.cantSee === true && JSON.stringify(e1.rows.map((r) => r.file)) === JSON.stringify(UNROUTED131) &&
-          e1.rows.every((r, i) => r.text.includes(['Long Read', 'Landing'][i]) && r.checked === false) &&
+          e1.heading === BW131.title && e1.cantSee === true && JSON.stringify(e1.rows.map((r) => r.file)) === JSON.stringify(ORDER131) &&
+          e1.rows.every((r, i) => r.text.includes(RT131.ghostLabel(ORDER131[i])) && r.checked === false) &&
           e1.open?.href === `${ORIGIN131}/ghost/#/pages/` && e1.open.target === '_blank' && e1.open.said?.includes(BW131.newTab),
           JSON.stringify(e1))
         const opened = await until131(() => deploy131(first.row?.id), (d) => d?.binding_opened_at != null, 20000)
@@ -20383,8 +20397,8 @@ async function main() {
         const live1 = (await themes131())?.find((t) => t.active) ?? null
         const admin1 = await fetch(`${ORIGIN131}/ghost/`, { redirect: 'manual' }).then(async (r) => ({ status: r.status, admin: (await r.text()).includes('ghost-admin') })).catch(() => null)
         check(`step 131a — T1 with the staff token: the active theme is ${theme131} and Ghost lists both unrouted files among its custom templates (what the Template select offers); ${ORIGIN131}/ghost/ answers the admin (its #/pages/ route is the admin's own, MEASUREMENTS §95)`,
-          live1?.name === theme131 && UNROUTED131.every((f) => live1.templates.includes(f)) && admin1?.status === 200 && admin1.admin === true,
-          JSON.stringify({ live: live1 && { name: live1.name, templates: live1.templates }, admin: admin1 }))
+          live1?.name === theme131 && UNROUTED131.every((f) => live1.templates.includes(f.replace(/\.hbs$/, '')) && live1.labels.includes(RT131.ghostLabel(f))) && admin1?.status === 200 && admin1.admin === true,
+          JSON.stringify({ live: live1 && { name: live1.name, templates: live1.templates, labels: live1.labels }, admin: admin1 }))
 
         // ── 131b — a tick on the Live ending, held mid-write ──
         const isAction131 = (r) => r.method() === 'POST' && !!r.headers()['next-action']
@@ -20417,7 +20431,7 @@ async function main() {
         await U131.pg.waitForFunction(() => !document.getElementById('editor-checklist'), null, { timeout: 15000 }).catch(() => {})
         const back = await U131.pg.waitForFunction(() => document.activeElement?.hasAttribute('data-template-checklist') === true, null, { timeout: 10000 }).then(() => true, () => false)
         check(`step 131c — after a reload the switcher's last row is "${BW131.name}" with the amber count 1; pressed, B19 opens in its 700px dialog with focus on the dialog, Long Read ticked and Landing not; Escape closes it and focus is back on the row`,
-          m1?.row === true && m1.last === true && m1.count === '1' && dlg.focus === true && dlg.width === '700px' && JSON.stringify(dlg.rows) === JSON.stringify(['custom-long-read.hbs:true', 'custom-landing.hbs:false']) && back,
+          m1?.row === true && m1.last === true && m1.count === '1' && dlg.focus === true && dlg.width === '700px' && JSON.stringify(dlg.rows) === JSON.stringify(ORDER131.map((f) => `${f}:${f === 'custom-long-read.hbs'}`)) && back,
           JSON.stringify({ m1, dlg, back }))
         await U131.pg.keyboard.press('Escape').catch(() => {})
         await handBack131(A131)
@@ -20431,7 +20445,7 @@ async function main() {
         const s2 = await sitesCard131()
         check(`step 131d — Sites: T1's card ends on an OPEN "${BW131.name}" reading "${BW131.progress(1, 2)}"; Landing ticked there and the page reloaded, it reads "${BW131.progress(2, 2)}", closed, both ticked`,
           s1?.details === true && s1.open === true && s1.summary?.includes(BW131.name) && s1.summary.includes(BW131.progress(1, 2)) &&
-          Array.isArray(both) && both.every((r) => r.marked_done_at != null) && s2?.details === true && s2.open === false && s2.summary?.includes(BW131.progress(2, 2)) && JSON.stringify(s2.checked) === JSON.stringify(['custom-long-read.hbs:true', 'custom-landing.hbs:true']),
+          Array.isArray(both) && both.every((r) => r.marked_done_at != null) && s2?.details === true && s2.open === false && s2.summary?.includes(BW131.progress(2, 2)) && JSON.stringify(s2.checked) === JSON.stringify(ORDER131.map((f) => `${f}:true`)),
           JSON.stringify({ s1, s2 }))
 
         // ── 131e — R-313: shipped again with every row ticked: confetti alone; the ticks carried; the switcher's row without a count ──

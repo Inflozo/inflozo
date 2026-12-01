@@ -2,10 +2,10 @@
 title: 'Story 7.30 — The post-deploy template-binding checklist'
 type: 'feature'
 created: '2026-12-01'
-status: 'in-progress'
+status: 'in-review'
 baseline_commit: '2589b339e8e6e5b95983bab50132899291291970'
 owner_test: pending
-review_loop_iteration: 0
+review_loop_iteration: 1
 context: ['{project-root}/_bmad-output/implementation-artifacts/epic-7-context.md', '{project-root}/_bmad-output/implementation-artifacts/spec-7-17-uploading-routes-yaml-and-the-guided-fallback.md', '{project-root}/_bmad-output/implementation-artifacts/spec-7-18a-the-deploy-wizard.md']
 ---
 
@@ -228,7 +228,8 @@ rulings decide sits in one table, Design Notes § What the two questions decide:
 **Execution:**
 - [x] `apps/web/lib/template-binding.ts` (new) -- the pure module: *(Dev: as listed, plus `emittedOf`, `bindingOf` (null with no
   row) and `andList`; `bindingRows(rows, emitted)` takes the deploy's emitted list, so the rows keep the compile's order — Long Read
-  before Landing, as the owner's test reads them; `NUDGE_AFTER_MS` is the day.)*
+  before Landing, as the owner's test reads them *(corrected at Review, 2026-12-01: the compile emits a theme's files by name, so
+  walk 131's production read-back was archive, landing, long-read and the card drew Landing first; the owner's test now says so)*; `NUDGE_AFTER_MS` is the day.)*
   - `BINDING_WORDS` (Design Notes § Words);
   - `checklistFiles(templates, routed)`: the `custom-*.hbs` files no route names, in compile order;
   - `bindingRows(rows)`, which turns rows into `{file, label: ghostLabel(file), done}`;
@@ -247,7 +248,7 @@ rulings decide sits in one table, Design Notes § What the two questions decide:
   - rows for files no longer emitted are deleted, for the stale re-make;
   - no rows for an export.
   At `shipHeld`, after `freeze`: `deployed_template_names` is upserted from `emitted_custom_templates`, with `twice`, logged and
-  never fatal (DW-423). Add the job view's `binding`. Tests sit beside `run.test.ts`'s: rows written, carried, replaced, none
+  never fatal (DW-423). Add the job view's `binding`. Tests sit beside `run.test.ts`'s *(in `deploy-run.test.ts`)*: rows written, carried, replaced, none
   for routed or export, and the names row written at acceptance only.
 - [x] `apps/web/components/kit/check-box.tsx` (new, lifted from `GateBox`) and `deploy-wizard.tsx` -- D1d uses the Kit's box
   unchanged. The Live ending mounts `BindingChecklist` when `showOnLive(view.binding.rows)`. *(Dev: `labelledBy` optional — B19's box is named by its
@@ -333,6 +334,36 @@ rulings decide sits in one table, Design Notes § What the two questions decide:
 
 ## Spec Change Log
 
+- **2026-12-01, Review — five layers, patches applied, none of them a frozen decision moved:**
+  - **The notification names the checklist** (`nudgeBody`: "…so tick each one off in your Template checklist."): the Always line
+    says the short name is used for the notification (R-170), and the Words list had not.
+  - **The switcher's count says what it shows:** the badge's digit is the rows still unticked, and its screen-reader words were
+    `progress` ("0 of 2 done" beside a "2"); they are `left(n)`, "2 left to tick" (`CARD_WORDS.count`'s way).
+  - **The nudge is built and parsed BEFORE the claim** (`artifact-sweep.ts`): a payload AD-25 refused used to spend the claim, so
+    the one nudge was lost for good. Tested, with the control.
+  - **Pass 4 reads only deploys with an unticked row** (`template_binding_checklist!inner` with `marked_done_at is null`): an
+    all-ticked re-ship (R-313 draws no card, so nothing stamps it opened) and a routed-only deploy were candidates every night for
+    ever and could fill `BATCH` ahead of a due one. And the nudge names the rows in the card's order (`bindingRows` over the
+    deploy's emitted list), where it read them in no order.
+  - **`markWith` refuses a deploy that holds no row for the file** even when the site's other deploys do: it answered ok over the
+    siblings' rows while the one named stayed as it was. Tested.
+  - **A tick that lands clears an earlier failure's "That tick didn't save."**, and a write that throws is logged.
+  - **The Sites disclosure's progress follows a tick made in it** (`BindingDisclosure`, in the card's client file): it read "1 of 2
+    done" above two ticked boxes until a reload. It still opens as the page read it, and never shuts under the user's hand.
+  - **The switcher's dialog closes for good when a re-read takes the checklist away**, so a later checklist never pops one open.
+  - **Source pins for what the fakes stand in for** (`template-binding.test.ts`, `artifact-sweep.test.ts`): the site filter on a
+    tick and on a carried tick, a re-make clearing only its own rows, `DEPLOY_COLUMNS` reading back `emitted_custom_templates`,
+    `read.ts`' "this project's live deploy", the Sites early return, and the cron's newest-live and row reads.
+  - **Walk 131, from its two production runs:** Deploy without a snapshot is pressed only once it is live, and again if nothing was
+    sent (run 1: the press landed while it still read `aria-disabled` and sent nothing for five minutes); the rows are expected in
+    the compile's order, which is by file name — Landing before Long Read (run 2's read-back) — and Ghost's theme list names a
+    template by its file WITHOUT `.hbs`, with its label beside it (run 2, T1). The owner's test step 3 now reads Landing first.
+  - **Words that were wrong:** the owner's test said the sketch drops "since the window is narrow" (it is the wizard that is
+    narrow); `restoreTemplate`'s comment said the deployed-name refusal was "a sentence, not a path" (DW-423 makes it a path,
+    Question 3); the cron route and its test said "three passes". MEASUREMENTS §95 records the dropdown's order, read in source.
+  - **Deferred:** the Sites read reads the user's whole live history (every activation stays `live`), marked `ponytail:` with its
+    upgrade; deploys before this story wrote no names and are not backfilled before launch (DW-423's note).
+
 ## Design Notes
 
 ### What the two questions decide (R-312, R-313 — owner, 2026-12-01; one table, so a later change touches only these rows)
@@ -360,8 +391,11 @@ rulings decide sits in one table, Design Notes § What the two questions decide:
   here by the name we give it."
 - `footer`: "We cannot create the Ghost page for you — page content belongs to your writers." · `open`: "Open Ghost pages"
 - `progress(done, n)`: "{done} of {n} done" · `saveFailed`: "That tick didn't save. Try again."
+- `left(n)`: "{n} left to tick" — the switcher's amber count, said; the digit counts the unticked rows, so its words do too *(Review,
+  2026-12-01: the badge said `progress`, so a screen reader heard "0 of 2 done" beside a "2")*
 - `nudgeTitle(host)`: "One step left on {host}" · `nudgeBody(labels)`: "Pick {labels} from the Template dropdown in Ghost. We
-  can't see whether you did this, so tick each one off yourself."
+  can't see whether you did this, so tick each one off in your Template checklist." *(Review, 2026-12-01: the Always line says the
+  notification uses the short name, R-170; this said "…tick each one off yourself.")*
 
 ### Ghost, read in source (standing rule 1). The owner's test executes it on T1. The Ghost 5 half is DW-326's (R-238)
 
@@ -390,6 +424,11 @@ rulings decide sits in one table, Design Notes § What the two questions decide:
    2's label.
 8. **DW-423 is built here.** The write is one upsert at the same moment, from the same list. It is safe: only `routes`-kind rows
    pass through `custom_templates` (`routes/actions.ts:151, :422`), and membership canvases are never inserted there.
+   *(Review, 2026-12-01: `:422` is `restoreTemplate`, the Undo of a template's delete, so the refusal now reaches the Undo of a
+   SHIPPED template's delete — Question 3.)*
+9. **A tick is not an edit (R-192)** *(Review, 2026-12-01).* R-192 disables every control that would edit the project in a tab
+   reading along. A tick edits no project: it is the user's own note about their Ghost site, made on Sites with no lock at all, so
+   the switcher dialog's boxes stay live in a reading tab, as the site card's do.
 
 ## Questions for the owner
 
@@ -425,6 +464,40 @@ when every template is already ticked.
 
 **Ruled: option 1 (owner, 2026-12-01).** R-313.
 
+### Question 3 — You delete a template that has already shipped, then press Undo. What should happen? *(Review, 2026-12-01)*
+
+This story finally records which of your templates have shipped, so a new template can never take an old one's file name (a Ghost
+page may still point at it). That record now also catches Undo, because Undo puts the template back under the same name.
+
+**Example:** you shipped "Long Read". In Routes & Templates you delete it. The warning says "Its design goes with it. Undo brings it
+back." You press Undo, and Inflozo refuses: "custom-long-read.hbs was already published by this project, so Ghost may still have
+pages using it." The design is gone for good.
+
+1. **Say so before the delete, and offer no Undo.** For a shipped template only, the warning reads: "Long Read has shipped. Deleting
+   it can't be undone, and its name can't be used again." No Undo button afterwards. A template that never shipped keeps its Undo.
+   No database change. **(RECOMMENDED)**
+2. **Undo brings it back.** It is the same template under the same file name, so any Ghost page using it is unharmed. This needs a
+   database change first (its own Schema push), so the record can tell "the same template coming back" from "a new template taking
+   the name".
+3. **Leave it as it is:** the warning promises Undo, and Undo then refuses.
+
+**Ruled:** _(awaiting the owner)_
+
+### Question 4 — Which template should the card use as its example in steps 1 and 2? *(Review, 2026-12-01)*
+
+The card's steps show one template as the example: step 1's file chip, step 2's "pick Landing from the Template dropdown", and the
+template shown as chosen in the small sketch of Ghost. Today that is always the first template on the list, even one you have
+already ticked.
+
+**Example:** last week you ticked "Landing" and "Long Read". Today's ship adds "Gallery", so the success screen shows the card again.
+Its step 2 still says "pick Landing", the one you already did, and never names Gallery.
+
+1. **The first one you have not ticked yet** — here "Gallery". When every row is ticked (in the Template switcher or on Sites), the
+   first one on the list. **(RECOMMENDED)**
+2. **Always the first one on the list,** as the spec says now.
+
+**Ruled:** _(awaiting the owner)_
+
 ## Owner's manual test
 
 **Before you start:** after this story deploys, on your go, Deploy plants a test account. Its sign-in, project id and the
@@ -448,12 +521,12 @@ Use a laptop at full width. You also need to sign in to Ghost Admin on `ghost6.i
    **See:**
    - Confetti, "Live! Your site just got gorgeous." and, below it on the same screen (not a pop-up), the card **Point a Ghost page
      at each template**.
-   - "You designed Long Read and Landing…".
-   - Step 1 with `custom-long-read.hbs` | "Ghost shows it as **Long Read**".
-   - Step 2: "In Ghost, open a page, open its Settings, and pick Long Read from the Template dropdown."
+   - "You designed Landing and Long Read…" (the card lists them by file name, A to Z, as the theme ships them).
+   - Step 1 with `custom-landing.hbs` | "Ghost shows it as **Landing**".
+   - Step 2: "In Ghost, open a page, open its Settings, and pick Landing from the Template dropdown."
    - The box **We can't see whether you did this**.
-   - Two unticked rows: **Long Read** `custom-long-read.hbs` and **Landing** `custom-landing.hbs`.
-   - The sketch "WHAT YOU WILL SEE IN GHOST" (under the steps, since the window is narrow).
+   - Two unticked rows: **Landing** `custom-landing.hbs` and **Long Read** `custom-long-read.hbs`.
+   - The sketch "WHAT YOU WILL SEE IN GHOST" (under the steps, because the wizard is narrow, whatever your window).
    - At the bottom, **Open Ghost pages**.
 4. **Same screen. Do:** press **Open Ghost pages**. **See:** a new tab on `https://ghost6.inflozo.com/ghost/#/pages/`, the Pages
    list in Ghost (sign in to Ghost first if it asks).
@@ -489,7 +562,8 @@ production instead (Verification).
 
 **Commands:**
 - `pnpm check` -- expected: green. This includes `template-binding.test.ts`, `artifact-sweep.test.ts`'s pass 4,
-  `run.test.ts`'s row writes, `server-wiring.test.ts`, `busy.test.ts` and `purge.test.ts`'s cron list, which is unchanged.
+  `run.test.ts`'s row writes *(they live in `deploy-run.test.ts`)*, `server-wiring.test.ts`, `busy.test.ts` and `purge.test.ts`'s cron
+  list, which is unchanged.
 - `bash supabase/tests/run-rls-gate.sh` -- expected: green, with the 7.30 block passing. **Control:** withhold the migration and
   the gate goes red (exit 3).
 - `python3 tools/doc-audit.py --check` -- expected: green (run twice).
@@ -557,3 +631,63 @@ production instead (Verification).
 The rows that only production can execute stay owed to Review, as planned above: walk 131 (Sites' disclosure included) and the
 production cron call.
 
+
+### Review results (2026-12-01)
+
+**The five layers.** Blind Hunter, Edge Case Hunter, Verification Gap and the Acceptance Auditor ran over `2589b339..5291a83d`; the
+real-infra layer ran in the main session (T1 and production writes are the main session's, on the owner's in-session go). The
+Acceptance Auditor found no acceptance criterion, frozen constraint or Never rule broken, and B19 matched value by value with the two
+departures the spec names. Patched: the list in Spec Change Log, Review. **Two questions for the owner** (Questions 3 and 4). Deferred:
+the Sites read's whole live history (`ponytail:`) and the pre-7.30 names (DW-423's note). Dismissed, each read at its call site:
+- step 1's "Ship this template" on a post-ship card (the frame's words, the spec's Words list);
+- the intro and step 2 built in JSX rather than through `intro()`/`step2()` (the journeys assert the drawn text equals both);
+- the "opened" stamp from a Sites card below the fold (the spec's "drawn", from all three hosts; the nudge links to Sites itself);
+- the switcher dialog reopening the menu on close (the spec's "focus back to the row", and the row lives in the menu);
+- a read-only tab's live boxes (routine call 9: a tick edits no project, and Sites has no lock);
+- rows that can never be rebuilt after a twice-failed write (the I/O matrix's own "no card");
+- the editor's tick overlay outliving a cross-tab untick until a reload (it exists for the post-ship re-read, which the race favours);
+- a failed checklist embed also hiding the Deploy-only block (the server re-checks, `uploadOnlyRefused`);
+- the owner's plant carrying no routed template (walk 131 proves R-312 on T1);
+- the dropped-template warning (EXPERIENCE F6's Empty Template Warning, D5f, built by Story 7.3);
+- the tick glyph and `ink` for the frame's #3A3835 (the Kit's box lifted unchanged, as the spec says; B16's precedent);
+- a 600 ms wait in one journey, and the duplicate dialog class string.
+
+**CI and Vercel on the Dev head `5291a83d`** (`GITHUB_TOKEN`, `VERCEL_*`, read in-process): CI's `rls`, `check` and `deploy`
+succeeded and the Render matrix succeeded; `dpl_28UE7SjV8fjJsWeNufKuiRmKYTrF` READY on it.
+
+**Walk 131 on production and T1** (the owner's in-session go for at most two runs; a clean worktree at the deployed `5291a83d`, a cut
+of steps 1–5 and 131, `T1_WRITES=1`; keys read in-process by name):
+- **Run 1: 1 FAIL, 45 PASS.** The start control (T1 on `casper`, no `inflozo-binding-test*`/`inflozo-bare-test*` theme or binding)
+  and the fixture passed. The first ship rested at B12b (`snapshot_needs_token`, as planned), and the walk's press of **Deploy without
+  a snapshot** sent nothing: Vercel's request rows hold the Run checks and Ship it POSTs (15:09:37Z, 15:09:46Z, both 202) and then
+  only lock beats for five minutes. The button still read `aria-disabled` from Ship it's own press. Patched in the walk. `finally`
+  put T1 back (`casper` active, the run's themes deleted, `routes.yaml` 130 → 130 bytes) and deleted the account (users 31 → 31).
+- **Run 2: 4 FAIL, 50 PASS — every failure the walk's own expectation, every fact the spec claims held:**
+  - 131a, read back on production: `emitted_custom_templates` = archive, landing, long-read; two checklist rows (not the routed
+    Archive), unticked; `binding_opened_at` set; `deployed_template_names` holding all three (DW-423). So production's schema carries
+    both new columns and the three tables are written (R-99).
+  - 131a, the Live ending: confetti and "Live! Your site just got gorgeous.", B19 inline (no modal), before Done, its title and "We
+    can't see whether you did this", two unticked rows and **Open Ghost pages** at `https://ghost6.inflozo.com/ghost/#/pages/`,
+    `target="_blank"`, " (opens in a new tab)" said. FAILED on the order only: the rows read **Landing, Long Read** — the compile emits
+    a theme's files by name — where the walk (and the owner's test) expected Long Read first.
+  - 131a, T1 with the staff token: `inflozo-binding-test` active, its templates `custom-archive`, `custom-landing`,
+    `custom-long-read`; `/ghost/` answered 200 with the admin. FAILED because Ghost names a template by its file WITHOUT `.hbs`.
+  - 131b PASSED: the tick held mid-write was `aria-busy` and flipped at once; released, `marked_done_at` set.
+  - 131c: the switcher's last row "Template checklist" with count 1; B19 in a 700px dialog with focus on it, Long Read ticked and
+    Landing not; Escape returned focus to the row. FAILED on the row order only.
+  - 131d: T1's Sites card ended on an OPEN disclosure "1 of 2 done"; Landing ticked there and reloaded: closed, "2 of 2 done", both
+    ticked. FAILED on the row order only.
+  - 131e PASSED: re-shipped with both ticked, the Live ending had no card (R-313), the new deploy's rows carried both ticks, and the
+    switcher's row stayed with no count. 131f PASSED (the control): "Bare test" shipped live with no card, no switcher row, no
+    disclosure on T1's Sites card, and nothing emitted.
+  - `finally`: T1 back on `casper`, every run theme deleted, `routes.yaml` byte for byte (130 → 130); the account, its deploys and
+    rows deleted; users 31 → 31, projects 24 → 24; zero CSP violations.
+  - The walk now derives the order from the compile and strips `.hbs` (it also checks Ghost's labels), and the owner's test reads
+    Landing first. A green run of the patched walk needs a third T1 run, which is a new ask (below).
+
+**Ghost's source (6.58.0 and 5.130.6 admin, npm tarball, read only):** the Template dropdown is "Default" first, then the templates by
+`name` through Ember's `sortBy`, which compares with `localeCompare` — `offered()`'s order. Recorded in MEASUREMENTS §95.
+
+**Local gates on the Review's patches:** `pnpm check` exit 0 (apps/web 1328/1328, the new pass-4 claim test and the source pins
+among them). Control: with `.eq('deploys.site_id', siteId)` removed from the carried-tick read, the source-pins test failed; restored,
+it passed. `bash tools/keyboard/run-keyboard-gate.sh --grep "7\.30 ·"`: 6/6.

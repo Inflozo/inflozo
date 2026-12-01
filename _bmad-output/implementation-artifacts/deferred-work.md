@@ -11365,7 +11365,10 @@ status: done 2026-12-01 (Story 7.30)
 resolution: Story 7.30's Dev — `run.ts`' `shipHeld` upserts the deploy's `emitted_custom_templates` through `DEPLOY_IO.deployedNames`
   (`on conflict do nothing`) at the upload Ghost accepts, after the freeze and before either ending, logged and never fatal; a refused
   upload, Pre-flight and the export write none (`deploy-run.test.ts`' 7.30 rows). The real write is read back on production after
-  walk 131 (the spec's Verification).
+  walk 131 (the spec's Verification). Story 7.30's Review (2026-12-01): an upload Ghost accepted BEFORE Story 7.30 wrote no names and recorded no
+  `emitted_custom_templates`, so FR-I3's refusal covers only what ships from Story 7.30 on; with no customers before launch, nothing is
+  backfilled (a backfill from `content_manifest`'s `custom-*.hbs` keys is the way, should one be needed). And the refusal now reaches
+  the Routes Manager's Undo of a SHIPPED template's delete — Story 7.30's Question 3.
 severity: medium
 origin: Story 7.30's Create (2026-12-01), read in the code: `deployed_template_names` (`complete_schema.sql:292-300`, append-only,
   `filename` frozen) feeds `guard_custom_template_name` (`:1316-1348`) on `custom_templates` insert and rename, and FR-I3 (§7.4

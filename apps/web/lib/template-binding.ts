@@ -59,10 +59,14 @@ export const BINDING_WORDS = {
   newTab: '(opens in a new tab)',
   close: 'Close',
   progress: (done: number, n: number) => `${done} of ${n} done`,
+  /** the switcher's amber count, said: the digit is the rows still unticked, so the words count the same thing (CARD_WORDS.count's way) */
+  left: (n: number) => `${n} left to tick`,
   saveFailed: "That tick didn't save. Try again.",
   nudgeTitle: (host: string) => `One step left on ${host}`,
+  /** the notification names the checklist by its one short name, as the switcher row and the site card do (R-170; the review,
+   *  2026-12-01 — the spec's Always line) */
   nudgeBody: (labels: readonly string[]) =>
-    `Pick ${andList(labels)} from the Template dropdown in Ghost. We can't see whether you did this, so tick each one off yourself.`,
+    `Pick ${andList(labels)} from the Template dropdown in Ghost. We can't see whether you did this, so tick each one off in your ${BINDING_WORDS.name}.`,
 } as const
 
 /** Every `custom-*.hbs` a theme ships, in the compile's order — `deploys.emitted_custom_templates` */
@@ -154,7 +158,9 @@ export async function markWith(io: MarkIo, user: { id: string }, a: { deployId: 
     io.log('binding: the checklist rows could not be read', { deploy: a.deployId })
     return { ok: false }
   }
-  if (ids.length === 0) return { ok: false }
+  // the deploy the card named must itself hold a row for the file (the review, 2026-12-01): otherwise a call would answer ok over
+  // its siblings' rows while the one it named stayed as it was
+  if (!ids.includes(a.deployId)) return { ok: false }
   const changed = await io.mark({ userId: user.id, file: a.file, deployIds: [...new Set(ids)], at: a.done ? io.now().toISOString() : null })
   if (changed === null || changed === 0) {
     io.log('binding: the checklist tick was not written', { deploy: a.deployId, changed: changed ?? 'error' })

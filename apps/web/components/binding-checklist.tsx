@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { markBinding, sawBinding } from '@/app/(app)/app/(authed)/projects/[id]/(editor)/actions'
 import { CheckBox } from '@/components/kit/check-box'
 import { ring } from '@/components/kit/greyed'
-import { Check, ChevronUp } from '@/components/kit/icons'
+import { Check, ChevronDown, ChevronUp } from '@/components/kit/icons'
 import { adminAt } from '@/lib/paywall'
 import { useSaid } from '@/lib/renders'
 import { BINDING_WORDS as W, type Binding } from '@/lib/template-binding'
@@ -61,13 +61,20 @@ export function BindingChecklist({ binding, siteUrl, heading: Heading = 'h3', on
     const set = (to: boolean) => setRows((rs) => rs.map((r) => (r.file === file ? { ...r, done: to } : r)))
     set(done)
     setBusy((b) => new Set(b).add(file))
-    const answer = await mark({ deployId: binding.deployId, file, done }).catch(() => ({ ok: false }))
+    const answer = await mark({ deployId: binding.deployId, file, done }).catch(() => {
+      console.error('binding-checklist: the tick was not sent')
+      return { ok: false }
+    })
     setBusy((b) => {
       const next = new Set(b)
       next.delete(file)
       return next
     })
-    if (answer.ok) return void onMarked?.(file, done)
+    if (answer.ok) {
+      // a tick that lands clears an earlier failure's sentence (the review, 2026-12-01): it no longer says what is true
+      if (said.words !== '') say('')
+      return void onMarked?.(file, done)
+    }
     set(!done)
     say(W.saveFailed)
   }
@@ -163,6 +170,28 @@ export function BindingChecklist({ binding, siteUrl, heading: Heading = 'h3', on
         </a>
       </div>
     </section>
+  )
+}
+
+/** STORY 7.30 — B19 ON THE SITE CARD (Sites), as a native disclosure rather than B16's always-open card (routine call 6): B19 is
+ *  700 wide with a sketch, and a done checklist need not fill every visit. Its summary is the short name and the progress; it is
+ *  OPEN while any row is unticked at the page's read and closed once every one is — a tick made here moves the progress at once
+ *  (the review, 2026-12-01) and leaves the disclosure as the user has it. */
+export function BindingDisclosure({ binding, siteUrl }: { binding: Binding; siteUrl: string }) {
+  const [ticks, setTicks] = useState<Readonly<Record<string, boolean>>>(() => Object.fromEntries(binding.rows.map((r) => [r.file, r.done])))
+  const [open] = useState(() => binding.rows.some((r) => !r.done))
+  const done = Object.values(ticks).filter(Boolean).length
+  return (
+    <details data-template-checklist open={open} className="group flex flex-col gap-[10px]">
+      <summary className={`flex cursor-pointer list-none items-center gap-2 rounded-sm text-[13px] font-semibold text-ink [&::-webkit-details-marker]:hidden ${ring}`}>
+        <ChevronDown size={12} aria-hidden className="shrink-0 -rotate-90 text-ink-soft transition-transform group-open:rotate-0" />
+        {W.name}
+        <span className="font-normal text-ink-soft">· {W.progress(done, binding.rows.length)}</span>
+      </summary>
+      <div className="mt-[10px]">
+        <BindingChecklist binding={binding} siteUrl={siteUrl} heading="h3" onMarked={(file, to) => setTicks((was) => ({ ...was, [file]: to }))} />
+      </div>
+    </details>
   )
 }
 

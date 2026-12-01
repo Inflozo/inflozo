@@ -1,16 +1,16 @@
 import { runSweep, type Dead, type Held, type Resting, type SweepDeps, type Unopened } from '@/lib/artifact-sweep'
 import { authorized } from '@/lib/cron-auth'
 import { hostOf } from '@/lib/connect-rule'
-import { ghostLabel } from '@inflozo/section-runtime/routes'
 import { ARTIFACT_BUCKET, MOVING } from '@/lib/deploy'
 import { supabaseAdmin } from '@/lib/supabase/server'
+import { bindingRows } from '@/lib/template-binding'
 import { abandon, type AbandonIo, type DeployRow, type JobRow } from '@/server/deploy/run'
 import { pruneProject } from '@/server/retention'
 import { RETENTION_IO } from '@/server/retention-io'
 
 /**
  * FR-J7's ARTIFACT RETENTION, ONCE A DAY — Epic 7, Story 7.22: AD-33's named E7 job (artifact retention), scheduled in
- * `apps/web/vercel.json` at an hour of its own. Its three passes are `lib/artifact-sweep.ts`' `runSweep`, pure and executed under
+ * `apps/web/vercel.json` at an hour of its own. Its passes are `lib/artifact-sweep.ts`' `runSweep`, pure and executed under
  * `node --test`; this route builds the deps:
  *   1. DW-380 — checks resting at `awaiting_ship` on a site their project no longer links, abandoned by `run.ts`' `abandon`
  *      (`start()`'s own: the object, the deploy row, the job `cancelled`);
@@ -198,19 +198,22 @@ export async function GET(request: Request) {
       return { pruned: done.pruned.length, failed: done.failed }
     },
     async unopened(before, limit) {
-      // NEWEST FIRST: a candidate that is never due keeps both stamps null for ever — every row ticked, routed-only, superseded on
-      // its site, or its site disconnected — so an oldest-first page would fill with those once more than BATCH pile up, and a
-      // deploy freshly due would never be reached. Newest first, the deploys that went live in the last day or two lead every night.
-      // ponytail: the never-due tail is still read each night up to BATCH; a stamp on them (a Schema push) is the upgrade
+      // ONLY A DEPLOY WITH AN UNTICKED ROW (the review, 2026-12-01): the `!inner` embed drops every deploy whose rows are all ticked
+      // (R-313's re-ships, which draw no card and so are never stamped opened) or that has none (routed-only), so neither ever
+      // fills a page. NEWEST FIRST: what is left and never due — superseded on its site, or its site disconnected — keeps both
+      // stamps null for ever, so an oldest-first page would fill with those once more than BATCH pile up; newest first, the
+      // deploys that went live in the last day or two lead every night.
+      // ponytail: the superseded/disconnected tail is still read each night up to BATCH; a stamp on them (a Schema push) is the upgrade
       return collect(
         (from, to) => admin
           .from('deploys')
-          .select('id, user_id, site_id, project_id, activated_at, binding_opened_at, binding_nudged_at')
+          .select('id, user_id, site_id, project_id, activated_at, binding_opened_at, binding_nudged_at, template_binding_checklist!inner(filename)')
           .eq('status', 'live')
           .eq('activated', true)
           .neq('emitted_custom_templates', '{}')
           .is('binding_opened_at', null)
           .is('binding_nudged_at', null)
+          .is('template_binding_checklist.marked_done_at', null)
           .lt('activated_at', before.toISOString())
           .order('activated_at', { ascending: false })
           .order('id', { ascending: false })
@@ -224,14 +227,16 @@ export async function GET(request: Request) {
     async facts(row) {
       const [newest, rows, site] = await Promise.all([
         admin.from('deploys').select('id').eq('site_id', row.siteId).eq('user_id', row.userId).eq('activated', true).eq('status', 'live').order('activated_at', { ascending: false }).limit(1),
-        admin.from('template_binding_checklist').select('filename, marked_done_at').eq('deploy_id', row.id).eq('user_id', row.userId),
+        // the rows in the compile's order, as the card lists them (`bindingRows`), so the nudge names them in the same order
+        admin.from('deploys').select('emitted_custom_templates, template_binding_checklist(filename, marked_done_at)').eq('id', row.id).eq('user_id', row.userId).eq('template_binding_checklist.user_id', row.userId).maybeSingle(),
         admin.from('sites').select('url').eq('id', row.siteId).eq('user_id', row.userId).is('disconnected_at', null).maybeSingle(),
       ])
       for (const [step, answer] of [['newest live', newest], ['checklist', rows], ['site', site]] as const) if (answer.error) throw failure(step, answer.error)
       if (site.data === null) return null
+      const held = rows.data as { emitted_custom_templates: string[] | null; template_binding_checklist: { filename: string; marked_done_at: string | null }[] | null } | null
       return {
         newestLive: (newest.data as { id: string }[] | null)?.[0]?.id === row.id,
-        rows: ((rows.data ?? []) as { filename: string; marked_done_at: string | null }[]).map((r) => ({ label: ghostLabel(r.filename), done: r.marked_done_at !== null })),
+        rows: bindingRows(held?.template_binding_checklist ?? [], held?.emitted_custom_templates ?? []).map(({ label, done }) => ({ label, done })),
         host: hostOf((site.data as { url: string }).url),
       }
     },

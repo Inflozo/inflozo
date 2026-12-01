@@ -179,17 +179,19 @@ export async function runSweep(
         try {
           const facts = await deps.facts(row)
           if (facts === null || !nudgeDue({ ...row, newestLive: facts.newestLive, rows: facts.rows }, now())) continue
-          // CLAIMED BEFORE THE INSERT: a run that lost the claim to a parallel one writes nothing
-          if (!(await deps.claim(row, new Date(now()).toISOString()))) continue
-          claimed = true
-          await deps.notify({
+          // built and parsed BEFORE the claim (the review, 2026-12-01): a payload that fails AD-25's check spends no claim
+          const nudge: Nudge = {
             user_id: row.userId,
             kind: 'deploy',
             title: BINDING_WORDS.nudgeTitle(facts.host),
             body: BINDING_WORDS.nudgeBody(facts.rows.filter((r) => !r.done).map((r) => r.label)),
             link: '/sites',
             data: bindingNudgeData.parse({ event: 'template_binding', deploy_id: row.id, site_id: row.siteId, project_id: row.projectId }),
-          })
+          }
+          // CLAIMED BEFORE THE INSERT: a run that lost the claim to a parallel one writes nothing
+          if (!(await deps.claim(row, new Date(now()).toISOString()))) continue
+          claimed = true
+          await deps.notify(nudge)
           t.nudged += 1
           log.log('prune-artifacts: a checklist nudged', ids)
         } catch (e) {

@@ -5,14 +5,13 @@ import { greyedProps, reason, ring } from '@/components/kit/greyed'
 import { ExternalLink } from '@/components/kit/icons'
 import { Submit } from '@/components/kit/submit'
 import { RoutesFallback } from '@/components/routes-fallback'
-import { BindingChecklist } from '@/components/binding-checklist'
-import { ChevronDown } from '@/components/kit/icons'
+import { BindingDisclosure } from '@/components/binding-checklist'
 import { hostOf } from '@/lib/connect-rule'
 import { adminAt, membersNotice, PAYWALL_WORDS } from '@/lib/paywall'
 import { DEPLOY_WORDS, EXPORT_WORDS } from '@/lib/deploy'
 import { exportDoor, INJECTION_COPY, PLAN_COPY, PORTAL_ANSWERS, PORTAL_COPY, PREVIEW_COPY, storedMembers } from '@/lib/probe-rule'
 import { isFallback } from '@/lib/routes-upload'
-import { BINDING_WORDS, type Binding } from '@/lib/template-binding'
+import type { Binding } from '@/lib/template-binding'
 import { answerPlan, answerPortal, dismissInjectionNotice, recheckPlan } from './actions'
 
 /* ───────── STORY 3.3 — the four blocks the probes put on a Sites card, in this order: the
@@ -237,29 +236,8 @@ export function SiteNotices({ site, recheckFailed, project, binding }: {
 
       {routes === null ? null : <RoutesFallback siteId={site.id} cause={routes.cause} file={routes.file} />}
 
-      {checklist === null ? null : <Checklist binding={checklist.binding} url={checklist.url} />}
+      {checklist === null ? null : <BindingDisclosure binding={checklist.binding} siteUrl={checklist.url} />}
     </div>
-  )
-}
-
-/** STORY 7.30 — B19 ON THE SITE CARD, the card's last block (DW-57), as a native disclosure rather than B16's always-open card (routine
- *  call 6): B19 is 700 wide with a sketch, and a done checklist need not fill every visit. Its summary is the short name and the
- *  progress; it is OPEN while any row is unticked and closed once every one is. The progress is the page's read — a tick made here
- *  shows in it at the next load. */
-function Checklist({ binding, url }: { binding: Binding; url: string }) {
-  const done = binding.rows.filter((r) => r.done).length
-  const open = done < binding.rows.length
-  return (
-    <details data-template-checklist open={open} className="group flex flex-col gap-[10px]">
-      <summary className={`flex cursor-pointer list-none items-center gap-2 rounded-sm text-[13px] font-semibold text-ink [&::-webkit-details-marker]:hidden ${ring}`}>
-        <ChevronDown size={12} aria-hidden className="shrink-0 -rotate-90 text-ink-soft transition-transform group-open:rotate-0" />
-        {BINDING_WORDS.name}
-        <span className="font-normal text-ink-soft">· {BINDING_WORDS.progress(done, binding.rows.length)}</span>
-      </summary>
-      <div className="mt-[10px]">
-        <BindingChecklist binding={binding} siteUrl={url} heading="h3" />
-      </div>
-    </details>
   )
 }
 

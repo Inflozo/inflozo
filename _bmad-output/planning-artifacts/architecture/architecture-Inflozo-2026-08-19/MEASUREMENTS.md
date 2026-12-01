@@ -9208,6 +9208,11 @@ hypothesis until read in its source (standing rule 1). The Create read them; the
   dialog, the site card): D2e/D2f's uploaded-not-active theme gets none, and Re-activate's Live ending draws it.
 - **The dropdown's options are Ghost's `name`s** — gscan's `generateName` (§15e), `ghostLabel` in `routes.ts` — so every row and the
   sketch use that word ("Member Home", not the canvas's "Member home").
+- **Their order is "Default" first, then the names A–Z** *(read in source at Story 7.30's Review, 2026-12-01)*: the same component's
+  getter is `customTemplates(){let e=this.get("activeTheme.customTemplates")||[] return Ember.isEmpty(e)?e:[{filename:"",name:"Default"},
+  ...e.sortBy("name")]}` in both admin builds (`ghost-ba408063….js`, `ghost-060c0f30….js`), and Ember's `sortBy` compares strings with
+  `case"string":return i(o.localeCompare(s),0)` (6.58.0's `vendor-25f0bb2b….js`) — so `offered()` in `lib/template-binding.ts`
+  (Default, then `localeCompare`) is the dropdown's own order, and the owner's test reads "Default, then Landing and Long Read".
 - **What this does NOT say.** Nothing was uploaded here, and no page was opened in a browser. Walk step 131 on production and T1 (the
   shipped theme's `custom_templates` read back with the staff token — both unrouted files listed — and `/ghost/#/pages/` answering
   with the admin) and the owner's own test (the Template dropdown listing Default, Landing and Long Read; the page drawing Long Read's

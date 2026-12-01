@@ -13551,7 +13551,7 @@ test('7.30 · the switcher: "Template checklist" is the last row with the amber 
   expect(await page.locator('#editor-template-menu').evaluate((m) => [...m.querySelectorAll('li button')].at(-1)?.hasAttribute('data-template-checklist')), 'the last row').toBe(true)
   await expect(row).toContainText(BIW.name)
   await expect(row.locator('[data-count] [aria-hidden]')).toHaveText('1')
-  await expect(row.locator('[data-count] .sr-only')).toHaveText(BIW.progress(1, 2))
+  await expect(row.locator('[data-count] .sr-only')).toHaveText(BIW.left(1))
   await row.focus()
   await page.keyboard.press('Enter')
   const dialog = page.locator('dialog#editor-checklist')
