@@ -553,7 +553,13 @@ script):
   bytes, Ghost's own, so there was nothing to restore. The home shows "Powered by Ghost", with no Inflozo stylesheet and no
   `site-credit`.
 
-The two accounts are still in place; deleting them is owed on the same go.
+**Both accounts deleted on the same go** (`SUPABASE_URL`, `SUPABASE_SECRET_KEY`, a scratchpad script):
+- The ships' two zips under `deploy-artifacts/63f59d0e-…/` were removed (200). The first pass's DELETE carried a JSON content
+  type with no body and got 400; a second pass, without the content type, removed both. Nothing was under `…/live`, under "Free
+  credits"' prefixes, or in `site-snapshots` (no snapshot was taken). 0 objects are left.
+- `umngkmr+credits728@gmail.com` and `umngkmr+free728@gmail.com` were deleted through the Auth Admin API (200, 200). Their site
+  record and keys, projects, deploys, jobs and entitlements went with them: 0 rows of each are left.
+- Users went from 31 to 29 and projects from 24 to 22, the counts before the plant.
 
 ## Verification
 
