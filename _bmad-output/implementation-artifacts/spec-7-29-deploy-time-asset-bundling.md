@@ -347,6 +347,48 @@ live in one table (Design Notes § Ruled values).
 - **Gates.** Given the gates, when Dev ends, then `pnpm check` and `python3 tools/doc-audit.py --check` are green, and the
   pilot theme (no pictures) compiles byte for byte as before.
 
+### Review Findings
+
+*Story 7.29's Review (2026-12-01): five layers: Blind Hunter, Edge Case Hunter, Verification Gap, Acceptance Auditor, and the
+real-infra verifier, which was read only (CI, Vercel, production's schema and Storage, T1 and Ghost's source; Verification §
+Review results). One question for the owner. Two deferrals, each with a named owner. Each patch is in Spec Change Log "Review",
+and the dismissed findings, with the reason for each, are in Review results.*
+
+- [ ] [Review][Decision] **The early size check counts all four sizes of a picture, so it can stop a theme that fits**
+  (Verification Gap, Edge, Blind, Acceptance). The frozen row "Too big before download" weighs `stored_bytes`, but a picture on
+  a tag without `sizes` ships its original alone, and two rows of one hash ship one file. → Question 3.
+- [x] [Review][Patch] **Ship it, Re-activate and a refused run downloaded every picture** (Edge, Blind, Acceptance). A picture
+  gone from Storage would fail Re-activate on a theme already uploaded. Downloads now run only before a compile, through
+  `loadPictures` [`server/deploy/project-input.ts`, `server/deploy/run.ts`]
+- [x] [Review][Patch] **The export could fail on gscan's error beside the budget's** (Acceptance). It now weighs before the
+  checkers [`server/deploy/run.ts`]
+- [x] [Review][Patch] **Any prop holding a picture's shape was written as a picture** (Acceptance). Only an `image` prop is now
+  [`section-runtime/src/core.ts`]
+- [x] [Review][Patch] **Rule 4 admitted two pictures' candidates in one list, or the original anywhere** (Blind, Acceptance),
+  **and its promoted pair could throw** (Edge, Blind) [`theme-compiler/src/compile.ts`]
+- [x] [Review][Patch] **`BUNDLED_PICTURE_RE` restated its two lists by hand** (Blind) [`section-runtime/src/core.ts`]
+- [x] [Review][Patch] **The canvas drew a candidate, or a picture, that the theme would not ship** (Edge, Blind, Acceptance)
+  [`lib/canvas.ts` `ownImages`]
+- [x] [Review][Patch] **The moved owner test's step 3 printed a size the guard cannot print** (46.3 for 46.0)
+  [this spec, `epics.md` Story 9.1]
+- [x] [Review][Patch] **Untested:**
+  - the canvas's own addresses, and the route's failure answers (Verification Gap);
+  - the codec check had no control, and its refs were ones no producer emits (Blind).
+  [`frame-guard.test.ts`, `deploy.test.ts`]
+- [x] [Review][Patch] **Propagation:**
+  - VERIFY-AT-BUILD item 3 was still conditional;
+  - DW-108's resolution contradicted itself;
+  - `epic-7-context.md` lacked the run;
+  - `zip.ts`'s comment edit was unlogged (Acceptance).
+- [x] [Review][Defer] **The shell's picture wiring has no end-to-end test** (Verification Gap) [`server/deploy/project-input.ts`].
+  Deferred: no library design holds an `image` prop until Story 9.1 — **DW-422**, Story 9.1.
+- [x] [Review][Defer] **Four facts only the upload can make true** (Edge, Blind) — deferred to Story 8.1's Create, as notes on
+  **DW-345**:
+  - `stored_bytes` trusted while an owner may overwrite their objects;
+  - one hash, one set of bytes;
+  - an SVG sanitised before its row exists;
+  - the editor's images read once.
+
 ## Spec Change Log
 
 - **2026-12-01, Dev — routine calls, none of them a frozen decision moved:**
@@ -759,6 +801,12 @@ session's scratchpad):
   below the lowest in each dimension. nginx's 413 was not re-probed, because that is a write; it rests on §94's run.
 
 **Local gates (after the patches):** `pnpm check` (Node 24.18.1) exit 0, 0 failures in every package, `check-snapshots` PASS (the pilot theme, with no pictures, unchanged); `python3 tools/doc-audit.py --check` PASS twice. No surface changed, so `pnpm keyboard` was not re-run (the 7.29 journey drives `budgetFinding` and the wizard, neither touched).
+
+**The Review head deployed:**
+- `365eaa70`'s CI passed `check` (keyboard included), `rls` and `deploy` (run 46634713399), and its Render matrix passed.
+- `dpl_Bw4eNUXcE6PPNWTtyQsWZ5SFU3GJ` is READY on it.
+- Signed out, `GET https://app.inflozo.com/canvas?image=<uuid>&w=800` answers 303 to `/sign-in` with 0 bytes. The control:
+  `/sign-in` answers 200.
 
 **The I/O matrix, row → the check that ran and passed** (step-03's audit):
 | Row | Check |
