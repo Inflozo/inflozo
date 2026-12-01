@@ -2,9 +2,9 @@
 title: 'Story 7.28 — Credits and white-label'
 type: 'feature'
 created: '2026-12-01'
-status: 'in-review'
+status: 'done'
 baseline_commit: '20b54c34a25a777edc6dd236fca58ebfccb0c33a'
-owner_test: pending
+owner_test: passed
 review_loop_iteration: 1
 context: ['{project-root}/_bmad-output/implementation-artifacts/epic-7-context.md', '{project-root}/_bmad-output/implementation-artifacts/spec-7-26-theme-zip-export.md', '{project-root}/_bmad-output/implementation-artifacts/spec-7-27c-the-compatibility-redeploy.md']
 ---
@@ -518,6 +518,42 @@ Nothing was uploaded to `ghost6.inflozo.com`: it still shows Casper. You sign in
 
 **When you are done,** say so: the test site is still showing "Credits test". On your go, Claude puts Casper back on it and
 deletes both test accounts.
+
+## Owner's test findings
+
+**Owner's test (owner, 2026-12-01): passed.** The owner replied *"All good. Go"* on the deployed site (`dpl_5rYTooT7xYFhCQMYd6HAJ8S7yVqx`,
+`https://app.inflozo.com`). No findings.
+
+**Steps 5 and 8 were not walked by the owner, and he ruled to record it as passed anyway** (asked in R-83's shape, 2026-12-01:
+"2. Record passed anyway"). Neither project has an `exports` row or an export `deploy_jobs` row, and every Download theme writes
+both. What those two steps check, README with credits off and README on Free, was walked on production by Review's walk 130
+run 3 (130b and 130d, above).
+
+**What production showed before the record.** GET-only reads, keys read in process by name: `SUPABASE_URL` and
+`SUPABASE_SECRET_KEY` (the auth admin users, `projects`, `deploy_jobs`, `deploys`, `exports`), and `VERCEL_TOKEN`, `VERCEL_TEAM_ID`
+and `VERCEL_PROJECT` (Vercel's request-logs rows for paths holding either project id; that endpoint caps each window, so a missing
+row proves nothing). All times UTC, 2026-12-01; the plant ran at 06:01.
+- **Step 1:** `umngkmr+credits728@gmail.com` signed in at 06:07:23, after the plant's own sign-in.
+- **Step 3:** the editor's `/deploy` posts at 06:08:32–06:08:47 (Run checks, Ship it, Deploy without a snapshot). The ship job
+  started 06:08:35 and is `done`.
+- **Step 4:** "Credits test"'s `credit_enabled` became false at 06:09:22. Theme settings was re-read at 06:09:39–06:09:42 (the
+  reload), and it is still false.
+- **Step 6:** `/deploy` posts at 06:10:12 and 06:10:23. The second ship job started 06:10:14 and is `done`. Its `deploys` row is
+  `live` as `inflozo-credits-test`; the first one's is `uploaded`.
+- **Step 7:** `umngkmr+free728@gmail.com` signed in at 06:11:25 and opened "Free credits"' Theme settings at 06:11:33. Its
+  `credit_enabled` is still false, unchanged since the plant (06:01:38): the press wrote nothing.
+- **Step 8:** the Free editor opened at 06:11:27, but no download followed.
+- **T1, before the put-back** (staff token, read only): `inflozo-credits-test` active, its home the Inflozo theme with no
+  `site-credit`, which is step 6's state. `routes.yaml` was Ghost's own, 130 bytes.
+
+**T1 put back on the owner's go** (`GHOST6_URL`, `GHOST6_STAFF_ACCESS_TOKEN`, through the product's `adminRequest`, a scratchpad
+script):
+- `casper` was activated (200) and `inflozo-credits-test` deleted (204).
+- Read back: `casper*`, `racer`, `source`, `inflozo-ghost6`, the same list as at the plant's start. `routes.yaml` is still 130
+  bytes, Ghost's own, so there was nothing to restore. The home shows "Powered by Ghost", with no Inflozo stylesheet and no
+  `site-credit`.
+
+The two accounts are still in place; deleting them is owed on the same go.
 
 ## Verification
 
