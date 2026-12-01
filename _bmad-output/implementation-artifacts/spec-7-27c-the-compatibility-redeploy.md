@@ -484,10 +484,11 @@ rule and the release guide's line; a stored section of a kind the app does not k
 
 *(Question 1, option 1 — R-304.)*
 
-**Before you start:** on your go, Deploy plants one new Free test account, `umngkmr+compat727c@gmail.com`. It has one project,
-"Compat test", linked to T1 (`ghost6.inflozo.com`). Its last ship is recorded as made at library release 1, with Three Up on Home,
-so release 2's Three Up improvement is waiting. Release 2 is an ordinary update, not a compatibility fix. Nothing is uploaded to
-T1. The project's id: `{filled at Deploy}`.
+**Before you start:** Deploy planted one new Free test account on your go (2026-12-01, about 7:32 AM your time):
+**`umngkmr+compat727c@gmail.com`**. It has one project, **"Compat test"** (`834755d1-5e80-4966-9d87-ecb337b67be3`), linked to T1
+(`ghost6.inflozo.com`). Its last ship is recorded as made at library release 1, with Three Up on Home, so release 2's Three Up
+improvement is waiting. Release 2 is an ordinary update, not a compatibility fix. Nothing was uploaded to T1: it still shows
+Casper. You sign in only as that account. When your test is finished, tell Claude, and it deletes the account.
 
 1. **URL:** `https://app.inflozo.com/sign-in`. **Screen:** Sign in. **Do:** sign in with the plant's address and open the link that
    arrives. **Type:** `umngkmr+compat727c@gmail.com`. **See:** Projects, and the "Compat test" card holding the marigold block:
@@ -496,10 +497,10 @@ T1. The project's id: `{filled at Deploy}`.
    - **Review and redeploy**.
 
    Not "Compatibility fix ready": an improvement still asks.
-2. **URL:** the same page. **Do:** press **Review and redeploy**. **See:** the editor opens with the Ship it window. Press
-   **Next**. **See:** the **Updates** step listing Three Up (`v1 → v2`), with **Update and ship** and **Not now**. **Do:** press
-   **Not now**.
-3. **URL:** `https://app.inflozo.com/projects/{filled at Deploy}`, in a **second** tab. **Screen:** the editor, read-only (the bar
+2. **URL:** `https://app.inflozo.com/` (Projects, where step 1 ends). **Do:** press **Review and redeploy**. **See:** the editor
+   opens with the Ship it window. Press **Next**. **See:** the **Updates** step listing Three Up (`v1 → v2`), with **Update and
+   ship** and **Not now**. **Do:** press **Not now**.
+3. **URL:** `https://app.inflozo.com/projects/834755d1-5e80-4966-9d87-ecb337b67be3`, in a **second** tab. **Screen:** the editor, read-only (the bar
    says it is open elsewhere). **Do:** press **Ship it**. **See:** the take-over window, "Take over to ship?", with **Take over
    and ship** and **Wait** — not the Ship it window: an ordinary redeploy still needs the editor. **Do:** press **Wait**.
 
@@ -684,3 +685,35 @@ never on argv, no value printed:**
     `casper`, the run's theme deleted, `routes.yaml` 130 → 130 bytes, no object left, T1 disconnected, users 31 → 31, projects
     24 → 24, zero CSP violations; A and B deleted, users 29 → 29, projects 22 → 22.
 - **The compatibility redeploy end to end on production** stays Story 9.1's, on the first real fix (R-304), with DW-418 beside it.
+
+**Executed — Deploy (2026-12-01, Node 24.18.1; keys by their variable names, read in-process, never on argv, no value printed; the
+production writes and T1 reads on the owner's in-session go, "1. Go, up to 3 tries (RECOMMENDED)", run in the main session):**
+- **Deployment: `dpl_ANhTyDh1dbm3hzLxNEuBA4UsMzxU`** (`inflozo-p3dwkv8r4-umangkagathara.vercel.app`), READY, target production,
+  built from `f9e0764b` (the Review's last commit), aliased to `app.inflozo.com`, `inflozo.com` and `www.inflozo.com` (`VERCEL_TOKEN`,
+  `VERCEL_TEAM_ID`, `VERCEL_PROJECT`, `v6/deployments` and `v13/deployments/{id}`); `https://app.inflozo.com/sign-in` and
+  `https://inflozo.com/` answer 200. CI on `f9e0764b` green: run 46478648235 (`rls`, `check`, `deploy`), the Render matrix
+  46478648141 green (`GITHUB_TOKEN`, read only). `git diff --stat c226f49e f9e0764b -- apps packages supabase` is empty (only the
+  walk changed), so it serves the same app as the Review head's `dpl_2bKEqn3vdXLe53PDNqrLBGUTKGci`.
+- **Schema:** `20261130120000_deploys_edits_sha256.sql` was applied on production at Dev, before the Dev push (R-99), and read back
+  there and by the Review's verifier (above); `git log 8bde4634..f9e0764b -- supabase/` is empty, so nothing more to apply.
+  `bash supabase/tests/run-rls-gate.sh` on this tree -- exit 0, its last row "PASS (7.27c): deploys.edits_sha256 is a nullable text
+  with no default, commented and client-unwritable"; CI's `rls` green on `f9e0764b`.
+- **The owner's test plant** — walk step 129's `STEP129_PLANT=umngkmr+compat727c@gmail.com` with `T1_WRITES=1`, as a cut copy (steps
+  1–5, hand back, then 129, then the walk's `finally`) from a clean detached worktree at `f9e0764b` (`tools/probe/.env` linked in,
+  never copied; the copy never committed, the worktree removed after), the launcher reading `SUPABASE_URL`, `SUPABASE_SECRET_KEY`,
+  `VERCEL_TOKEN` and `VERCEL_TEAM_ID` in-process and the step its own `GHOST6_*` keys; the walk confirmed Vercel serving its HEAD
+  before it started:
+  - **Run 1 of 3: 0 FAIL, 43 PASS**, no `stall` note. T1 read with the staff token at the start: `casper*`, `racer`, `source`,
+    `inflozo-ghost6`, no `inflozo-compat-test*` theme and no binding of that name. The plant's guard found the address new; the
+    account connected T1 through the wizard; "Compat test" (`834755d1-5e80-4966-9d87-ecb337b67be3`) seeded with Three Up on Home and
+    linked; the service key recorded a `live` deploy at release 1 carrying `a17/1` with today's fingerprint, its binding and its
+    Backup confirmed — nothing uploaded to T1, which still serves `casper`. Projects drew "Updates available", "One design in this
+    site was improved since you shipped." and Review and redeploy (`?ship=1`), with no "Compatibility fix ready". Zero CSP
+    violations; the step-1 throwaways deleted, users 29 → 30 and projects 22 → 23 (one each kept by the plant).
+- **Read back afterwards, GET only** (`SUPABASE_URL`, `SUPABASE_SECRET_KEY`): the account `umngkmr+compat727c@gmail.com`, confirmed,
+  entitlement `free`, its one project "Compat test" (slug `compat-test`) linked to `https://ghost6.inflozo.com` (capability `full`,
+  healthy, not disconnected, Admin and Content keys held, no staff token, Backup confirmed); one `deploys` row — `live`, `normal`,
+  activated, `library_version` `'1'`, theme `inflozo-compat-test`, manifest `a17/1` on `index.hbs`, `edits_sha256` a 64-hex hash;
+  one binding, `inflozo-compat-test`.
+- **Owed after the owner's test, on his go:** the account deleted (its site record and keys with it). Nothing on T1 to put back.
+- **The owner's test (R-80): pending.**
