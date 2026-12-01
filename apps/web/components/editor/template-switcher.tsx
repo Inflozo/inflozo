@@ -4,7 +4,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { memo, useEffect, useRef, useState, useTransition } from 'react'
 import {
   CanvasAuthor, CanvasCards, CanvasCustom, CanvasError, CanvasHome, CanvasMemberHome, CanvasPage, CanvasPaywall, CanvasPost, CanvasPrivate, CanvasSignin,
-  CanvasSignup, CanvasTag, ChevronDown, ChevronRight, ChevronUp, CircleOff, Plus, Route,
+  CanvasSignup, CanvasTag, ChevronDown, ChevronRight, ChevronUp, CircleOff, ListCheck, Plus, Route,
 } from '@/components/kit/icons'
 import { CountBadge } from '@/components/kit/badge'
 import { ring } from '@/components/kit/greyed'
@@ -16,6 +16,7 @@ import {
 } from '@/lib/editor'
 import { ROUTES_WORDS } from '@/lib/routes'
 import { arrowKeys, openMenu } from '@/lib/menu'
+import { BINDING_WORDS, type Binding } from '@/lib/template-binding'
 import { isApp } from '@/routing'
 
 /* D5b · THE TEMPLATE SWITCHER (`D5 Canvas Markers and Template Switcher.dc.html`:99-266) — the editor's first control
@@ -66,7 +67,23 @@ import { isApp } from '@/routing'
    until the transition settles, and the menu stays open while it does so — a menu that vanished on the press would
    take the only thing saying what is happening with it. `useTransition` and not `useSubmitting`, which needs a
    `<form>` (`sites/panel-link.tsx:88` is the built precedent). The editor stays mounted across the push: the canvas
-   lives in the `[id]` layout, which survives a change of its child segment. */
+   lives in the `[id]` layout, which survives a change of its child segment.
+
+   STORY 7.30 — "TEMPLATE CHECKLIST", LAST (FR-I6, R-313): FR-I6's checklist for this project's deploy live on the linked site, shown
+   only while that deploy has rows — absent otherwise, never greyed. Its amber count is the rows still unticked (`CountBadge`, absent
+   at zero). Not a canvas and not a navigation: it closes the menu and asks the editor, which mounts B19 in a 700px dialog beside
+   this control and hands focus back to this row when that closes (`reopenOnChecklist`). */
+
+/** STORY 7.30 — the menu reopened on its "Template checklist" row: the checklist's dialog closing hands focus back to the row that
+ *  opened it, which the menu hid when the dialog took the top layer. After `openMenu`'s own frame, which focuses the row in force */
+export function reopenOnChecklist() {
+  const menu = document.getElementById('editor-template-menu')
+  const trigger = document.getElementById('editor-template')
+  if (menu === null || trigger === null) return
+  openMenu(menu, trigger, { side: 'down', align: 'left' })
+  menu.showPopover()
+  requestAnimationFrame(() => menu.querySelector<HTMLElement>('[data-template-checklist]')?.focus({ preventScroll: true }))
+}
 
 /** R-171 (the owner, 2026-09-21): each canvas carries a Tabler glyph at the head of its row — "Use relevant icons from
  *  Tabler icons" — and a custom template from the Routes Manager carries `CanvasCustom` (Story 7.16b). Keyed by canvas,
@@ -119,6 +136,8 @@ export const TemplateSwitcher = memo(function TemplateSwitcher({
   pathOf,
   customised = 0,
   names = NO_NAMES,
+  binding = null,
+  onChecklist,
 }: {
   projectId: string
   /** the canvas the editor is showing — its row is highlighted and navigates nowhere */
@@ -136,6 +155,10 @@ export const TemplateSwitcher = memo(function TemplateSwitcher({
   customised?: number
   /** STORY 7.16b — each Routes Manager template's display name, by canvas (`labelOf`) */
   names?: Readonly<Record<string, string>>
+  /** STORY 7.30 — this project's live deploy's checklist (its ticks as this editor last heard them), or null: no row */
+  binding?: Binding | null
+  /** STORY 7.30 — "Template checklist" pressed: the editor opens B19's dialog */
+  onChecklist?: () => void
 }) {
   const router = useRouter()
   // The internal `/app` prefix is on the path on localhost and never on the app host, so a push has to carry whatever
@@ -222,6 +245,8 @@ export const TemplateSwitcher = memo(function TemplateSwitcher({
   const surfaces = canvases.filter(isSurface)
   // STORY 7.16b — the Routes Manager's templates, under D5b's heading after the surfaces (routine call 5)
   const routes = canvases.filter(isRouteCanvas)
+  /** Story 7.30 — the checklist's rows still unticked: the row's amber count */
+  const unticked = binding?.rows.filter((r) => !r.done).length ?? 0
   const rule = (at: string) => <li key={at} aria-hidden className="flex flex-col py-1"><hr className="mx-2 h-px border-0 bg-line" /></li>
 
   /** One of D5b's groups: a chevron BUTTON heading the group (the owner's test of Story 5.5 — a control that is present
@@ -346,6 +371,22 @@ export const TemplateSwitcher = memo(function TemplateSwitcher({
               caption={routing ? ROUTES_WORDS.opening : ROUTES_WORDS.manageRoutesCaption}
             />
           </li>
+          {/* Story 7.30 — "Template checklist", last, while this project's live deploy has rows: the dialog is the editor's */}
+          {binding === null || onChecklist === undefined ? null : (
+            <li className="flex flex-col">
+              <BarMenuRow
+                data-template-checklist=""
+                onClick={() => {
+                  menu.current?.hidePopover()
+                  onChecklist()
+                }}
+                glyph={<ListCheck size={15} className="shrink-0 text-ink-soft" />}
+                name={BINDING_WORDS.name}
+                count={unticked === 0 ? undefined : <CountBadge n={unticked} words={BINDING_WORDS.progress(binding.rows.length - unticked, binding.rows.length)} />}
+                caption={BINDING_WORDS.title}
+              />
+            </li>
+          )}
         </BarMenuCard>
       </div>
     </>

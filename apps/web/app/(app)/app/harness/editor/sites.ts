@@ -14,6 +14,11 @@ import { storedSurfaces, type Surfaces } from '@/lib/probe-rule'
 
 export const HARNESS_PROJECT = { id: '00000000-0000-4000-8000-000000000009', name: 'Pilot sections' }
 
+/** STORY 7.30 — the live deploy whose checklist `x-inflozo-harness-binding` plants (the switcher's row and dialog), and the only one
+ *  the harness's two writes answer for (`actions.ts`' `harnessMark`, `harnessSaw`). The journey's canned Live ending names the same
+ *  id, so a tick there reaches the switcher's count as on production */
+export const HARNESS_BINDING_DEPLOY = '00000000-0000-4000-8000-000000000730'
+
 /** Story 5.20 — the linked site the members-off walk previews: readable in shape, answering nothing, with a record whose
  *  Subscription access is Nobody */
 export const MEMBERS_OFF_SITE: EditorData['site'] = {

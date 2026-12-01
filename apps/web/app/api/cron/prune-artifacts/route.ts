@@ -1,5 +1,7 @@
-import { runSweep, type Dead, type Held, type Resting, type SweepDeps } from '@/lib/artifact-sweep'
+import { runSweep, type Dead, type Held, type Resting, type SweepDeps, type Unopened } from '@/lib/artifact-sweep'
 import { authorized } from '@/lib/cron-auth'
+import { hostOf } from '@/lib/connect-rule'
+import { ghostLabel } from '@inflozo/section-runtime/routes'
 import { ARTIFACT_BUCKET, MOVING } from '@/lib/deploy'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { abandon, type AbandonIo, type DeployRow, type JobRow } from '@/server/deploy/run'
@@ -14,7 +16,10 @@ import { RETENTION_IO } from '@/server/retention-io'
  *      (`start()`'s own: the object, the deploy row, the job `cancelled`);
  *   2. DW-374 — dead zips: non-version rows still naming an object, a day old, no job resting on them — pointer first, then object;
  *   3. every project past the fewest any plan keeps, pruned by the one rule (`server/retention.ts`' `pruneProject`) — the retry of
- *      an upload's prune that failed.
+ *      an upload's prune that failed;
+ *   4. STORY 7.30 — FR-I6's one nudge: a live deploy whose template checklist nobody opened and nobody finished a day after it went
+ *      live, re-read (the site's newest live deploy, its rows, a connected site), claimed on `binding_nudged_at` and then written as
+ *      one `deploy` notification (`notifications` is server-written, AD-25).
  * One of AD-29's deletion paths in `deploy-artifacts`, beside `pruneProject`, `run.ts`' `clear()` and its stale re-make (the row's own
  * superseded zip), and FR-A5's account purge (`purge-accounts`, which drains the whole `{projectId}/` prefix of a deleted account).
  *
@@ -191,6 +196,61 @@ export async function GET(request: Request) {
     async prune(project) {
       const done = await pruneProject(project, RETENTION_IO)
       return { pruned: done.pruned.length, failed: done.failed }
+    },
+    async unopened(before, limit) {
+      // NEWEST FIRST: a candidate that is never due keeps both stamps null for ever — every row ticked, routed-only, superseded on
+      // its site, or its site disconnected — so an oldest-first page would fill with those once more than BATCH pile up, and a
+      // deploy freshly due would never be reached. Newest first, the deploys that went live in the last day or two lead every night.
+      // ponytail: the never-due tail is still read each night up to BATCH; a stamp on them (a Schema push) is the upgrade
+      return collect(
+        (from, to) => admin
+          .from('deploys')
+          .select('id, user_id, site_id, project_id, activated_at, binding_opened_at, binding_nudged_at')
+          .eq('status', 'live')
+          .eq('activated', true)
+          .neq('emitted_custom_templates', '{}')
+          .is('binding_opened_at', null)
+          .is('binding_nudged_at', null)
+          .lt('activated_at', before.toISOString())
+          .order('activated_at', { ascending: false })
+          .order('id', { ascending: false })
+          .range(from, to),
+        'unopened',
+        (rows) => (rows as { id: string; user_id: string; site_id: string; project_id: string; activated_at: string | null; binding_opened_at: string | null; binding_nudged_at: string | null }[])
+          .map((r): Unopened => ({ id: r.id, userId: r.user_id, siteId: r.site_id, projectId: r.project_id, activatedAt: r.activated_at, openedAt: r.binding_opened_at, nudgedAt: r.binding_nudged_at })),
+        limit,
+      )
+    },
+    async facts(row) {
+      const [newest, rows, site] = await Promise.all([
+        admin.from('deploys').select('id').eq('site_id', row.siteId).eq('user_id', row.userId).eq('activated', true).eq('status', 'live').order('activated_at', { ascending: false }).limit(1),
+        admin.from('template_binding_checklist').select('filename, marked_done_at').eq('deploy_id', row.id).eq('user_id', row.userId),
+        admin.from('sites').select('url').eq('id', row.siteId).eq('user_id', row.userId).is('disconnected_at', null).maybeSingle(),
+      ])
+      for (const [step, answer] of [['newest live', newest], ['checklist', rows], ['site', site]] as const) if (answer.error) throw failure(step, answer.error)
+      if (site.data === null) return null
+      return {
+        newestLive: (newest.data as { id: string }[] | null)?.[0]?.id === row.id,
+        rows: ((rows.data ?? []) as { filename: string; marked_done_at: string | null }[]).map((r) => ({ label: ghostLabel(r.filename), done: r.marked_done_at !== null })),
+        host: hostOf((site.data as { url: string }).url),
+      }
+    },
+    async claim(row, at) {
+      // the compare-and-set BEFORE the insert, and never over an opened checklist: a run that lost it to another writes nothing
+      const { data, error } = await admin
+        .from('deploys')
+        .update({ binding_nudged_at: at })
+        .eq('id', row.id)
+        .eq('user_id', row.userId)
+        .is('binding_nudged_at', null)
+        .is('binding_opened_at', null)
+        .select('id')
+      if (error) throw failure('nudge claim', error)
+      return (data ?? []).length === 1
+    },
+    async notify(nudge) {
+      const { error } = await admin.from('notifications').insert(nudge)
+      if (error) throw failure('notify', error)
     },
   }
 

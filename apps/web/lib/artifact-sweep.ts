@@ -1,11 +1,12 @@
 import { FEWEST_KEPT } from './retention.ts'
+import { BINDING_WORDS, bindingNudgeData, nudgeDue, NUDGE_AFTER_MS, type BindingNudgeData } from './template-binding.ts'
 
 /**
  * STORY 7.22 — AD-33's ARTIFACT-RETENTION JOB, PURE (FR-J7, AD-29; DW-374, DW-380). The loop the nightly cron
  * (`app/api/cron/prune-artifacts/route.ts`) drives, over deps it builds — no Next import and no Supabase import, so `node --test`
  * reaches every branch (`artifact-sweep.test.ts`). `lib/orphan-rule.ts`' shape.
  *
- * THREE PASSES, IN ORDER, each its own `try` per item — a failure logs ids, a step and a code (never a name, a host or a key),
+ * FOUR PASSES, IN ORDER, each its own `try` per item — a failure logs ids, a step and a code (never a name, a host or a key),
  * counts, and never stops the rest; the item is due again tomorrow. A pass whose read fails ends that pass red and the next runs.
  *   1. DW-380 — a check RESTING at `awaiting_ship` on a site that is not its project's link any more (or none): nothing can ship
  *      it, so it is abandoned as `start()` abandons one — its object, its deploy row, the job `cancelled` (`run.ts`' `abandon`).
@@ -14,6 +15,12 @@ import { FEWEST_KEPT } from './retention.ts'
  *      removed; the row stays (its verdicts are the record of what happened).
  *   3. FR-J7 — every project holding more stored versions than the fewest any plan keeps is pruned by the ONE rule
  *      (`server/retention.ts`' `pruneProject`): this is the retry of a prune that failed after an upload.
+ *   4. STORY 7.30 — FR-I6's ONE NUDGE (AD-33's set is closed, so E7's own job carries it): a live deploy whose template checklist
+ *      was never drawn in front of the user (`binding_opened_at`) and is still unticked a day after it went live gets ONE `deploy`
+ *      notification — a row, never an email (FR-P2), the bell is Story 13.4's. Each candidate is re-read first (still the site's
+ *      newest live deploy, its rows, `nudgeDue`), then CLAIMED by a compare-and-set on `binding_nudged_at` BEFORE the insert
+ *      (`orphan-rule.ts`' pattern), so two runs never write two. An insert that fails after the claim is logged loudly and never
+ *      retried: a missed nudge is better than two.
  * THE CONTROLS ARE NEVER TOUCHED: a check resting on the project's linked site, the drift check's live copies (`live/`, which no
  * row names) and `site-snapshots` (another bucket). The sweep touches only objects a `deploys` row names.
  */
@@ -37,6 +44,13 @@ export type Resting = { id: string; userId: string; projectId: string; siteId: s
 export type Dead = { id: string; userId: string; path: string }
 /** pass 3's row: one stored version, by its project */
 export type Held = { projectId: string; userId: string }
+/** pass 4's row: a live deploy with both stamps null, activated before the cut */
+export type Unopened = { id: string; userId: string; siteId: string; projectId: string; activatedAt: string | null; openedAt: string | null; nudgedAt: string | null }
+/** pass 4's re-read of one candidate: still the site's newest live deploy, its rows' labels and ticks, and the site's host — null when
+ *  the site is gone or disconnected (nothing to nudge about) */
+export type UnopenedFacts = { newestLive: boolean; rows: { label: string; done: boolean }[]; host: string } | null
+/** the one notification pass 4 writes */
+export type Nudge = { user_id: string; kind: 'deploy'; title: string; body: string; link: string; data: BindingNudgeData }
 
 export interface SweepDeps {
   /** jobs resting at `awaiting_ship` off their project's link (the route pages past the ones on it), with that link as it stands */
@@ -54,9 +68,17 @@ export interface SweepDeps {
   held(): Promise<Held[]>
   /** `pruneProject` over the real io; answers how many of its rows failed, and throws when its plan or versions read did */
   prune(project: Held): Promise<{ pruned: number; failed: number }>
+  /** STORY 7.30 — live, activated deploys that shipped a custom template, neither opened nor nudged, activated before `before` */
+  unopened(before: Date, limit: number): Promise<Unopened[]>
+  /** the candidate re-read: the site's newest live deploy, its checklist rows and the site's host */
+  facts(row: Unopened): Promise<UnopenedFacts>
+  /** the compare-and-set: `binding_nudged_at = at` where it and `binding_opened_at` are still null; true when this call set it */
+  claim(row: Unopened, at: string): Promise<boolean>
+  /** the one `notifications` insert */
+  notify(nudge: Nudge): Promise<void>
 }
 
-export type SweepTotals = { abandoned: number; dropped: number; pruned: number; failed: number }
+export type SweepTotals = { abandoned: number; dropped: number; pruned: number; nudged: number; failed: number }
 
 /** The projects worth pruning: those holding more stored versions than the fewest any plan keeps — a project at or under that can
  *  hold nothing any rule prunes (every plan keeps at least that many) */
@@ -75,7 +97,7 @@ const codeOf = (e: unknown): string | number | undefined => {
   return err.code ?? err.status
 }
 
-/** THE LOOP: the three passes in order, under `BUDGET_MS`. Any failure counts, and the route answers 500 for any (DW-46: Vercel
+/** THE LOOP: the four passes in order, under `BUDGET_MS`. Any failure counts, and the route answers 500 for any (DW-46: Vercel
  *  neither retries nor alerts a cron, so the red line is the alarm). */
 export async function runSweep(
   deps: SweepDeps,
@@ -84,7 +106,7 @@ export async function runSweep(
 ): Promise<SweepTotals> {
   const started = now()
   const spent = () => now() - started >= BUDGET_MS
-  const t: SweepTotals = { abandoned: 0, dropped: 0, pruned: 0, failed: 0 }
+  const t: SweepTotals = { abandoned: 0, dropped: 0, pruned: 0, nudged: 0, failed: 0 }
   const failed = (step: string, ids: Record<string, string | null>, e: unknown) => {
     t.failed += 1
     log.error('prune-artifacts: failed', { step, ...ids, code: codeOf(e) })
@@ -144,6 +166,40 @@ export async function runSweep(
       }
     } catch (e) {
       failed('held', {}, e)
+    }
+  }
+
+  // 4 · FR-I6 — the one nudge for a checklist nobody opened, a day after it went live
+  if (!spent()) {
+    try {
+      for (const row of await deps.unopened(new Date(now() - NUDGE_AFTER_MS), BATCH)) {
+        if (spent()) break
+        const ids = { deploy: row.id, site: row.siteId }
+        let claimed = false
+        try {
+          const facts = await deps.facts(row)
+          if (facts === null || !nudgeDue({ ...row, newestLive: facts.newestLive, rows: facts.rows }, now())) continue
+          // CLAIMED BEFORE THE INSERT: a run that lost the claim to a parallel one writes nothing
+          if (!(await deps.claim(row, new Date(now()).toISOString()))) continue
+          claimed = true
+          await deps.notify({
+            user_id: row.userId,
+            kind: 'deploy',
+            title: BINDING_WORDS.nudgeTitle(facts.host),
+            body: BINDING_WORDS.nudgeBody(facts.rows.filter((r) => !r.done).map((r) => r.label)),
+            link: '/sites',
+            data: bindingNudgeData.parse({ event: 'template_binding', deploy_id: row.id, site_id: row.siteId, project_id: row.projectId }),
+          })
+          t.nudged += 1
+          log.log('prune-artifacts: a checklist nudged', ids)
+        } catch (e) {
+          // after the claim the nudge is spent: logged, never retried (a missed nudge is better than two)
+          if (claimed) log.error('prune-artifacts: the nudge was claimed and not written — it will not be retried', { ...ids, code: codeOf(e) })
+          failed(claimed ? 'notify' : 'nudge', ids, e)
+        }
+      }
+    } catch (e) {
+      failed('unopened', {}, e)
     }
   }
   return t

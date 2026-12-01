@@ -21,9 +21,10 @@ import { themeNameOf, type ShipState } from '@/lib/deploy'
 import { HARNESS, HARNESS_FIX_LOG } from '@/lib/harness'
 import { carriesMemberVisibility, pilot, pilotIds, resolveDoc } from '@/lib/pilots'
 import { compatOn, updatesFor } from '@/server/library-updates'
-import { harnessAct, harnessAddToken, harnessCheck, harnessConfirm, harnessDecline, harnessHistory, harnessPin, harnessReread, harnessRestore, harnessRoutes, harnessSwitch, harnessTheme } from './actions'
+import { harnessAct, harnessAddToken, harnessCheck, harnessConfirm, harnessDecline, harnessHistory, harnessMark, harnessPin, harnessReread, harnessRestore, harnessRoutes, harnessSaw, harnessSwitch, harnessTheme } from './actions'
 import { standIns } from '../stand-ins'
-import { GHOST_5_SITE, HARNESS_PROJECT, HARNESS_SITES, MEMBERS_OFF_SITE, SURFACES_LATER_SITE, SURFACES_SITE } from './sites'
+import { GHOST_5_SITE, HARNESS_BINDING_DEPLOY, HARNESS_PROJECT, HARNESS_SITES, MEMBERS_OFF_SITE, SURFACES_LATER_SITE, SURFACES_SITE } from './sites'
+import { bindingOf, type Binding } from '@/lib/template-binding'
 
 /* ────────────────────────────────────────────── Story 5.9 — the keyboard harness (R-146, closing DW-167).
  *
@@ -220,6 +221,12 @@ import { GHOST_5_SITE, HARNESS_PROJECT, HARNESS_SITES, MEMBERS_OFF_SITE, SURFACE
  * the editor opens on the nearest design (Three Up) with the old values parked under the old id, and `fallbacks` gives Layers its
  * note on every canvas, as `read.ts` hands them.
  *
+ * STORY 7.30 — `x-inflozo-harness-binding: open | one | done` plants FR-I6's checklist of the project's live deploy
+ * (`HARNESS_BINDING_DEPLOY`), as `read.ts` hands it: Long Read and Landing, both unticked, Long Read alone ticked, or both — so the
+ * switcher's "Template checklist" row, its count and its dialog are walked with no database. It needs a ship shape with a site
+ * (`x-inflozo-harness-ship`), whose address the card's "Open Ghost pages" names. Without it, none: no row. B19's two writes are
+ * `actions.ts`' `harnessMark` and `harnessSaw`, through the editor's seams.
+ *
  * STORY 5.24d — THE MAIN FEED IS THE RULE'S, NOT THE HARNESS'S (DW-257): every doc leaves through `read.ts`'s
  * `designateAll`, the server door the editor's real read uses, and no instance is flagged here — so the post grid becomes
  * Home's main feed because the rule picks it, and a no-op door turns the main-feed journeys red. And THE SIGNED-IN USER
@@ -405,6 +412,8 @@ export default async function EditorHarness({ children }: { children: ReactNode 
     ship: withDrift(withBackup(withPreflight(await shipOf(asked.get('x-inflozo-harness-ship'), requiredTemplates((id) => entries[id])), asked.get('x-inflozo-harness-preflight')), asked.get('x-inflozo-harness-backup'), asked.get('x-inflozo-harness-token')), asked.get('x-inflozo-harness-drift')),
     // Story 7.27b — the planted Grid's fallback, as `read.ts` hands it
     ...(fallen === null ? {} : { fallbacks: fallen.fallbacks }),
+    // Story 7.30 — the live deploy's checklist, by header (above)
+    binding: bindingPlanted(asked.get('x-inflozo-harness-binding')),
   }
 
   // `canvasSrc` is the harness's own path: the app's `/canvas` keeps its session guard rather than having it
@@ -415,11 +424,20 @@ export default async function EditorHarness({ children }: { children: ReactNode 
       {/* Story 6.2 — the pack cells' faces, as the signed-in layout declares them, from the harness's own canvas route */}
       <style data-pack-faces>{packFacesCss('/app/harness/canvas')}</style>
       <ShellUserContext value={HARNESS_USER}>
-        <Editor project={HARNESS_PROJECT} canvasSrc={harnessCanvasSrc()} canvasBase={HARNESS_BASE} reread={harnessReread} switchTo={harnessSwitch} addToken={harnessAddToken} decline={harnessDecline} backupConfirm={harnessConfirm} themeDownload={harnessTheme} routesDownload={harnessRoutes} historyRead={harnessHistory} historyPin={harnessPin} historyAct={harnessAct} historyCheck={harnessCheck} historyRestore={harnessRestore} {...data} />
+        <Editor project={HARNESS_PROJECT} canvasSrc={harnessCanvasSrc()} canvasBase={HARNESS_BASE} reread={harnessReread} switchTo={harnessSwitch} addToken={harnessAddToken} decline={harnessDecline} backupConfirm={harnessConfirm} themeDownload={harnessTheme} routesDownload={harnessRoutes} historyRead={harnessHistory} historyPin={harnessPin} historyAct={harnessAct} historyCheck={harnessCheck} historyRestore={harnessRestore} bindingMark={harnessMark} bindingSaw={harnessSaw} {...data} />
       </ShellUserContext>
       {children}
     </>
   )
+}
+
+/** Story 7.30 — `x-inflozo-harness-binding`'s checklist, through `read.ts`' own `bindingOf`: two unrouted templates in compile order,
+ *  none, the first, or both ticked */
+function bindingPlanted(shape: string | null): Binding | null {
+  const files = ['custom-long-read.hbs', 'custom-landing.hbs']
+  const ticked = shape === 'done' ? files : shape === 'one' ? files.slice(0, 1) : shape === 'open' ? [] : null
+  if (ticked === null) return null
+  return bindingOf(HARNESS_BINDING_DEPLOY, files, files.map((filename) => ({ filename, marked_done_at: ticked.includes(filename) ? '2026-12-01T10:00:00.000Z' : null })))
 }
 
 /** Story 6.4 — the fixture pack the project made: Paper's record, renamed, wearing Ocean's light accent with Ocean's own

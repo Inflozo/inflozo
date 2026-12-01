@@ -5,16 +5,24 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { BATCH, BUDGET_MS, CRON_PATH, DEAD_AFTER_MS, overTheLeast, runSweep, type Dead, type Held, type Resting, type SweepDeps } from './lib/artifact-sweep.ts'
+import { BATCH, BUDGET_MS, CRON_PATH, DEAD_AFTER_MS, overTheLeast, runSweep, type Dead, type Held, type Nudge, type Resting, type SweepDeps, type Unopened, type UnopenedFacts } from './lib/artifact-sweep.ts'
 import { FEWEST_KEPT } from './lib/retention.ts'
+import { BINDING_WORDS, bindingNudgeData, NUDGE_AFTER_MS } from './lib/template-binding.ts'
 
 const ROUTE = 'app/api/cron/prune-artifacts/route.ts'
 const quiet = { log: () => {}, error: () => {} }
 const job = (id: string, over: Partial<Resting> = {}): Resting => ({ id, userId: 'u', projectId: 'p', siteId: 'a', deployId: `d-${id}`, linkedSiteId: 'a', ...over })
 
 /** Fake deps over the three passes; every call recorded in order. */
-function deps(over: Partial<{ resting: Resting[] | Error; dead: Dead[] | Error; held: Held[] | Error; abandonFails: string[]; claimedFirst: string[]; dropFails: string[]; dropped: string[]; prune: Record<string, { pruned: number; failed: number } | Error> }> = {}) {
+function deps(over: Partial<{
+  resting: Resting[] | Error; dead: Dead[] | Error; held: Held[] | Error; abandonFails: string[]; claimedFirst: string[]; dropFails: string[]; dropped: string[]; prune: Record<string, { pruned: number; failed: number } | Error>
+  /** Story 7.30 — pass 4: the candidates, each one's re-read by id, the claims another run took first, and inserts that fail */
+  unopened: Unopened[] | Error; facts: Record<string, UnopenedFacts | Error>; lostClaims: string[]; notifyFails: string[]
+}> = {}) {
   const calls: string[] = []
+  const nudges: Nudge[] = []
+  /** the claim's column, as the compare-and-set reads it: set once, by the first call */
+  const claimed = new Set<string>(over.lostClaims ?? [])
   const d: SweepDeps = {
     async resting(limit) {
       calls.push(`resting:${limit}`)
@@ -47,8 +55,30 @@ function deps(over: Partial<{ resting: Resting[] | Error; dead: Dead[] | Error; 
       if (answer instanceof Error) throw answer
       return answer
     },
+    async unopened(before, limit) {
+      calls.push(`unopened:${limit}:${before.toISOString()}`)
+      if (over.unopened instanceof Error) throw over.unopened
+      return over.unopened ?? []
+    },
+    async facts(row) {
+      calls.push(`facts:${row.id}`)
+      const answer = over.facts?.[row.id] ?? null
+      if (answer instanceof Error) throw answer
+      return answer
+    },
+    async claim(row) {
+      calls.push(`claim:${row.id}`)
+      if (claimed.has(row.id)) return false
+      claimed.add(row.id)
+      return true
+    },
+    async notify(nudge) {
+      calls.push(`notify:${nudge.data.deploy_id}`)
+      if (over.notifyFails?.includes(nudge.data.deploy_id)) throw Object.assign(new Error('x'), { code: '57014' })
+      nudges.push(nudge)
+    },
   }
-  return { d, calls }
+  return { d, calls, nudges }
 }
 
 test('pass 1 (DW-380): a check resting on a site its project no longer links — or on none — is abandoned; one resting on the linked site is the control, untouched', async () => {
@@ -62,7 +92,7 @@ test('pass 1 (DW-380): a check resting on a site its project no longer links —
 test('pass 1: a stranded check a Ship it claimed since the read is left alone and not counted (the claim-first abandon, the review)', async () => {
   const { d } = deps({ resting: [job('shipped', { linkedSiteId: 'b' }), job('moved', { linkedSiteId: 'b' })], claimedFirst: ['shipped'] })
   const t = await runSweep(d, quiet)
-  assert.deepEqual(t, { abandoned: 1, dropped: 0, pruned: 0, failed: 0 })
+  assert.deepEqual(t, { abandoned: 1, dropped: 0, pruned: 0, nudged: 0, failed: 0 })
 })
 
 test('pass 2 (DW-374): the dead zips older than a day are dropped (the pointer-first `drop`); one another hand changed first is not counted', async () => {
@@ -95,7 +125,7 @@ test('the passes run in order — stranded checks first, so a zip they freed is 
   const t = await runSweep(d, quiet)
   const order = calls.map((c) => c.split(':')[0])
   assert.ok(order.lastIndexOf('abandon') < order.indexOf('dead') && order.lastIndexOf('drop') < order.indexOf('held'), calls.join(' '))
-  assert.deepEqual(t, { abandoned: 1, dropped: 1, pruned: 1, failed: 1 + 1 + 2 }, 'one abandon, one drop and two of the prune\'s rows failed')
+  assert.deepEqual(t, { abandoned: 1, dropped: 1, pruned: 1, nudged: 0, failed: 1 + 1 + 2 }, 'one abandon, one drop and two of the prune\'s rows failed')
 })
 
 test('a pass whose read fails counts and the next pass still runs; a prune whose plan read failed counts (nothing pruned there)', async () => {
@@ -149,4 +179,86 @@ test('the route: the door before any read, `force-dynamic`, the ceiling stated p
   // nothing here lists a prefix: an object no row names (the live copies under `live/`) is never touched
   assert.doesNotMatch(flat, /listV2|drainPrefix|\/live\//)
   assert.equal(CRON_PATH, '/api/cron/prune-artifacts')
+  // Story 7.30 — pass 4's candidates: live, activated, a custom template shipped, neither stamp set, activated before the cut, paged
+  assert.match(flat, /\.eq\('status', 'live'\) \.eq\('activated', true\) \.neq\('emitted_custom_templates', '\{\}'\) \.is\('binding_opened_at', null\) \.is\('binding_nudged_at', null\) \.lt\('activated_at', before\.toISOString\(\)\)/)
+  assert.match(flat, /\.range\(from, to\)[^;]*'unopened'/, 'unopened pages')
+  // …newest activation first, so the never-due candidates (all ticked, routed-only, superseded, disconnected) never fill the batch
+  assert.match(flat, /\.lt\('activated_at', before\.toISOString\(\)\) \.order\('activated_at', \{ ascending: false \}\) \.order\('id', \{ ascending: false \}\) \.range\(from, to\)/)
+  // …re-read on the candidate's own user: the site's newest live deploy, its rows, a CONNECTED site
+  assert.match(flat, /from\('sites'\)\.select\('url'\)\.eq\('id', row\.siteId\)\.eq\('user_id', row\.userId\)\.is\('disconnected_at', null\)/)
+  // the claim: a compare-and-set from null, never over an opened checklist, before the insert
+  assert.match(flat, /\.update\(\{ binding_nudged_at: at \}\) \.eq\('id', row\.id\) \.eq\('user_id', row\.userId\) \.is\('binding_nudged_at', null\) \.is\('binding_opened_at', null\) \.select\('id'\)/)
+  assert.match(flat, /from\('notifications'\)\.insert\(nudge\)/)
+})
+
+// ── Story 7.30 — pass 4, FR-I6's one nudge ──
+
+const NOW = Date.parse('2026-12-03T04:50:00Z')
+const D1 = '00000000-0000-4000-8000-000000000001'
+const S1 = '00000000-0000-4000-8000-000000000002'
+const P1 = '00000000-0000-4000-8000-000000000003'
+const candidate = (id = D1, over: Partial<Unopened> = {}): Unopened => ({ id, userId: 'u', siteId: S1, projectId: P1, activatedAt: new Date(NOW - NUDGE_AFTER_MS - 3_600_000).toISOString(), openedAt: null, nudgedAt: null, ...over })
+const due = (over: Partial<NonNullable<UnopenedFacts>> = {}): UnopenedFacts => ({ newestLive: true, rows: [{ label: 'Long Read', done: true }, { label: 'Landing', done: false }], host: 'ghost6.inflozo.com', ...over })
+
+test('pass 4 (FR-I6): a live deploy unopened and unticked a day after it went live gets exactly one deploy notification — its title, body, link and AD-25 payload — claimed before the insert', async () => {
+  const { d, calls, nudges } = deps({ unopened: [candidate()], facts: { [D1]: due() } })
+  const t = await runSweep(d, quiet, () => NOW)
+  assert.ok(calls.includes(`unopened:${BATCH}:${new Date(NOW - NUDGE_AFTER_MS).toISOString()}`), 'asked for deploys live a whole day, one batch')
+  assert.ok(calls.indexOf(`claim:${D1}`) < calls.indexOf(`notify:${D1}`), 'the claim comes first')
+  assert.equal(t.nudged, 1)
+  assert.equal(t.failed, 0)
+  assert.deepEqual(nudges, [{
+    user_id: 'u', kind: 'deploy', title: BINDING_WORDS.nudgeTitle('ghost6.inflozo.com'), body: BINDING_WORDS.nudgeBody(['Landing']), link: '/sites',
+    data: { event: 'template_binding', deploy_id: D1, site_id: S1, project_id: P1 },
+  }])
+  assert.ok(bindingNudgeData.safeParse(nudges[0]?.data).success)
+  // the claim stands: a second run over the same world writes nothing more
+  const again = await runSweep(d, quiet, () => NOW)
+  assert.equal(again.nudged, 0)
+  assert.equal(nudges.length, 1)
+})
+
+test('pass 4: not due — every row ticked, no longer the site\'s newest live deploy, live under a day, opened or nudged meanwhile, or the site gone — writes nothing and claims nothing', async () => {
+  const fresh = candidate('00000000-0000-4000-8000-0000000000f1', { activatedAt: new Date(NOW - NUDGE_AFTER_MS + 60_000).toISOString() })
+  const opened = candidate('00000000-0000-4000-8000-0000000000f2', { openedAt: '2026-12-02T10:00:00Z' })
+  const { d, calls, nudges } = deps({
+    unopened: [candidate('00000000-0000-4000-8000-0000000000a1'), candidate('00000000-0000-4000-8000-0000000000a2'), candidate('00000000-0000-4000-8000-0000000000a3'), fresh, opened],
+    facts: {
+      '00000000-0000-4000-8000-0000000000a1': due({ rows: [{ label: 'Long Read', done: true }] }),
+      '00000000-0000-4000-8000-0000000000a2': due({ newestLive: false }),
+      '00000000-0000-4000-8000-0000000000a3': null,
+      [fresh.id]: due(),
+      [opened.id]: due(),
+    },
+  })
+  const t = await runSweep(d, quiet, () => NOW)
+  assert.equal(nudges.length, 0)
+  assert.ok(!calls.some((c) => c.startsWith('claim:')), calls.join(' '))
+  assert.deepEqual(t, { abandoned: 0, dropped: 0, pruned: 0, nudged: 0, failed: 0 })
+})
+
+test('pass 4: a claim lost to a parallel run means no insert; an insert that fails after the claim is logged, counted and never retried — the next run writes nothing', async () => {
+  const lost = deps({ unopened: [candidate()], facts: { [D1]: due() }, lostClaims: [D1] })
+  const l = await runSweep(lost.d, quiet, () => NOW)
+  assert.ok(lost.calls.includes(`claim:${D1}`) && !lost.calls.includes(`notify:${D1}`))
+  assert.deepEqual(l, { abandoned: 0, dropped: 0, pruned: 0, nudged: 0, failed: 0 })
+  const errors: unknown[] = []
+  const broken = deps({ unopened: [candidate()], facts: { [D1]: due() }, notifyFails: [D1] })
+  const b = await runSweep(broken.d, { log: () => {}, error: (...a: unknown[]) => errors.push(a) }, () => NOW)
+  assert.equal(b.nudged, 0)
+  assert.equal(b.failed, 1, 'the run answers red')
+  assert.ok(JSON.stringify(errors).includes('will not be retried'))
+  const next = await runSweep(broken.d, quiet, () => NOW)
+  assert.equal(broken.calls.filter((c) => c === `notify:${D1}`).length, 1, 'the claim stands: never a second insert')
+  assert.equal(next.failed, 0)
+})
+
+test('pass 4 runs last and a read that fails counts without stopping the others; a re-read that throws counts and claims nothing', async () => {
+  const { d, calls } = deps({ held: new Error('db'), unopened: [candidate()], facts: { [D1]: new Error('db') } })
+  const t = await runSweep(d, quiet, () => NOW)
+  assert.ok(calls.indexOf('held') < calls.findIndex((c) => c.startsWith('unopened:')))
+  assert.ok(!calls.includes(`claim:${D1}`))
+  assert.equal(t.failed, 2)
+  const gone = deps({ unopened: new Error('db') })
+  assert.equal((await runSweep(gone.d, quiet, () => NOW)).failed, 1)
 })

@@ -29,7 +29,9 @@ import { SmallScreenNotice } from '@/components/editor/small-screen-notice'
 import { SourcePill } from '@/components/editor/source-pill'
 import { SaveState } from '@/components/editor/save-state'
 import { openShortcuts, ShortcutsSheet } from '@/components/editor/shortcuts-sheet'
-import { TemplateSwitcher } from '@/components/editor/template-switcher'
+import { reopenOnChecklist, TemplateSwitcher } from '@/components/editor/template-switcher'
+import { BindingChecklist } from '@/components/binding-checklist'
+import { BINDING_WORDS, type Binding } from '@/lib/template-binding'
 import { ViewAs } from '@/components/editor/view-as'
 import { CanvasNote, InlineTools, type InlineToolsHandle, type ScreenSelection } from '@/components/controls/mark-toolbar'
 import { SectionPill, type PillBox } from '@/components/controls/section-pill'
@@ -39,7 +41,7 @@ import { MainFeedChip, ProBadge } from '@/components/kit/badge'
 import { AddButton, Button, IconButton } from '@/components/kit/button'
 // STORY 7.3 — `sheet` IS RENAMED HERE because Story 5.22's overlay state below is also `sheet`, and inside `EditorShell` that
 // local won: every confirm here drew `null` (or the open overlay's name) for its classes — no paper, no padding, no corner
-import { closeOnBackdrop, openOnCancel, sheet as dialogSheet, title } from '@/components/kit/dialog'
+import { bindingSheet, closeOnBackdrop, openOnCancel, sheet as dialogSheet, title } from '@/components/kit/dialog'
 import { EmptyPanel } from '@/components/kit/empty-panel'
 import { Skeleton } from '@/components/kit/loading'
 import { ReadOnly, ring, slimScrollbar } from '@/components/kit/greyed'
@@ -96,7 +98,7 @@ import type { Fallback } from '@/lib/pilots'
 import { liveStore, type LiveStore } from '@/lib/live-client'
 import { VIEW_AS_SAID, afterChange, seen, type Viewed, type Visitor } from '@/lib/view-as'
 import { isApp, stripApp } from '@/routing'
-import { addSafetyToken, confirmBackup, declineSafetyNet, downloadLiveTheme, downloadRoutes, recheckSite, setPreviewSubject, setViewedStates, switchSite } from './actions'
+import { addSafetyToken, confirmBackup, declineSafetyNet, downloadLiveTheme, downloadRoutes, markBinding, recheckSite, sawBinding, setPreviewSubject, setViewedStates, switchSite } from './actions'
 import { EditorSkeleton } from './editor-skeleton'
 import type { EditorData } from './read'
 import { PackEditor, type PackEditing } from './pack-editor'
@@ -578,6 +580,10 @@ type EditorProps = EditorData & {
   backupConfirm?: typeof confirmBackup
   themeDownload?: typeof downloadLiveTheme
   routesDownload?: typeof downloadRoutes
+  /** STORY 7.30 — B19's two writes, `markBinding` and `sawBinding` unless named: the keyboard harness names its own, which answer with
+   *  no database (`harnessMark`, `harnessSaw`). The app passes none. Both hosts here — the switcher's dialog and the Live ending — use them */
+  bindingMark?: typeof markBinding
+  bindingSaw?: typeof sawBinding
   /** STORY 7.22 — the History drawer's read and pin, the route's (`projects/[id]/history`) unless named: the keyboard harness names
    *  its own server actions, which answer canned histories with no database (`harnessHistory`, `harnessPin`). The app passes none. */
   historyRead?: (projectId: string) => Promise<HistoryAnswer | null>
@@ -909,6 +915,9 @@ function EditorShell({
   historyAct,
   historyCheck,
   historyRestore,
+  binding: storedBinding = null,
+  bindingMark = markBinding,
+  bindingSaw = sawBinding,
 }: EditorProps) {
   const pathname = usePathname()
   /** Story 7.12 — the project's strings (FR-H5): the overrides the server's judge passed, over the catalog's English. Fixed for
@@ -919,6 +928,20 @@ function EditorShell({
   const router = useRouter()
   /** STORY 7.16b — each Routes Manager template's display name, by canvas (R-170: the row, the tab and every sentence) */
   const names = useMemo(() => namesOf(routeTemplates), [routeTemplates])
+  /* STORY 7.30 — FR-I6's checklist for this project's live deploy, with the ticks this editor has written since its read laid over
+     the stored ones (by deploy and file), so the switcher's count and a reopened dialog say what the user just did. Null — no row —
+     while the linked site is not connected (`ship.site`), whose address "Open Ghost pages" needs */
+  const [bindingTicks, setBindingTicks] = useState<Readonly<Record<string, boolean>>>({})
+  const [checklistOpen, setChecklistOpen] = useState(false)
+  const checklistSite = ship?.site?.url ?? null
+  const checklist = useMemo<Binding | null>(() => (storedBinding === null || checklistSite === null ? null : {
+    ...storedBinding,
+    rows: storedBinding.rows.map((r) => ({ ...r, done: bindingTicks[`${storedBinding.deployId}:${r.file}`] ?? r.done })),
+  }), [storedBinding, checklistSite, bindingTicks])
+  const openChecklist = useCallback(() => setChecklistOpen(true), [])
+  /** a tick that landed, from either host — the dialog's card or the Live ending's — laid over the read by deploy and file: a ship
+   *  re-reads the page before the user ticks on its Live ending, so the switcher's count must hear the tick from the card itself */
+  const bindingMarked = useCallback((deployId: string, file: string, done: boolean) => setBindingTicks((was) => ({ ...was, [`${deployId}:${file}`]: done })), [])
   /** STORY 7.16b — the Routes Manager canvases the sync route has said are gone (its `left`): a template deleted elsewhere
    *  while this editor was open. They leave the canvases offered at once; a reload's read leaves them out anyway */
   const [deleted, setDeleted] = useState<ReadonlySet<Canvas>>(() => new Set())
@@ -6043,7 +6066,7 @@ function EditorShell({
           className={`flex w-max items-center gap-2 ${narrowTouch ? '[&_#editor-template>span:first-child]:sr-only [&_#editor-view-as>span:first-child]:sr-only' : ''}`}
         >
           {/* Story 7.13 — S14d's amber count of customised cards follows Editor cards' row (absent at zero) */}
-          <TemplateSwitcher projectId={project.id} current={key} canvases={canvases} auto={auto} empty={empty} pathOf={canvasBase === undefined ? undefined : on.pathOf} customised={customisedCount(cardDesigns)} names={names} />
+          <TemplateSwitcher projectId={project.id} current={key} canvases={canvases} auto={auto} empty={empty} pathOf={canvasBase === undefined ? undefined : on.pathOf} customised={customisedCount(cardDesigns)} names={names} binding={checklist} onChecklist={openChecklist} />
           {/* this canvas's record, with the visitor on screen already in it: the row in force never carries R-169's
               dot, because the page you are looking at is being looked at. STORY 7.13 — on Editor cards the group's second
               control is S14a's Card dropdown ("dropdowns in the template switcher's position", routine call 2): a card is
@@ -7096,6 +7119,21 @@ function EditorShell({
           }}
         />
       )}
+      {/* STORY 7.30 — B19 in its 700px dialog, from the switcher's "Template checklist": mounted while open (mounting the card stamps the
+          deploy opened), focus on the dialog, and back to the switcher's row on close */}
+      {checklistOpen && checklist !== null && checklistSite !== null ? (
+        <ChecklistDialog
+          binding={checklist}
+          siteUrl={checklistSite}
+          onMarked={(file, done) => bindingMarked(checklist.deployId, file, done)}
+          mark={bindingMark}
+          saw={bindingSaw}
+          onClose={() => {
+            setChecklistOpen(false)
+            reopenOnChecklist()
+          }}
+        />
+      ) : null}
       {/* STORY 7.18a — the deploy wizard (S8a–d, S8d′, D2e/D2f), mounted while open; focus goes back to Ship it on close */}
       {wizard === null ? null : (
         <DeployWizard
@@ -7126,6 +7164,9 @@ function EditorShell({
           downloadTheme={(siteId) => themeDownload(project.id, siteId)}
           downloadRoutes={(siteId) => routesDownload(project.id, siteId)}
           onExport={openExport}
+          onBindingMarked={bindingMarked}
+          bindingMark={bindingMark}
+          bindingSaw={bindingSaw}
           readOnly={!lock.holder}
           onClose={(shipped) => {
             // a relink's kept ask is spent: an editor the re-read did not remount (the harness) never reopens it later
@@ -7250,5 +7291,28 @@ function EditorShell({
           prefix, fetched only when a glyph is drawn (`pairingGlyphFacesCss`) */}
       <style data-pairing-faces>{pairingFaces}</style>
     </div>
+  )
+}
+
+/** STORY 7.30 — the switcher's "Template checklist": B19 (`components/binding-checklist.tsx`) in `bindingSheet`, opened with native
+ *  `showModal()` on mount — the focus trap and Escape are the platform's — with focus on the dialog itself, a backdrop click and
+ *  Close closing it. The host hands focus back to the switcher's row (`reopenOnChecklist`) once it has closed. */
+function ChecklistDialog({ binding, siteUrl, onMarked, onClose, mark, saw }: { binding: Binding; siteUrl: string; onMarked: (file: string, done: boolean) => void; onClose: () => void; mark: typeof markBinding; saw: typeof sawBinding }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const d = dialog.current
+    if (d === null || d.open) return
+    d.showModal()
+    d.focus()
+  }, [])
+  return (
+    <dialog ref={dialog} id="editor-checklist" tabIndex={-1} aria-label={BINDING_WORDS.name} onClose={onClose} onClick={closeOnBackdrop} className={bindingSheet}>
+      <BindingChecklist binding={binding} siteUrl={siteUrl} heading="h2" onMarked={onMarked} mark={mark} saw={saw} />
+      <div className="flex justify-end">
+        <Button variant="ghost" size={36} onClick={() => dialog.current?.close()}>
+          {BINDING_WORDS.close}
+        </Button>
+      </div>
+    </dialog>
   )
 }

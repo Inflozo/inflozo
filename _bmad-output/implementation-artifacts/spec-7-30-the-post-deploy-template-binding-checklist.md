@@ -226,7 +226,9 @@ rulings decide sits in one table, Design Notes § What the two questions decide:
   - Commit with the spec, `sprint-status.yaml` and the board, as `Story 7.30 - Schema - …`.
 
 **Execution:**
-- [ ] `apps/web/lib/template-binding.ts` (new) -- the pure module:
+- [x] `apps/web/lib/template-binding.ts` (new) -- the pure module: *(Dev: as listed, plus `emittedOf`, `bindingOf` (null with no
+  row) and `andList`; `bindingRows(rows, emitted)` takes the deploy's emitted list, so the rows keep the compile's order — Long Read
+  before Landing, as the owner's test reads them; `NUDGE_AFTER_MS` is the day.)*
   - `BINDING_WORDS` (Design Notes § Words);
   - `checklistFiles(templates, routed)`: the `custom-*.hbs` files no route names, in compile order;
   - `bindingRows(rows)`, which turns rows into `{file, label: ghostLabel(file), done}`;
@@ -235,7 +237,10 @@ rulings decide sits in one table, Design Notes § What the two questions decide:
   - `bindingNudgeData` (zod);
   - `nudgeDue(candidate, now)`.
   Unit-test every I/O row it decides in `apps/web/template-binding.test.ts`.
-- [ ] `apps/web/server/deploy/run.ts`, `deploy-io.ts` -- at the stored artefact:
+- [x] `apps/web/server/deploy/run.ts`, `deploy-io.ts` -- at the stored artefact: *(Dev: `DeployIo` gains `checklist`,
+  `checklistRows` and `deployedNames`; the carry is one read over the user's rows on deploys to the site (`deploys!inner(site_id)`),
+  then this deploy's rows deleted and written; a stale re-make's reset empties `emitted_custom_templates`; `DEPLOY_COLUMNS` reads it
+  back for the names write. Six `deploy-run.test.ts` rows, each with its control.)*
   - `emitted_custom_templates` joins the patch;
   - the rows for `checklistFiles(theme files, read.input.routed)` are upserted, each carrying the newest non-null
     `marked_done_at` among the user's rows for that file on deploys to the same site;
@@ -244,33 +249,53 @@ rulings decide sits in one table, Design Notes § What the two questions decide:
   At `shipHeld`, after `freeze`: `deployed_template_names` is upserted from `emitted_custom_templates`, with `twice`, logged and
   never fatal (DW-423). Add the job view's `binding`. Tests sit beside `run.test.ts`'s: rows written, carried, replaced, none
   for routed or export, and the names row written at acceptance only.
-- [ ] `apps/web/components/kit/check-box.tsx` (new, lifted from `GateBox`) and `deploy-wizard.tsx` -- D1d uses the Kit's box
-  unchanged. The Live ending mounts `BindingChecklist` when `showOnLive(view.binding.rows)`.
-- [ ] `apps/web/components/binding-checklist.tsx` (new, client) -- B19:
+- [x] `apps/web/components/kit/check-box.tsx` (new, lifted from `GateBox`) and `deploy-wizard.tsx` -- D1d uses the Kit's box
+  unchanged. The Live ending mounts `BindingChecklist` when `showOnLive(view.binding.rows)`. *(Dev: `labelledBy` optional — B19's box is named by its
+  row's `<label>` — and `className` carries D1d's `mt-[2px]`, so D1d draws as before)*
+- [x] `apps/web/components/binding-checklist.tsx` (new, client) -- B19: *(Dev: the sketch's open dropdown casts the frame's
+  `0 4px 16px rgba(28,27,26,.12)` (`B Missing Surfaces.dc.html:1880`), which no token held, so `DESIGN.md` gains `elevation.sketch-menu`
+  and `globals.css` its `--shadow-sketch-menu` twin — `tokens.test.ts` holds both. The main session's matrix audit added: the
+  rules lifted into `markWith`/`sawWith` (unit-tested; the actions keep only their reads and writes); the card's writes injectable,
+  the harness's `harnessMark`/`harnessSaw` and `x-inflozo-harness-binding` (`open | one | done`); the Live ending's tick told to the
+  editor's overlay (`onBindingMarked`), since production re-reads the page before it; and six `pnpm keyboard` journeys (the Live
+  ending's parts and place, its three controls, Space held and refused, the container query at 520 and 700, the switcher's row,
+  count, dialog and focus return, one stamp per mount, and the owner's steps 6 → 7). Pass 4 reads newest first.)*
   - the parts listed under Always, with the container query;
   - each row a `<label>` around the Kit box;
   - optimistic ticks through `markBinding`, `aria-busy`, and `saveFailed` in a polite region;
   - `sawBinding` once on mount;
   - the sketch as `role="img"` with an `aria-label` naming the dropdown and its options.
-- [ ] `projects/[id]/(editor)/actions.ts` -- `markBinding({deployId, file, done})`, on the session client, writes every row for
+- [x] `projects/[id]/(editor)/actions.ts` -- `markBinding({deployId, file, done})`, on the session client, writes every row for
   `file` whose deploy is on that deploy's site. `sawBinding(deployId)`, on the service role, filters `user_id` to the session
   user and only fills a null.
-- [ ] `projects/[id]/(editor)/read.ts`, `editor.tsx`, `template-switcher.tsx` -- read the live deploy's rows. The switcher gains
+- [x] `projects/[id]/(editor)/read.ts`, `editor.tsx`, `template-switcher.tsx` -- read the live deploy's rows. *(Dev: the rows ride the
+  R-264 (a) read as an embed, so no second query. The row's glyph is Tabler `list-check` — R-171 gives every switcher row a Tabler
+  glyph, as 7.16a's `route` — emitted from `tabler.json`. Opening the modal dialog hides the menu, so focus returns to the row by
+  reopening the menu on it (`reopenOnChecklist`). The editor lays its own ticks over the read, so the count and a reopened dialog
+  follow a tick at once.)* The switcher gains
   "Template checklist" after "Manage routes", with `CountBadge` for unticked rows (none at 0), shown only when this project's
   deploy is live on the linked site and has rows. Pressing it opens the card in a 700px dialog with a Close button. Focus goes
   to the dialog, and back to the row on close.
-- [ ] `sites/(list)/page.tsx`, `sites/site-notices.tsx` -- read each site's newest live deploy and its rows. Draw a native
+- [x] `sites/(list)/page.tsx`, `sites/site-notices.tsx` -- read each site's newest live deploy and its rows. *(Dev: one read of the
+  user's live deploys, newest activation first, with the rows embedded. A closed disclosure still mounts the card, so it stamps
+  "opened" — only when every row is ticked, where no nudge is owed.)* Draw a native
   `<details>`, whose summary is `BINDING_WORDS.name` and `progress(done, n)`, `open` while any row is unticked, holding the
   card. It joins the early return.
-- [ ] `apps/web/lib/paywall.ts` -- the `pages` anchor and its read-in-source comment.
-- [ ] `apps/web/lib/artifact-sweep.ts`, `app/api/cron/prune-artifacts/route.ts` -- pass 4.
+- [x] `apps/web/lib/paywall.ts` -- the `pages` anchor and its read-in-source comment. *(Dev: read again in both admin builds,
+  MEASUREMENTS §95.)*
+- [x] `apps/web/lib/artifact-sweep.ts`, `app/api/cron/prune-artifacts/route.ts` -- pass 4. *(Dev: deps `unopened`, `facts` (null for
+  a gone or disconnected site), `claim`, `notify`; `SweepTotals` gains `nudged`; the route test holds the four queries.)*
   - Candidates: live, activated, non-empty `emitted_custom_templates`, both stamps null, `activated_at` before now minus a day.
   - For each candidate, re-check it is the site's newest live deploy, read its rows and apply `nudgeDue`, then claim and insert.
   - Tests in `artifact-sweep.test.ts` cover every nudge row of the matrix, plus a lost claim and an insert failing after the
     claim.
-- [ ] `apps/web/server-wiring.test.ts` -- no new service-role file. If Dev moves `sawBinding`, the new file joins the list with
+- [x] `apps/web/server-wiring.test.ts` -- no new service-role file. *(Dev: none moved; R-213's list names `markBinding` and
+  `sawBinding` with `{ ok: false }`.)* If Dev moves `sawBinding`, the new file joins the list with
   its reason.
-- [ ] `tools/probe/run-verify-editor.cjs` -- walk step 131, with its `STEP131_PLANT`. It runs on production after the Dev
+- [x] `tools/probe/run-verify-editor.cjs` -- walk step 131, with its `STEP131_PLANT`. *(Dev: written and `node --check`ed only — never
+  run; its T1 and production writes wait for the owner's in-session go in the main session. (f)'s control ships "Bare test" in
+  "Binding test"'s place on the same site. The main session's review: `STEP131_PLANT` seeds "Binding test" alone, as the owner's
+  test names it — "Bare test" is the walk's control only.)* It runs on production after the Dev
   deploy, on the owner's in-session go for T1 writes. It plants a Free `+alias` account connected to T1, plus a project with two
   designed unrouted templates and one routed one, and then:
   - ships it and asserts the Live ending's card (two rows, not the routed one);
@@ -279,7 +304,7 @@ rulings decide sits in one table, Design Notes § What the two questions decide:
   - re-ships with all ticked and asserts no card;
   - controls: a project with no custom template shows nothing;
   - restores T1 and deletes the plant.
-- [ ] Docs:
+- [x] Docs: *(Dev: all four; DW-423 is `done`.)*
   - `ARCHITECTURE-SPINE.md` AD-33: a dated sub-rule saying that E7's artifact job carries FR-I6's one nudge as its fourth pass,
     with no new cron.
   - `MEASUREMENTS.md`: a new § recording Design Notes § Ghost, read in source, plus what the walk saw on T1.
@@ -488,4 +513,47 @@ production instead (Verification).
   - `/ghost/#/pages/` answers with the admin;
   - T1 is restored to `casper` with the plant's theme deleted, and `routes.yaml` is byte-identical.
 - **Vercel:** the Dev and Review heads are READY, with CI's check, rls, deploy and the matrix green.
+
+**Dev results (2026-12-01).** What the Dev run executed, and against what:
+- **Supabase production** (`SUPABASE_DB_POOLER_URL`, `postgres` from `apps/web`, the key read inside the process; the owner's
+  in-session go):
+  - before the apply: `deploys` had 25 columns and no `binding_*` one;
+  - the apply: `20261201120000_template_binding.sql` in one transaction;
+  - read back: 27 columns; `binding_opened_at` and `binding_nudged_at` are both `timestamp with time zone`, nullable, with no default
+    and their comment; `authenticated` has INSERT and UPDATE false on both.
+- **The RLS gate** (`bash supabase/tests/run-rls-gate.sh`, postgres:17): exit 0, `PASS (7.30)` on both databases. **Control:** with the
+  migration moved aside and `SCHEMA.sql` at HEAD, it exits 3 at the F3 list (`column "binding_opened_at" of relation "deploys" does not exist`).
+- **GitHub Actions and Vercel** (`GITHUB_TOKEN`; `VERCEL_TOKEN`, `VERCEL_TEAM_ID`, `VERCEL_PROJECT`) for the Schema head `01feb37f`:
+  CI's check, rls and deploy are green, the Render matrix is green, and `dpl_GPJ9rZQFB7AqEQPPQLVrosrXfihb` is READY. The Dev head is
+  read at Review.
+- **Ghost source** (registry.npmjs.org, `ghost-6.58.0.tgz` and `ghost-5.130.6.tgz`, read-only): MEASUREMENTS §95.
+- **Not touched in Dev:**
+  - **T1:** walk 131 is written and `node --check`ed. It runs after the Dev deploy, on the owner's in-session go.
+  - **Resend and Dodo:** the story sends no email (FR-P2) and bills nothing.
+- **Local gates on the final tree, run by the main session:**
+  - `pnpm check`: exit 0 (apps/web 1326/1326).
+  - `bash tools/keyboard/run-keyboard-gate.sh --grep "7\.30 ·" --repeat-each 3`: 18/18.
+  - The implementation subagent's whole `pnpm keyboard`, its final run: 439/439.
+  - `python3 tools/doc-audit.py --check`: green.
+
+**The matrix, row by row, mapped to a check that ran (step-03's audit):**
+
+| Row | Covered by |
+|---|---|
+| One step left | `deploy-run.test.ts` 7.30 "Pre-flight records every custom template…" and "Ship it: … the Live ending's view carries the checklist"; journey "7.30 · B19 on the Live ending" (place, parts, one "opened" stamp); error column: "a checklist write that fails twice is logged…" |
+| No custom template | `template-binding.test.ts` "a deploy with no checklist row has no binding at all"; journeys "the CONTROLS" (`binding: null`) and "the switcher's CONTROLS" |
+| Only routed | `template-binding.test.ts` "R-312 …"; `deploy-run.test.ts` "Pre-flight records … the routed one has none" |
+| Deploy only | `deploy-run.test.ts` "Deploy only: … no checklist until Re-activate"; journey "the CONTROLS" (D2f with rows in the view) |
+| Ticked before | `deploy-run.test.ts` "a tick carries to the next deploy…"; `template-binding.test.ts` "R-313 …"; journeys "the CONTROLS" (every row ticked) and "the switcher's CONTROLS" (no count) |
+| New template | `deploy-run.test.ts` "a tick carries … a new template arrives unticked beside it" |
+| Tick / untick | `template-binding.test.ts` `markWith` rows (every deploy to the site, untick to null, a refused update is logged); journey "a tick from the keyboard" (held → `aria-busy`, 500 → turns back, `saveFailed` polite); journey "a tick on the Live ending reaches the switcher" |
+| Rolled back | `template-binding.test.ts` `markWith` "three deploys to the site … the older two included" |
+| Dropped template | `deploy-run.test.ts` "… a stale re-make replaces the rows with what it now ships"; `bindingRows` reads one deploy's rows |
+| Another's deploy | `template-binding.test.ts` `markWith` "a deploy the session cannot read" and `sawWith` "another account's"; the floor is RLS (`rls.sql`'s `tbc_owner_mark` block) |
+| Nudge due | `artifact-sweep.test.ts` "pass 4 (FR-I6): … exactly one deploy notification … claimed before the insert" (and its second run writing none) |
+| Nudge not due | `artifact-sweep.test.ts` "pass 4: not due — …" (each condition its own control); `template-binding.test.ts` `nudgeDue` |
+| Name reuse (DW-423) | `deploy-run.test.ts` "Ship it: the emitted files join deployed_template_names at the upload Ghost accepts"; 7.16a's refusal is `templateName`'s `deployed` (unchanged) over the database guard |
+
+The rows that only production can execute stay owed to Review, as planned above: walk 131 (Sites' disclosure included) and the
+production cron call.
 

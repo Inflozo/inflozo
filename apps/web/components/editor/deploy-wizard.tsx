@@ -6,6 +6,7 @@ import { preload } from 'react-dom'
 import { nodeOf, unlistedPosts, type ListedPost, type RoutesConfig } from '@inflozo/section-runtime/routes'
 import type { Finding } from '@inflozo/theme-compiler/gate'
 import { verifyRoutesAction } from '@/app/(app)/app/(authed)/sites/actions'
+import type { markBinding, sawBinding } from '@/app/(app)/app/(authed)/projects/[id]/(editor)/actions'
 import { ResultChip, VersionChip } from '@/components/kit/badge'
 import { Button, buttonClasses, SplitButton } from '@/components/kit/button'
 import { closeOnBackdrop, openOnCancel, wideTitle } from '@/components/kit/dialog'
@@ -17,6 +18,8 @@ import { Menu, type MenuItem } from '@/components/kit/select'
 import { BusyLabel, Submit } from '@/components/kit/submit'
 import { glyphOf, LayerThumb } from '@/components/kit/layers-row'
 import { RoutesFallback } from '@/components/routes-fallback'
+import { BindingChecklist } from '@/components/binding-checklist'
+import { CheckBox } from '@/components/kit/check-box'
 import {
   onward, BACKUP_WORDS as BW, backupOwed, CANCELLABLE, CHECK_FAILED, checkRows, DEPLOY_WORDS as W, endingOf, EXPORT_WORDS, GHOST_PLANS_HELP, isMoving, isSnapshotError, POSTS_CHECKED, SAFETY_PICTURE, SAFETY_WORDS as SN,
   movedFrom, safetyOffered, SNAPSHOT_WORDS as SNAP, STAGE_NAMES, stepNumber, stepOf, stepsFor, themeSize, UNSTOPPABLE, updatesOwed as owedFor, uploadOnlyBlock, versionNumber, type DeployRequest, type DeployView, type Mode,
@@ -43,6 +46,7 @@ import { HISTORY_WORDS as HW } from '@/lib/retention'
 import { followSigned } from '@/lib/signed-download'
 import { SignedDownload } from '@/components/signed-download'
 import { COMPAT_WORDS as CW, compatLine, UPDATE_WORDS as UW, updatesBody, updatesOf, updatesTitle, type LibraryUpdates } from '@/lib/library-updates'
+import { showOnLive } from '@/lib/template-binding'
 
 /* ───────── STORY 7.18a — SHIP IT AND THE DEPLOY WIZARD (FR-J8, AD-20's F-075), from the export (R-74):
  *
@@ -421,6 +425,9 @@ export function DeployWizard({
   downloadRoutes,
   onExport,
   onClose,
+  onBindingMarked,
+  bindingMark,
+  bindingSaw,
   readOnly = false,
 }: {
   request: ShipRequest
@@ -480,6 +487,11 @@ export function DeployWizard({
   onExport: () => void
   /** the wizard closed; `shipped` when a job reached its ending, so the bar re-reads its label and versions */
   onClose: (shipped: boolean) => void
+  /** STORY 7.30 — a tick that landed on the Live ending's checklist, told to the editor (its switcher count follows it), and the card's
+   *  two writes (`markBinding`, `sawBinding`, or the harness's) */
+  onBindingMarked?: (deployId: string, file: string, done: boolean) => void
+  bindingMark?: typeof markBinding
+  bindingSaw?: typeof sawBinding
   /** STORY 7.27c — this tab reads along (another session holds the edit lock): opened only for a compatibility redeploy, whose
    *  Destination greys the site switch (R-192) */
   readOnly?: boolean
@@ -1674,6 +1686,8 @@ export function DeployWizard({
   /* ── S8d · Live, with the routing's ending ── */
   const total = (['compiling', 'checking', 'snapshotting', 'uploading', 'activating'] as const).reduce((ms, s) => ms + (timings[s]?.ms ?? 0), 0)
   const routing = timings.routes
+  /** STORY 7.30 — B19 on the Live ending: the live deploy's checklist while a row is unticked (R-313), else none */
+  const checklist = view?.binding && showOnLive(view.binding.rows) ? view.binding : null
   const live = (
     <div className="flex flex-col gap-[18px]">
       <Confetti />
@@ -1706,6 +1720,20 @@ export function DeployWizard({
         ) : site !== null && view?.routesFile ? (
           <div className="w-full text-left">
             <RoutesFallback siteId={site.id} cause={routing.cause} file={view.routesFile} heading="h3" />
+          </div>
+        ) : null}
+        {/* STORY 7.30 — B19, inline after the routing's ending and before View site and Done: never a modal in front of the confetti,
+            and only while a row is unticked (R-313). The switcher's row and the site card keep it either way */}
+        {site !== null && checklist !== null ? (
+          <div className="w-full text-left">
+            <BindingChecklist
+              binding={checklist}
+              siteUrl={site.url}
+              heading="h3"
+              onMarked={(file, done) => onBindingMarked?.(checklist.deployId, file, done)}
+              {...(bindingMark === undefined ? {} : { mark: bindingMark })}
+              {...(bindingSaw === undefined ? {} : { saw: bindingSaw })}
+            />
           </div>
         ) : null}
         <div className="flex items-center gap-3">
@@ -1979,7 +2007,7 @@ export function DeployWizard({
             <div key={row.id} data-gate-row={row.id} className="flex flex-col gap-[10px] rounded-[12px] border border-line p-[12px_13px] tablet:flex-row tablet:items-start tablet:gap-3">
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <label className="flex cursor-pointer items-start gap-3">
-                  <GateBox id={box} checked={ticks.rows[row.id] === true} labelledBy={`${box}-name`} describedBy={`${box}-body`} onChange={() => setTicks(toggleRow(ticks, row.id))} />
+                  <CheckBox className="mt-[2px]" id={box} checked={ticks.rows[row.id] === true} labelledBy={`${box}-name`} describedBy={`${box}-body`} onChange={() => setTicks(toggleRow(ticks, row.id))} />
                   <span className="flex min-w-0 flex-1 flex-col gap-1">
                     <span className="flex flex-wrap items-center gap-2">
                       <span id={`${box}-name`} className={row.mono ? 'font-mono text-[13px] font-medium text-ink [font-variant-ligatures:none]' : 'text-[13.5px] font-semibold text-ink'}>{row.name}</span>
@@ -2010,7 +2038,8 @@ export function DeployWizard({
       </div>
       <div aria-hidden className="h-px bg-line" />
       <label className={`flex items-start gap-3 ${available ? 'cursor-pointer' : 'cursor-not-allowed opacity-50'}`}>
-        <GateBox
+        <CheckBox
+          className="mt-[2px]"
           id="deploy-gate-confirm"
           checked={ticks.confirmed}
           greyed={!available}
@@ -2281,30 +2310,6 @@ export function DeployWizard({
         <span key={said.n}>{said.words}</span>
       </p>
     </dialog>
-  )
-}
-
-/** STORY 7.20a — D1d's 18px box: a NATIVE checkbox inside its label (`link-picker.tsx`'s precedent), drawn as the frame draws it —
- *  hollow, then filled ink under the white tick. Greyed is `aria-disabled` with the footer's reason, never `disabled` (R-98): a
- *  press changes nothing, because the rule's `toggleConfirm` answers the same ticks. The Kit gains no component: one surface needs
- *  this */
-function GateBox({ id, checked, onChange, greyed = false, labelledBy, describedBy }: {
-  id: string; checked: boolean; onChange: () => void; greyed?: boolean; labelledBy: string; describedBy?: string
-}) {
-  return (
-    <span className="relative mt-[2px] inline-flex size-[18px] shrink-0">
-      <input
-        id={id}
-        type="checkbox"
-        checked={checked}
-        onChange={onChange}
-        aria-labelledby={labelledBy}
-        aria-describedby={describedBy}
-        aria-disabled={greyed || undefined}
-        className={`peer size-[18px] appearance-none rounded-[5px] border-[1.5px] ${greyed ? 'cursor-not-allowed border-grey-border bg-paper' : 'cursor-pointer border-line-strong bg-surface'} checked:border-ink checked:bg-ink ${ring}`}
-      />
-      <Check aria-hidden size={11} strokeWidth={3} className="pointer-events-none absolute inset-0 m-auto hidden text-surface peer-checked:block" />
-    </span>
   )
 }
 

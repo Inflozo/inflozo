@@ -31,7 +31,8 @@ test('the card draws the door: an ink-primary link in the ▾ row\'s own words (
   // the Sites page hands each card the one project that links it, its tally unchanged
   assert.match(SITES, /supabase\.from\('projects'\)\.select\('id, linked_site_id'\)/)
   assert.match(SITES, /const linked = projectCounts\(projects \?\? \[\]\)/)
-  assert.match(SITES, /<SiteNotices site=\{site\} recheckFailed=\{recheckedId === site\.id\} project=\{linking\.get\(site\.id\)\} \/>/)
+  // (Story 7.30 hands it the site's template checklist too)
+  assert.match(SITES, /<SiteNotices site=\{site\} recheckFailed=\{recheckedId === site\.id\} project=\{linking\.get\(site\.id\)\} binding=\{bindings\.get\(site\.id\)\} \/>/)
 })
 
 test('the greyed Ship it: P0-0\'s attributes and its reason id, the sentence under it, the button\'s own word — focusable, never `disabled`', () => {

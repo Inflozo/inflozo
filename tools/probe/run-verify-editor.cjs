@@ -38,6 +38,9 @@
 //                   and its Backup confirmed (so its first Ship it is Destination → Run checks → Ship it → Deploy without a snapshot,
 //                   B12b, as no token is stored); the Free one with "Free credits"
 //                   stored OFF. NOTHING is uploaded to T1
+//   STEP131_PLANT=<email> T1_WRITES=1 …   # Story 7.30: step 131 as Deploy's plant, in a cut copy (steps 1–5 and 131): a NEW
+//                   address — "Binding test" linked to T1 with Long Read and Landing designed (one section each) and no route, its
+//                   Safety net answered Not now and its Backup confirmed. NOTHING is uploaded to T1
 //   STEP124_PLANT=<a email>,<b email> T1_WRITES=1 …   # Story 7.24: step 124 as Deploy's plant, in a cut copy (steps 1–5 and 124):
 //                   two NEW addresses — A's "Name test" shipped Deploy only (`inflozo-name-test` on T1, unused); B's "Name test" linked
 //                   to T1, nothing shipped, its staff token stored through Manage keys and its Backup confirmed — B's Destination
@@ -563,6 +566,15 @@
 // Inflozo" footer after `</main>`; (d) Free's greyed switch ON with its reason and Go Pro, a press that posts nothing, (a)'s post
 // replayed for F refused in D6b's sentence, and F's zip carrying the credit. Step 52 is RE-EXPECTED with it: Credits is drawn now.
 // `STEP130_PLANT=<pro>,<free>` is Deploy's plant instead, and uploads nothing.
+// Story 7.30 adds step 131, WRITING TO T1 and to production, so it runs only with `T1_WRITES=1` on the owner's in-session go:
+// THE POST-DEPLOY TEMPLATE CHECKLIST (FR-I6, R-312, R-313; DW-423). A Free throwaway U (`editor-harness-bt-…`) with "Binding test"
+// linked to T1 — Long Read and Landing designed and named by no route, Archive designed and routed at /archive/ — ships it: (a) the
+// Live ending keeps its confetti and ends on B19 inline with two rows (never Archive), Open Ghost pages at `/ghost/#/pages/`; read back
+// the emitted list, two unticked rows, `binding_opened_at` and `deployed_template_names`; T1's active theme lists both files; (b) a tick
+// held mid-write is `aria-busy`; (c) the switcher's last row "Template checklist" with count 1 opens B19 in its 700px dialog and Escape
+// hands focus back to the row; (d) Sites' disclosure open at "1 of 2 done", closed at "2 of 2 done"; (e) shipped again all ticked: no
+// card, ticks carried, the row with no count; (f) the control, "Bare test" (no custom template) shipped in its place: nothing anywhere.
+// `STEP131_PLANT=<address>` is Deploy's plant instead, and uploads nothing.
 // Story 7.12 also RE-EXPECTS STEP 52: the rail's Theme settings and Translations are drawn, and only Credits and the rail's
 // three Ghost links (absent on a project with no site) stay absent. Story 7.28 RE-EXPECTS IT AGAIN: Credits is drawn — on the seeded
 // Free project, D6b's greyed switch ON with its reason and Go Pro — and only the three Ghost links stay absent.
@@ -685,7 +697,7 @@ async function main() {
   const ids = []
   let browser = null
   let entitlementBack = null
-  // what a Deploy plant leaves on purpose (STEP120_PLANT, STEP121_PLANT, STEP122_PLANT, STEP123_PLANT, STEP124_PLANT, STEP126_PLANT, STEP127_PLANT, STEP128_PLANT, STEP129_PLANT, STEP130_PLANT), so the end-of-run counts expect it
+  // what a Deploy plant leaves on purpose (STEP120_PLANT, STEP121_PLANT, STEP122_PLANT, STEP123_PLANT, STEP124_PLANT, STEP126_PLANT, STEP127_PLANT, STEP128_PLANT, STEP129_PLANT, STEP130_PLANT, STEP131_PLANT), so the end-of-run counts expect it
   const plantKept = { users: 0, projects: 0 }
   try {
     // ── step 1 — the fixtures ──
@@ -20060,6 +20072,452 @@ async function main() {
         }
       }
       check('step 130 — the step\'s contexts recorded zero CSP violations', csp130.length === 0, JSON.stringify(csp130.slice(0, 3)))
+    }
+
+    /* ── step 131 — Story 7.30: THE POST-DEPLOY TEMPLATE CHECKLIST (FR-I6, R-312, R-313; DW-423), WRITING TO T1 ──
+       Runs only with `T1_WRITES=1`, on the owner's in-session go worded for the whole run: three ships to T1 through the product (two
+       of "Binding test", one of "Bare test"), two ticks, and the put-back of T1. One throwaway Free account U (`editor-harness-bt-…`)
+       connects T1 through the wizard, its Safety net answered Not now and its Backup confirmed by the service key (steps 116 and 117
+       walk those), with "Binding test" linked: three Routes Manager templates — Long Read and Landing designed and named by no route,
+       Archive designed and shown at /archive/ by a route — each holding one section (a17/1), all planted by the service key.
+       (a) THE LIVE ENDING: shipped (the site's first upload, no token: B12b's Deploy without a snapshot), the wizard ends on confetti and
+           "Live!" with B19 inline below them — two rows, Long Read and Landing by Ghost's label and file, never Archive (R-312) — and
+           "Open Ghost pages" at `{T1}/ghost/#/pages/` in a new tab. Read back: the deploy's `emitted_custom_templates` all three, two
+           checklist rows unticked, `binding_opened_at` set, `deployed_template_names` all three (DW-423). On T1 with the staff token:
+           the active theme is the shipped one and its templates list both unrouted files; `{T1}/ghost/` answers the admin.
+       (b) A TICK on the Live ending: Long Read's box held mid-write is `aria-busy`, then `marked_done_at` is set.
+       (c) THE SWITCHER: after a reload, "Template checklist" is the menu's last row with the amber count 1; pressed, B19 opens in its
+           dialog with Long Read ticked and Landing not, focus on the dialog; Escape closes it and focus is back on the row.
+       (d) SITES: T1's card ends on an OPEN "Template checklist" disclosure reading "1 of 2 done"; Landing ticked there and the page
+           reloaded, it reads "2 of 2 done" and is closed.
+       (e) R-313: shipped again with every row ticked, the Live ending is confetti alone (no card); the new deploy's rows carry both
+           ticks; the switcher's row stays, with no count.
+       (f) THE CONTROL: "Bare test" (no custom template) linked to T1 in "Binding test"'s place and shipped — no card on its Live ending,
+           no switcher row, and T1's Sites card holds no disclosure (its newest live deploy has no row).
+       FINALLY: every job at rest; T1 put back with the staff token (its own theme active, every inflozo- theme the run uploaded
+       deleted, routes.yaml byte for byte) and read back; objects removed, T1 disconnected through the product, U deleted; users and
+       projects counted back. The start refuses a T1 holding an `inflozo-binding-test*` or `inflozo-bare-test*` theme or binding.
+       `STEP131_PLANT=<email>` (with `T1_WRITES=1`, in a cut copy of steps 1–5 and this one) is Deploy's plant for the owner's test
+       instead, and UPLOADS NOTHING: a Free address with "Binding test" linked to T1, Long Read and Landing designed and named by no
+       route, its Safety net answered Not now and its Backup confirmed. Keys are read in-process by NAME and scrubbed; never printed. */
+    if (process.env.T1_WRITES !== '1') {
+      note('step 131 — NOT RUN', 'it writes to T1 (three ships through the product and the put-back) and to production (a throwaway account, planted templates and routing, two ticks): set T1_WRITES=1 on the owner\'s in-session go')
+    } else {
+      const imp131 = (f) => import(require('node:url').pathToFileURL(path.join(REPO, f)).href)
+      const [DEP131, CR131, PR131, AR131, RU131, TB131, RT131, PL131, SR131] = await Promise.all([
+        imp131('apps/web/lib/deploy.ts'), imp131('apps/web/lib/connect-rule.ts'), imp131('apps/web/lib/probe-rule.ts'), imp131('apps/web/server/ghost-admin/admin-rule.ts'),
+        imp131('apps/web/lib/routes-upload.ts'), imp131('apps/web/lib/template-binding.ts'), imp131('packages/section-runtime/src/routes.ts'), imp131('apps/web/lib/pilots.ts'),
+        imp131('packages/section-runtime/src/index.ts'),
+      ])
+      const BW131 = TB131.BINDING_WORDS
+      const until131 = async (read, test, ms) => {
+        const by = Date.now() + ms
+        for (;;) {
+          const v = await read()
+          if (test(v) || Date.now() > by) return v
+          await new Promise((r) => setTimeout(r, 500))
+        }
+      }
+      const ENV131 = {}
+      const NAMES131 = ['GHOST6_URL', 'GHOST6_ADMIN_API_KEY', 'GHOST6_CONTENT_API_KEY', 'GHOST6_STAFF_ACCESS_TOKEN']
+      for (const line of fs.readFileSync(path.join(REPO, 'tools/probe/.env'), 'utf8').split('\n')) {
+        const m = /^([A-Z0-9_]+)=(.*)$/.exec(line)
+        if (m && NAMES131.includes(m[1]) && m[2].trim()) ENV131[m[1]] = m[2].trim()
+      }
+      const missing131 = NAMES131.filter((k) => !ENV131[k])
+      if (missing131.length) throw new Error(`step 131: ${missing131.join(', ')} not in tools/probe/.env`)
+      const SECRETS131 = [ENV131.GHOST6_ADMIN_API_KEY, ENV131.GHOST6_STAFF_ACCESS_TOKEN].flatMap((k) => [k, k.split(':')[1] ?? '']).concat([ENV131.GHOST6_CONTENT_API_KEY, SECRET ?? '']).filter((x) => x.length >= 8)
+      const scrub131 = (x) => SECRETS131.reduce((t, k) => t.split(k).join('<key>'), String(x))
+      const URL131 = CR131.normaliseSiteUrl(ENV131.GHOST6_URL)
+      const ORIGIN131 = new URL(ENV131.GHOST6_URL).origin
+      const SLUGS131 = ['binding-test', 'bare-test']
+      const BASES131 = SLUGS131.map((slug) => DEP131.themeNameFor({ slug, bound: null, held: [] }))
+      const PLANT131 = (process.env.STEP131_PLANT ?? '').trim().toLowerCase()
+      const STOP131 = Symbol('step 131 planted')
+      /** the three templates: two no route names, one the routing shows at /archive/ */
+      const TPL131 = [{ name: 'Long Read', file: 'custom-long-read.hbs' }, { name: 'Landing', file: 'custom-landing.hbs' }, { name: 'Archive', file: 'custom-archive.hbs' }]
+      const UNROUTED131 = TPL131.slice(0, 2).map((t) => t.file)
+      const staff131 = async (method, p, body) => {
+        const { url, init } = AR131.adminRequest({ credential: ENV131.GHOST6_STAFF_ACCESS_TOKEN, siteUrl: ENV131.GHOST6_URL, method, path: p, body, major: 6 })
+        const r = await fetch(url, { ...init, signal: AbortSignal.timeout(90_000) })
+        const bytes = Buffer.from(await r.arrayBuffer())
+        let parsed = null
+        try { parsed = JSON.parse(bytes.toString('utf8')) } catch {}
+        return { ok: r.ok, status: r.status, body: parsed, bytes }
+      }
+      /** T1's themes with the staff token, each with the custom templates Ghost read from it (`templates`, the Template select's list) */
+      const themes131 = async () => {
+        const r = await staff131('GET', 'themes/').catch(() => null)
+        return r?.ok && Array.isArray(r.body?.themes) ? r.body.themes.map((t) => ({ name: t.name, active: t.active === true, templates: (t.templates ?? []).map((x) => x.filename).filter((f) => typeof f === 'string') })) : null
+      }
+      const ours131 = (ts) => (ts ?? []).filter((t) => BASES131.some((b) => t.name === b || t.name.startsWith(`${b}-`))).map((t) => `${t.name}${t.active ? '*' : ''}`).sort()
+      const routesFile131 = async () => {
+        const r = await staff131('GET', RU131.ROUTES_PATH).catch(() => null)
+        return r?.ok ? r.bytes : null
+      }
+      const heldAtT1_131 = async () => {
+        const records = (await call('/rest/v1', `/sites?url=eq.${encodeURIComponent(URL131)}&select=id`)).body
+        if (!Array.isArray(records)) return null
+        if (records.length === 0) return []
+        const held = (await call('/rest/v1', `/project_site_bindings?site_id=in.(${records.map((r) => r.id).join(',')})&select=theme_name`)).body
+        return Array.isArray(held) ? held.map((b) => b.theme_name).filter((n) => BASES131.some((b) => n === b || n.startsWith(`${b}-`))).sort() : null
+      }
+      const storage131 = { apikey: SECRET, Authorization: `Bearer ${SECRET}` }
+      const listed131 = (bucket, prefix) => fetch(`${SB}/storage/v1/object/list/${bucket}`, { method: 'POST', headers: { ...storage131, 'Content-Type': 'application/json' }, body: JSON.stringify({ prefix, limit: 100, offset: 0 }) })
+        .then((r) => r.json()).then((l) => (Array.isArray(l) ? l.filter((o) => typeof o?.name === 'string' && o.id !== null) : [])).catch(() => [])
+      const removeObject131 = (bucket, key) => fetch(`${SB}/storage/v1/object/${bucket}/${key}`, { method: 'DELETE', headers: storage131 }).then((r) => r.status).catch(() => 0)
+
+      const usersBefore131 = (await users())?.length ?? null
+      const projectsBefore131 = await projectCount()
+      const U131 = { email: PLANT131 || `editor-harness-bt-${stamp}@inflozo.com`, id: null, site: null, pg: null }
+      /** the two projects: A, "Binding test" (the three templates), and B, "Bare test" (none) — the control */
+      const A131 = { name: 'Binding test', id: null }
+      const B131 = { name: 'Bare test', id: null }
+      let prev131 = null
+      let start131 = []
+      let routesBefore131 = null
+      let planted131 = false
+      const ctxs131 = []
+      const csp131 = []
+
+      const JOB131 = 'id,stage,error,deploy_id'
+      const shipJob131 = async (p) => (p?.id == null ? null : (await call('/rest/v1', `/deploy_jobs?project_id=eq.${p.id}&site_id=not.is.null&select=${JOB131}&order=started_at.desc&limit=1`)).body?.[0] ?? null)
+      const deploy131 = async (id) => (id == null ? null : (await call('/rest/v1', `/deploys?id=eq.${id}&select=id,status,emitted_custom_templates,binding_opened_at,binding_nudged_at`)).body?.[0] ?? null)
+      const rows131 = async (id) => {
+        const r = (await call('/rest/v1', `/template_binding_checklist?deploy_id=eq.${id}&select=filename,marked_done_at&order=filename`)).body
+        return Array.isArray(r) ? r : null
+      }
+      const names131 = async () => {
+        const r = (await call('/rest/v1', `/deployed_template_names?project_id=eq.${A131.id}&select=filename&order=filename`)).body
+        return Array.isArray(r) ? r.map((n) => n.filename) : null
+      }
+      const siteRow131 = async () => (U131.site === null ? null : (await call('/rest/v1', `/sites?id=eq.${U131.site}&select=id,disconnected_at`)).body?.[0] ?? null)
+      const atRest131 = (j) => j === null || !['queued', 'compiling', 'checking', 'snapshotting', 'uploading', 'activating'].includes(j.stage)
+      const handBack131 = (p) => (U131.pg === null || p?.id == null ? Promise.resolve() : U131.pg.evaluate(async (url) => {
+        const id = sessionStorage.getItem('inflozo-lock-session')
+        if (!id) return
+        await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ intent: 'release', session: id }) })
+      }, `${PREFIX}/projects/${p.id}/lock`).catch(() => {}))
+      const editor131 = async (p) => {
+        await U131.pg.goto(at(`/projects/${p.id}`), { waitUntil: 'load' })
+        await U131.pg.waitForFunction(() => document.querySelector('section[aria-label="Canvas"] iframe')?.dataset.painted === 'home', null, { timeout: 30000 }).catch(() => {})
+      }
+      const wiz131 = (pg) => pg.evaluate(() => {
+        const d = document.querySelector('dialog[data-deploy-wizard]')
+        if (!d) return null
+        const box = d.querySelector('[data-check-rows]')
+        return { at: d.getAttribute('data-deploy-wizard'), reading: d.querySelector('#deploy-drift-reading') !== null, passes: box ? [...box.children].filter((c) => !c.hasAttribute('data-finding')).length : 0 }
+      }).catch(() => null)
+      /** the Live ending as drawn: confetti, the title, B19 (its rows, the link) and where it sits */
+      const ending131 = (pg) => pg.evaluate(() => {
+        const d = document.querySelector('dialog[data-deploy-wizard]')
+        if (!d) return null
+        const card = d.querySelector('[data-binding-checklist]')
+        const open = card?.querySelector('a[data-open-pages]') ?? null
+        const done = [...d.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Done') ?? null
+        return {
+          confetti: d.querySelector('[data-confetti]') !== null, title: d.querySelector('#deploy-title')?.textContent ?? null,
+          card: card !== null, modal: card?.closest('dialog') !== d,
+          rows: card ? [...card.querySelectorAll('[data-binding-row]')].map((r) => ({ file: r.getAttribute('data-binding-row'), text: r.textContent, checked: r.querySelector('input[type="checkbox"]')?.checked ?? null })) : [],
+          heading: card?.querySelector('h3')?.textContent ?? null, cantSee: card?.textContent?.includes("We can't see whether you did this") ?? false,
+          open: open && { href: open.getAttribute('href'), target: open.getAttribute('target'), said: open.querySelector('.sr-only')?.textContent ?? null },
+          beforeDone: card !== null && done !== null && (card.compareDocumentPosition(done) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+        }
+      }).catch(() => null)
+      /** a ship through the product, to its end, the wizard LEFT OPEN on its ending: Ship it → Destination → Run checks → Ship it (and
+       *  B12b's Deploy without a snapshot on the site's first upload, no token being stored) */
+      const ship131 = async (p) => {
+        const pg = U131.pg
+        await editor131(p)
+        await pg.locator('#editor-ship').click()
+        await until131(() => wiz131(pg), (w) => w?.at === 'destination', 20000)
+        const was = (await shipJob131(p))?.id ?? null
+        const sent = () => pg.waitForRequest((r) => r.method() === 'POST' && new URL(r.url()).pathname.endsWith(`/projects/${p.id}/deploy`), { timeout: 10000 }).then(() => true, () => false)
+        const first = sent()
+        await pg.locator('#deploy-run').click()
+        if (!(await first)) {
+          note('step 131 — Run checks sent nothing in 10 s, pressed once more', JSON.stringify(await wiz131(pg)))
+          await pg.locator('#deploy-run').click()
+        }
+        const pre = await until131(() => shipJob131(p), (j) => j !== null && j.id !== was && ['awaiting_ship', 'failed', 'cancelled'].includes(j.stage), 180000)
+        if (pre?.stage !== 'awaiting_ship') throw new Error(`step 131: the checks ended ${pre?.stage ?? 'unread'} (${JSON.stringify(pre?.error ?? null)})`)
+        await until131(() => wiz131(pg), (w) => w?.at === 'check' && !w.reading && w.passes > 0, 60000)
+        await until131(() => pg.locator('#deploy-ship').getAttribute('aria-disabled').catch(() => 'true'), (v) => v !== 'true', 60000)
+        await pg.locator('#deploy-ship').click()
+        const ended = (j) => j?.id === pre.id && (j.stage === 'done' || j.stage === 'failed')
+        let end = await until131(() => shipJob131(p), (j) => ended(j) || (j?.id === pre.id && j.stage === 'awaiting_ship' && j.error?.code === 'snapshot_needs_token'), 300000)
+        if (end?.stage === 'awaiting_ship' && end.error?.code === 'snapshot_needs_token') {
+          await pg.locator('#deploy-without').waitFor({ state: 'visible', timeout: 30000 })
+          await pg.locator('#deploy-without').click()
+          end = await until131(() => shipJob131(p), ended, 300000)
+        }
+        if (end?.stage !== 'done') throw new Error(`step 131: the ship ended ${end?.stage ?? 'unread'} (${JSON.stringify(end?.error ?? null)})`)
+        await until131(() => ending131(pg), (e) => e?.confetti === true, 30000)
+        return { job: end, row: await deploy131(end.deploy_id) }
+      }
+      const closeWizard131 = async (p) => {
+        const pg = U131.pg
+        if (await pg.locator('dialog[data-deploy-wizard]').count().catch(() => 0)) {
+          await pg.keyboard.press('Escape').catch(() => {})
+          await pg.waitForFunction(() => !document.querySelector('dialog[data-deploy-wizard]'), null, { timeout: 15000 }).catch(() => {})
+        }
+        await handBack131(p)
+      }
+      /** the switcher's menu opened, and its last row as drawn */
+      const menuRow131 = async () => {
+        const pg = U131.pg
+        await pg.locator('#editor-template').click()
+        await pg.locator('#editor-template-menu').waitFor({ state: 'visible', timeout: 15000 })
+        return pg.evaluate(() => {
+          const menu = document.getElementById('editor-template-menu')
+          const row = menu?.querySelector('[data-template-checklist]') ?? null
+          const rows = menu ? [...menu.querySelectorAll('button')].filter((b) => b.closest('li')) : []
+          return row === null ? { row: false } : { row: true, last: rows.at(-1) === row, count: row.querySelector('[data-count] [aria-hidden]')?.textContent ?? null, text: row.textContent }
+        })
+      }
+      /** T1's card on Sites: its checklist disclosure, as drawn */
+      const sitesCard131 = () => U131.pg.evaluate((siteId) => {
+        const form = document.querySelector(`input[name="site_id"][value="${siteId}"]`)
+        const article = form?.closest('article') ?? [...document.querySelectorAll('article')].find((a) => a.querySelector('[data-binding-checklist]')) ?? null
+        const d = article?.querySelector('details[data-template-checklist]') ?? document.querySelector('details[data-template-checklist]')
+        if (!d) return { details: false }
+        return { details: true, open: d.open, summary: d.querySelector('summary')?.textContent?.replace(/\s+/g, ' ').trim() ?? null, checked: [...d.querySelectorAll('[data-binding-row]')].map((r) => `${r.getAttribute('data-binding-row')}:${r.querySelector('input')?.checked}`) }
+      }, U131.site).catch(() => null)
+
+      try {
+        start131 = (await themes131()) ?? []
+        prev131 = start131.find((t) => t.active)?.name ?? null
+        routesBefore131 = await routesFile131()
+        const held0 = await heldAtT1_131()
+        check(`step 131 — T1's live theme read with the staff token at the start (${prev131 ?? 'unread'}), not an Inflozo theme, routes.yaml read, and no ${BASES131.join('* or ')}* theme on T1 nor any binding of those names at its address`,
+          prev131 !== null && !/^inflozo-/.test(prev131) && routesBefore131 !== null && ours131(start131).length === 0 && Array.isArray(held0) && held0.length === 0,
+          JSON.stringify({ themes: start131.map((t) => `${t.name}${t.active ? '*' : ''}`), held: held0 }))
+        if (prev131 === null || /^inflozo-/.test(prev131) || routesBefore131 === null) throw new Error('step 131: T1 is not on its own theme — ask the owner before restoring it')
+        if (ours131(start131).length !== 0 || !Array.isArray(held0) || held0.length !== 0) throw new Error('step 131: a binding-test or bare-test theme is already on T1 or held at its address — ask the owner')
+        if (PLANT131) {
+          const all = await users()
+          if (all === null) throw new Error('step 131: the user list is unreadable, so the plant cannot tell its address is new')
+          if (all.some((u) => (u.email ?? '').toLowerCase() === PLANT131)) throw new Error(`step 131: the plant's address must be new, and ${PLANT131} already has an account`)
+        }
+
+        // ── the fixture: U Free, T1 connected through the wizard, "Binding test" linked with its three templates ──
+        const made = await admin('/admin/users', { method: 'POST', body: JSON.stringify({ email: U131.email, email_confirm: true }) })
+        U131.id = made.status === 200 ? made.body.id ?? null : null
+        if (!UUID.test(U131.id ?? '')) throw new Error('step 131: the account was not made')
+        const ctx = steadyRequests(await browser.newContext({ viewport: { width: 1440, height: 900 } }))
+        ctxs131.push(ctx)
+        await recorder(ctx, csp131)
+        U131.pg = steady(await ctx.newPage())
+        U131.pg.on('pageerror', (e) => note('pageerror 131', scrub131(String(e))))
+        await U131.pg.goto(await magic(U131.email), { waitUntil: 'load' })
+        await U131.pg.goto(at('/sites/connect?step=keys'), { waitUntil: 'load' })
+        await U131.pg.locator('#s2b-api-url').fill(ENV131.GHOST6_URL)
+        await U131.pg.locator('#s2b-admin-key').fill(ENV131.GHOST6_ADMIN_API_KEY)
+        await U131.pg.locator('#s2b-content-key').fill(ENV131.GHOST6_CONTENT_API_KEY)
+        await U131.pg.locator('form:has(#s2b-api-url) button[type="submit"]').click()
+        await U131.pg.waitForURL((u) => !u.pathname.endsWith('/sites/connect'), { timeout: 60000 })
+        const use = U131.pg.getByRole('button', { name: PR131.BRAND_COPY.use, exact: true })
+        if (await use.waitFor({ state: 'visible', timeout: 20000 }).then(() => true, () => false)) await use.click()
+        const linked = await until131(async () => (await call('/rest/v1', `/projects?user_id=eq.${U131.id}&select=id,linked_site_id`)).body ?? [], (ps) => ps.some((p) => p.linked_site_id !== null), 45000)
+        U131.site = linked.find((p) => p.linked_site_id !== null)?.linked_site_id ?? null
+        if (U131.site === null) throw new Error('step 131: T1 did not connect')
+        for (const p of linked) await call('/rest/v1', `/projects?id=eq.${p.id}`, { method: 'DELETE' })
+        // the plant holds "Binding test" alone, as the owner's test names it; the walk's control "Bare test" is seeded beside it
+        for (const p of PLANT131 ? [A131] : [A131, B131]) {
+          const seeded = await seed({ email: U131.email, name: p.name })
+          if (!seeded?.created) throw new Error(`step 131: "${p.name}" was not seeded`)
+          p.id = seeded.id
+        }
+        await call('/rest/v1', `/projects?id=eq.${A131.id}`, { method: 'PATCH', body: JSON.stringify({ linked_site_id: U131.site }) })
+        const answered = await call('/rest/v1', `/sites?id=eq.${U131.site}`, { method: 'PATCH', body: JSON.stringify({ staff_token_declined_at: new Date().toISOString(), backup_confirmed_at: new Date().toISOString() }) })
+        // the templates: rows (kind routes), one a17/1 section each through the editor's own door, and — off the plant — a route for Archive
+        const tpls = PLANT131 ? TPL131.slice(0, 2) : TPL131
+        const placed = []
+        for (const t of tpls) {
+          const row = await call('/rest/v1', '/custom_templates', { method: 'POST', body: JSON.stringify({ project_id: A131.id, user_id: U131.id, display_name: t.name, filename: t.file, kind: 'routes' }) })
+          const key = `custom:${t.file}`
+          const doc = SR131.parseDoc({ schemaVersion: 1, instances: [{ instanceId: require('node:crypto').randomUUID(), layerName: `${t.name} grid`, designId: 'a17/1', content: SR131.defaultContent(PL131.pilot('a17/1').contentSchema), controls: {}, data: {}, darkOverrides: {} }] }, key)
+          const put = await call('/rest/v1', '/project_templates?on_conflict=project_id,template_key', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=representation' }, body: JSON.stringify({ project_id: A131.id, user_id: U131.id, template_key: key, doc }) })
+          placed.push([200, 201].includes(row.status) && [200, 201].includes(put.status))
+        }
+        let routed = true
+        if (!PLANT131) {
+          const config = { ...RT131.EMPTY_ROUTES, routes: [{ path: '/archive/', template: 'custom-archive.hbs' }] }
+          const problems = RT131.validateRoutes(config, { templates: TPL131.map((t) => t.file) })
+          const r = await call('/rest/v1', '/routes_config?on_conflict=project_id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=representation' }, body: JSON.stringify({ project_id: A131.id, user_id: U131.id, config, yaml: RT131.routesYaml(config) }) })
+          routed = problems.length === 0 && [200, 201].includes(r.status)
+        }
+        const linkedA = (await call('/rest/v1', `/projects?id=eq.${A131.id}&select=slug,linked_site_id`)).body?.[0] ?? null
+        const theme131 = linkedA?.slug === SLUGS131[0] ? await productThemeName(DEP131, { projectId: A131.id, siteId: U131.site, slug: linkedA.slug }) : null
+        const fixture131 = check(`step 131 — the fixture: U Free with T1 connected, "Binding test" linked (theme ${theme131}) holding ${tpls.map((t) => t.name).join(', ')} — each one a17/1 section — ${PLANT131 ? 'none routed' : 'and Archive shown at /archive/ by a route; "Bare test" unlinked with no custom template'}; the Safety net answered Not now and Backup confirmed (the service key)`,
+          linkedA?.linked_site_id === U131.site && typeof theme131 === 'string' && placed.every(Boolean) && routed && [200, 204].includes(answered.status),
+          JSON.stringify({ slug: linkedA?.slug ?? null, placed, routed, answered: answered.status }))
+        if (!fixture131) throw new Error('step 131: the fixture did not hold')
+
+        if (PLANT131) {
+          await handBack131(A131)
+          planted131 = true
+          plantKept.users += 1
+          plantKept.projects += 1
+          note('step 131 — PLANT for the owner\'s test', `${U131.email} (Free) · "Binding test" <project id> = ${A131.id} · editor ${at(`/projects/${A131.id}`)} · linked to ${ORIGIN131}, Long Read and Landing designed (one section each), no route, Safety net answered Not now and Backup confirmed, so its first Ship it is Destination → Run checks → Ship it → Deploy without a snapshot (B12b); theme ${theme131}. Nothing uploaded to T1`)
+          throw STOP131
+        }
+
+        // ── 131a — the Live ending: confetti, then B19 inline, two rows; the database and T1 read back ──
+        const first = await ship131(A131)
+        const e1 = await ending131(U131.pg)
+        check(`step 131a — shipped live: the Live ending keeps its confetti and "${DEP131.DEPLOY_WORDS.liveTitle}" and ends on B19 inline (no modal of its own), before Done — "${BW131.title}", "${BW131.cantSee}", two rows, Long Read and Landing with their files, never Archive (R-312), and "${BW131.open}" at ${ORIGIN131}/ghost/#/pages/ in a new tab, said to a screen reader`,
+          first.row?.status === 'live' && e1?.confetti === true && e1.title === DEP131.DEPLOY_WORDS.liveTitle && e1.card === true && e1.modal === false && e1.beforeDone === true &&
+          e1.heading === BW131.title && e1.cantSee === true && JSON.stringify(e1.rows.map((r) => r.file)) === JSON.stringify(UNROUTED131) &&
+          e1.rows.every((r, i) => r.text.includes(['Long Read', 'Landing'][i]) && r.checked === false) &&
+          e1.open?.href === `${ORIGIN131}/ghost/#/pages/` && e1.open.target === '_blank' && e1.open.said?.includes(BW131.newTab),
+          JSON.stringify(e1))
+        const opened = await until131(() => deploy131(first.row?.id), (d) => d?.binding_opened_at != null, 20000)
+        const r1 = await rows131(first.row?.id)
+        const n1 = await names131()
+        check('step 131a — read back: emitted_custom_templates holds all three files, the checklist two rows unticked (not the routed one), binding_opened_at is set (the card was drawn), and deployed_template_names holds all three (DW-423)',
+          JSON.stringify([...(opened?.emitted_custom_templates ?? [])].sort()) === JSON.stringify(TPL131.map((t) => t.file).sort()) && opened?.binding_opened_at != null &&
+          JSON.stringify(r1?.map((r) => `${r.filename}:${r.marked_done_at === null}`)) === JSON.stringify([...UNROUTED131].sort().map((f) => `${f}:true`)) &&
+          JSON.stringify(n1) === JSON.stringify(TPL131.map((t) => t.file).sort()),
+          JSON.stringify({ emitted: opened?.emitted_custom_templates ?? null, opened: opened?.binding_opened_at ?? null, rows: r1, names: n1 }))
+        const live1 = (await themes131())?.find((t) => t.active) ?? null
+        const admin1 = await fetch(`${ORIGIN131}/ghost/`, { redirect: 'manual' }).then(async (r) => ({ status: r.status, admin: (await r.text()).includes('ghost-admin') })).catch(() => null)
+        check(`step 131a — T1 with the staff token: the active theme is ${theme131} and Ghost lists both unrouted files among its custom templates (what the Template select offers); ${ORIGIN131}/ghost/ answers the admin (its #/pages/ route is the admin's own, MEASUREMENTS §95)`,
+          live1?.name === theme131 && UNROUTED131.every((f) => live1.templates.includes(f)) && admin1?.status === 200 && admin1.admin === true,
+          JSON.stringify({ live: live1 && { name: live1.name, templates: live1.templates }, admin: admin1 }))
+
+        // ── 131b — a tick on the Live ending, held mid-write ──
+        const isAction131 = (r) => r.method() === 'POST' && !!r.headers()['next-action']
+        let release131
+        const held131 = new Promise((r) => { release131 = r })
+        const hold131 = async (route) => { if (isAction131(route.request()) && (route.request().postData() ?? '').includes('custom-long-read.hbs')) await held131; await route.continue() }
+        await U131.pg.route('**/*', hold131)
+        await U131.pg.locator('[data-binding-row="custom-long-read.hbs"] input[type="checkbox"]').click()
+        const busy = await U131.pg.waitForFunction(() => document.querySelector('[data-binding-row="custom-long-read.hbs"]')?.getAttribute('aria-busy') === 'true', null, { timeout: 10000 }).then(() => true, () => false)
+        const flipped = await U131.pg.locator('[data-binding-row="custom-long-read.hbs"] input').isChecked().catch(() => false)
+        release131()
+        const ticked = await until131(() => rows131(first.row?.id), (rs) => rs?.find((r) => r.filename === 'custom-long-read.hbs')?.marked_done_at != null, 20000)
+        await U131.pg.unroute('**/*', hold131)
+        const settled = await U131.pg.waitForFunction(() => document.querySelector('[data-binding-row="custom-long-read.hbs"]')?.getAttribute('aria-busy') === null, null, { timeout: 15000 }).then(() => true, () => false)
+        check('step 131b — Long Read ticked on the Live ending: the box flips at once and the row is aria-busy while its write is held; released, marked_done_at is set and the row settles',
+          busy && flipped && settled && ticked?.find((r) => r.filename === 'custom-long-read.hbs')?.marked_done_at != null && ticked.find((r) => r.filename === 'custom-landing.hbs')?.marked_done_at === null,
+          JSON.stringify({ busy, flipped, settled, rows: ticked }))
+        await closeWizard131(A131)
+
+        // ── 131c — the switcher's row, its dialog, and focus back on the row ──
+        await editor131(A131)
+        const m1 = await menuRow131()
+        await U131.pg.locator('#editor-template-menu [data-template-checklist]').click()
+        await U131.pg.locator('dialog#editor-checklist[open]').waitFor({ state: 'visible', timeout: 15000 })
+        const dlg = await U131.pg.evaluate(() => {
+          const d = document.getElementById('editor-checklist')
+          return { focus: document.activeElement === d, rows: [...(d?.querySelectorAll('[data-binding-row]') ?? [])].map((r) => `${r.getAttribute('data-binding-row')}:${r.querySelector('input')?.checked}`), width: d ? getComputedStyle(d).width : null }
+        })
+        await U131.pg.keyboard.press('Escape')
+        await U131.pg.waitForFunction(() => !document.getElementById('editor-checklist'), null, { timeout: 15000 }).catch(() => {})
+        const back = await U131.pg.waitForFunction(() => document.activeElement?.hasAttribute('data-template-checklist') === true, null, { timeout: 10000 }).then(() => true, () => false)
+        check(`step 131c — after a reload the switcher's last row is "${BW131.name}" with the amber count 1; pressed, B19 opens in its 700px dialog with focus on the dialog, Long Read ticked and Landing not; Escape closes it and focus is back on the row`,
+          m1?.row === true && m1.last === true && m1.count === '1' && dlg.focus === true && dlg.width === '700px' && JSON.stringify(dlg.rows) === JSON.stringify(['custom-long-read.hbs:true', 'custom-landing.hbs:false']) && back,
+          JSON.stringify({ m1, dlg, back }))
+        await U131.pg.keyboard.press('Escape').catch(() => {})
+        await handBack131(A131)
+
+        // ── 131d — Sites: the disclosure, open at 1 of 2, then closed at 2 of 2 ──
+        await U131.pg.goto(at('/sites'), { waitUntil: 'load' })
+        const s1 = await sitesCard131()
+        await U131.pg.locator('details[data-template-checklist] [data-binding-row="custom-landing.hbs"] input[type="checkbox"]').click()
+        const both = await until131(() => rows131(first.row?.id), (rs) => Array.isArray(rs) && rs.every((r) => r.marked_done_at != null), 20000)
+        await U131.pg.reload({ waitUntil: 'load' })
+        const s2 = await sitesCard131()
+        check(`step 131d — Sites: T1's card ends on an OPEN "${BW131.name}" reading "${BW131.progress(1, 2)}"; Landing ticked there and the page reloaded, it reads "${BW131.progress(2, 2)}", closed, both ticked`,
+          s1?.details === true && s1.open === true && s1.summary?.includes(BW131.name) && s1.summary.includes(BW131.progress(1, 2)) &&
+          Array.isArray(both) && both.every((r) => r.marked_done_at != null) && s2?.details === true && s2.open === false && s2.summary?.includes(BW131.progress(2, 2)) && JSON.stringify(s2.checked) === JSON.stringify(['custom-long-read.hbs:true', 'custom-landing.hbs:true']),
+          JSON.stringify({ s1, s2 }))
+
+        // ── 131e — R-313: shipped again with every row ticked: confetti alone; the ticks carried; the switcher's row without a count ──
+        const second = await ship131(A131)
+        const e2 = await ending131(U131.pg)
+        const r2 = await rows131(second.row?.id)
+        check('step 131e — shipped again with both ticked: the Live ending is confetti and "Live!" with NO card (R-313); the new deploy\'s two rows carry both ticks',
+          second.row?.status === 'live' && second.row.id !== first.row?.id && e2?.confetti === true && e2.card === false && Array.isArray(r2) && r2.length === 2 && r2.every((r) => r.marked_done_at != null),
+          JSON.stringify({ e2, rows: r2 }))
+        await closeWizard131(A131)
+        await editor131(A131)
+        const m2 = await menuRow131()
+        check(`step 131e — the switcher's "${BW131.name}" row stays, with no count`, m2?.row === true && m2.count === null, JSON.stringify(m2))
+        await U131.pg.keyboard.press('Escape').catch(() => {})
+        await handBack131(A131)
+
+        // ── 131f — the control: a project with no custom template shows nothing anywhere ──
+        await call('/rest/v1', `/projects?id=eq.${A131.id}`, { method: 'PATCH', body: JSON.stringify({ linked_site_id: null }) })
+        await call('/rest/v1', `/projects?id=eq.${B131.id}`, { method: 'PATCH', body: JSON.stringify({ linked_site_id: U131.site }) })
+        const bare = await ship131(B131)
+        const e3 = await ending131(U131.pg)
+        await closeWizard131(B131)
+        await editor131(B131)
+        const m3 = await menuRow131()
+        await U131.pg.keyboard.press('Escape').catch(() => {})
+        await handBack131(B131)
+        await U131.pg.goto(at('/sites'), { waitUntil: 'load' })
+        const s3 = await sitesCard131()
+        const bareRow = await deploy131(bare.row?.id)
+        check('step 131f — the control: "Bare test" (no custom template) shipped live — its Live ending has no card, its switcher no "Template checklist" row, T1\'s Sites card no disclosure, and its deploy emitted none',
+          bare.row?.status === 'live' && e3?.confetti === true && e3.card === false && m3?.row === false && s3?.details === false && Array.isArray(bareRow?.emitted_custom_templates) && bareRow.emitted_custom_templates.length === 0,
+          JSON.stringify({ e3, m3, s3, emitted: bareRow?.emitted_custom_templates ?? null }))
+      } catch (e) {
+        if (e !== STOP131) check('step 131 — the step ran to its end', false, scrub131(String(e?.message ?? e).split('\n')[0]))
+      } finally {
+        for (const p of [A131, B131]) await handBack131(p)
+        for (const ctx of ctxs131) await ctx.close().catch(() => {})
+        for (const p of [A131, B131]) if (p.id !== null) await until131(() => shipJob131(p), atRest131, 330000).catch(() => {})
+        if (planted131) {
+          note('step 131 — the plant is left in place', `${U131.email} keeps T1's site record and "Binding test"; nothing was uploaded to T1, which still serves ${prev131}; the owner's test ships to T1 and ends with Casper put back and the account deleted on his go`)
+        } else {
+          if (prev131 !== null) {
+            try {
+              const now = await themes131()
+              if (now !== null && now.find((t) => t.active)?.name !== prev131) await staff131('PUT', `themes/${encodeURIComponent(prev131)}/activate/`)
+              const startNames = new Set(start131.map((t) => t.name))
+              for (const t of (await themes131()) ?? []) if (/^inflozo-/.test(t.name) && !startNames.has(t.name)) await staff131('DELETE', `themes/${encodeURIComponent(t.name)}/`)
+              const routesNow = await routesFile131()
+              if (routesBefore131 !== null && routesNow !== null && Buffer.compare(routesBefore131, routesNow) !== 0) await staff131('POST', RU131.ROUTES_PATH, RU131.routesForm(routesBefore131.toString('utf8')))
+              const afterThemes = await themes131()
+              const routesAfter = await routesFile131()
+              check(`step 131 — finally: T1 put back with the staff token — ${prev131} active, every inflozo- theme the run uploaded deleted, routes.yaml byte for byte as at the start, read back`,
+                afterThemes !== null && afterThemes.find((t) => t.active)?.name === prev131 && afterThemes.every((t) => !/^inflozo-/.test(t.name) || startNames.has(t.name)) &&
+                routesAfter !== null && routesBefore131 !== null && Buffer.compare(routesAfter, routesBefore131) === 0,
+                JSON.stringify({ themes: (afterThemes ?? []).map((t) => `${t.name}${t.active ? '*' : ''}`), routes: `${routesBefore131?.length ?? 'unread'} → ${routesAfter?.length ?? 'unread'} bytes` }))
+            } catch (e) {
+              check('step 131 — finally: T1 put back', false, scrub131(String(e?.message ?? e).split('\n')[0]))
+            }
+          }
+          const prefixes = [A131, B131].filter((p) => p.id !== null).flatMap((p) => [p.id, `${p.id}/live`])
+          if (U131.id !== null && U131.site !== null) for (const o of await listed131('site-snapshots', `${U131.id}/${U131.site}`)) await removeObject131('site-snapshots', `${U131.id}/${U131.site}/${o.name}`)
+          for (const prefix of prefixes) for (const o of await listed131('deploy-artifacts', prefix)) await removeObject131('deploy-artifacts', `${prefix}/${o.name}`)
+          const row = await siteRow131().catch(() => null)
+          if (row !== null && row.disconnected_at === null) {
+            const ctx = steadyRequests(await browser.newContext({ viewport: { width: 1440, height: 900 } }))
+            try {
+              const pd = steady(await ctx.newPage())
+              await pd.goto(await magic(U131.email), { waitUntil: 'load' })
+              await pd.goto(at(`/sites/disconnect?site=${U131.site}`), { waitUntil: 'load' })
+              await pd.locator('form').getByRole('button', { name: CR131.DISCONNECT.menu, exact: true }).first().click()
+              await until131(siteRow131, (r) => r?.disconnected_at != null, 30000)
+            } catch {} finally {
+              await ctx.close().catch(() => {})
+            }
+          }
+          const leftObjects = [...(U131.id === null || U131.site === null ? [] : await listed131('site-snapshots', `${U131.id}/${U131.site}`)), ...(await Promise.all(prefixes.map((p) => listed131('deploy-artifacts', p)))).flat()]
+          const disconnected = U131.site === null || (await siteRow131().catch(() => null))?.disconnected_at != null
+          const del = U131.id === null ? 200 : (await admin(`/admin/users/${U131.id}`, { method: 'DELETE', body: '{}' })).status
+          const usersAfter = (await users())?.length ?? null
+          const projectsAfter = await projectCount()
+          check(`step 131 — finally: no object left under the projects' prefixes, T1 disconnected, ${PLANT131 ? 'the failed plant\'s account' : 'U'} deleted (its sites, projects, jobs, deploys and checklist rows with it), users and projects counted back`,
+            leftObjects.length === 0 && disconnected && del === 200 && usersBefore131 !== null && usersAfter === usersBefore131 && projectsBefore131 !== null && projectsAfter === projectsBefore131,
+            `objects ${leftObjects.length}, disconnected ${disconnected}, HTTP ${del}, users ${usersBefore131} → ${usersAfter}, projects ${projectsBefore131} → ${projectsAfter}`)
+        }
+      }
+      check('step 131 — the step\'s contexts recorded zero CSP violations', csp131.length === 0, JSON.stringify(csp131.slice(0, 3)))
     }
 
     // ── step 9 — the skeleton streams first ──

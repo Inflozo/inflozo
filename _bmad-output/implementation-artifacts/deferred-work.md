@@ -11361,7 +11361,11 @@ reason: a picture replaced under its id must make the artefact stale, and the gu
 plain: A rule says that once a project has shipped a template of its own, say "Long Read", that name can never be given to a new
   template in the same project, because a Ghost page may still point at the old file. The database refuses such a name, but only
   if it was told the name shipped. Nothing tells it today.
-status: open
+status: done 2026-12-01 (Story 7.30)
+resolution: Story 7.30's Dev — `run.ts`' `shipHeld` upserts the deploy's `emitted_custom_templates` through `DEPLOY_IO.deployedNames`
+  (`on conflict do nothing`) at the upload Ghost accepts, after the freeze and before either ending, logged and never fatal; a refused
+  upload, Pre-flight and the export write none (`deploy-run.test.ts`' 7.30 rows). The real write is read back on production after
+  walk 131 (the spec's Verification).
 severity: medium
 origin: Story 7.30's Create (2026-12-01), read in the code: `deployed_template_names` (`complete_schema.sql:292-300`, append-only,
   `filename` frozen) feeds `guard_custom_template_name` (`:1316-1348`) on `custom_templates` insert and rename, and FR-I3 (§7.4

@@ -30,6 +30,7 @@ import { originalRows, ORPHANS, SECTION_ID, type OriginalRead } from '@/lib/orph
 import { hasBrand, PREVIEW_COPY } from '@/lib/probe-rule'
 import { CLEAR_SEARCH } from '@/lib/projects'
 import { currentUser, supabaseServer } from '@/lib/supabase/server'
+import { bindingOf, type Binding } from '@/lib/template-binding'
 import { deadlineLabel } from '../../account/deletion-rule'
 import { BRAND_TITLE_ID } from '../brand-panel'
 import { BrandScreen } from '../brand-screen'
@@ -254,6 +255,7 @@ export default async function Sites({
     { data: notices, error: noticesError },
     { plan },
     { data: originals, error: originalsError },
+    { data: live, error: liveError },
   ] = await Promise.all([
       supabase
         .from('sites')
@@ -289,6 +291,15 @@ export default async function Sites({
         .select('id, theme_name, orphan_notice_at, sites!inner(title, url, disconnected_at)')
         .not('sites.disconnected_at', 'is', null)
         .order('sites(disconnected_at)', { ascending: false }),
+      /* STORY 7.30 — FR-I6's CHECKLIST ON THE SITE CARD: every live deploy of the user's (RLS), newest activation first, each with the
+         custom templates it shipped and its checklist rows — the card's disclosure reads each site's newest. Through the caller's own
+         session: the tenant reads `deploys` and its own checklist rows. */
+      supabase
+        .from('deploys')
+        .select('id, site_id, emitted_custom_templates, template_binding_checklist(filename, marked_done_at)')
+        .eq('activated', true)
+        .eq('status', 'live')
+        .order('activated_at', { ascending: false }),
     ])
 
   const sites: Row[] = data ?? []
@@ -309,6 +320,16 @@ export default async function Sites({
   const openNotices = openHealthNotices(notices)
   // A FAILED ORIGINALS READ IS NO SECTION, logged without an id; the cards are unaffected.
   if (originalsError) console.error('sites: original themes read failed', { code: originalsError.code })
+  // A FAILED CHECKLIST READ IS NO DISCLOSURE, logged without an id; the cards are unaffected (Story 7.30)
+  if (liveError) console.error('sites: the template checklists read failed', { code: liveError.code })
+  const bindings = new Map<string, Binding>()
+  const seenSites = new Set<string>()
+  for (const d of (live ?? []) as { id: string; site_id: string | null; emitted_custom_templates: string[] | null; template_binding_checklist: { filename: string; marked_done_at: string | null }[] | null }[]) {
+    if (d.site_id === null || seenSites.has(d.site_id)) continue
+    seenSites.add(d.site_id)
+    const binding = bindingOf(d.id, d.emitted_custom_templates, d.template_binding_checklist)
+    if (binding !== null) bindings.set(d.site_id, binding)
+  }
 
   const { query, shown } = filterSites(sites, q)
   // B15's own: `recheckPlan` redirects here when the re-run probe could not reach Ghost, and it
@@ -604,7 +625,7 @@ export default async function Sites({
                         {movedOld === 'live' ? KEYS.movedStillConnected : KEYS.movedDomains(ORPHAN_SNAPSHOT_DAYS)}
                       </Banner>
                     ) : null}
-                    <SiteNotices site={site} recheckFailed={recheckedId === site.id} project={linking.get(site.id)} />
+                    <SiteNotices site={site} recheckFailed={recheckedId === site.id} project={linking.get(site.id)} binding={bindings.get(site.id)} />
                   </article>
                 )
               })}

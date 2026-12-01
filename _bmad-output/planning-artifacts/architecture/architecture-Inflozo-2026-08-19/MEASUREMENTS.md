@@ -9186,3 +9186,30 @@ No limit was observed lower than the ruled table assumes, and `THEME_BUDGET` sit
 - **The paywall partial wins whenever a template invokes any partial**, with no explicit `{{> "content-cta"}}`; with no partial invoked, Ghost's own call to action shows. §15b's library rule is corrected (its dated note).
 - **Stories 7.1's and 7.2's rows still hold** on the larger tree: user text inert, comments shipped to no visitor, `package.json` read whole, and its `cards.min.css` hash equals the site theme's, whose `card_assets` is `true`.
 - **What this does NOT say.** The scaffold is Story 10.79's, nothing here deployed through Inflozo's own path (Story 7.18a), no paywall was compiled (no paywall design exists until Story 10.107), and Ghost 5's half is DW-326's, at Story 15.7 (R-238: T3 retired) — Ghost 5's prefix glob, which makes `header` drop `header_v2` too, is read in source, and a Ghost 5 site with all four scripted cards designed linking a `cards.min.js` it never wrote is recorded for that pass. The cards were read on a draft page's preview through the stand-in `page.hbs`: no pilot prints a post's body before A25. What `main.js` does in a browser is `core.test.mjs`'s and §42's, not a page read here. Ghost's post labels sit on each post's own page only, never on a card in a list (Story 7.6's Question 1, ruled option 1), so no list was read for them; gscan's deprecation rules are the local gate's, not a page read. Two shapes the compiler writes were not rendered here (Story 7.3's review, 2026-10-08): the compiled `page.hbs` (the stand-in was uploaded; Story 10.79's run renders the compiler's own), and the `index` context — §84's guard carries `tag`, `author` and a channel's context, rendered on their page 2s, while `index` rests on `helpers/is.js` read in source (Home's page 2 has a feed here). Ghost 5 names a collection's context by the same rule (`CollectionRouter.js`), read in source, not rendered (DW-326). Story 7.4's dark rule was read as served, never drawn: which mode a visitor sees is the token block's, held in Chromium by the keyboard gate (`mode.spec.mjs`), and the strip's soundness is CI's (`cssFailures`), not a page read. Story 7.29's unpacked total is Ghost's source, never probed (it would write about 4 GiB to T1 first), and nginx's 413 shows only that one byte past 1 GiB is refused; no picture was uploaded through Inflozo (Epic 8), so the probe's row is planted to Story 8.1's contract; Ghost(Pro)'s theme limit is DW-421's, at Story 15.7.
+
+## 95. B19's two claims about Ghost Admin, read in both majors' built admin — the Pages list at `/ghost/#/pages/`, and the page settings' Template select offering only the ACTIVE theme's custom templates behind a toggle titled "Settings" (walk step 131 — owed) · source read · 2026-12-01
+
+**Why.** Story 7.30's checklist card (B19) sends the customer to Ghost: **Open Ghost pages** links the admin's Pages list, and step 2
+says "open a page, open its Settings, and pick {label} from the Template dropdown". Both are claims about an external platform, so a
+hypothesis until read in its source (standing rule 1). The Create read them; the Dev read them again, recorded here.
+
+**Command.** `curl -sSL https://registry.npmjs.org/ghost/-/ghost-6.58.0.tgz | tar -xz package/core/built/admin` and the same for
+`ghost-5.130.6.tgz`, into the session's scratchpad (read-only; nothing sent to any Ghost), then `grep -o` over each admin build.
+
+| Major | File | Read |
+|---|---|---|
+| 6.58.0 · 5.130.6 | `core/built/admin/index.html` | the app config's `"locationType":"trailing-hash"` |
+| 6.58.0 | `core/built/admin/assets/ghost-ba408063a5922b458b4a8f216cf23251.js` | `this.route("pages")`; the post settings menu's template block opens `[[6,[37,0],[[32,0,["customTemplates"]]]` — rendered only if `customTemplates` — inside `form-group for-select` (`data-test-custom-template…`), labelled `"Template"`, a select over `customTemplates` with `"filename"` as the value and `"name"` as the label; `customTemplates` is `Ember.computed("activeTheme.customTemplates.[]")`; the editor's `settings-menu-toggle` button carries `title="Settings"` |
+| 5.130.6 | `core/built/admin/assets/ghost-060c0f303364be7ed22510336af44764.js` | the same, template id `y2Fv0Vxb` on both: `this.route("pages")`, the guarded `"Template"` select over `activeTheme.customTemplates` by `name`, and the toggle titled `"Settings"` |
+
+- **The Pages list is `{site}/ghost/#/pages/`** on both majors: `adminAt(url, 'pages')` builds it (`apps/web/lib/paywall.ts`), never
+  `#/editor/page`, which would start a page — B19's footer says Inflozo never does.
+- **Ghost offers only the ACTIVE theme's custom templates**, so the card is drawn only on a LIVE deploy (the Live ending, the switcher's
+  dialog, the site card): D2e/D2f's uploaded-not-active theme gets none, and Re-activate's Live ending draws it.
+- **The dropdown's options are Ghost's `name`s** — gscan's `generateName` (§15e), `ghostLabel` in `routes.ts` — so every row and the
+  sketch use that word ("Member Home", not the canvas's "Member home").
+- **What this does NOT say.** Nothing was uploaded here, and no page was opened in a browser. Walk step 131 on production and T1 (the
+  shipped theme's `custom_templates` read back with the staff token — both unrouted files listed — and `/ghost/#/pages/` answering
+  with the admin) and the owner's own test (the Template dropdown listing Default, Landing and Long Read; the page drawing Long Read's
+  section) are the executions, on the owner's in-session go, and are appended here as a dated note when they run. The Ghost 5 half
+  waits for DW-326's pass at Story 15.7 (R-238).

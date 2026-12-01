@@ -27,6 +27,7 @@ import { DEFAULT_LANGUAGE, scriptOf } from '@inflozo/library/languages'
 import { judgeOverrides } from '@inflozo/library/override'
 import { requiredTemplates } from '@inflozo/theme-compiler'
 import { shipStateOf, type ShipState } from '@/lib/deploy'
+import { bindingOf, type Binding } from '@/lib/template-binding'
 import { heldNames } from '@/server/deploy/held-names-io'
 import { baselineRead, updatesOnBaseline } from '@/server/library-updates'
 import { editsNow } from '@/server/deploy/project-input'
@@ -307,6 +308,10 @@ export type EditorData = {
   /** STORY 7.18a — what Ship it knows before any job (`shipStateOf`): the linked connected site, the theme's name, the next
    *  version and the one the site serves from this project. Optional for the harness's reason: it supplies its own */
   ship?: ShipState
+  /** STORY 7.30 — FR-I6's checklist for this project's deploy live on the linked site (the R-264 (a) read), or null where it is not
+   *  this project's, has no row, or could not be read: the switcher's "Template checklist" row and its dialog. Optional for the
+   *  harness's reason: none */
+  binding?: Binding | null
   /** STORY 7.27b — each stored section whose design id this library does not hold, drawn as the nearest design (`resolveDoc`), by
    *  key and instance: the Layers note's subject on every canvas. The doc in `docs` is already the nearest design; nothing is
    *  written until the customer saves it. Optional for the harness's reason: none unless it plants one */
@@ -372,7 +377,9 @@ export async function editorData(projectId: string): Promise<EditorData> {
       sb.from('project_site_bindings').select('project_id, theme_name').eq('site_id', linked),
       // R-264 (a): the site's latest activated deploy, whichever project made it, that is STILL `live` — is this project's theme the
       // one live? (Story 7.23b: Restore original demotes every live row on the site, and Deploy only is then offered again)
-      sb.from('deploys').select('project_id').eq('site_id', linked).eq('activated', true).eq('status', 'live').order('activated_at', { ascending: false }).limit(1),
+      // Story 7.30 — and that deploy's id, the custom templates it shipped and its checklist rows (RLS: the owner's own), the
+      // switcher's "Template checklist" when it is this project's
+      sb.from('deploys').select('project_id, id, emitted_custom_templates, template_binding_checklist(filename, marked_done_at)').eq('site_id', linked).eq('activated', true).eq('status', 'live').order('activated_at', { ascending: false }).limit(1),
       // Story 7.27a — FR-J14's baseline (drift's, R-287): this project's newest upload Ghost accepted on the site, with the release it
       // was built from and the designs it carried — what the Updates step compares the library with
       baselineRead(sb, projectId, linked),
@@ -624,7 +631,14 @@ export async function editorData(projectId: string): Promise<EditorData> {
       required: requiredTemplates(held),
       updates,
     }),
+    binding: liveBinding(shipRows?.[2] ?? null, projectId),
   }
+}
+
+/** STORY 7.30 — the R-264 (a) row as the switcher's checklist: this project's live deploy's rows, else null (a failed read is none) */
+function liveBinding(read: { data: unknown[] | null; error: unknown } | null, projectId: string): Binding | null {
+  const row = read === null || read.error ? undefined : (read.data?.[0] as { project_id?: unknown; id?: unknown; emitted_custom_templates?: string[] | null; template_binding_checklist?: { filename: string; marked_done_at: string | null }[] | null } | undefined)
+  return row?.project_id === projectId && typeof row.id === 'string' ? bindingOf(row.id, row.emitted_custom_templates, row.template_binding_checklist) : null
 }
 
 /** STORY 7.18a — SHIP IT'S STATE FROM THE STORED ROWS, the rule itself in `lib/deploy.ts` since Story 7.18b, where `node --test`

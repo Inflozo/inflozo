@@ -6,6 +6,7 @@ import { BACKUP_WORDS, DEPLOY_WORDS, shipStateOf } from '@/lib/deploy'
 import { canvasOfPageTwoKey, canvasOfTemplateKey, fileOf, isUuid } from '@/lib/editor'
 import { confirmedFrom, SWITCH_WORDS, switchWith, type SwitchAnswer } from '@/lib/site-switch'
 import { SAVE_REFUSED, type Subject } from '@/lib/preview-subject'
+import { markWith, sawWith } from '@/lib/template-binding'
 import type { Members, Surfaces } from '@/lib/probe-rule'
 import { VISITORS, readViewed } from '@/lib/view-as'
 import { quietSession, supabaseAdmin } from '@/lib/supabase/server'
@@ -393,4 +394,61 @@ export async function downloadRoutes(projectId: string, siteId: string): Promise
   if (live.ok) return { ok: true, file: new TextDecoder().decode(live.bytes) }
   if (live.status !== undefined) return { said: BACKUP_WORDS.downloadFailed(live.status) }
   return { said: live.unreachable ? DEPLOY_WORDS.unreachable(hostOf(site.url)) : DEPLOY_WORDS.infrastructure }
+}
+
+/**
+ * STORY 7.30 — FR-I6's CHECKLIST, ITS TWO WRITES (B19, `components/binding-checklist.tsx`, mounted on the deploy wizard's Live
+ * ending, in the Template switcher's dialog and on the site card on Sites — which imports them from here). Neither takes the edit
+ * lock: neither writes the project.
+ *
+ * THE RULES ARE `lib/template-binding.ts`' `markWith` and `sawWith` (unit-tested there); this file holds their reads and writes.
+ *
+ * `markBinding` — a tick, or its undo, ON THE CALLER'S OWN SESSION: the column grant (`update (marked_done_at)`) and `tbc_owner_mark`
+ * decide what may change, so `filename` stays the server's and another account's deploy reaches zero rows. A tick FOLLOWS THE SITE
+ * (R-313): Ghost keeps a page's template choice by filename across theme swaps, so the stamp is written on the user's row for that
+ * file on EVERY deploy to the deploy's site — a Roll back or a Re-activate then reads the same tick. Answers ok when a row changed.
+ * ponytail: the deploys are named in one `in` list, bounded by how often one file has shipped to one site; an RPC is the upgrade
+ * once that list nears the Data API's URL ceiling.
+ *
+ * `sawBinding` — "OPENED" IS THE CARD DRAWN IN FRONT OF THE USER (routine call 3): `deploys.binding_opened_at`, stamped where it is
+ * null, once per mount, from any host. The column is server-written (AD-8: the tenant may only read `deploys`), so the write is the
+ * service role's, scoped to the session's user — another account's deploy matches nothing and answers false. An opened checklist is
+ * never nudged (`prune-artifacts`' fourth pass). The card logs a failure and never shows it.
+ */
+export async function markBinding(a: { deployId: string; file: string; done: boolean }): Promise<{ ok: boolean }> {
+  const { user, supabase } = await quietSession()
+  if (!user) return { ok: false }
+  return markWith({
+    async siteOf(deployId) {
+      const { data, error } = await supabase.from('deploys').select('site_id').eq('id', deployId).maybeSingle()
+      return error || typeof data?.site_id !== 'string' ? null : data.site_id
+    },
+    async carried(siteId, file) {
+      const { data, error } = await supabase.from('template_binding_checklist').select('deploy_id, deploys!inner(site_id)').eq('filename', file).eq('deploys.site_id', siteId)
+      return error ? null : (data ?? []).map((r) => r.deploy_id as string)
+    },
+    async mark({ userId, file, deployIds, at }) {
+      const { data, error } = await supabase.from('template_binding_checklist').update({ marked_done_at: at }).eq('filename', file).eq('user_id', userId).in('deploy_id', [...deployIds]).select('deploy_id')
+      return error ? null : (data ?? []).length
+    },
+    now: () => new Date(),
+    log: (message, fields) => console.error(`projects/editor: ${message}`, fields),
+  }, user, a)
+}
+
+export async function sawBinding(deployId: string): Promise<{ ok: boolean }> {
+  const { user, supabase } = await quietSession()
+  if (!user) return { ok: false }
+  return sawWith({
+    async stamp({ deployId: id, userId, at }) {
+      const { data, error } = await supabaseAdmin().from('deploys').update({ binding_opened_at: at }).eq('id', id).eq('user_id', userId).is('binding_opened_at', null).select('id')
+      return error ? null : (data ?? []).length
+    },
+    async owns(id) {
+      const { data, error } = await supabase.from('deploys').select('id').eq('id', id).maybeSingle()
+      return !error && data !== null
+    },
+    now: () => new Date(),
+    log: (message, fields) => console.error(`projects/editor: ${message}`, fields),
+  }, user, deployId)
 }

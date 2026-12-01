@@ -11,6 +11,7 @@ import {
 import { hostOf } from '../../lib/connect-rule.ts'
 import { compareManifests, contentManifest, labelOf, LIVE_COPY_MAX_BYTES, liveCopyPath, liveManifest, type ContentManifest, type DriftCause, type DriftFile, type DriftRecord, type ManifestEntry } from '../../lib/drift.ts'
 import { compatOn, pendingEntries, type Baseline } from '../library-updates.ts'
+import { bindingOf, checklistFiles, emittedOf } from '../../lib/template-binding.ts'
 import type { Snapshot, SnapshotAnswer, SnapshotProgress } from '../snapshot.ts'
 import type { ProjectRead } from './project-input.ts'
 import { unzipTheme } from './zip.ts'
@@ -61,6 +62,14 @@ import { unzipTheme } from './zip.ts'
  * (`budgetFinding`, `theme-too-big`) in the quality verdict, so Ship it is greyed by the check rows' own path: the read's guard
  * (`ProjectRead.tooBig`, the pictures' stored bytes, nothing downloaded) blocks before the compile, and the zip a compile made is
  * weighed before anything is stored. Over it, nothing is stored and nothing is uploaded.
+ *
+ * STORY 7.30 — FR-I6's TEMPLATE CHECKLIST, at the stored artefact (the only moment `read.input.routed` is in hand): the deploy row
+ * records every `custom-*.hbs` it ships (`emitted_custom_templates`, with the rest of the artefact's record), and one
+ * `template_binding_checklist` row is written for each such file no route names (R-312, `checklistFiles`), carrying the newest tick
+ * the user gave that file on the same site (R-313) — best effort, a failed write logged and never the job's (the card is then not
+ * drawn). A blocked compile writes neither; a stale re-make replaces both. At the upload Ghost accepts, beside the freeze, the
+ * emitted files join `deployed_template_names` (DW-423, FR-I3's "a name this project has deployed can never be reused"), logged and
+ * never fatal. `view` hands the Live ending the live deploy's rows (`DeployView.binding`).
  */
 
 export type JobRow = {
@@ -109,6 +118,8 @@ export type DeployRow = {
   /** Story 7.27c — `editsHash` over the rows the customer edits, as this artefact compiled them; null before it is stored, and on a
    *  deploy made before the story (null is never equal: `compatOn`) */
   edits_sha256?: string | null
+  /** Story 7.30 — every `custom-*.hbs` the stored artefact ships (`emittedOf`), written with it; `{}` before it is stored */
+  emitted_custom_templates?: readonly string[]
 }
 
 /** A deploy's row: its site always set. `firstRead` hands the deploy doors no other, so an export's row is never shipped */
@@ -228,6 +239,15 @@ export type DeployIo = {
    *  `config.custom`'s) and whose `frozen_at` is still null — idempotent, and the guard trigger allows null → a time once. Written at
    *  export and at Ship it's accepted upload */
   freeze: (a: { projectId: string; userId: string; keys: readonly string[]; at: string }) => Promise<void>
+  /** STORY 7.30 — FR-I6's rows for a deploy whose artefact was just stored: one per `files` entry (R-312's), each carrying the newest
+   *  tick the user gave that file on any deploy to `siteId` (Ghost keeps a page's template choice by filename across theme swaps,
+   *  R-313), and none left for a file this deploy no longer ships (a stale re-make). `user_id`-scoped */
+  checklist: (a: { deployId: string; userId: string; siteId: string; files: readonly string[] }) => Promise<void>
+  /** …and a deploy's rows as stored — the wizard's Live ending */
+  checklistRows: (a: { deployId: string; userId: string }) => Promise<{ filename: string; marked_done_at: string | null }[]>
+  /** STORY 7.30 (DW-423) — each emitted file into `deployed_template_names`, `on conflict do nothing`: written at the upload Ghost
+   *  accepts, so 7.16a's naming step (and the database's guard) refuses the name in this project for good */
+  deployedNames: (a: { projectId: string; userId: string; files: readonly string[] }) => Promise<void>
   now: () => Date
   log: (message: string, fields: Record<string, string | number | undefined>) => void
   /** STORY 7.27a — the library's record (`packages/library/CHANGELOG.json`), the one bundled with this release unless a test hands in
@@ -499,7 +519,8 @@ async function compileAndCheck(io: DeployIo, job: SiteJob, c: Clock, existing: D
     if (deploy.artifact_path) await twice(io, 'artifact remove', () => io.artifacts.remove(deploy!.artifact_path as string))
     // Story 7.27a — re-made against the library as it stands now: its release, and no manifest until the new artefact is stored
     // Story 7.27c — and no fingerprint until then either
-    const reset = { status: 'compiling' as const, version, theme_name: read.themeName, artifact_path: null, artifact_bytes: null, gscan: null, quality: null, inputs_sha256: null, preflight: null, content_manifest: null, library_version: releaseNow(io), variant_manifest: null, edits_sha256: null }
+    // Story 7.30 — and no emitted templates until then (its checklist rows are replaced once it is stored)
+    const reset = { status: 'compiling' as const, version, theme_name: read.themeName, artifact_path: null, artifact_bytes: null, gscan: null, quality: null, inputs_sha256: null, preflight: null, content_manifest: null, library_version: releaseNow(io), variant_manifest: null, edits_sha256: null, emitted_custom_templates: [] as string[] }
     await twice(io, 'deploy reset', () => io.deploys.update(deploy!.id, job.user_id, reset))
     deploy = { ...deploy, ...reset }
   }
@@ -554,9 +575,15 @@ async function compileAndCheck(io: DeployIo, job: SiteJob, c: Clock, existing: D
   const content_manifest = await contentManifest(theme.files, theme.sections)
   // Story 7.27a — and FR-J14's variant manifest: every section the theme draws, from the compiler's own record
   // Story 7.27c — and the fingerprint of what the customer edits, the record a compatibility redeploy is judged against
-  const patch = { gscan, quality, preflight, artifact_path: path, artifact_bytes: zip.length, inputs_sha256: hash, settings_snapshot: read.site?.site_settings ?? null, content_manifest, variant_manifest: theme.placed, edits_sha256: edits }
+  // Story 7.30 — and every custom template it ships (FR-I6's checklist reads it; the sketch lists every one)
+  const patch = { gscan, quality, preflight, artifact_path: path, artifact_bytes: zip.length, inputs_sha256: hash, settings_snapshot: read.site?.site_settings ?? null, content_manifest, variant_manifest: theme.placed, edits_sha256: edits, emitted_custom_templates: emittedOf(preflight.templates) }
   await twice(io, 'deploy stored', () => io.deploys.update(deploy!.id, job.user_id, patch))
   deploy = { ...deploy, ...patch }
+  // Story 7.30 — the checklist's rows, beside the patch: the files no route names (R-312). Bookkeeping — a failed write is logged and
+  // the deploy goes on with no card
+  const files = checklistFiles(preflight.templates, read.input.routed ?? [])
+  await twice(io, 'checklist', () => io.checklist({ deployId: deploy!.id, userId: job.user_id, siteId: job.site_id, files }))
+    .catch(() => io.log('deploy: the template checklist was not written', { job: job.id }))
   // Story 7.21 — the drift check, still inside `checking`; a Cancel pressed while it read is honoured after it, as today
   await driftStep(io, job, c, read, deploy.id)
   if (await cancelled(io, job, c)) return { kind: 'stopped' }
@@ -868,6 +895,10 @@ async function shipHeld(a: { jobId: string; userId: string; mode: Mode; withoutS
     const shipped = Object.keys(deploy.preflight?.custom ?? {})
     await twice(io, 'freeze', () => io.freeze({ projectId: job.project_id, userId: job.user_id, keys: shipped, at: io.now().toISOString() }))
       .catch(() => io.log('deploy: the setting keys were not frozen', { job: job.id }))
+    // Story 7.30 (DW-423): the custom templates Ghost now holds are names this project has deployed — never reusable (FR-I3). The same
+    // bookkeeping: logged, never the job's failure
+    await twice(io, 'template names', () => io.deployedNames({ projectId: job.project_id, userId: job.user_id, files: deploy!.emitted_custom_templates ?? [] }))
+      .catch(() => io.log('deploy: the deployed template names were not written', { job: job.id }))
     // clearing a refused plan's mark is bookkeeping: Ghost has the theme, so a failed write is logged, never the job's failure
     await twice(io, 'capability', () => io.capability({ siteId: job.site_id, userId: job.user_id, refused: false })).catch(() => io.log('deploy: the capability mark was not cleared', { job: job.id }))
     // R-264 (b): Ghost's answer says the upload is ALREADY live — it replaced the active theme's files under the frozen name
@@ -1111,7 +1142,8 @@ export async function cancel(a: { jobId: string; userId: string }, io: DeployIo)
   return false
 }
 
-/** THE WIZARD'S READ: the job, its deploy, the version the site serves from this project, and B16's file. A moving job
+/** THE WIZARD'S READ: the job, its deploy, the version the site serves from this project, B16's file and — Story 7.30 — once the job
+ *  is done with its deploy live, that deploy's template checklist (null when it has none, or its rows cannot be read). A moving job
  *  untouched past AD-11's budget belonged to a killed invocation and is failed here, so no wizard polls for ever. */
 export async function view(a: { jobId: string; userId: string }, io: DeployIo): Promise<DeployView | null> {
   const read = await io.jobs.read(a.jobId, a.userId)
@@ -1136,6 +1168,13 @@ export async function view(a: { jobId: string; userId: string }, io: DeployIo): 
     // activation, F2), and never this one
     previousCustom: await io.deploys.previousCustom({ projectId: job.project_id, siteId: job.site_id, userId: job.user_id, ...(deploy === null ? {} : { except: deploy.id }) }),
     routesFile: routes?.kind === 'fallback' ? await io.routesFile({ siteId: job.site_id, userId: job.user_id }) : null,
+    // Story 7.30 — read only for the Live ending: D2e/D2f's theme is not active, and Ghost offers only the active theme's templates
+    binding: job.stage === 'done' && deploy?.status === 'live'
+      ? bindingOf(deploy.id, deploy.emitted_custom_templates, await io.checklistRows({ deployId: deploy.id, userId: job.user_id }).catch(() => {
+        io.log('deploy: the template checklist was not read', { job: job.id })
+        return []
+      }))
+      : null,
   }
 }
 

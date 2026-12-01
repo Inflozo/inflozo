@@ -5,11 +5,14 @@ import { greyedProps, reason, ring } from '@/components/kit/greyed'
 import { ExternalLink } from '@/components/kit/icons'
 import { Submit } from '@/components/kit/submit'
 import { RoutesFallback } from '@/components/routes-fallback'
+import { BindingChecklist } from '@/components/binding-checklist'
+import { ChevronDown } from '@/components/kit/icons'
 import { hostOf } from '@/lib/connect-rule'
 import { adminAt, membersNotice, PAYWALL_WORDS } from '@/lib/paywall'
 import { DEPLOY_WORDS, EXPORT_WORDS } from '@/lib/deploy'
 import { exportDoor, INJECTION_COPY, PLAN_COPY, PORTAL_ANSWERS, PORTAL_COPY, PREVIEW_COPY, storedMembers } from '@/lib/probe-rule'
 import { isFallback } from '@/lib/routes-upload'
+import { BINDING_WORDS, type Binding } from '@/lib/template-binding'
 import { answerPlan, answerPortal, dismissInjectionNotice, recheckPlan } from './actions'
 
 /* ───────── STORY 3.3 — the four blocks the probes put on a Sites card, in this order: the
@@ -141,11 +144,13 @@ function Ask({
   )
 }
 
-export function SiteNotices({ site, recheckFailed, project }: {
+export function SiteNotices({ site, recheckFailed, project, binding }: {
   site: NoticeSite
   recheckFailed?: boolean
   /** STORY 7.26 — the project that links this site (at most one, R-299), for B15's Download theme */
   project?: { id: string }
+  /** STORY 7.30 — FR-I6's checklist of the site's newest live deploy, when it has rows: the card's last block */
+  binding?: Binding
 }) {
   const settings = site.site_settings ?? {}
   // The notice shows while the FACT is true and the COLUMN is null — one is what Ghost says, the
@@ -161,7 +166,9 @@ export function SiteNotices({ site, recheckFailed, project }: {
   const url = site.url
   const members = url ? membersNotice(storedMembers(site.site_settings), name) : []
   const routes = isFallback(site.routes_fallback) && typeof site.routes_last_offered === 'string' ? { cause: site.routes_fallback, file: site.routes_last_offered } : null
-  if (!injection && !planAsk && !portalAsk && !preview && members.length === 0 && routes === null) return null
+  // Story 7.30 — the checklist needs the site's address too ("Open Ghost pages")
+  const checklist = binding !== undefined && url ? { binding, url } : null
+  if (!injection && !planAsk && !portalAsk && !preview && members.length === 0 && routes === null && checklist === null) return null
 
   return (
     <div className="flex flex-col gap-[10px]">
@@ -229,7 +236,30 @@ export function SiteNotices({ site, recheckFailed, project }: {
       ) : null}
 
       {routes === null ? null : <RoutesFallback siteId={site.id} cause={routes.cause} file={routes.file} />}
+
+      {checklist === null ? null : <Checklist binding={checklist.binding} url={checklist.url} />}
     </div>
+  )
+}
+
+/** STORY 7.30 — B19 ON THE SITE CARD, the card's last block (DW-57), as a native disclosure rather than B16's always-open card (routine
+ *  call 6): B19 is 700 wide with a sketch, and a done checklist need not fill every visit. Its summary is the short name and the
+ *  progress; it is OPEN while any row is unticked and closed once every one is. The progress is the page's read — a tick made here
+ *  shows in it at the next load. */
+function Checklist({ binding, url }: { binding: Binding; url: string }) {
+  const done = binding.rows.filter((r) => r.done).length
+  const open = done < binding.rows.length
+  return (
+    <details data-template-checklist open={open} className="group flex flex-col gap-[10px]">
+      <summary className={`flex cursor-pointer list-none items-center gap-2 rounded-sm text-[13px] font-semibold text-ink [&::-webkit-details-marker]:hidden ${ring}`}>
+        <ChevronDown size={12} aria-hidden className="shrink-0 -rotate-90 text-ink-soft transition-transform group-open:rotate-0" />
+        {BINDING_WORDS.name}
+        <span className="font-normal text-ink-soft">· {BINDING_WORDS.progress(done, binding.rows.length)}</span>
+      </summary>
+      <div className="mt-[10px]">
+        <BindingChecklist binding={binding} siteUrl={url} heading="h3" />
+      </div>
+    </details>
   )
 }
 

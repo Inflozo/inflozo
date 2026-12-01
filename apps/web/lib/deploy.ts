@@ -27,6 +27,7 @@ import { EVERY_PAGE } from './theme-settings.ts'
 import { RAIL_WORDS } from './translations.ts'
 import type { SwitchSite } from './site-switch.ts'
 import type { DriftRecord } from './drift.ts'
+import type { Binding } from './template-binding.ts'
 import { COMPAT_WORDS, UPDATE_WORDS, type LibraryUpdates } from './library-updates.ts'
 
 // ── the stages and the rail ─────────────────────────────────────────────────────────────────────────────────────────
@@ -1162,6 +1163,8 @@ export type DeployView = {
   previousCustom: Readonly<Record<string, unknown>> | null
   /** B16's file, `sites.routes_last_offered`, when the ending is a fallback */
   routesFile: string | null
+  /** STORY 7.30 — FR-I6's checklist (B19) for the Live ending: the job done with its deploy live and holding rows, else null */
+  binding: Binding | null
 }
 
 /** STORY 7.26 — GET `projects/[id]/export?job=`'s answer: the export's job as the window reads it — its stage, its envelope when it

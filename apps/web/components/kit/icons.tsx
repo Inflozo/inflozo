@@ -357,6 +357,19 @@ export const Route = (p: IconProps) => (
   </Icon>
 )
 
+/** Tabler `list-check` — the Template menu's "Template checklist" row (Story 7.30). D5b draws no such row and R-171 gives every
+ *  row of that menu a Tabler glyph, as `Route` above: emitted from `tabler.json`'s own `list-check` outline, never retyped. */
+export const ListCheck = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M3.5 5.5l1.5 1.5l2.5 -2.5" />
+    <path d="M3.5 11.5l1.5 1.5l2.5 -2.5" />
+    <path d="M3.5 17.5l1.5 1.5l2.5 -2.5" />
+    <path d="M11 6l9 0" />
+    <path d="M11 12l9 0" />
+    <path d="M11 18l9 0" />
+  </Icon>
+)
+
 export const Check = (p: IconProps) => (
   <Icon {...p}>
     <polyline points="20 6 9 17 4 12" />

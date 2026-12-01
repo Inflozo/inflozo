@@ -121,9 +121,14 @@ export const membersNotice = (members: Members | null, site: string): string[] =
  *  `design-and-theme-modal-DWZguwWX.js`, and `settings-KSWWQanQ.js`' Customize button (navid `design`) calls
  *  `updateRoute(`design/edit`)`; 5.130.6's `core/built/admin/assets/admin-x-settings/index-BVxh86CD.mjs` maps
  *  `"design/edit": "DesignAndThemeModal"` (:30208) and its Customize button calls `t("design/edit")` (:29965). */
-export type AdminAnchor = 'members' | 'tiers' | 'settings' | 'navigation' | 'social-accounts' | 'code-injection' | 'publication-language' | 'design'
+/*  Story 7.30 — and `pages`, the admin's Pages list (B19's "Open Ghost pages"), the one anchor outside Settings: both majors declare
+ *  `this.route("pages")` in the admin router under `locationType: "trailing-hash"` (`core/built/admin/index.html`), so the list is
+ *  `/ghost/#/pages/`. Read in source: Ghost 6.58.0's `core/built/admin/assets/ghost-ba408063a5922b458b4a8f216cf23251.js` and
+ *  5.130.6's `core/built/admin/assets/ghost-060c0f303364be7ed22510336af44764.js`. The list, never `#/editor/page`: a link into a
+ *  blank editor would start a page, which B19's footer says Inflozo never does. */
+export type AdminAnchor = 'members' | 'tiers' | 'settings' | 'navigation' | 'social-accounts' | 'code-injection' | 'publication-language' | 'design' | 'pages'
 export const adminAt = (url: string, anchor: AdminAnchor): string =>
-  `${url.replace(/\/+$/, '')}/ghost/#/settings${anchor === 'settings' ? '' : anchor === 'design' ? '/design/edit' : `/${anchor}`}`
+  `${url.replace(/\/+$/, '')}/ghost/#/${anchor === 'pages' ? 'pages/' : `settings${anchor === 'settings' ? '' : anchor === 'design' ? '/design/edit' : `/${anchor}`}`}`
 
 type Tier = { type?: unknown; visibility?: unknown; active?: unknown }
 

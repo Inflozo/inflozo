@@ -404,5 +404,6 @@ test('page read fails: no section (the page logs it and passes null), and the ca
   assert.match(page, /const kept = originalRows\(originalsError \? null : /)
   assert.match(page, /if \(!rows\.length\) return null/, 'no row, no section')
   // the read joins the one Promise.all and its error is a value, never a throw that would take the cards with it
-  assert.match(page, /\{ data: originals, error: originalsError \}, \] = await Promise\.all\(/)
+  // (Story 7.30 reads the template checklists in the same Promise.all, after it)
+  assert.match(page, /\{ data: originals, error: originalsError \}, (?:\{ data: live, error: liveError \}, )?\] = await Promise\.all\(/)
 })

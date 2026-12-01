@@ -13375,3 +13375,229 @@ test('7.27c · (e) the matrix\'s "Fix only, read-only tab", its Ship it: reading
   expect(sent[1].job).toBe('job-718')
   await expect(page.locator('dialog:has(#editor-ship-takeover-title)'), 'still no take-over').toBeHidden()
 })
+
+/* ── Story 7.30 — B19, the post-deploy template checklist (FR-I6, R-312, R-313) ─────────────────────────────────────────────
+   The Live ending's card comes through the canned view's `binding` (the route's own wire), the switcher's through
+   `x-inflozo-harness-binding` (the harness's read). B19's two writes are the harness's (`harnessMark`, `harnessSaw`), answering ok
+   for the planted deploy; a journey holds or fails their POSTs itself. The Sites disclosure is walk 131's (no harness page). Set
+   `B19_SHOTS=<dir>` to save the card in the wizard and in the switcher's dialog for a comparison with the frame. */
+
+const BINDING = await import(new URL('../../apps/web/lib/template-binding.ts', import.meta.url).href)
+const BIW = BINDING.BINDING_WORDS
+/** `harness/editor/sites.ts`' HARNESS_BINDING_DEPLOY: the switcher's planted checklist and the canned Live ending name one deploy */
+const BINDING_DEPLOY = '00000000-0000-4000-8000-000000000730'
+const BINDING_FILES = ['custom-long-read.hbs', 'custom-landing.hbs']
+/** the live deploy's checklist as the view hands it: two unrouted rows (and a routed Archive in the sketch), `ticked` ticked */
+const bindingAt = (ticked = []) => BINDING.bindingOf(BINDING_DEPLOY, [...BINDING_FILES, 'custom-archive.hbs'], BINDING_FILES.map((filename) => ({ filename, marked_done_at: ticked.includes(filename) ? AT : null })))
+const liveWith = (binding) => ({ ...LIVE_ENDING, binding })
+const bindingCard = (page) => wizard(page).locator('[data-binding-checklist]')
+const bindingBox = (scope, file) => scope.locator(`[data-binding-row="${file}"] input[type="checkbox"]`)
+/** the action POSTs that stamp the planted deploy opened (`sawBinding`'s body is its id alone; a tick's names a file) */
+const sawPosts = (page) => {
+  const seen = []
+  page.on('request', (r) => {
+    const body = r.postData() ?? ''
+    if (r.method() === 'POST' && r.headers()['next-action'] && body.includes(BINDING_DEPLOY) && !body.includes('"file"')) seen.push(body)
+  })
+  return seen
+}
+/** to the Live ending from the keyboard alone: the wizard opened, the checks run, Ship it pressed, the confetti there */
+async function shipToLive(page, ending) {
+  await plantDeploy(page, { preflight: PREFLIGHT, ship: [ending] })
+  await open(page)
+  await openWizard(page)
+  await runChecks(page)
+  const ship = page.locator('#deploy-ship')
+  await expect(ship).not.toHaveAttribute('aria-disabled', 'true', { timeout: 15_000 })
+  await ship.focus()
+  await page.keyboard.press('Enter')
+  await expect(wizard(page).locator('[data-confetti]')).toBeVisible({ timeout: 15_000 })
+}
+/** the switcher opened from the keyboard, and its "Template checklist" row */
+async function openSwitcher(page) {
+  await page.locator('#editor-template').focus()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#editor-template-menu')).toBeVisible()
+  return page.locator('#editor-template-menu [data-template-checklist]')
+}
+/** the B19 card's steps and sketch boxes, for the container query */
+const layoutOf = (card) => card.evaluate((c) => {
+  const steps = c.querySelector('ol').getBoundingClientRect()
+  const sketch = c.querySelector('[role="img"]').getBoundingClientRect()
+  return { width: c.getBoundingClientRect().width, below: sketch.top >= steps.bottom, right: sketch.left >= steps.right }
+})
+
+test('7.30 · B19 on the Live ending: after the routing\'s ending and before View site and Done, inside the wizard (no modal of its own), the confetti and title unchanged — every part in the frame\'s words, the sketch below the steps at the wizard\'s width, and one "opened" stamp', async ({ page }) => {
+  await page.setExtraHTTPHeaders({ 'x-inflozo-harness-ship': 'full' })
+  const saw = sawPosts(page)
+  await shipToLive(page, liveWith(bindingAt()))
+  await expect(wizard(page).locator('#deploy-title')).toHaveText(DW.liveTitle)
+  const card = bindingCard(page)
+  await expect(card).toBeVisible()
+  const placed = await card.evaluate((c) => {
+    const d = c.closest('dialog')
+    const after = (a, b) => !!a && !!b && (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+    const done = [...d.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Done')
+    // View site: the link to the site itself (B16's help link above the card opens in a new tab too)
+    const view = d.querySelector('a[target="_blank"][href="https://127.0.0.1:9"]')
+    return { wizard: d.hasAttribute('data-deploy-wizard'), ownDialog: c.querySelector('dialog') !== null, afterRoutes: after(d.querySelector('[data-routes-fallback]'), c), beforeView: after(c, view), beforeDone: after(c, done) }
+  })
+  expect(placed).toEqual({ wizard: true, ownDialog: false, afterRoutes: true, beforeView: true, beforeDone: true })
+  await expect(card.locator('h3')).toHaveText(BIW.title)
+  await expect(card).toContainText(BIW.intro(['Long Read', 'Landing']))
+  await expect(card.locator('[data-binding-row]')).toHaveCount(2)
+  expect(await card.locator('[data-binding-row]').evaluateAll((rows) => rows.map((r) => r.getAttribute('data-binding-row')))).toEqual(BINDING_FILES)
+  for (const [file, label] of [[BINDING_FILES[0], 'Long Read'], [BINDING_FILES[1], 'Landing']]) {
+    const row = card.locator(`[data-binding-row="${file}"]`)
+    await expect(row).toContainText(label)
+    await expect(row.locator('.font-mono')).toHaveText(file)
+    await expect(bindingBox(card, file)).not.toBeChecked()
+  }
+  // step 1's chip names the first row's file and Ghost's label; step 2 the click path
+  await expect(card.locator('ol li').nth(0)).toContainText(BINDING_FILES[0])
+  await expect(card.locator('ol li').nth(0)).toContainText(`${BIW.shownAs} Long Read`)
+  await expect(card.locator('ol li').nth(1)).toHaveText(`2${BIW.step2('Long Read')}`)
+  await expect(card.locator('ol li').nth(2)).toHaveText(`3${BIW.step3}`)
+  await expect(card).toContainText(BIW.cantSee)
+  await expect(card).toContainText(BIW.cantSeeWhy)
+  const pages = card.locator('a[data-open-pages]')
+  await expect(pages).toHaveAttribute('href', /\/ghost\/#\/pages\/$/)
+  await expect(pages).toHaveAttribute('target', '_blank')
+  await expect(pages.locator('.sr-only')).toHaveText(` ${BIW.newTab}`)
+  await expect(pages).toContainText(BIW.open)
+  const sketch = card.locator('[role="img"]')
+  await expect(sketch).toHaveAttribute('aria-label', BIW.sketchSaid(['Default', 'Archive', 'Landing', 'Long Read'], 'Long Read'))
+  // the container query: at the 520px wizard the sketch drops below the steps
+  expect(await layoutOf(card)).toMatchObject({ below: true, right: false })
+  if (process.env.B19_SHOTS) {
+    // tall enough that the wizard holds the whole card unscrolled — the card's width, and so its layout, is the wizard's either way
+    await page.setViewportSize({ width: 1440, height: 2400 })
+    await card.screenshot({ path: `${process.env.B19_SHOTS}/b19-wizard.png` })
+  }
+  // ONE "opened" stamp for this mount
+  await page.waitForTimeout(600)
+  expect(saw, 'sawBinding once per mount').toHaveLength(1)
+})
+
+test('7.30 · the CONTROLS: no card on the Live ending when every row is ticked (R-313) or the deploy has none, and none on D2f — the theme uploaded, not live', async ({ page }) => {
+  await page.setExtraHTTPHeaders({ 'x-inflozo-harness-ship': 'full' })
+  for (const binding of [bindingAt(BINDING_FILES), null]) {
+    await shipToLive(page, liveWith(binding))
+    await expect(wizard(page).locator('#deploy-title')).toHaveText(DW.liveTitle)
+    await expect(bindingCard(page)).toHaveCount(0)
+    await page.unroute((url) => DEPLOY_PATH.test(url.pathname))
+  }
+  // D2f: Deploy only, the view carrying rows — the card waits for the theme to go live
+  await page.setExtraHTTPHeaders({ 'x-inflozo-harness-ship': 'shipped' })
+  const d2f = { ...viewOf('done', { ...CHECKED, uploading: TIMED.uploading }, { deploy: deployOf({ version: '3.0.0', status: 'uploaded' }), previous: 2 }), binding: bindingAt() }
+  await plantDeploy(page, { preflight: PREFLIGHT, ship: [UPLOADING, d2f] })
+  await open(page)
+  await page.locator('#editor-ship + button').focus()
+  await page.keyboard.press('Enter')
+  await expect(shipMenu(page).locator('li button').first()).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(wizard(page).locator('input[value="upload"]')).toBeChecked()
+  await runChecks(page)
+  const ship = page.locator('#deploy-ship')
+  await expect(ship).not.toHaveAttribute('aria-disabled', 'true', { timeout: 15_000 })
+  await ship.focus()
+  await page.keyboard.press('Enter')
+  await expect(wizard(page).locator('#deploy-title')).toHaveText(DW.uploadOnlyTitle, { timeout: 15_000 })
+  await expect(bindingCard(page)).toHaveCount(0)
+})
+
+test('7.30 · a tick from the keyboard: Space flips the box at once and the row is aria-busy while its POST is held, settled once it lands; a POST answered 500 turns the box back and says saveFailed politely', async ({ page }) => {
+  await page.setExtraHTTPHeaders({ 'x-inflozo-harness-ship': 'full' })
+  let release
+  const held = new Promise((r) => { release = r })
+  await page.route((url) => url.pathname.startsWith(HARNESS), async (route) => {
+    const req = route.request()
+    const body = req.method() === 'POST' && req.headers()['next-action'] ? req.postData() ?? '' : ''
+    if (body.includes(BINDING_FILES[0])) {
+      await held
+      return route.continue()
+    }
+    if (body.includes(BINDING_FILES[1])) return route.fulfill({ status: 500, body: 'refused' })
+    return route.fallback()
+  })
+  await shipToLive(page, liveWith(bindingAt()))
+  const card = bindingCard(page)
+  const row = card.locator(`[data-binding-row="${BINDING_FILES[0]}"]`)
+  await bindingBox(card, BINDING_FILES[0]).focus()
+  await page.keyboard.press('Space')
+  await expect(bindingBox(card, BINDING_FILES[0])).toBeChecked()
+  await expect(row).toHaveAttribute('aria-busy', 'true')
+  await expect(row).toHaveAttribute('data-done', 'true')
+  release()
+  await expect(row).not.toHaveAttribute('aria-busy', 'true')
+  await expect(bindingBox(card, BINDING_FILES[0]), 'it landed: still ticked').toBeChecked()
+  await expect(card.locator('[data-binding-said]')).toHaveText('')
+  // the refusal: the box turns back and the polite region says so
+  await bindingBox(card, BINDING_FILES[1]).focus()
+  await page.keyboard.press('Space')
+  await expect(bindingBox(card, BINDING_FILES[1])).not.toBeChecked({ timeout: 15_000 })
+  await expect(card.locator('[data-binding-said]')).toHaveAttribute('aria-live', 'polite')
+  await expect(card.locator('[data-binding-said]')).toHaveText(BIW.saveFailed)
+  await expect(card.locator(`[data-binding-row="${BINDING_FILES[1]}"]`)).not.toHaveAttribute('aria-busy', 'true')
+})
+
+test('7.30 · the switcher: "Template checklist" is the last row with the amber count of unticked rows; Enter opens B19 in its 700px dialog with focus inside, the sketch right of the steps; Escape and Close each hand focus back to the row; one "opened" stamp per mount', async ({ page }) => {
+  await page.setExtraHTTPHeaders({ 'x-inflozo-harness-ship': 'full', 'x-inflozo-harness-binding': 'one' })
+  const saw = sawPosts(page)
+  await open(page)
+  const row = await openSwitcher(page)
+  await expect(row).toBeVisible()
+  expect(await page.locator('#editor-template-menu').evaluate((m) => [...m.querySelectorAll('li button')].at(-1)?.hasAttribute('data-template-checklist')), 'the last row').toBe(true)
+  await expect(row).toContainText(BIW.name)
+  await expect(row.locator('[data-count] [aria-hidden]')).toHaveText('1')
+  await expect(row.locator('[data-count] .sr-only')).toHaveText(BIW.progress(1, 2))
+  await row.focus()
+  await page.keyboard.press('Enter')
+  const dialog = page.locator('dialog#editor-checklist')
+  await expect(dialog).toBeVisible()
+  expect(await dialog.evaluate((d) => d.contains(document.activeElement)), 'focus inside the dialog').toBe(true)
+  expect(await dialog.evaluate((d) => getComputedStyle(d).width)).toBe('700px')
+  await expect(bindingBox(dialog, BINDING_FILES[0])).toBeChecked()
+  await expect(bindingBox(dialog, BINDING_FILES[1])).not.toBeChecked()
+  expect(await layoutOf(dialog.locator('[data-binding-checklist]')), 'at the 700px dialog the sketch sits right of the steps').toMatchObject({ right: true })
+  if (process.env.B19_SHOTS) await dialog.screenshot({ path: `${process.env.B19_SHOTS}/b19-dialog.png` })
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(row, 'Escape: focus back on the row').toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(dialog).toBeVisible()
+  await dialog.getByRole('button', { name: BIW.close, exact: true }).focus()
+  await page.keyboard.press('Enter')
+  await expect(dialog).toHaveCount(0)
+  await expect(row, 'Close: focus back on the row').toBeFocused()
+  await page.waitForTimeout(600)
+  expect(saw, 'one stamp per mount: two dialogs, two stamps').toHaveLength(2)
+})
+
+test('7.30 · the switcher\'s CONTROLS: no row without a checklist, and no count once every row is ticked', async ({ page }) => {
+  await page.setExtraHTTPHeaders({ 'x-inflozo-harness-ship': 'full' })
+  await open(page)
+  await expect(await openSwitcher(page)).toHaveCount(0)
+  await page.setExtraHTTPHeaders({ 'x-inflozo-harness-ship': 'full', 'x-inflozo-harness-binding': 'done' })
+  await open(page)
+  const row = await openSwitcher(page)
+  await expect(row).toBeVisible()
+  await expect(row.locator('[data-count]')).toHaveCount(0)
+})
+
+test('7.30 · a tick on the Live ending reaches the switcher: the page re-read after the ship holds both rows unticked, Done closes the wizard, and the count is 1 (the owner\'s steps 6 → 7)', async ({ page }) => {
+  await page.setExtraHTTPHeaders({ 'x-inflozo-harness-ship': 'full', 'x-inflozo-harness-binding': 'open' })
+  await shipToLive(page, liveWith(bindingAt()))
+  const card = bindingCard(page)
+  const row = card.locator(`[data-binding-row="${BINDING_FILES[0]}"]`)
+  await bindingBox(card, BINDING_FILES[0]).focus()
+  await page.keyboard.press('Space')
+  await expect(bindingBox(card, BINDING_FILES[0])).toBeChecked()
+  await expect(row).not.toHaveAttribute('aria-busy', 'true')
+  await wizard(page).getByRole('button', { name: DW.done, exact: true }).focus()
+  await page.keyboard.press('Enter')
+  await expect(wizard(page)).toHaveCount(0)
+  const menuRow = await openSwitcher(page)
+  await expect(menuRow.locator('[data-count] [aria-hidden]')).toHaveText('1')
+})

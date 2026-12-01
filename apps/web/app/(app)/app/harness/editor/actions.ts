@@ -10,7 +10,7 @@ import { tokenRefusal } from '@/lib/connect-rule'
 import { addStaffToken, type StaffTokenIo } from '@/server/staff-token'
 import { HISTORY_WORDS, type ActOutcome, type CheckOutcome, type HistoryAnswer, type OriginalTheme, type PinOutcome } from '@/lib/retention'
 import { labelOf } from '@/lib/drift'
-import { HARNESS_PROJECT, HARNESS_SITES, SURFACES } from './sites'
+import { HARNESS_BINDING_DEPLOY, HARNESS_PROJECT, HARNESS_SITES, SURFACES } from './sites'
 
 /**
  * DW-279 — THE KEYBOARD HARNESS'S RE-READ, the editor's `reread` seam (`recheckSite` everywhere else). The harness has no
@@ -309,4 +309,18 @@ export async function harnessPin(projectId: string, deploy: string, pinned: bool
   if (asked === 'pin-fails') return 'failed'
   if (pinned && (asked === 'free-full' || asked === 'pro-full')) return 'cap'
   return pinned ? 'pinned' : 'unpinned'
+}
+
+/**
+ * STORY 7.30 — THE HARNESS'S `markBinding` AND `sawBinding`, B19's two writes (the editor's `bindingMark` and `bindingSaw` seams).
+ * The harness has no database, so a tick or the "opened" stamp on the planted deploy (`HARNESS_BINDING_DEPLOY`) answers ok, and
+ * any other deploy is refused as another account's is. Each READS its argument (Next drops an unused one), so a journey finds the
+ * write by its body; a journey answers the POST itself (held, or a 500) to walk the busy row and the refusal.
+ */
+export async function harnessMark(a: { deployId: string; file: string; done: boolean }): Promise<{ ok: boolean }> {
+  return { ok: HARNESS && a?.deployId === HARNESS_BINDING_DEPLOY && typeof a.file === 'string' && typeof a.done === 'boolean' }
+}
+
+export async function harnessSaw(deployId: string): Promise<{ ok: boolean }> {
+  return { ok: HARNESS && deployId === HARNESS_BINDING_DEPLOY }
 }

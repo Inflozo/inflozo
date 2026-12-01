@@ -112,7 +112,8 @@ test('7.19: the site carries whether a token is stored and whether a Not now was
 test('7.23b · R-264 (a) in the editor\'s read: "live here" is the site\'s latest activated deploy that is STILL `live` — so after Restore original demotes it, Deploy only is offered again; liveHere false draws no block (the control: true does)', async () => {
   const { readFileSync } = await import('node:fs')
   const read = readFileSync('app/(app)/app/(authed)/projects/[id]/(editor)/read.ts', 'utf8')
-  assert.match(read, /sb\.from\('deploys'\)\.select\('project_id'\)\.eq\('site_id', linked\)\.eq\('activated', true\)\.eq\('status', 'live'\)\.order\('activated_at', \{ ascending: false \}\)\.limit\(1\)/)
+  // Story 7.30 — the same row also carries its id, its custom templates and its checklist rows (the switcher's "Template checklist")
+  assert.match(read, /sb\.from\('deploys'\)\.select\('project_id, id, emitted_custom_templates, template_binding_checklist\(filename, marked_done_at\)'\)\.eq\('site_id', linked\)\.eq\('activated', true\)\.eq\('status', 'live'\)\.order\('activated_at', \{ ascending: false \}\)\.limit\(1\)/)
   const state = (liveHere: boolean) => shipStateOf(base({ liveHere, deploys: [{ version: '2.0.0', status: 'uploaded', activated: true, activated_at: '2026-11-02T00:00:00Z' }] }))
   assert.equal(uploadOnlyBlock(state(false)), null, 'a demoted v2: Deploy only is free')
   assert.notEqual(uploadOnlyBlock(state(true)), null, 'the control: live here blocks it')

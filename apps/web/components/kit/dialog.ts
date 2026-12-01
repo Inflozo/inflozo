@@ -52,6 +52,11 @@ export const wideSheet = 'm-auto box-content max-h-[calc(100dvh-76px)] w-[520px]
    vocabulary — paper, corner, `modal` shadow, scrim (`DESIGN.md:202`, `:436`). */
 export const routeSheet = 'm-auto box-content max-h-[calc(100dvh-72px)] w-[480px] max-w-[calc(100vw-72px)] flex-col gap-[18px] overflow-y-auto rounded-lg bg-surface p-[26px] shadow-modal backdrop:bg-scrim open:flex'
 
+/* STORY 7.30 — B19 IN A DIALOG (the Template switcher's "Template checklist"): `wideSheet`'s shape — content-box, its 28px padding,
+   paper, corner, `modal` shadow, scrim — at the card's own 700 (`B Missing Surfaces.dc.html` B19). The card keeps its border inside;
+   the sheet's footer holds Close. */
+export const bindingSheet = 'm-auto box-content max-h-[calc(100dvh-76px)] w-[700px] max-w-[calc(100vw-76px)] flex-col gap-5 overflow-y-auto rounded-lg bg-surface p-[28px] shadow-modal outline-none backdrop:bg-scrim open:flex'
+
 /** The wide sheet's title: S7c's 22px at the frame's own line height, a step above the confirm's. */
 export const wideTitle = 'font-display text-[22px] font-bold leading-[normal] tracking-[-0.01em] text-ink'
 

@@ -82,6 +82,9 @@ function world(over: {
    *  record (by default none handed in: the bundled one) */
   placed?: CompiledTheme['placed']
   changelog?: Changelog
+  /** Story 7.30 — the checklist write's and the deployed names' answers in turn (an Error throws) */
+  checklist?: Array<Error | null>
+  names?: Array<Error | null>
 } = {}) {
   let tick = Date.parse('2026-10-18T10:00:00Z')
   const jobs = new Map<string, JobRow>()
@@ -114,6 +117,11 @@ function world(over: {
   const freezes = [...(over.freeze ?? [])]
   const exportInserts = [...(over.exportsInsert ?? [])]
   const readSites: (string | null)[] = []
+  /** Story 7.30 — each deploy's checklist rows (every deploy here is to S), and `deployed_template_names` */
+  const checklists = new Map<string, { filename: string; marked_done_at: string | null }[]>()
+  const names = new Set<string>()
+  const checklistAnswers = [...(over.checklist ?? [])]
+  const nameAnswers = [...(over.names ?? [])]
   const baseRead = (): ProjectRead & { site: NonNullable<ProjectRead['site']> } => ({
     input: { theme: { name: 'inflozo-notes', version: '1.0.0', description: 'Notes' }, language: 'en' } as ProjectRead['input'],
     reads: { project: 'p' },
@@ -172,7 +180,7 @@ function world(over: {
     },
     deploys: {
       insert: async (row) => {
-        const d = { id: id(), version: row.version, theme_name: row.theme_name, kind: row.kind, status: row.status, activated: false, artifact_path: null, artifact_bytes: null, gscan: null, quality: null, inputs_sha256: null, activated_at: null, preflight: null, content_manifest: null, library_version: row.library_version, variant_manifest: null, edits_sha256: null }
+        const d = { id: id(), version: row.version, theme_name: row.theme_name, kind: row.kind, status: row.status, activated: false, artifact_path: null, artifact_bytes: null, gscan: null, quality: null, inputs_sha256: null, activated_at: null, preflight: null, content_manifest: null, library_version: row.library_version, variant_manifest: null, edits_sha256: null, emitted_custom_templates: [] as readonly string[] }
         deploys.set(d.id, d)
         events.push('deploy:insert')
         return { ...d }
@@ -313,11 +321,27 @@ function world(over: {
       events.push(`freeze:${[...keys].join(',')}`)
       for (const r of settings) if (r.frozen_at === null && keys.includes(r.key)) r.frozen_at = at
     },
+    // as `deploy-io.ts` writes them: the newest tick on the site's rows for each file carried, then this deploy's rows replaced
+    checklist: async ({ deployId, files }) => {
+      const e = checklistAnswers.shift()
+      if (e) throw e
+      events.push(`checklist:${files.join(',')}`)
+      const ticks = new Map<string, string>()
+      for (const list of checklists.values()) for (const r of list) if (files.includes(r.filename) && r.marked_done_at !== null && (ticks.get(r.filename) ?? '') < r.marked_done_at) ticks.set(r.filename, r.marked_done_at)
+      checklists.set(deployId, files.map((filename) => ({ filename, marked_done_at: ticks.get(filename) ?? null })))
+    },
+    checklistRows: async ({ deployId }) => (checklists.get(deployId) ?? []).map((r) => ({ ...r })),
+    deployedNames: async ({ files }) => {
+      const e = nameAnswers.shift()
+      if (e) throw e
+      events.push(`names:${files.join(',')}`)
+      for (const f of files) names.add(f)
+    },
     now: () => new Date((tick += 1000)),
     log: () => {},
     ...(over.changelog === undefined ? {} : { changelog: over.changelog }),
   }
-  return { io, jobs, deploys, bucket, events, calls, capability, bound, captured, liveReads, putOpts, baseRead, locking, settings, exported, readSites, advance: (ms: number) => (tick += ms) }
+  return { io, jobs, deploys, bucket, events, calls, capability, bound, captured, liveReads, putOpts, baseRead, locking, settings, exported, readSites, checklists, names, advance: (ms: number) => (tick += ms) }
 }
 
 const begin = async (w: ReturnType<typeof world>) => {
@@ -2398,4 +2422,118 @@ test('7.29 (the Review) a picture that cannot be downloaded fails the run as inf
   assert.equal(w.bucket.size, 0, 'nothing stored')
   // the control: the same project whose pictures download compiles
   assert.equal((await begin(world({}))).stage, 'awaiting_ship')
+})
+
+// ── Story 7.30 — FR-I6's template checklist at the stored artefact, and DW-423's names at the upload Ghost accepts ──
+
+/** a theme with three custom templates: two no route names, one the routing shows at an address */
+const CUSTOM = { 'package.json': '{}\n', 'index.hbs': 'x', 'custom-long-read.hbs': 'x', 'custom-landing.hbs': 'x', 'custom-archive.hbs': 'x' }
+const routedWorld = (over: Parameters<typeof world>[0] = {}) => {
+  const w: ReturnType<typeof world> = world({ files: CUSTOM, read: () => ({ ...w.baseRead(), input: { ...w.baseRead().input, routed: ['custom-archive.hbs'] } }), ...over })
+  return w
+}
+const rowsOf = (w: ReturnType<typeof world>, deployId: string | null) => (w.checklists.get(deployId as string) ?? []).map((r) => `${r.filename}:${r.marked_done_at === null ? 'open' : 'ticked'}`)
+
+test('7.30 Pre-flight records every custom template the theme ships and writes one unticked row for each no route names (R-312); the routed one has none; no deployed name before Ghost accepts', async () => {
+  const w = routedWorld()
+  const job = await begin(w)
+  assert.equal(job.stage, 'awaiting_ship')
+  assert.deepEqual(w.deploys.get(job.deploy_id as string)?.emitted_custom_templates, ['custom-long-read.hbs', 'custom-landing.hbs', 'custom-archive.hbs'], 'in the compile\'s order, the routed one included')
+  assert.deepEqual(rowsOf(w, job.deploy_id), ['custom-long-read.hbs:open', 'custom-landing.hbs:open'])
+  assert.equal(w.names.size, 0, 'Pre-flight writes no deployed name')
+  // the controls: a theme with no custom template, and one whose only custom file is routed, write no row and record what they ship
+  const none = world({})
+  const bare = await begin(none)
+  assert.deepEqual(none.deploys.get(bare.deploy_id as string)?.emitted_custom_templates, [])
+  assert.deepEqual(rowsOf(none, bare.deploy_id), [])
+  const only: ReturnType<typeof world> = world({ files: { 'index.hbs': 'x', 'custom-archive.hbs': 'x' }, read: () => ({ ...only.baseRead(), input: { ...only.baseRead().input, routed: ['custom-archive.hbs'] } }) })
+  const routed = await begin(only)
+  assert.deepEqual(only.deploys.get(routed.deploy_id as string)?.emitted_custom_templates, ['custom-archive.hbs'])
+  assert.deepEqual(rowsOf(only, routed.deploy_id), [])
+})
+
+test('7.30 a gate-blocked Pre-flight writes neither the emitted list nor a row; the export writes no checklist (no site)', async () => {
+  const blocked = routedWorld({ gscan: verdict([finding('error')]) })
+  const job = await begin(blocked)
+  assert.equal(job.stage, 'failed')
+  assert.deepEqual(blocked.deploys.get(job.deploy_id as string)?.emitted_custom_templates, [])
+  assert.ok(!blocked.events.some((e) => e.startsWith('checklist:')))
+  const exported = routedWorld()
+  assert.equal((await exporting(exported)).stage, 'done')
+  assert.ok(!exported.events.some((e) => e.startsWith('checklist:') || e.startsWith('names:')), 'an export writes no row and no name')
+})
+
+test('7.30 Ship it: the emitted files join deployed_template_names at the upload Ghost accepts — after the freeze, before the activation (DW-423); the Live ending\'s view carries the checklist', async () => {
+  const w = routedWorld()
+  const job = await begin(w)
+  await ship({ jobId: job.id, userId: U, mode: 'activate' }, w.io)
+  assert.equal(w.jobs.get(job.id)?.stage, 'done')
+  const at = (e: string) => w.events.indexOf(e)
+  const named = 'names:custom-long-read.hbs,custom-landing.hbs,custom-archive.hbs'
+  assert.ok(at('call:theme_upload') < at('freeze:') && at('freeze:') < at(named) && at(named) < at('call:theme_activate'), w.events.join(' '))
+  assert.deepEqual([...w.names], ['custom-long-read.hbs', 'custom-landing.hbs', 'custom-archive.hbs'])
+  const seen = await view({ jobId: job.id, userId: U }, w.io)
+  assert.deepEqual(seen?.binding, {
+    deployId: job.deploy_id,
+    rows: [{ file: 'custom-long-read.hbs', label: 'Long Read', done: false }, { file: 'custom-landing.hbs', label: 'Landing', done: false }],
+    offered: ['Default', 'Archive', 'Landing', 'Long Read'],
+  })
+  // a refused upload names nothing
+  const refused = routedWorld({ upload: [bad(422, { errors: [{ message: 'nope' }] })] })
+  const r = await begin(refused)
+  await ship({ jobId: r.id, userId: U, mode: 'activate' }, refused.io)
+  assert.equal(refused.names.size, 0)
+})
+
+test('7.30 Deploy only: the names are written (Ghost accepted the files) but the view draws no checklist until Re-activate makes it live — D2f offers no card', async () => {
+  const w = routedWorld()
+  const job = await begin(w)
+  await ship({ jobId: job.id, userId: U, mode: 'upload' }, w.io)
+  assert.equal(w.deploys.get(job.deploy_id as string)?.status, 'uploaded')
+  assert.equal(w.names.size, 3)
+  assert.deepEqual(rowsOf(w, job.deploy_id), ['custom-long-read.hbs:open', 'custom-landing.hbs:open'], 'the rows wait')
+  assert.equal((await view({ jobId: job.id, userId: U }, w.io))?.binding, null)
+  await activate({ jobId: job.id, userId: U }, w.io)
+  assert.equal((await view({ jobId: job.id, userId: U }, w.io))?.binding?.rows.length, 2)
+  // the control: a live deploy with no row hands the Live ending nothing
+  const none = world({})
+  const j = await begin(none)
+  await ship({ jobId: j.id, userId: U, mode: 'activate' }, none.io)
+  assert.equal((await view({ jobId: j.id, userId: U }, none.io))?.binding, null)
+})
+
+test('7.30 a tick carries to the next deploy of the same file (R-313), a new template arrives unticked beside it, and a stale re-make replaces the rows with what it now ships', async () => {
+  const files: Record<string, string> = { ...CUSTOM }
+  const w = routedWorld({ files, hash: ['h1', 'h1', 'h2', 'h3', 'h3'] })
+  const v1 = await begin(w)
+  await ship({ jobId: v1.id, userId: U, mode: 'activate' }, w.io)
+  // the user ticks Long Read on v1 (markBinding's write)
+  w.checklists.set(v1.deploy_id as string, (w.checklists.get(v1.deploy_id as string) ?? []).map((r) => (r.filename === 'custom-long-read.hbs' ? { ...r, marked_done_at: '2026-12-01T10:00:00.000Z' } : r)))
+  files['custom-gallery.hbs'] = 'x'
+  const v2 = await begin(w)
+  assert.deepEqual(rowsOf(w, v2.deploy_id), ['custom-long-read.hbs:ticked', 'custom-landing.hbs:open', 'custom-gallery.hbs:open'])
+  // stale at Ship it: Landing is no longer shipped, so the re-make leaves no row for it, and the carried tick stays
+  delete files['custom-landing.hbs']
+  await ship({ jobId: v2.id, userId: U, mode: 'activate' }, w.io)
+  assert.equal(w.jobs.get(v2.id)?.stage, 'done')
+  assert.deepEqual(rowsOf(w, v2.deploy_id), ['custom-long-read.hbs:ticked', 'custom-gallery.hbs:open'])
+  assert.deepEqual(w.deploys.get(v2.deploy_id as string)?.emitted_custom_templates, ['custom-long-read.hbs', 'custom-archive.hbs', 'custom-gallery.hbs'])
+})
+
+test('7.30 a checklist write that fails twice is logged and the deploy goes on — stored, shipped, live — with no card; once, it is retried', async () => {
+  const w = routedWorld({ checklist: [new Error('db'), new Error('db')] })
+  const job = await begin(w)
+  assert.equal(job.stage, 'awaiting_ship')
+  await ship({ jobId: job.id, userId: U, mode: 'activate' }, w.io)
+  assert.equal(w.deploys.get(job.deploy_id as string)?.status, 'live')
+  assert.equal((await view({ jobId: job.id, userId: U }, w.io))?.binding, null)
+  const once = routedWorld({ checklist: [new Error('db')] })
+  const j = await begin(once)
+  assert.deepEqual(rowsOf(once, j.deploy_id), ['custom-long-read.hbs:open', 'custom-landing.hbs:open'])
+  // the names failing twice: logged, the ship ends live all the same
+  const names = routedWorld({ names: [new Error('db'), new Error('db')] })
+  const n = await begin(names)
+  await ship({ jobId: n.id, userId: U, mode: 'activate' }, names.io)
+  assert.equal(names.jobs.get(n.id)?.stage, 'done')
+  assert.equal(names.deploys.get(n.deploy_id as string)?.status, 'live')
 })

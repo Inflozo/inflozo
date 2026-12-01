@@ -32,6 +32,8 @@ import { zipTheme } from './zip.ts'
  *   - STORY 7.26 — THE EXPORT: `exports` rows are server-written (the tenant may only read its own), and `custom_settings.frozen_at`
  *     is the server's to set (the column is outside the tenant's grant) — `freeze` stamps it, null → a time once (the guard trigger),
  *     at export and at Ship it's accepted upload. The project's one export object is `deploy-artifacts`' `{projectId}/export.zip`.
+ *   - STORY 7.30 — FR-I6's checklist: `template_binding_checklist` rows are server-written (the tenant may set `marked_done_at` alone,
+ *     by grant), and `deployed_template_names` is select-only to the tenant (DW-423). Each query carries `user_id`.
  * The gates and JSDOM run here, in the one function AD-11 sizes; `gscan4` and `gscan6` are server externals
  * (`next.config.ts`) and their trees reach the route's trace (`tools/check-traces.mjs`). jsdom is BUNDLED, never an external:
  * Vercel refuses the require-of-ESM jsdom 30 is built on (the owner's test, 2026-10-19; `next.config.ts` says how).
@@ -41,7 +43,9 @@ const BUCKET = ARTIFACT_BUCKET
 // Story 7.27a — and each row's `kind` (FR-J14: `library_update` on a consented deploy), and a deploy's release (Ship it's stale re-make
 // asks it). `variant_manifest`, like `content_manifest`, is written with the artefact and never read back by the poll
 const JOB_COLUMNS = 'id, project_id, user_id, site_id, kind, stage, cancel_requested, deploy_id, error, stage_timings, updated_at'
-const DEPLOY_COLUMNS = 'id, version, theme_name, kind, status, activated, artifact_path, artifact_bytes, gscan, quality, inputs_sha256, activated_at, accepted_at, preflight, library_version'
+// Story 7.30 — and the custom templates it ships: the accepted upload writes them to `deployed_template_names`, the Live ending's
+// checklist offers them in its sketch
+const DEPLOY_COLUMNS = 'id, version, theme_name, kind, status, activated, artifact_path, artifact_bytes, gscan, quality, inputs_sha256, activated_at, accepted_at, preflight, library_version, emitted_custom_templates'
 
 /** A write or read the database refused: thrown, marked as infrastructure for `run.ts`'s retry rule. Logged by code only. */
 function ok<T>(answer: { data: T; error: unknown }, what: string): T {
@@ -232,6 +236,27 @@ export const DEPLOY_IO: DeployIo = {
   async freeze({ projectId, userId, keys, at }) {
     if (keys.length === 0) return
     ok(await supabaseAdmin().from('custom_settings').update({ frozen_at: at }).eq('project_id', projectId).eq('user_id', userId).is('frozen_at', null).in('key', [...keys]), 'freeze')
+  },
+  // Story 7.30 — FR-I6's rows. The carried tick first (R-313: the newest a row for the same file on any of the user's deploys to the
+  // site holds — this deploy's own included, so a stale re-make keeps it), then this deploy's rows replaced: deleted, then written.
+  // ponytail: a tick pressed between the read and the write is lost to the re-make; the user ticks it again
+  async checklist({ deployId, userId, siteId, files }) {
+    const ticks = new Map<string, string>()
+    if (files.length > 0) {
+      const rows = ok(await supabaseAdmin().from('template_binding_checklist').select('filename, marked_done_at, deploys!inner(site_id)').eq('user_id', userId).eq('deploys.site_id', siteId).in('filename', [...files]).not('marked_done_at', 'is', null), 'checklist ticks') as { filename: string; marked_done_at: string }[] | null
+      for (const r of rows ?? []) if ((ticks.get(r.filename) ?? '') < r.marked_done_at) ticks.set(r.filename, r.marked_done_at)
+    }
+    ok(await supabaseAdmin().from('template_binding_checklist').delete().eq('deploy_id', deployId).eq('user_id', userId), 'checklist clear')
+    if (files.length === 0) return
+    ok(await supabaseAdmin().from('template_binding_checklist').insert(files.map((filename) => ({ deploy_id: deployId, user_id: userId, filename, marked_done_at: ticks.get(filename) ?? null }))), 'checklist insert')
+  },
+  async checklistRows({ deployId, userId }) {
+    return (ok(await supabaseAdmin().from('template_binding_checklist').select('filename, marked_done_at').eq('deploy_id', deployId).eq('user_id', userId), 'checklist read') ?? []) as { filename: string; marked_done_at: string | null }[]
+  },
+  // Story 7.30 (DW-423) — append-only, so a name already there stays as it was (`ignoreDuplicates`: `on conflict do nothing`)
+  async deployedNames({ projectId, userId, files }) {
+    if (files.length === 0) return
+    ok(await supabaseAdmin().from('deployed_template_names').upsert(files.map((filename) => ({ project_id: projectId, user_id: userId, filename })), { onConflict: 'project_id,filename', ignoreDuplicates: true }), 'deployed names')
   },
   now: () => new Date(),
   log: (message, fields) => console.error(message, fields),

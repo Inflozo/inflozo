@@ -812,6 +812,9 @@ test('R-213: no editor action redirects a signed-out tab — each reads the user
     confirmBackup: '{ ok: false }',
     downloadLiveTheme: '{ said: DEPLOY_WORDS.infrastructure }',
     downloadRoutes: '{ said: DEPLOY_WORDS.infrastructure }',
+    // Story 7.30 — FR-I6's checklist: a tick and the "opened" stamp (each one's other failures answer the same)
+    markBinding: '{ ok: false }',
+    sawBinding: '{ ok: false }',
   }
   /** the file's code, comments out (its prose names `signedIn()` and `redirect` to say why neither is called) */
   const code = readFileSync(EDITOR_ACTIONS, 'utf8').replace(/\/\*[^]*?\*\//g, '').replace(/\/\/.*$/gm, '')
