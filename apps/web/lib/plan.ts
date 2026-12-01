@@ -43,6 +43,14 @@ export const planFor = (state?: EntitlementState | null): PlanId =>
   state === 'pro_active' || state === 'pro_past_due' ? 'pro' : 'free'
 
 /**
+ * STORY 7.28 — FR-J15's ONE DECISION: does this project's theme carry "Built with Inflozo"? Free always keeps the credit, so a
+ * stored `credit_enabled = false` (switched off while the account was Pro, or posted by hand — the column grant allows it and,
+ * by the spine's rule, no trigger reads `entitlements`) never removes it; only a Pro project with its switch off goes without.
+ * The compile (`editsRead`), the export, the fingerprint and Theme settings all ask this, and nothing else decides it.
+ */
+export const creditShown = (plan: PlanId, enabled: boolean): boolean => plan === 'free' || enabled
+
+/**
  * THE USER'S OWN `entitlements` ROW, READ, AND AD-28's DEGRADATION WITH IT: a failed read is Free
  * and one log line, never a throw (`entitlement.ts` says why). `resolveEntitlement` hands in the
  * user-scoped client, so RLS scopes the read.

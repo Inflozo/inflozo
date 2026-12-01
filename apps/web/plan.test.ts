@@ -9,6 +9,7 @@ import {
   atCap,
   atSiteCap,
   capSentence,
+  creditShown,
   goProLabel,
   includesProjects,
   includesSites,
@@ -31,6 +32,16 @@ test('planFor: free, absent and unknown resolve to Free; both Pro states to Pro'
   // The grace window keeps EVERY Pro capability (F.1's third column) — the one row that has
   // gone wrong in this project before.
   assert.equal(planFor('pro_past_due'), 'pro')
+})
+
+test('Story 7.28 — creditShown: Free always carries the credit, whatever is stored; Pro carries it exactly while its switch is on', () => {
+  assert.equal(creditShown('free', true), true)
+  // a stored false on Free (switched off while Pro, or posted by hand) never removes it — FR-J15
+  assert.equal(creditShown('free', false), true)
+  assert.equal(creditShown('pro', true), true)
+  assert.equal(creditShown('pro', false), false, 'the control: the one way to no credit')
+  // past due is Pro (F.1's third column), so its switch is honoured
+  assert.equal(creditShown(planFor('pro_past_due'), false), false)
 })
 
 /**

@@ -42,7 +42,10 @@ import { ThemeSettings } from '../theme-settings'
 
    STORY 7.12 — THE PAGE IS D6a's FIRST OF TWO, under `settings/layout.tsx`, which draws the back arrow, the heading and
    D6a's rail above both pages' boundaries. It sits in the `(theme)` route group (no URL moved) so its `loading.tsx` stands
-   over this route alone and not over Translations beside it (`busy.test.ts`). */
+   over this route alone and not over Translations beside it (`busy.test.ts`).
+
+   STORY 7.28 — and D6a's Credits row: the stored switch off the same cached row and the plan `editorData` already resolved
+   (AD-28: a failed read draws Free's greyed row, the display's safe side; the compile reads its own, `editsRead`). */
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const project = await projectOf((await params).id)
@@ -61,7 +64,7 @@ export default async function ThemeSettingsPage({ params, searchParams }: {
   const project = await projectOf(id)
   if (!project) notFound()
   const sb = await supabaseServer()
-  const [{ docs, entries, synthesized, lock, preset, packs, ownPacks, templates }, settingsRead, siteRead] = await Promise.all([
+  const [{ docs, entries, synthesized, lock, preset, packs, ownPacks, templates, plan }, settingsRead, siteRead] = await Promise.all([
     editorData(id),
     sb.from('custom_settings').select(SETTING_COLUMNS).eq('project_id', id).order('position').order('created_at'),
     project.linked_site_id === null ? null : sb.from('sites').select('url, title, site_settings').eq('id', project.linked_site_id).maybeSingle(),
@@ -87,6 +90,7 @@ export default async function ThemeSettingsPage({ params, searchParams }: {
       states={rowStates(settings, orderedDocs(docs, skip), entries, pack)}
       promote={typeof asked === 'string' ? asked : null}
       holder={liveHolder(lock)}
+      credit={{ enabled: project.credit_enabled !== false, plan }}
     />
   )
 }

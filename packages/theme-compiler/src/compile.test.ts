@@ -38,7 +38,7 @@ import { parseRoutesConfig, routesYaml } from '@inflozo/section-runtime/routes'
 import { OVERRIDE_WORDS } from '@inflozo/library/override'
 import { REFERENCE_PACK } from '@inflozo/section-runtime/reference'
 import {
-  checkChromeText, checkGhostMarkup, checkImportant, checkPageData, checkPaywallReached, checkSizes, checkTripleStashes, compileTheme, POST_ARTICLE, README_MARK, THEME_MARKER, THEME_MARKS, tidyLicence,
+  checkChromeText, checkGhostMarkup, checkImportant, checkPageData, checkPaywallReached, checkSizes, checkTripleStashes, compileTheme, CREDIT_MARKS, POST_ARTICLE, README_MARK, README_PLAIN, THEME_MARKER, THEME_MARKS, tidyLicence,
 } from './compile.ts'
 import type { CompiledTheme, CompileInput, CompileSetting } from './compile.ts'
 import { REFUSAL, refusalOf, type RefusalKind } from './refusal.ts'
@@ -48,6 +48,8 @@ const doc = () => new JSDOM('<body></body>').window.document
 /** Story 7.11 — `<body>`'s line as every theme now writes it: Ghost's class, then the owner's pin (Color scheme) as the
  *  class `MODE_SELECTORS` reads. Written out, so a change to the chain is a pin moved on purpose. */
 const BODY_LINE = '<body class="{{body_class}}{{#match @custom.color_scheme "=" "Light"}} scheme-light{{else match @custom.color_scheme "=" "Dark"}} scheme-dark{{/match}}">'
+/** Story 7.28 (FR-J15, R-307) — the credit's own line in default.hbs, as the spec's Design Notes write it, four spaces in like every band. */
+const CREDIT_BLOCK = '    <footer class="site-credit">\n      <a href="https://inflozo.com" rel="nofollow">{{t "credit.built_with"}}</a>\n    </footer>'
 /** A plant on `<body>`'s class: the line's opening, which every theme carries whatever follows `{{body_class}}`. */
 const BODY_OPEN = '<body class="{{body_class}}'
 /** `default.hbs` with the pin's chain taken out, once — the AD-30 rows' reading: the chain is the only place it names a mode. */
@@ -187,7 +189,7 @@ const GHOST_CARDS = {
 const THEME = { name: 'inflozo-field-notes', version: '1.4.0', description: 'Field Notes' }
 const input = (templates: Record<string, ProjectDoc>, over: Partial<CompileInput> = {}): CompileInput => ({
   templates, library: (id) => LIB[id], pack: REFERENCE_PACK, assets: {}, postsPerPage: 12, theme: THEME, pairing: 'D1', packName: 'Paper', fonts: poolFonts, darkEnabled: true,
-  modules: { core: CORE }, ghostCards: GHOST_CARDS, ...over,
+  modules: { core: CORE }, ghostCards: GHOST_CARDS, credit: true, ...over,
 })
 /** The whole compile: every file — a font's bytes too — and AD-14's record. */
 const build = (templates: Record<string, ProjectDoc>, over: Partial<CompileInput> = {}): CompiledTheme => compileTheme(doc(), input(templates, over))
@@ -314,10 +316,13 @@ test('the site doc: headers before {{{body}}}, A3 footers after it, whatever ord
   assert.ok(header > 0 && header < triple && triple < footer, out['default.hbs'])
   assert.ok((out['default.hbs'] ?? '').indexOf('{{asset "css/screen.css"}}') < (out['default.hbs'] ?? '').indexOf('{{ghost_head}}'), 'the stylesheet comes before ghost_head')
   assert.equal(body[header - 1], '    {{!-- Header · Headers · Rail --}}')
-  // no site doc: default.hbs is still emitted, <main> around {{{body}}} and nothing else in the body
+  // no site doc: default.hbs is still emitted, <main> around {{{body}}} and nothing else in the body — but, since Story 7.28,
+  // the credit's own line between it and Ghost's foot (moved on purpose: no footer is placed, and the credit shows)
   const bare = compile({})
   // Story 7.11: <body>'s class carries the owner's pin after Ghost's (moved on purpose)
-  assert.ok((bare['default.hbs'] ?? '').includes(`  ${BODY_LINE}\n    <main id="site-main">\n      {{{body}}}\n    </main>\n\n    {{ghost_foot}}\n  </body>`), bare['default.hbs'])
+  assert.ok((bare['default.hbs'] ?? '').includes(`  ${BODY_LINE}\n    <main id="site-main">\n      {{{body}}}\n    </main>\n\n${CREDIT_BLOCK}\n\n    {{ghost_foot}}\n  </body>`), bare['default.hbs'])
+  // …and with the credit off, exactly as before it
+  assert.ok((compile({}, { credit: false })['default.hbs'] ?? '').includes(`  ${BODY_LINE}\n    <main id="site-main">\n      {{{body}}}\n    </main>\n\n    {{ghost_foot}}\n  </body>`))
 })
 
 test('slugs collide: Hero, HERO and Héro on one template are hero, hero-2 and hero-3, in position order', () => {
@@ -468,9 +473,20 @@ test('the stylesheet: the token block first, then each placed design\'s styleshe
 // ─── what the compiler promises, over EVERY file ────────────────────────────────────────────────────────────────────
 
 /** The text the fingerprint scan reads: `package.json` without its three named marks — FR-J10's `name`, the ruled
- *  `author` and FR-J13's marker — a locale file without its `credit.*` keys (Story 7.12: the catalog's locked credit, S7,
- *  each held equal to the catalog's own words), and every other file whole. */
-function unmarked(path: string, body: string): string {
+ *  `author` and FR-J13's marker — and every other file whole. STORY 7.28 — and, only while the theme's `credit` is true, the
+ *  credit's own marks: a locale file without its `credit.*` keys (Story 7.12: the catalog's locked credit, S7, each held equal
+ *  to the catalog's own words), README's builder sentence (`README_MARK`, Story 7.26) with the project's name kept, and every
+ *  line of README and `default.hbs` that is one of `CREDIT_MARKS` whole (README's last line, the footer's link line). With it false nothing but
+ *  `package.json`'s three is exempt, so a stray credit is caught. */
+function unmarked(path: string, body: string, credit: boolean): string {
+  if (path === 'package.json') {
+    const rest = JSON.parse(body) as Record<string, unknown>
+    for (const mark of THEME_MARKS) delete rest[mark]
+    return JSON.stringify(rest, null, 2)
+  }
+  if (!credit) return body
+  // the two files the credit's lines are written to, and no other: README's last line and default.hbs's link line
+  if (path !== 'README.md' && path !== 'default.hbs' && !/^locales\/[^/]+\.json$/.test(path)) return body
   if (/^locales\/[^/]+\.json$/.test(path)) {
     const rest = JSON.parse(body) as Record<string, string>
     for (const key of Object.keys(rest).filter((k) => k.startsWith('credit.'))) {
@@ -479,21 +495,18 @@ function unmarked(path: string, body: string): string {
     }
     return JSON.stringify(rest, null, 2)
   }
-  // Story 7.26 — README's one named mark: its words around the project's name removed, the name kept
-  if (path === 'README.md') return body.split('\n').map((l) => (l.startsWith(README_MARK.before) && l.endsWith(README_MARK.after) ? l.slice(README_MARK.before.length, l.length - README_MARK.after.length) : l)).join('\n')
-  if (path !== 'package.json') return body
-  const rest = JSON.parse(body) as Record<string, unknown>
-  for (const mark of THEME_MARKS) delete rest[mark]
-  return JSON.stringify(rest, null, 2)
+  return body.split('\n').filter((l) => !CREDIT_MARKS.includes(l.trim()))
+    // Story 7.26 — README's one named sentence: its words around the project's name removed, the name kept
+    .map((l) => (path === 'README.md' && l.startsWith(README_MARK.before) && l.endsWith(README_MARK.after) ? l.slice(README_MARK.before.length, l.length - README_MARK.after.length) : l)).join('\n')
 }
 
 test('(7.2) the fingerprint scan reads package.json with its three named marks removed, and nothing else removed', () => {
   const clean = compile(project())['package.json'] as string
   // the control: the marks are really there, so their absence from the scan is the removal's doing
   assert.match(clean, /inflozo/i)
-  assert.doesNotMatch(unmarked('package.json', clean), /inflozo/i)
+  assert.doesNotMatch(unmarked('package.json', clean, false), /inflozo/i)
   const named = compile(project(), { theme: { ...THEME, description: 'Inflozo pilots' } })['package.json'] as string
-  assert.match(unmarked('package.json', named), /inflozo/i, 'the builder\'s name in the description is caught')
+  assert.match(unmarked('package.json', named, true), /inflozo/i, 'the builder\'s name in the description is caught')
 })
 
 /** What Handlebars reads in a file: every statement but the literal text, by kind and path, nested as it nests. */
@@ -528,10 +541,10 @@ test('over every emitted file: it parses under Handlebars 4.7.9, carries one {{{
   let triples = 0
   for (const [path, body] of Object.entries(out)) {
     assert.ok(!/[\u0000-\u001f]/.test(body.replace(/\n/g, '')), `${path}: a control character`)
-    assert.ok(!/inflozo/i.test(unmarked(path, body)) && !body.includes('data-inflozo-'), `${path}: the builder's name`)
+    assert.ok(!/inflozo/i.test(unmarked(path, body, true)) && !body.includes('data-inflozo-'), `${path}: the builder's name`)
     for (const id of instanceIds) assert.ok(!body.includes(id), `${path}: the instance id ${id}`)
     assert.ok(!/\b(DW|AD|FR|NFR|R)-\d+\b|Story \d|ponytail/.test(body), `${path}: an internal reference`)
-    assert.ok(!/generated by|built with/i.test(unmarked(path, body)), `${path}: a generator line`)
+    assert.ok(!/generated by|built with/i.test(unmarked(path, body, true)), `${path}: a generator line`)
     assert.ok(!CONSUMED_DIRECTIVE_RE.test(body), `${path}: a consumed directive survived`)
     assert.ok(body.endsWith('\n') && !body.endsWith('\n\n') && !/\r|\t|[ ]$/m.test(body), `${path}: rule 1`)
     if (!path.endsWith('.hbs')) continue
@@ -1246,6 +1259,8 @@ const CARDS_STYLESHEET = '    <link rel="stylesheet" href="{{asset "css/cards.cs
 /** README's Styles section with no card designed — the widths alone. */
 const STYLES_NONE = "## Styles\n\n- `assets/css/screen.css` is this theme's own stylesheet.\n- `assets/css/cards.css` is this theme's own styling for the cards Ghost's editor puts in posts: their wide and full widths.\n"
 const SCRIPTS_LINE = "- `assets/js/main.js` is this theme's own code: a small runtime and one function for each behaviour its sections use. It carries no third-party code."
+/** Story 7.28 (FR-J15) — README's last line while the credit shows: a blank line, then the catalog's locked `credit.readme`. */
+const CREDIT_TAIL = `\n${CATALOG.keys['credit.readme']?.en}\n`
 /** Story 7.26 (DW-346) — README's three sections between Styles and Routes, for `THEME` ("Field Notes") in Paper on D1, written
  *  out: the install steps, the pack and its pairing's two families, and where the design lives */
 const MIDDLE = (project = 'Field Notes', pack = 'Paper', fonts = 'Fraunces for headings, Inter for text') =>
@@ -1259,7 +1274,7 @@ test('(7.5) no module declared: main.js is bundle([]) — core alone; one defer 
   assert.deepEqual(bundledNames(mainOf(files)), ['core'])
   assert.ok(headOf(files).includes(`${STYLESHEET}\n    ${MAIN_JS_TAG}\n`), headOf(files))
   assert.equal((files['default.hbs'] as string).split(MAIN_JS_TAG).length, 2, 'the tag once')
-  assert.equal(files['README.md'], `## Scripts\n\n${SCRIPTS_LINE}\n\n${STYLES_NONE}\n${MIDDLE()}`)
+  assert.equal(files['README.md'], `## Scripts\n\n${SCRIPTS_LINE}\n\n${STYLES_NONE}\n${MIDDLE()}${CREDIT_TAIL}`)
   for (const p of ['assets/js/cards.js', 'LICENSE-ghost.txt']) assert.ok(!(p in files), p)
   assert.ok(!(files['default.hbs'] as string).includes('js/cards.js'))
   assert.deepEqual(Object.keys(files).filter((p) => p.startsWith('assets/js/')), ['assets/js/main.js'])
@@ -1339,7 +1354,7 @@ test('(7.5, 7.13) a designed card with no script: no cards.js, no cards tag, no 
   // a divider alone copies nothing of Ghost's: no licence of Ghost's, and README's widths line
   const divider = build({}, { cardDesigns: { divider: { glyph: 'on' } } }).files
   assert.ok(!('LICENSE-ghost.txt' in divider))
-  assert.ok((divider['README.md'] as string).endsWith(`${STYLES_NONE.replace('their wide and full widths.', 'their wide and full widths, and its card settings.')}\n${MIDDLE()}`), divider['README.md'] as string)
+  assert.ok((divider['README.md'] as string).endsWith(`${STYLES_NONE.replace('their wide and full widths.', 'their wide and full widths, and its card settings.')}\n${MIDDLE()}${CREDIT_TAIL}`), divider['README.md'] as string)
 })
 
 test('(7.14) FR-Q9: the card designs emit the same whatever the sections — project()\'s sections, the same templates each an empty doc, or every section hidden carry the same cards.css, card_assets, link, cards.js and its tag; no partials/pagination.hbs (Story 10.112\'s); the control: no card designed differs', () => {
@@ -2115,10 +2130,11 @@ const ROUTES_SECTION = (file: string) => `## Routes\n\nGhost keeps this theme's 
 
 test('(7.17) README\'s routes step: handed routes, ## Routes follows ## Styles — the sentence, then the file every line four spaces in; the control — null or omitted — is no section', () => {
   const bare = `## Scripts\n\n${SCRIPTS_LINE}\n\n${STYLES_NONE}\n${MIDDLE()}`
-  assert.equal(build(project(), { pageTwo: projectTwo(), routes: ROUTES }).files['README.md'], `${bare}\n${ROUTES_SECTION(ROUTES)}`)
+  // Story 7.28: the credit stays README's last line, after the routes file (moved on purpose)
+  assert.equal(build(project(), { pageTwo: projectTwo(), routes: ROUTES }).files['README.md'], `${bare}\n${ROUTES_SECTION(ROUTES)}${CREDIT_TAIL}`)
   assert.ok(ROUTES.includes('\n\n'), 'the file carries blank lines, and each is four spaces in too')
-  assert.equal(build(project(), { pageTwo: projectTwo(), routes: null }).files['README.md'], bare)
-  assert.equal(build(project(), { pageTwo: projectTwo() }).files['README.md'], bare)
+  assert.equal(build(project(), { pageTwo: projectTwo(), routes: null }).files['README.md'], `${bare}${CREDIT_TAIL}`)
+  assert.equal(build(project(), { pageTwo: projectTwo() }).files['README.md'], `${bare}${CREDIT_TAIL}`)
   // nothing else of the theme changes (its text files; a font is bytes, the same pool either way)
   const withRoutes = compileProject({ routes: ROUTES })
   const without = compileProject()
@@ -2161,13 +2177,15 @@ test('(7.26) each name on one line: a project or pack name carrying line breaks,
 })
 
 test('(7.17, AD-36) README\'s routes sink: a hostile file stays inside the indented code block or is refused; the legitimate file comes back byte for byte once the indent is taken off', () => {
-  /** The README's lines after the sentence: the code block, and what Markdown would read outside it. */
-  const blockOf = (readme: string): string[] => readme.split('\n\n').slice(-1)[0]?.replace(/\n$/, '').split('\n') ?? []
+  /** The README's lines after the sentence: the code block, and what Markdown would read outside it — the paragraph before
+   *  Story 7.28's credit, README's last line (each README here is compiled with the credit on) */
+  const blockOf = (readme: string): string[] => readme.split('\n\n').slice(-2)[0]?.replace(/\n$/, '').split('\n') ?? []
   // inert: a heading, an HTML block, a fence, a link reference and a list each stay four spaces in — CommonMark reads every
   // line as code, since an indented code block ends only at a line indented less, and none is
   const hostile = 'routes:\n## Owned\n<script>alert(1)</script>\n```\n# x\n```\n[a]: javascript:alert(1)\n- item\n\n  </pre>\n'
   const readme = build({}, { routes: hostile }).files['README.md'] as string
-  assert.ok(readme.endsWith(ROUTES_SECTION(hostile)), readme)
+  // Story 7.28: the credit at the margin after a blank line, so the code block ends before it and nothing of the file reaches it
+  assert.ok(readme.endsWith(`${ROUTES_SECTION(hostile)}${CREDIT_TAIL}`), readme)
   const block = blockOf(readme)
   assert.ok(block.length > 1 && block.every((l) => l.startsWith('    ')), JSON.stringify(block))
   assert.equal(readme.split('\n').filter((l) => /^#/.test(l)).length, 6, 'six headings at the margin: Scripts, Styles, Install, Style Pack and fonts, Changing this theme (Story 7.26), Routes')
@@ -2227,4 +2245,87 @@ test('(7.18a) every REFUSAL class is reached for real: tagged with its class and
   // the control: Inflozo's own refusal (a design's library defect, a file this compile never writes) carries no tag
   assert.equal(tagOf(() => compile({ 'index.hbs': docOf() })).kind, 'none')
   assert.equal(tagOf(() => build({}, { postsPerPage: 0 })).kind, 'none')
+})
+
+// ─── Story 7.28 — the credit and white-label (FR-J15, R-306, R-307) ──────────────────────────────────────────────────
+
+/** Each text file's builder's name or generator line, read as `unmarked` reads it for the theme's `credit` — `[]` when clean. */
+const fingerprints = (files: CompiledTheme['files'], credit: boolean): string[] =>
+  Object.entries(textOf(files)).flatMap(([path, body]) => {
+    const rest = unmarked(path, body, credit)
+    return [...(/inflozo/i.test(rest) ? [`${path}: the builder's name`] : []), ...(/generated by|built with/i.test(rest) ? [`${path}: a generator line`] : [])]
+  })
+/** The project with its footer taken out: the site doc places only the header, so the credit draws its own line. */
+const footless = (): Record<string, ProjectDoc> => {
+  const p = project()
+  return { ...p, 'default.hbs': docOf(...(p['default.hbs'] as ProjectDoc).instances.filter((i) => !i.designId.startsWith('a3/'))) }
+}
+const CREDIT_KEYS = Object.keys(CATALOG.keys).filter((k) => k.startsWith('credit.'))
+const CREDIT_RULE = '/* Credit */\n.site-credit { padding: 24px var(--site-margin); font-family: var(--font-body); font-size: 13px; line-height: 1.6; color: var(--text-muted); text-align: center; }\n.site-credit a { color: inherit; }'
+
+test('(7.28) credit on, no footer placed (Free, or Pro with the switch on): the credit footer is the last band before {{ghost_foot}}, its rule after Base, README ends with credit.readme beside README_MARK, every locale file carries credit.* — and the scan, credit on, is clean', () => {
+  const { files, css } = build(footless(), { pageTwo: projectTwo(), language: 'es' })
+  const site = files['default.hbs'] as string
+  assert.ok(site.includes(`    </main>\n\n${CREDIT_BLOCK}\n\n    {{ghost_foot}}\n  </body>`), site)
+  assert.equal(site.split('site-credit').length, 2, 'the line once')
+  // its rule closes the global block (the budget's and every page's), right after Base — and screen.css opens with that block
+  assert.ok(css.global.endsWith(`html, body { margin: 0; background: var(--bg-page); }\n\n${CREDIT_RULE}`), css.global.slice(-300))
+  assert.ok((files['assets/css/screen.css'] as string).startsWith(css.global))
+  const readme = files['README.md'] as string
+  assert.ok(readme.endsWith(CREDIT_TAIL), readme.slice(-200))
+  assert.ok(readme.includes(`\n${README_MARK.before}Field Notes${README_MARK.after}\n`), 'README_MARK kept')
+  for (const path of ['locales/en.json', 'locales/es.json']) {
+    const loc = parsed(files[path] as string)
+    for (const key of CREDIT_KEYS) assert.equal(loc[key], CATALOG.keys[key]?.en, `${path}: ${key}`)
+  }
+  assert.deepEqual(fingerprints(files, true), [])
+  // THE CONTROL: the same theme read with the credit off names every file that carries it — so the scan's exemptions are the
+  // credit's own, held only while it shows
+  assert.deepEqual([...new Set(fingerprints(files, false).map((f) => f.split(':')[0]))].sort(), ['README.md', 'default.hbs', 'locales/en.json', 'locales/es.json'])
+})
+
+test('(7.28, R-306) credit off (Pro with the switch off): no footer line and no rule, README with no credit line and README_PLAIN in place of README_MARK, no credit.* in either locale file (the key sets still equal) — /inflozo/i matches nothing outside package.json\'s marks, and nothing else of the theme moves', () => {
+  const on = build(footless(), { pageTwo: projectTwo(), language: 'es' })
+  const off = build(footless(), { pageTwo: projectTwo(), language: 'es', credit: false })
+  const site = off.files['default.hbs'] as string
+  assert.ok(site.includes(`    </main>\n\n    {{ghost_foot}}\n  </body>`) && !site.includes('site-credit'), site)
+  assert.ok(!(off.files['assets/css/screen.css'] as string).includes('site-credit') && !off.css.global.includes('Credit'))
+  const readme = off.files['README.md'] as string
+  assert.ok(readme.includes(`\n${README_PLAIN.before}Field Notes${README_PLAIN.after}\n`), readme)
+  assert.ok(readme.endsWith(`${README_PLAIN.after}\n`), 'the sentence is the last line: no credit after it')
+  assert.doesNotMatch(readme, /inflozo/i)
+  const en = parsed(off.files['locales/en.json'] as string)
+  const es = parsed(off.files['locales/es.json'] as string)
+  assert.deepEqual(Object.keys(en), LOCALE_KEYS.filter((k) => !k.startsWith('credit.')))
+  assert.deepEqual(Object.keys(es), Object.keys(en), 'equal key sets (V3)')
+  // the scan with NO credit exemption: only package.json's three named marks are left out, and nothing names the builder
+  assert.deepEqual(fingerprints(off.files, false), [])
+  for (const [path, body] of Object.entries(textOf(off.files))) if (path !== 'package.json') assert.doesNotMatch(body, /inflozo/i, path)
+  // R-306 keeps the theme's name, author and marker
+  const pkg = JSON.parse(off.files['package.json'] as string) as Record<string, unknown>
+  assert.equal(pkg['name'], THEME.name)
+  assert.equal(pkg[THEME_MARKER], true)
+  assert.deepEqual(pkg['author'], JSON.parse(on.files['package.json'] as string).author)
+  // exactly the credit's four files differ (a font is bytes, the same pool either way)
+  const a = textOf(on.files)
+  const b = textOf(off.files)
+  assert.deepEqual(Object.keys(b), Object.keys(a))
+  assert.deepEqual(Object.keys(a).filter((p) => a[p] !== b[p]), ['README.md', 'assets/css/screen.css', 'default.hbs', 'locales/en.json', 'locales/es.json'])
+})
+
+test('(7.28) a VISIBLE footer placed (a stand-in a3/ design) draws no appended line and no rule — the footer draws the credit from Story 9.9 (R-308); README and the locale files keep it; a hidden footer is no footer', () => {
+  const withFooter = build(project(), { pageTwo: projectTwo() })
+  assert.ok(!(withFooter.files['default.hbs'] as string).includes('site-credit') && !withFooter.css.global.includes('site-credit'))
+  assert.ok((withFooter.files['default.hbs'] as string).includes('{{> "sections/default/footer"}}'), 'the control: the footer is placed')
+  assert.ok((withFooter.files['README.md'] as string).endsWith(CREDIT_TAIL))
+  assert.equal(parsed(withFooter.files['locales/en.json'] as string)['credit.built_with'], CATALOG.keys['credit.built_with']?.en)
+  // the footer hidden: `placed` holds visible instances alone (FR-D5), so the line is drawn
+  const p = project()
+  const hidden = { ...p, 'default.hbs': docOf(...(p['default.hbs'] as ProjectDoc).instances.map((i) => (i.designId.startsWith('a3/') ? { ...i, hidden: true } : i))) }
+  assert.ok((build(hidden, { pageTwo: projectTwo() }).files['default.hbs'] as string).includes(`\n${CREDIT_BLOCK}\n\n    {{ghost_foot}}\n`))
+})
+
+test('(7.28, V7) with the credit off, credit.* is still judged: an override reaching the compile fails it as with the credit on', () => {
+  assert.throws(() => build({}, { credit: false, strings: { ...englishStrings(), 'credit.built_with': 'Made by me' } }), /"credit\.built_with" carries an override, and credit\.\* ships verbatim/)
+  assert.doesNotThrow(() => build({}, { credit: false, strings: englishStrings() }), 'the control')
 })

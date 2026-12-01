@@ -30,8 +30,8 @@ type Answer = { ok: boolean; status: number; body: unknown; text: string }
 const okAnswer = (body: unknown = { themes: [{ name: 'inflozo-notes' }] }): Answer => ({ ok: true, status: 200, body, text: JSON.stringify(body) })
 const bad = (status: number, body: unknown = {}, text = JSON.stringify(body)): Answer => ({ ok: false, status, body, text })
 const adminError = (code: string) => Object.assign(new Error(code), { name: 'AdminError', code })
-/** Story 7.27c — the rows the customer edits, as a read hands them (`ProjectRead.edits`) */
-const EDITS = { project: { name: 'Notes', slug: 'notes', dark_enabled: true, posts_per_page: 6, style_pack: { preset: 'paper' }, language: 'en' }, templates: [], settings: [], overrides: [], cards: null, routing: {}, customs: [] } as ProjectRead['edits']
+/** Story 7.27c — the rows the customer edits, as a read hands them (`ProjectRead.edits`); Story 7.28 — and the credit's decision */
+const EDITS = { project: { name: 'Notes', slug: 'notes', dark_enabled: true, posts_per_page: 6, style_pack: { preset: 'paper' }, language: 'en' }, templates: [], settings: [], overrides: [], cards: null, routing: {}, customs: [], credit: true } as ProjectRead['edits']
 /** Story 7.27a — the compiler's record, as a project with Three Up on Home compiles: Home and its page 2 (`index.hbs`) */
 const PLACED: CompiledTheme['placed'] = [{ sectionId: 'grid0001', designId: 'a17/1', template: 'home.hbs' }, { sectionId: 'grid0001', designId: 'a17/1', template: 'index.hbs' }]
 

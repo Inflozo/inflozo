@@ -56,13 +56,13 @@ const SCAFFOLD_FILES = {
   'assets/css/cards.css': '.kg-width-wide { max-width: 1000px; }\n.kg-width-full { max-width: 100%; }\n',
   'page.hbs': '{{!< default}}\n\n{{#post}}\n  {{#if @page.show_title_and_feature_image}}\n    <h1>{{title}}</h1>\n  {{/if}}\n  {{content}}\n{{/post}}\n',
 }
-function compiled(language: string, strings?: Record<string, string>): Record<string, string | Uint8Array> {
+function compiled(language: string, strings?: Record<string, string>, credit = true): Record<string, string | Uint8Array> {
   const doc = new JSDOM('<body></body>').window.document
   const { files } = compileTheme(doc, {
     templates: { 'home.hbs': { schemaVersion: 1, instances: [instance('a17/1', 'Post grid', { isMainFeed: true })] } },
     library: (id) => DESIGNS[id], pack: REFERENCE_PACK, assets: {}, postsPerPage: 12, theme: { name: 'gate-locales', version: '1.0.0', description: 'Locales' },
     pairing: 'D1', packName: 'Paper', fonts: poolFonts, darkEnabled: true, modules: { core: 'export function core(win, modules) {\n  return { stop() {}, paused: [] }\n}\n' },
-    ghostCards: { scripts: {}, styles: {}, licence: 'MIT\n' }, language, ...(strings === undefined ? {} : { strings }),
+    ghostCards: { scripts: {}, styles: {}, licence: 'MIT\n' }, language, ...(strings === undefined ? {} : { strings }), credit,
   })
   return { ...files, ...SCAFFOLD_FILES }
 }
@@ -87,4 +87,21 @@ test('(7.12) a de compile with overrides and a ru compile each score 0/0 on both
 test('(7.12) the control: a locale file that does not parse is GS070-VALID-TRANSLATIONS on both pins', async () => {
   const files = { ...compiled('de', resolveStrings(OVERRIDES)), 'locales/de.json': '{ "nav.more": "Mehr", }\n' }
   for (const major of MAJORS) assert.ok((await codesOf(files, major)).includes('GS070-VALID-TRANSLATIONS'), `gscan ${GSCAN[major].version}`)
+})
+
+// Story 7.28 (FR-J15) — the credit's own line, executed on both pins (standing rule 1): this theme places no footer, so with the
+// credit on `default.hbs` carries `{{t "credit.built_with"}}` read from `locales/` and scores 0/0 with an empty quality verdict;
+// with it off (R-306) the line and `credit.*` are gone and it scores the same: the key ships exactly while the line reads it.
+test('(7.28) a credit-on theme carries {{t "credit.built_with"}} with its key in locales/, and scores 0/0 on both pinned gscans with an empty quality verdict; credit off, neither, and the same', async () => {
+  for (const credit of [true, false]) {
+    const files = compiled('de', resolveStrings(OVERRIDES), credit)
+    const site = files['default.hbs'] as string
+    assert.equal(site.includes('<a href="https://inflozo.com" rel="nofollow">{{t "credit.built_with"}}</a>'), credit, `credit ${credit}: the line`)
+    for (const path of ['locales/en.json', 'locales/de.json']) {
+      assert.equal(Object.hasOwn(JSON.parse(files[path] as string) as Record<string, string>, 'credit.built_with'), credit, `credit ${credit}: ${path}`)
+    }
+    for (const major of MAJORS) assert.deepEqual(await codesOf(files, major), [], `credit ${credit} on gscan ${GSCAN[major].version}`)
+    const verdict = qualityGate(files, { pack: REFERENCE_PACK, library })
+    assert.deepEqual([...verdict.errors, ...verdict.warnings].map((f) => `${f.code}: ${f.detail ?? f.message}`), [], `credit ${credit}`)
+  }
 })

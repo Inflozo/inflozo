@@ -32,6 +32,8 @@ const doc = (...instances: unknown[]) => ({ schemaVersion: 1, instances })
  *  (`user_id`) are asserted — so a read that forgot its owner clause fails here. A table may be a function of the recorded
  *  filters (Story 7.24: one table read two ways), and a list read of a single row answers it as a list of one. */
 type Table = unknown | ((seen: readonly string[], single: boolean) => unknown)
+/** Story 7.28 — a table whose read FAILS: its answer is PostgREST's error shape, as a dropped connection or a 500 hands it back */
+const FAILS = Symbol('the read fails')
 function fakeDb(tables: Record<string, Table>, filters: string[]): SupabaseClient {
   const builder = (table: string) => {
     const seen: string[] = []
@@ -48,6 +50,7 @@ function fakeDb(tables: Record<string, Table>, filters: string[]): SupabaseClien
     const done = (single: boolean) => {
       filters.push(`${table}: ${seen.join(' ')}`)
       const t = tables[table]
+      if (t === FAILS) return { data: null, error: { code: 'XX000' } }
       const data = (typeof t === 'function' ? t(seen, single) : t) ?? null
       return { data: !single && data !== null && !Array.isArray(data) ? [data] : data, error: null }
     }
@@ -85,7 +88,8 @@ test('a stored project compiles through the shell into a theme both pinned gscan
   // every read carries the owner
   for (const f of filters) assert.match(f, new RegExp(`user_id=${U}`), f)
   // …and its own project or site (the review, 2026-10-19): a read that lost that clause would compile another project's rows
-  for (const f of filters) assert.match(f, f.startsWith('projects:') ? new RegExp(` id=${P}`) : f.startsWith('sites:') ? new RegExp(` id=${S}`) : new RegExp(`project_id=${P}`), f)
+  // (Story 7.28: the plan's row is the account's own, so its one clause is the owner's)
+  for (const f of filters) assert.match(f, f.startsWith('projects:') ? new RegExp(` id=${P}`) : f.startsWith('sites:') ? new RegExp(` id=${S}`) : f.startsWith('entitlements:') ? new RegExp(`^entitlements: user_id=${U}$`) : new RegExp(`project_id=${P}`), f)
   // every list the staleness hash reads is ORDERED, so unchanged rows read in another order never hash apart
   for (const [table, col] of [['project_templates', 'template_key'], ['custom_settings', 'position'], ['translation_overrides', 'catalog_key']]) {
     assert.ok(filters.some((f) => f.startsWith(`${table}:`) && f.includes(`order ${col}`)), `${table} ordered by ${col}`)
@@ -322,15 +326,16 @@ test('7.27c: fingerprint parity — `editsRead` is the read `compileInputOf` its
   assert.equal(await editsNow(fakeDb(rows(), []), { projectId: P, userId: U }), stored, 'the door\'s fingerprint is the one the deploy stores')
   assert.deepEqual((await editsRead(fakeDb(rows(), []), { projectId: P, userId: U }))?.edits, read.edits)
   // `reads` is what it always was: the edits beside what the customer does not edit
-  assert.deepEqual(Object.keys(read.reads).sort(), ['cards', 'customs', 'major', 'n', 'overrides', 'project', 'routing', 'settings', 'templates', 'themeName'])
-  assert.deepEqual(Object.keys(read.edits).sort(), ['cards', 'customs', 'overrides', 'project', 'routing', 'settings', 'templates'])
+  // (Story 7.28: and the credit, the one decision over the plan and the switch — in both, hashed once)
+  assert.deepEqual(Object.keys(read.reads).sort(), ['cards', 'credit', 'customs', 'major', 'n', 'overrides', 'project', 'routing', 'settings', 'templates', 'themeName'])
+  assert.deepEqual(Object.keys(read.edits).sort(), ['cards', 'credit', 'customs', 'overrides', 'project', 'routing', 'settings', 'templates'])
   // jsonb reorders keys: a Style Pack read back in another order is the same fingerprint
   const reordered = rows({ projects: { rtl_ack_at: null, language: 'en', style_pack: { fonts: 'serif', preset: 'paper' }, posts_per_page: 9, dark_enabled: true, slug: 'field-notes', name: 'Field Notes', id: P } })
   assert.equal(await editsNow(fakeDb(reordered, []), { projectId: P, userId: U }), stored)
   // every read is owned and ordered as the compile's always were — exactly the tables the editable rows come from
   const reads: string[] = []
   await editsRead(fakeDb(rows(), reads), { projectId: P, userId: U })
-  assert.deepEqual(reads.map((f) => f.split(':')[0]).sort(), ['custom_settings', 'custom_templates', 'project_templates', 'project_treatments', 'projects', 'routes_config', 'translation_overrides'])
+  assert.deepEqual(reads.map((f) => f.split(':')[0]).sort(), ['custom_settings', 'custom_templates', 'entitlements', 'project_templates', 'project_treatments', 'projects', 'routes_config', 'translation_overrides'])
   for (const f of reads) assert.match(f, new RegExp(`user_id=${U}`), f)
   for (const [table, col] of [['project_templates', 'template_key'], ['custom_settings', 'position'], ['translation_overrides', 'catalog_key'], ['custom_templates', 'created_at']]) {
     assert.ok(reads.some((f) => f.startsWith(`${table}:`) && f.includes(`order ${col}`)), `${table} ordered by ${col}`)
@@ -366,4 +371,52 @@ test('7.27c: the fingerprint\'s exclusions — the Ghost version, the theme\'s n
     ['a translation', { translation_overrides: [{ catalog_key: 'nav.menu', value: 'Menu' }] }],
     ['the project\'s name', { projects: { ...base.projects, name: 'N2' } }],
   ] as const) assert.notEqual((await of(over)).edits, was.edits, `${what} is an edit`)
+})
+
+// ── Story 7.28 — the credit: one decision over the plan and the switch, read where the compile reads (FR-J15) ──────────────
+
+const CREDIT_ROWS = (over: Record<string, unknown> = {}) => ({
+  projects: { id: P, name: 'Credits test', slug: 'credits-test', dark_enabled: false, posts_per_page: 12, style_pack: { preset: 'paper' }, language: 'en', rtl_ack_at: null, credit_enabled: true },
+  exports: [], project_templates: [], custom_settings: [], translation_overrides: [], custom_templates: [], routes_config: null, entitlements: null,
+  ...over,
+})
+
+test('7.28: edits.credit is creditShown over the account\'s own plan and the stored switch — Free always true (a stored false too), Pro and past due their switch, no row Free — and the compile is handed exactly it', async () => {
+  const project = CREDIT_ROWS().projects
+  for (const [state, enabled, want] of [
+    [null, true, true], [null, false, true],
+    ['free', true, true], ['free', false, true],
+    ['pro_active', true, true], ['pro_active', false, false],
+    ['pro_past_due', true, true], ['pro_past_due', false, false],
+  ] as const) {
+    const filters: string[] = []
+    const read = await compileInputOf({ projectId: P, siteId: null, userId: U }, fakeDb(CREDIT_ROWS({ projects: { ...project, credit_enabled: enabled }, entitlements: state === null ? null : { state } }), filters))
+    assert.ok(read !== null)
+    assert.equal(read.edits.credit, want, `${state ?? 'no row'} × ${enabled}`)
+    assert.equal(read.input.credit, want, `${state ?? 'no row'} × ${enabled}: the compile is handed the same decision`)
+    // hashed once: the switch is not also in the project's row
+    assert.ok(!Object.hasOwn(read.edits.project, 'credit_enabled'), 'credit_enabled is out of edits.project')
+    assert.ok(filters.includes(`entitlements: user_id=${U}`), 'the plan is the account\'s own row')
+  }
+  // the column defaults true: a row read without it (a pre-7.28 shape) is the switch on
+  const { credit_enabled: _c, ...older } = project
+  assert.equal((await editsRead(fakeDb(CREDIT_ROWS({ projects: older, entitlements: { state: 'pro_active' } }), []), { projectId: P, userId: U }))?.edits.credit, true)
+})
+
+test('7.28: a failed plan read THROWS as infra — the run retries it (AD-20) and the compile never degrades to Free; the control, the same rows read, does not', async () => {
+  await assert.rejects(compileInputOf({ projectId: P, siteId: null, userId: U }, fakeDb(CREDIT_ROWS({ entitlements: FAILS }), [])), (e: Error & { infra?: boolean }) => e.infra === true && /the plan could not be read/.test(e.message))
+  await assert.rejects(editsNow(fakeDb(CREDIT_ROWS({ entitlements: FAILS }), []), { projectId: P, userId: U }), (e: Error & { infra?: boolean }) => e.infra === true)
+  assert.equal(typeof await editsNow(fakeDb(CREDIT_ROWS({ entitlements: { state: 'pro_active' } }), []), { projectId: P, userId: U }), 'string')
+})
+
+test('7.28: the fingerprint moves with the switch and with the plan — so a stored artefact goes stale and a compatibility redeploy becomes the ordinary one — and stays when neither moves the credit', async () => {
+  const of = async (enabled: boolean, state: string | null) =>
+    editsNow(fakeDb(CREDIT_ROWS({ projects: { ...CREDIT_ROWS().projects, credit_enabled: enabled }, entitlements: state === null ? null : { state } }), []), { projectId: P, userId: U })
+  const pro = await of(true, 'pro_active')
+  assert.notEqual(await of(false, 'pro_active'), pro, 'the switch turned off on Pro')
+  assert.notEqual(await of(false, 'pro_active'), await of(false, 'free'), 'the plan lapsed with the switch off')
+  // the control: what does not move the decision does not move the fingerprint — the plan with the switch on, the switch on Free
+  assert.equal(await of(true, 'free'), pro)
+  assert.equal(await of(false, 'free'), await of(true, 'free'))
+  assert.equal(await of(true, 'pro_past_due'), pro)
 })

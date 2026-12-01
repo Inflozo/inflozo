@@ -33,6 +33,10 @@
 //                   address — "Compat test" linked to T1 with Three Up on Home, recorded by the service key as shipped at release 1
 //                   (a live row, its binding, its Backup confirmed, today's fingerprint), so Projects says Updates available.
 //                   NOTHING is uploaded to T1
+//   STEP130_PLANT=<pro email>,<free email> T1_WRITES=1 …   # Story 7.28: step 130 as Deploy's plant, in a cut copy (steps 1–5 and
+//                   130): two NEW addresses — the Pro one with "Credits test" linked to T1, credits on, its Safety net answered Not now
+//                   and its Backup confirmed (so its Ship it is Destination → Run checks → Ship it); the Free one with "Free credits"
+//                   stored OFF. NOTHING is uploaded to T1
 //   STEP124_PLANT=<a email>,<b email> T1_WRITES=1 …   # Story 7.24: step 124 as Deploy's plant, in a cut copy (steps 1–5 and 124):
 //                   two NEW addresses — A's "Name test" shipped Deploy only (`inflozo-name-test` on T1, unused); B's "Name test" linked
 //                   to T1, nothing shipped, its staff token stored through Manage keys and its Backup confirmed — B's Destination
@@ -549,8 +553,18 @@
 // handed fix-only changelog is compat, over the real record not; (d) Run checks without `library` 409, and a second tab without the
 // lock 423; (e) after a rename the fingerprint moves and `compatOn` answers the ordinary rows. `STEP129_PLANT=<address>` is Deploy's
 // plant instead, and uploads nothing.
+// Story 7.28 adds step 130, WRITING TO T1 and to production, so it runs only with `T1_WRITES=1` on the owner's in-session go:
+// CREDITS AND WHITE-LABEL (FR-J15, R-306, R-307). The control: T1's home is Casper's before anything ships. A Pro throwaway R
+// (`editor-harness-cr-…`) with "Credits test" linked to T1 and a Free throwaway F (`editor-harness-cf-…`) with "Free credits" stored
+// off: (a) Pro's Credits row and its press held mid-save ("Saving…", `aria-busy`), stored false and kept on reload; (b) Download
+// theme with credits off — no builder's name in README (`README_PLAIN`), no `credit.*`, no footer line, `textFailures` with no
+// exemption clean; (c) shipped off, T1's home carries no credit; switched on and shipped, it carries the `nofollow` "Built with
+// Inflozo" footer after `</main>`; (d) Free's greyed switch ON with its reason and Go Pro, a press that posts nothing, (a)'s post
+// replayed for F refused in D6b's sentence, and F's zip carrying the credit. Step 52 is RE-EXPECTED with it: Credits is drawn now.
+// `STEP130_PLANT=<pro>,<free>` is Deploy's plant instead, and uploads nothing.
 // Story 7.12 also RE-EXPECTS STEP 52: the rail's Theme settings and Translations are drawn, and only Credits and the rail's
-// three Ghost links (absent on a project with no site) stay absent.
+// three Ghost links (absent on a project with no site) stay absent. Story 7.28 RE-EXPECTS IT AGAIN: Credits is drawn — on the seeded
+// Free project, D6b's greyed switch ON with its reason and Go Pro — and only the three Ghost links stay absent.
 // Story 7.9 RE-EXPECTS STEP 52 and adds step 104, in contexts of its own. Step 52: Theme settings now carries Posts per page,
 // Site basics and the custom-settings meter (present), the seeded project's Site basics is its one no-site caption, and
 // Credits and D6a's rail rows stay absent (R-118). Step 104 walks the spec's I/O matrix row by row: + held mid-post saying
@@ -670,7 +684,7 @@ async function main() {
   const ids = []
   let browser = null
   let entitlementBack = null
-  // what a Deploy plant leaves on purpose (STEP120_PLANT, STEP121_PLANT, STEP122_PLANT, STEP123_PLANT, STEP124_PLANT, STEP126_PLANT, STEP127_PLANT, STEP128_PLANT, STEP129_PLANT), so the end-of-run counts expect it
+  // what a Deploy plant leaves on purpose (STEP120_PLANT, STEP121_PLANT, STEP122_PLANT, STEP123_PLANT, STEP124_PLANT, STEP126_PLANT, STEP127_PLANT, STEP128_PLANT, STEP129_PLANT, STEP130_PLANT), so the end-of-run counts expect it
   const plantKept = { users: 0, projects: 0 }
   try {
     // ── step 1 — the fixtures ──
@@ -3047,11 +3061,13 @@ async function main() {
     }
     const settingsUrl = at(`/projects/${P}/settings`)
     // Story 7.9's words, from the modules that print them (R-170), never restated here
-    const [CS52, TS52, TR52] = await Promise.all([
+    const [CS52, TS52, TR52, PL52] = await Promise.all([
       import(require('node:url').pathToFileURL(path.join(REPO, 'packages/section-runtime/src/custom-settings.ts')).href),
       import(require('node:url').pathToFileURL(path.join(REPO, 'apps/web/lib/theme-settings.ts')).href),
       // Story 7.12 — D6a's rail, its words from the module that prints them
       import(require('node:url').pathToFileURL(path.join(REPO, 'apps/web/lib/translations.ts')).href),
+      // Story 7.28 — D6b's Go Pro label, from the plan table
+      import(require('node:url').pathToFileURL(path.join(REPO, 'apps/web/lib/plan.ts')).href),
     ])
     const linked52 = (await call('/rest/v1', `/projects?id=eq.${P}&select=linked_site_id`)).body?.[0]?.linked_site_id ?? null
     // `BusyLabel` keeps both labels in one grid cell, so a segment's accessible name carries its busy word too: the
@@ -3076,10 +3092,19 @@ async function main() {
       // the seeded project links no site, so Site basics is its one caption and no Ghost-owned row (Question 2)
       noSite: document.body.innerText.includes(words.noSite),
       accent: document.body.innerText.includes(words.accent),
-      // R-118: what D6a leaves to Story 7.28 (Credits) stays ABSENT — not greyed and not captioned. Story 7.12 RE-EXPECTS the
-      // rail: Theme settings and Translations are drawn, and Ghost's own Navigation, Social accounts and Code injection only
-      // on a project linked to a site (Question 2, ruled option 1) — the seeded project links none, so they stay absent
-      restOfD6a: ['Credits', 'Navigation', 'Social accounts', 'Code injection'].filter((w) => document.body.innerText.includes(w)),
+      // Story 7.12 RE-EXPECTS the rail: Theme settings and Translations are drawn, and Ghost's own Navigation, Social accounts and
+      // Code injection only on a project linked to a site (Question 2, ruled option 1) — the seeded project links none, so they
+      // stay absent. Story 7.28 RE-EXPECTS the rest: Credits (R-118's absence until it) is drawn now, read below
+      restOfD6a: ['Navigation', 'Social accounts', 'Code injection'].filter((w) => document.body.innerText.includes(w)),
+      credits: (() => {
+        const f = document.querySelector('form[data-credits]')
+        const sw = document.getElementById('credits')
+        return f === null || sw === null ? null : {
+          heading: f.querySelector('h2')?.textContent ?? null, label: document.getElementById('credits-label')?.textContent ?? null, helper: document.getElementById('credits-helper')?.textContent ?? null,
+          checked: sw.getAttribute('aria-checked'), disabled: sw.getAttribute('aria-disabled'), reason: document.getElementById('credits-reason')?.textContent ?? null,
+          link: f.querySelector('a[href$="/billing"]')?.textContent ?? null, last: f.parentElement?.lastElementChild === f,
+        }
+      })(),
       rail: [...document.querySelectorAll('nav[data-settings-rail] a')].map((a) => a.textContent),
       // Story 7.9's Question 4 (owner, 2026-10-10): the block is flat in the column under its rule, as D6a draws it; the
       // clear row inside it is a bordered box, read the same way (the control)
@@ -3099,7 +3124,12 @@ async function main() {
     check('step 52 — Story 7.9\'s Question 4: the mode block is flat as D6a draws it — a rule above, no side border, no shadow, no fill of its own — while its clear row is a bordered box (the control)',
       settings.flat.block?.shadow === 'none' && settings.flat.block?.top === '1px' && settings.flat.block?.left === '0px' && settings.flat.block?.bg === 'rgba(0, 0, 0, 0)' && settings.flat.row?.left === '1px', JSON.stringify(settings.flat))
     check('step 52 — Story 7.9 (Question 2): the seeded project links no site, so Site basics is its one caption and draws no Accent colour row', linked52 === null && settings.noSite && !settings.accent, JSON.stringify({ linked52, noSite: settings.noSite, accent: settings.accent }))
-    check('step 52 — R-118: Credits (7.28) is ABSENT, and so are the rail\'s Navigation, Social accounts and Code injection on a project that links no site (Story 7.12\'s Question 2) — not greyed and not captioned', settings.restOfD6a.length === 0 && !settings.reason && !settings.kept, settings.restOfD6a.join(' · '))
+    check('step 52 — R-118: the rail\'s Navigation, Social accounts and Code injection are ABSENT on a project that links no site (Story 7.12\'s Question 2) — not greyed and not captioned', settings.restOfD6a.length === 0 && !settings.reason && !settings.kept, settings.restOfD6a.join(' · '))
+    // Story 7.28 (RE-EXPECTED: it was R-118's absence) — A is Free here (step 11 put its plan back), so D6b's row
+    check(`step 52 — Story 7.28: D6b's Credits row is the left column's last block on this Free project — "${TS52.THEME_WORDS.credits}", ${TS52.THEME_WORDS.creditsLabel} and its helper, the Kit's switch greyed ON (aria-disabled, aria-checked true) with "${TS52.THEME_WORDS.creditsFree}" and "${PL52.goProLabel()}" linking /billing`,
+      settings.credits?.heading === TS52.THEME_WORDS.credits && settings.credits.label === TS52.THEME_WORDS.creditsLabel && settings.credits.helper === TS52.THEME_WORDS.creditsCaption &&
+      settings.credits.checked === 'true' && settings.credits.disabled === 'true' && settings.credits.reason === TS52.THEME_WORDS.creditsFree && settings.credits.link === PL52.goProLabel() && settings.credits.last === true,
+      JSON.stringify(settings.credits))
     check('step 52 — Story 7.12: D6a\'s rail draws Theme settings and Translations, and since Story 7.13 Editor cards', JSON.stringify(settings.rail) === JSON.stringify([TR52.RAIL_WORDS.theme, TR52.RAIL_WORDS.translations, TR52.RAIL_WORDS.cards]), JSON.stringify(settings.rail))
 
     // ── step 53 — FR-D7's Light-only half, against the STORED docs, and back again ──
@@ -19561,6 +19591,453 @@ async function main() {
         }
       }
       check('step 129 — the step\'s contexts recorded zero CSP violations', csp129.length === 0, JSON.stringify(csp129.slice(0, 3)))
+    }
+
+    /* ── step 130 — Story 7.28: CREDITS AND WHITE-LABEL (FR-J15, R-306, R-307), WRITING TO T1 ──
+       Runs only with `T1_WRITES=1`, on the owner's in-session go worded for the whole run: two ships of "Credits test" to T1 through
+       the product, two Download theme exports, one Theme settings switch pressed twice and one crafted post, and the put-back of T1.
+       Two throwaway accounts: R (`editor-harness-cr-…`, Pro by the service key, restored with the account's deletion) connects T1
+       through the wizard with "Credits test" linked, its Safety net answered Not now and its Backup confirmed by the service key
+       (steps 116 and 117 walk those); F (`editor-harness-cf-…`, Free) holds "Free credits", no site, its switch stored OFF by the
+       service key (as if turned off while Pro).
+       THE CONTROL: before any ship, T1's home is its own theme's — Casper's "Powered by Ghost" — so each later read is the live site.
+       (a) PRO, THE SWITCH: Theme settings draws D6a's Credits row — "Credits", `Show "Built with Inflozo"` and its helper, the switch
+           live and `aria-checked="true"`, no reason, no Go Pro link. A press with the action HELD says "Saving…" while the switch is
+           `aria-busy` + `aria-disabled` and already off; released, `projects.credit_enabled` is false, and a reload keeps it off.
+       (b) PRO, DOWNLOAD THEME with credits off: README matches no /inflozo/i and its Changing this theme sentence is `README_PLAIN`;
+           `locales/en.json` has no `credit.` key; `default.hbs` has no `site-credit`; `textFailures(…, { credit: false })` is empty for
+           every file.
+       (c) PRO, T1: shipped with credits off, T1's home is the Inflozo theme (its `css/cards.css`) with no `site-credit`. Switched on
+           and shipped again: T1's home holds `<footer class="site-credit">` with `<a href="https://inflozo.com" rel="nofollow">Built
+           with Inflozo</a>` (Ghost's `{{t}}` over `locales/en.json`), after `</main>`, with nothing after it but Ghost's foot scripts.
+       (d) FREE, STORED FALSE: the switch is `aria-disabled` and `aria-checked="true"` with "Credits stay on with the Free plan." and
+           "Go Pro — $15/mo" linking `/billing`; a press posts nothing; (a)'s captured `setCredits` post replayed under F's session
+           for F's project answers "Credits stay on with the Free plan." and the row stays false; Download theme: README carries
+           `README_MARK` and ends with `credit.readme`, `locales/en.json` the three `credit.*` keys, `default.hbs` the footer block,
+           and `textFailures(…, { credit: true })` is empty for every file.
+       FINALLY: every job at rest; the entitlement rows as planted (R Pro, F Free); T1 put back with the staff token (its own theme
+       active, every inflozo- theme the run uploaded deleted, routes.yaml byte for byte) and read back; objects removed, T1
+       disconnected through the product, both accounts deleted; users and projects counted back. The start refuses a T1 holding an
+       `inflozo-credits-test*` theme or any binding of that name. `STEP130_PLANT=<pro email>,<free email>` (with `T1_WRITES=1`, in a
+       cut copy of steps 1–5 and this one) is Deploy's plant for the owner's test instead, and UPLOADS NOTHING: the Pro address with
+       "Credits test" linked to T1, credits on, its Safety net answered Not now and its Backup confirmed (so its first Ship it is
+       Destination → Run checks → Ship it); the Free address with "Free credits" stored off. Keys are read in-process by NAME and
+       scrubbed; never printed. SELF-CONTAINED. */
+    if (process.env.T1_WRITES !== '1') {
+      note('step 130 — NOT RUN', 'it writes to T1 (two ships through the product and the put-back) and to production (two throwaway accounts, one made Pro, a switch pressed twice, one crafted post, two exports): set T1_WRITES=1 on the owner\'s in-session go')
+    } else {
+      const imp130 = (f) => import(require('node:url').pathToFileURL(path.join(REPO, f)).href)
+      const [DEP130, CR130, PR130, AR130, RU130, ZIP130, TS130, PL130, TC130, LIB130, PT130] = await Promise.all([
+        imp130('apps/web/lib/deploy.ts'), imp130('apps/web/lib/connect-rule.ts'), imp130('apps/web/lib/probe-rule.ts'), imp130('apps/web/server/ghost-admin/admin-rule.ts'),
+        imp130('apps/web/lib/routes-upload.ts'), imp130('apps/web/server/deploy/zip.ts'), imp130('apps/web/lib/theme-settings.ts'), imp130('apps/web/lib/plan.ts'),
+        imp130('packages/theme-compiler/src/index.ts'), imp130('packages/library/src/index.ts'), imp130('tools/pilot-theme.mjs'),
+      ])
+      const TW130 = TS130.THEME_WORDS
+      const EW130 = DEP130.EXPORT_WORDS
+      const CREDIT_README130 = LIB130.CATALOG.keys['credit.readme'].en
+      const CREDIT_KEYS130 = Object.keys(LIB130.CATALOG.keys).filter((k) => k.startsWith('credit.'))
+      const until130 = async (read, test, ms) => {
+        const by = Date.now() + ms
+        for (;;) {
+          const v = await read()
+          if (test(v) || Date.now() > by) return v
+          await new Promise((r) => setTimeout(r, 500))
+        }
+      }
+      const ENV130 = {}
+      const NAMES130 = ['GHOST6_URL', 'GHOST6_ADMIN_API_KEY', 'GHOST6_CONTENT_API_KEY', 'GHOST6_STAFF_ACCESS_TOKEN']
+      for (const line of fs.readFileSync(path.join(REPO, 'tools/probe/.env'), 'utf8').split('\n')) {
+        const m = /^([A-Z0-9_]+)=(.*)$/.exec(line)
+        if (m && NAMES130.includes(m[1]) && m[2].trim()) ENV130[m[1]] = m[2].trim()
+      }
+      const missing130 = NAMES130.filter((k) => !ENV130[k])
+      if (missing130.length) throw new Error(`step 130: ${missing130.join(', ')} not in tools/probe/.env`)
+      const SECRETS130 = [ENV130.GHOST6_ADMIN_API_KEY, ENV130.GHOST6_STAFF_ACCESS_TOKEN].flatMap((k) => [k, k.split(':')[1] ?? '']).concat([ENV130.GHOST6_CONTENT_API_KEY, SECRET ?? '']).filter((x) => x.length >= 8)
+      const scrub130 = (x) => SECRETS130.reduce((t, k) => t.split(k).join('<key>'), String(x))
+      const URL130 = CR130.normaliseSiteUrl(ENV130.GHOST6_URL)
+      const ORIGIN130 = new URL(ENV130.GHOST6_URL).origin
+      const SLUG130 = 'credits-test'
+      const NAME130 = DEP130.themeNameFor({ slug: SLUG130, bound: null, held: [] })
+      const [PLANT_PRO130 = '', PLANT_FREE130 = ''] = (process.env.STEP130_PLANT ?? '').split(',').map((s) => s.trim().toLowerCase())
+      const PLANT130 = PLANT_PRO130 !== '' || PLANT_FREE130 !== ''
+      if (PLANT130 && (PLANT_PRO130 === '' || PLANT_FREE130 === '' || PLANT_PRO130 === PLANT_FREE130)) throw new Error('step 130: STEP130_PLANT is two different addresses — the Pro one, then the Free one')
+      const STOP130 = Symbol('step 130 planted')
+      const staff130 = async (method, p, body) => {
+        const { url, init } = AR130.adminRequest({ credential: ENV130.GHOST6_STAFF_ACCESS_TOKEN, siteUrl: ENV130.GHOST6_URL, method, path: p, body, major: 6 })
+        const r = await fetch(url, { ...init, signal: AbortSignal.timeout(90_000) })
+        const bytes = Buffer.from(await r.arrayBuffer())
+        let parsed = null
+        try { parsed = JSON.parse(bytes.toString('utf8')) } catch {}
+        return { ok: r.ok, status: r.status, body: parsed, bytes }
+      }
+      const themes130 = async () => {
+        const r = await staff130('GET', 'themes/').catch(() => null)
+        return r?.ok && Array.isArray(r.body?.themes) ? r.body.themes.map((t) => ({ name: t.name, active: t.active === true })) : null
+      }
+      const named130 = (ts) => (ts ?? []).filter((t) => t.name === NAME130 || t.name.startsWith(`${NAME130}-`)).map((t) => `${t.name}${t.active ? '*' : ''}`).sort()
+      const routesFile130 = async () => {
+        const r = await staff130('GET', RU130.ROUTES_PATH).catch(() => null)
+        return r?.ok ? r.bytes : null
+      }
+      const heldAtT1_130 = async () => {
+        const records = (await call('/rest/v1', `/sites?url=eq.${encodeURIComponent(URL130)}&select=id`)).body
+        if (!Array.isArray(records)) return null
+        if (records.length === 0) return []
+        const held = (await call('/rest/v1', `/project_site_bindings?site_id=in.(${records.map((r) => r.id).join(',')})&or=(theme_name.eq.${NAME130},theme_name.like.${NAME130}-*)&select=theme_name`)).body
+        return Array.isArray(held) ? held.map((b) => b.theme_name).sort() : null
+      }
+      /** T1's home as a visitor reads it, past any cache */
+      const t1Home130 = async () => {
+        const r = await fetch(`${ORIGIN130}/?walk130=${Date.now()}`, { redirect: 'manual', headers: { 'Cache-Control': 'no-cache' } }).catch(() => null)
+        return r?.ok ? await r.text() : null
+      }
+      /** the Inflozo theme is the one serving: its own `css/cards.css` link, which Casper never writes */
+      const ours130 = (html) => typeof html === 'string' && /\/assets\/css\/cards\.css\?v=/.test(html)
+      const storage130 = { apikey: SECRET, Authorization: `Bearer ${SECRET}` }
+      const listed130 = (bucket, prefix) => fetch(`${SB}/storage/v1/object/list/${bucket}`, { method: 'POST', headers: { ...storage130, 'Content-Type': 'application/json' }, body: JSON.stringify({ prefix, limit: 100, offset: 0 }) })
+        .then((r) => r.json()).then((l) => (Array.isArray(l) ? l.filter((o) => typeof o?.name === 'string' && o.id !== null) : [])).catch(() => [])
+      const removeObject130 = (bucket, key) => fetch(`${SB}/storage/v1/object/${bucket}/${key}`, { method: 'DELETE', headers: storage130 }).then((r) => r.status).catch(() => 0)
+
+      const usersBefore130 = (await users())?.length ?? null
+      const projectsBefore130 = await projectCount()
+      /** the two accounts: R (Pro, linked to T1) and F (Free, no site) */
+      const R = { email: PLANT_PRO130 || `editor-harness-cr-${stamp}@inflozo.com`, id: null, project: null, site: null, pg: null }
+      const F = { email: PLANT_FREE130 || `editor-harness-cf-${stamp}@inflozo.com`, id: null, project: null, site: null, pg: null }
+      let theme130 = null
+      let prev130 = null
+      let start130 = []
+      let routesBefore130 = null
+      let planted130 = false
+      const ctxs130 = []
+      const csp130 = []
+
+      const JOB130 = 'id,stage,error,deploy_id,kind'
+      /** the newest SHIP's job (a site) — Download theme's jobs carry none */
+      const shipJob130 = async () => (R.project === null ? null : (await call('/rest/v1', `/deploy_jobs?project_id=eq.${R.project}&site_id=not.is.null&select=${JOB130}&order=started_at.desc&limit=1`)).body?.[0] ?? null)
+      const exportJobs130 = async (acc) => {
+        const rows = (await call('/rest/v1', `/deploy_jobs?project_id=eq.${acc.project}&site_id=is.null&select=id,stage&order=started_at.desc`)).body
+        return Array.isArray(rows) ? rows : []
+      }
+      const deploy130 = async (id) => (id == null ? null : (await call('/rest/v1', `/deploys?id=eq.${id}&select=id,status,activated`)).body?.[0] ?? null)
+      const stored130 = async (acc) => (await call('/rest/v1', `/projects?id=eq.${acc.project}&select=credit_enabled`)).body?.[0]?.credit_enabled ?? null
+      const plan130 = async (acc) => (await call('/rest/v1', `/entitlements?user_id=eq.${acc.id}&select=state`)).body?.[0]?.state ?? null
+      const siteRow130 = async () => (R.site === null ? null : (await call('/rest/v1', `/sites?id=eq.${R.site}&select=id,disconnected_at`)).body?.[0] ?? null)
+      const atRest130 = (j) => j === null || !['queued', 'compiling', 'checking', 'snapshotting', 'uploading', 'activating'].includes(j.stage)
+      const context130 = async (acc) => {
+        const ctx = steadyRequests(await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true }))
+        ctxs130.push(ctx)
+        await recorder(ctx, csp130)
+        const pg = steady(await ctx.newPage())
+        pg.on('pageerror', (e) => note('pageerror 130', scrub130(String(e))))
+        await pg.goto(await magic(acc.email), { waitUntil: 'load' })
+        acc.pg = pg
+        return pg
+      }
+      const account130 = async (acc) => {
+        const made = await admin('/admin/users', { method: 'POST', body: JSON.stringify({ email: acc.email, email_confirm: true }) })
+        acc.id = made.status === 200 ? made.body.id ?? null : null
+        if (!UUID.test(acc.id ?? '')) throw new Error(`step 130: the account ${acc === R ? 'R' : 'F'} was not made`)
+      }
+      const connect130 = async (pg) => {
+        await pg.goto(at('/sites/connect?step=keys'), { waitUntil: 'load' })
+        await pg.locator('#s2b-api-url').fill(ENV130.GHOST6_URL)
+        await pg.locator('#s2b-admin-key').fill(ENV130.GHOST6_ADMIN_API_KEY)
+        await pg.locator('#s2b-content-key').fill(ENV130.GHOST6_CONTENT_API_KEY)
+        await pg.locator('form:has(#s2b-api-url) button[type="submit"]').click()
+        await pg.waitForURL((u) => !u.pathname.endsWith('/sites/connect'), { timeout: 60000 })
+        const use = pg.getByRole('button', { name: PR130.BRAND_COPY.use, exact: true })
+        if (await use.waitFor({ state: 'visible', timeout: 20000 }).then(() => true, () => false)) await use.click()
+        const linked = await until130(async () => (await call('/rest/v1', `/projects?user_id=eq.${R.id}&select=id,linked_site_id`)).body ?? [], (ps) => ps.some((p) => p.linked_site_id !== null), 45000)
+        const site = linked.find((p) => p.linked_site_id !== null)?.linked_site_id ?? null
+        if (site === null) throw new Error('step 130: T1 did not connect')
+        for (const p of linked) await call('/rest/v1', `/projects?id=eq.${p.id}`, { method: 'DELETE' })
+        return site
+      }
+      const handBack130 = (acc) => acc.pg?.evaluate(async (url) => {
+        const id = sessionStorage.getItem('inflozo-lock-session')
+        if (!id) return
+        await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ intent: 'release', session: id }) })
+      }, `${PREFIX}/projects/${acc.project}/lock`).catch(() => {})
+      const editor130 = async (acc) => {
+        await acc.pg.goto(at(`/projects/${acc.project}`), { waitUntil: 'load' })
+        await acc.pg.waitForFunction(() => document.querySelector('section[aria-label="Canvas"] iframe')?.dataset.painted === 'home', null, { timeout: 30000 }).catch(() => {})
+      }
+      /** Theme settings, its Credits row shown and hydrated (React's own props on the switch, so a press is the scripted path) */
+      const settings130 = async (acc) => {
+        await acc.pg.goto(at(`/projects/${acc.project}/settings`), { waitUntil: 'load' })
+        await acc.pg.locator('form[data-credits] #credits').waitFor({ state: 'visible', timeout: 30000 })
+        await acc.pg.waitForFunction(() => { const b = document.getElementById('credits'); return !!b && Object.keys(b).some((k) => k.startsWith('__reactProps')) }, null, { timeout: 20000 }).catch(() => {})
+      }
+      const row130 = (pg) => pg.evaluate(() => {
+        const f = document.querySelector('form[data-credits]')
+        const sw = document.getElementById('credits')
+        if (!f || !sw) return null
+        const link = f.querySelector('a[href$="/billing"]')
+        return {
+          heading: f.querySelector('h2')?.textContent ?? null, label: document.getElementById('credits-label')?.textContent ?? null, helper: document.getElementById('credits-helper')?.textContent ?? null,
+          checked: sw.getAttribute('aria-checked'), disabled: sw.getAttribute('aria-disabled'), busy: sw.getAttribute('aria-busy'), native: sw.disabled,
+          reason: document.getElementById('credits-reason')?.textContent ?? null, link: link?.textContent ?? null, status: f.querySelector('[role="status"]')?.textContent ?? null,
+          alert: f.querySelector('[role="alert"]')?.textContent ?? null,
+          // the last block of the left column, under its hairline (D6a :123)
+          last: f.parentElement?.lastElementChild === f, rule: getComputedStyle(f).borderTopWidth,
+        }
+      }).catch(() => null)
+      const isAction130 = (r) => r.method() === 'POST' && !!r.headers()['next-action']
+      const onSettings130 = (acc) => (u) => u.pathname.endsWith(`/projects/${acc.project}/settings`)
+      const wiz130 = (pg) => pg.evaluate(() => {
+        const d = document.querySelector('dialog[data-deploy-wizard]')
+        if (!d) return null
+        const box = d.querySelector('[data-check-rows]')
+        return { at: d.getAttribute('data-deploy-wizard'), reading: d.querySelector('#deploy-drift-reading') !== null, passes: box ? [...box.children].filter((c) => !c.hasAttribute('data-finding')).length : 0 }
+      }).catch(() => null)
+      const closed130 = async (pg) => {
+        if (!(await pg.locator('dialog[data-deploy-wizard]').count().catch(() => 0))) return
+        await pg.keyboard.press('Escape').catch(() => {})
+        await pg.waitForFunction(() => !document.querySelector('dialog[data-deploy-wizard]'), null, { timeout: 15000 }).catch(() => {})
+      }
+      /** a ship through the product: Ship it → Destination → Run checks → Ship it, to its end (the Safety net and Backup answered) */
+      const ship130 = async () => {
+        const pg = R.pg
+        await editor130(R)
+        await pg.locator('#editor-ship').click()
+        await until130(() => wiz130(pg), (w) => w?.at === 'destination', 20000)
+        const was = (await shipJob130())?.id ?? null
+        await pg.locator('#deploy-run').click()
+        const pre = await until130(shipJob130, (j) => j !== null && j.id !== was && ['awaiting_ship', 'failed', 'cancelled'].includes(j.stage), 180000)
+        if (pre?.stage !== 'awaiting_ship') throw new Error(`step 130: the checks ended ${pre?.stage ?? 'unread'} (${JSON.stringify(pre?.error ?? null)})`)
+        await until130(() => wiz130(pg), (w) => w?.at === 'check' && !w.reading && w.passes > 0, 60000)
+        await until130(() => pg.locator('#deploy-ship').getAttribute('aria-disabled').catch(() => 'true'), (v) => v !== 'true', 60000)
+        await pg.locator('#deploy-ship').click()
+        const end = await until130(shipJob130, (j) => j?.id === pre.id && (j.stage === 'done' || j.stage === 'failed'), 300000)
+        if (end?.stage !== 'done') throw new Error(`step 130: the ship ended ${end?.stage ?? 'unread'} (${JSON.stringify(end?.error ?? null)})`)
+        await closed130(pg)
+        await handBack130(R)
+        return { job: end, row: await deploy130(end.deploy_id) }
+      }
+      /** Ship it ▾ → Download theme, the run to its end, and the zip the browser saved, read */
+      const export130 = async (acc) => {
+        const was = (await exportJobs130(acc)).map((j) => j.id)
+        await editor130(acc)
+        const saved = acc.pg.waitForEvent('download', { timeout: 330000 }).catch(() => null)
+        await acc.pg.locator('#editor-ship + button').click()
+        await acc.pg.locator('#editor-ship-menu li', { hasText: EW130.row }).locator('button').first().click()
+        const job = await until130(async () => (await exportJobs130(acc)).find((j) => !was.includes(j.id)) ?? null, (j) => j !== null && ['done', 'failed'].includes(j.stage), 330000)
+        const file = await saved
+        const bytes = file === null ? null : fs.readFileSync(await file.path())
+        if (await acc.pg.locator('dialog#export-window').count().catch(() => 0)) {
+          await acc.pg.keyboard.press('Escape').catch(() => {})
+          await acc.pg.waitForFunction(() => !document.getElementById('export-window'), null, { timeout: 15000 }).catch(() => {})
+        }
+        await handBack130(acc)
+        const raw = bytes === null ? null : ZIP130.unzipTheme(new Uint8Array(bytes))
+        const files = raw === null ? null : Object.fromEntries(Object.entries(raw).map(([p, b]) => [p, /\.woff2$/.test(p) ? b : Buffer.from(b).toString('utf8')]))
+        return { job, files }
+      }
+      /** every text file of a zip through the pilot theme's own fingerprint scan, under the theme's credit */
+      const scan130 = (files, credit) => Object.entries(files ?? {}).filter(([, b]) => typeof b === 'string').flatMap(([p, b]) => PT130.textFailures(p, b, [], { credit }))
+      const changing130 = (readme) => (readme ?? '').split('\n## ').find((s) => s.startsWith('Changing this theme')) ?? null
+
+      try {
+        start130 = (await themes130()) ?? []
+        prev130 = start130.find((t) => t.active)?.name ?? null
+        routesBefore130 = await routesFile130()
+        const held0 = await heldAtT1_130()
+        check(`step 130 — T1's live theme read with the staff token at the start (${prev130 ?? 'unread'}), not an Inflozo theme, routes.yaml read, and no ${NAME130}* theme on T1 nor any binding of that name at its address`,
+          prev130 !== null && !/^inflozo-/.test(prev130) && routesBefore130 !== null && named130(start130).length === 0 && Array.isArray(held0) && held0.length === 0,
+          JSON.stringify({ themes: start130.map((t) => `${t.name}${t.active ? '*' : ''}`), held: held0 }))
+        if (prev130 === null || /^inflozo-/.test(prev130) || routesBefore130 === null) throw new Error('step 130: T1 is not on its own theme — ask the owner before restoring it')
+        if (named130(start130).length !== 0 || !Array.isArray(held0) || held0.length !== 0) throw new Error(`step 130: ${NAME130} is already on T1 or held at its address — ask the owner`)
+        // THE CONTROL: the read below is the live site — its own theme's footer before anything ships
+        const home0 = await t1Home130()
+        check(`step 130 — the control: before any ship, ${ORIGIN130}/ is T1's own theme — Casper's "Powered by Ghost", no Inflozo stylesheet and no credit line`,
+          typeof home0 === 'string' && home0.includes('Powered by Ghost') && !ours130(home0) && !home0.includes('site-credit'), `${home0?.length ?? 'unread'} chars`)
+        if (PLANT130) {
+          const all = await users()
+          if (all === null) throw new Error('step 130: the user list is unreadable, so the plant cannot tell its addresses are new')
+          for (const e of [PLANT_PRO130, PLANT_FREE130]) if (all.some((u) => (u.email ?? '').toLowerCase() === e)) throw new Error(`step 130: the plant's address must be new, and ${e} already has an account`)
+        }
+
+        // ── the fixture: R Pro, T1 connected, "Credits test" linked; F Free with "Free credits" stored off ──
+        await account130(R)
+        const pro = await call('/rest/v1', `/entitlements?user_id=eq.${R.id}`, { method: 'PATCH', body: JSON.stringify({ state: 'pro_active' }) })
+        if (![200, 204].includes(pro.status) || (await plan130(R)) !== 'pro_active') throw new Error(`step 130: R was not made Pro (HTTP ${pro.status})`)
+        await context130(R)
+        R.site = await connect130(R.pg)
+        const seededR = await seed({ email: R.email, name: 'Credits test' })
+        if (!seededR?.created) throw new Error('step 130: "Credits test" was not seeded')
+        R.project = seededR.id
+        await call('/rest/v1', `/projects?id=eq.${R.project}`, { method: 'PATCH', body: JSON.stringify({ linked_site_id: R.site }) })
+        const answered = await call('/rest/v1', `/sites?id=eq.${R.site}`, { method: 'PATCH', body: JSON.stringify({ staff_token_declined_at: new Date().toISOString(), backup_confirmed_at: new Date().toISOString() }) })
+        const linkedR = (await call('/rest/v1', `/projects?id=eq.${R.project}&select=slug,linked_site_id,credit_enabled`)).body?.[0] ?? null
+        if (linkedR?.linked_site_id !== R.site || linkedR.slug !== SLUG130 || ![200, 204].includes(answered.status)) throw new Error(`step 130: "Credits test" was not linked with the slug ${SLUG130} (${linkedR?.slug ?? 'unread'})`)
+        theme130 = await productThemeName(DEP130, { projectId: R.project, siteId: R.site, slug: linkedR.slug })
+        await account130(F)
+        await context130(F)
+        const seededF = await seed({ email: F.email, name: 'Free credits' })
+        if (!seededF?.created) throw new Error('step 130: "Free credits" was not seeded')
+        F.project = seededF.id
+        const off = await call('/rest/v1', `/projects?id=eq.${F.project}`, { method: 'PATCH', body: JSON.stringify({ credit_enabled: false }) })
+        const fixture130 = check(`step 130 — the fixture: R Pro (pro_active, read back) with "Credits test" linked to T1 (theme ${theme130}), credits stored on, its Safety net answered Not now and its Backup confirmed (the service key); F Free with "Free credits", no site, credits stored OFF`,
+          linkedR.credit_enabled === true && (await plan130(R)) === 'pro_active' && [200, 204].includes(off.status) && (await stored130(F)) === false && (await plan130(F)) === 'free' && typeof theme130 === 'string',
+          JSON.stringify({ R: { plan: await plan130(R), credit: linkedR.credit_enabled }, F: { plan: await plan130(F), credit: await stored130(F) } }))
+
+        if (PLANT130) {
+          await handBack130(R)
+          await handBack130(F)
+          planted130 = fixture130
+          if (!planted130) throw new Error('step 130: the plant\'s fixture did not hold, so it is removed')
+          plantKept.users += 2
+          plantKept.projects += 2
+          note('step 130 — PLANT for the owner\'s test', `Pro ${R.email} · "Credits test" <credits-test-id> = ${R.project} · settings ${at(`/projects/${R.project}/settings`)} · editor ${at(`/projects/${R.project}`)} · linked to ${ORIGIN130}, credits on, Safety net answered Not now and Backup confirmed, so Ship it is Destination → Run checks → Ship it; theme ${theme130}. Free ${F.email} · "Free credits" <free-credits-id> = ${F.project} · settings ${at(`/projects/${F.project}/settings`)} · editor ${at(`/projects/${F.project}`)} · credits stored OFF. Nothing uploaded to T1`)
+          throw STOP130
+        }
+
+        // ── 130a — Pro: the live switch, held mid-save, then stored and kept ──
+        await settings130(R)
+        const r0 = await row130(R.pg)
+        check(`step 130a — Pro: Theme settings draws D6a's Credits row last in the left column under its hairline — "${TW130.credits}", ${TW130.creditsLabel} and "${TW130.creditsCaption}" — the switch live and on (aria-checked true, not disabled), no reason and no Go Pro link`,
+          r0?.heading === TW130.credits && r0.label === TW130.creditsLabel && r0.helper === TW130.creditsCaption && r0.checked === 'true' && r0.disabled === null && r0.native === false && r0.reason === null && r0.link === null && r0.last === true && r0.rule === '1px',
+          JSON.stringify(r0))
+        let caught130 = null
+        R.pg.on('request', (r) => { if (caught130 === null && isAction130(r) && onSettings130(R)(new URL(r.url()))) caught130 = { url: r.url(), headers: r.headers(), body: r.postDataBuffer() } })
+        let release130
+        const held130 = new Promise((r) => { release130 = r })
+        const hold130 = async (route) => { if (isAction130(route.request())) await held130; await route.continue() }
+        const route130 = onSettings130(R)
+        await R.pg.route(route130, hold130)
+        const answered130 = R.pg.waitForResponse((r) => isAction130(r.request()), { timeout: 30000 }).catch(() => null)
+        await R.pg.locator('#credits').click()
+        const saying = await R.pg.waitForFunction((saving) => document.querySelector('form[data-credits] [role="status"]')?.textContent === saving, TW130.saving, { timeout: 10000 }).then(() => true, () => false)
+        const during = await row130(R.pg)
+        release130()
+        await answered130
+        await R.pg.unroute(route130, hold130)
+        const after = await until130(() => row130(R.pg), (r) => r?.status === '', 15000)
+        const storedOff = await until130(() => stored130(R), (v) => v === false, 15000)
+        await settings130(R)
+        const reloaded = await row130(R.pg)
+        check(`step 130a — the press, its post held: "${TW130.saving}" while the switch is aria-busy and aria-disabled (never disabled) and already off; answered, the status empties, projects.credit_enabled is false, and a reload keeps the switch off`,
+          saying && during?.busy === 'true' && during.disabled === 'true' && during.native === false && during.checked === 'false' && after?.status === '' && after.busy === null && after.alert === null && storedOff === false && reloaded?.checked === 'false' && caught130 !== null,
+          JSON.stringify({ saying, during, after: after && { status: after.status, busy: after.busy, alert: after.alert }, stored: storedOff, reloaded: reloaded?.checked, caught: caught130 !== null }))
+        await handBack130(R)
+
+        // ── 130b — Pro, Download theme with credits off: no builder's name anywhere a person reads (R-306) ──
+        const zipOff = await export130(R)
+        const readmeOff = zipOff.files?.['README.md'] ?? null
+        const enOff = zipOff.files === null ? null : JSON.parse(zipOff.files['locales/en.json'] ?? 'null')
+        const failsOff = scan130(zipOff.files, false)
+        check(`step 130b — Download theme with credits off: README matches no /inflozo/i and its Changing this theme sentence is README_PLAIN's for "Credits test"; locales/en.json has no credit. key; default.hbs has no site-credit; textFailures(…, { credit: false }) is empty for every file`,
+          zipOff.job?.stage === 'done' && typeof readmeOff === 'string' && !/inflozo/i.test(readmeOff) && changing130(readmeOff) === `Changing this theme\n\n${TC130.README_PLAIN.before}Credits test${TC130.README_PLAIN.after}\n` &&
+          enOff !== null && !Object.keys(enOff).some((k) => k.startsWith('credit.')) && !String(zipOff.files['default.hbs'] ?? 'x site-credit').includes('site-credit') && failsOff.length === 0,
+          JSON.stringify({ job: zipOff.job?.stage ?? null, changing: changing130(readmeOff)?.slice(0, 120) ?? null, credit: Object.keys(enOff ?? {}).filter((k) => k.startsWith('credit.')), fails: failsOff.slice(0, 4) }))
+
+        // ── 130c — T1: shipped with credits off, then on ──
+        const shipOff = await ship130()
+        const homeOff = await until130(t1Home130, ours130, 60000)
+        check(`step 130c — shipped with credits off: live on T1 under ${theme130}, ${ORIGIN130}/ is the Inflozo theme (its css/cards.css) and carries no site-credit`,
+          shipOff.row?.status === 'live' && ours130(homeOff) && !homeOff.includes('site-credit') && !homeOff.includes('Powered by Ghost'), JSON.stringify({ status: shipOff.row?.status ?? null, ours: ours130(homeOff) }))
+        await settings130(R)
+        await R.pg.locator('#credits').click()
+        const storedOn = await until130(() => stored130(R), (v) => v === true, 20000)
+        await handBack130(R)
+        const shipOn = await ship130()
+        const homeOn = await until130(t1Home130, (h) => typeof h === 'string' && h.includes('site-credit'), 60000)
+        const credit = /<footer class="site-credit">\s*<a href="https:\/\/inflozo\.com" rel="nofollow">Built with Inflozo<\/a>\s*<\/footer>/.exec(homeOn ?? '')
+        const tail = credit === null ? null : homeOn.slice(credit.index + credit[0].length, homeOn.lastIndexOf('</body>'))
+        const onlyScripts = tail !== null && /^(?:\s|<script\b[\s\S]*?<\/script>|<!--[\s\S]*?-->|<style\b[\s\S]*?<\/style>|<link\b[^>]*>|<noscript\b[\s\S]*?<\/noscript>)*$/.test(tail)
+        check(`step 130c — switched on (stored true) and shipped again: ${ORIGIN130}/ holds <footer class="site-credit"> with <a href="https://inflozo.com" rel="nofollow">Built with Inflozo</a> — Ghost's {{t}} over locales/en.json — after </main>, with nothing after it but Ghost's foot scripts`,
+          storedOn === true && shipOn.row?.status === 'live' && credit !== null && homeOn.lastIndexOf('</main>') < credit.index && onlyScripts && (homeOn.match(/site-credit/g) ?? []).length === 1,
+          JSON.stringify({ stored: storedOn, status: shipOn.row?.status ?? null, found: credit !== null, afterMain: credit !== null && homeOn.lastIndexOf('</main>') < credit.index, tail: tail?.replace(/\s+/g, ' ').slice(0, 160) ?? null }))
+
+        // ── 130d — Free, stored false: greyed ON, refused by hand, and the credit in what ships ──
+        await settings130(F)
+        const f0 = await row130(F.pg)
+        const posts = []
+        F.pg.on('request', (r) => { if (isAction130(r)) posts.push(r.url()) })
+        await F.pg.locator('#credits').click({ force: true })
+        await F.pg.waitForTimeout(1500)
+        const f1 = await row130(F.pg)
+        check(`step 130d — Free, stored off: the Kit's greyed switch shows the credit IN FORCE — aria-disabled, aria-checked true, focusable — with "${TW130.creditsFree}" and "${PL130.goProLabel()}" linking /billing; a press posts nothing and changes nothing`,
+          f0?.checked === 'true' && f0.disabled === 'true' && f0.native === false && f0.reason === TW130.creditsFree && f0.link === PL130.goProLabel() && f0.label === TW130.creditsLabel &&
+          posts.length === 0 && f1?.checked === 'true' && (await stored130(F)) === false,
+          JSON.stringify({ f0, posts: posts.length, after: f1?.checked }))
+        // the crafted post: 130a's own setCredits "off", replayed under F's session for F's project
+        if (caught130 === null) throw new Error('step 130: 130a\'s setCredits post was not captured, so 130d has nothing to replay')
+        // every place the post names R's project — its body, its address and the router-state header — names F's instead
+        const headers = Object.fromEntries(Object.entries(caught130.headers).filter(([k]) => !/^(cookie|content-length|host)$/i.test(k)).map(([k, v]) => [k, v.split(R.project).join(F.project)]))
+        const body = Buffer.from(caught130.body.toString('latin1').split(R.project).join(F.project), 'latin1')
+        const url = caught130.url.split(R.project).join(F.project)
+        const crafted = await F.pg.context().request.post(url, { headers: { ...headers, origin: new URL(url).origin }, data: body, maxRedirects: 0 }).then(async (r) => (await r.body()).toString('utf8')).catch((e) => `threw ${e?.message ?? e}`)
+        check(`step 130d — a crafted setCredits "off" (130a's post replayed under F's session for F's project) answers "${TW130.creditsFree}" and the row stays false (refused before the write)`,
+          crafted.includes(TW130.creditsFree) && (await stored130(F)) === false && body.toString('latin1').includes(F.project), scrub130(crafted.slice(0, 160)))
+        await handBack130(F)
+        const zipFree = await export130(F)
+        const readmeFree = zipFree.files?.['README.md'] ?? ''
+        const enFree = zipFree.files === null ? {} : JSON.parse(zipFree.files['locales/en.json'] ?? '{}')
+        const failsFree = scan130(zipFree.files, true)
+        check(`step 130d — Free's Download theme carries the credit, stored false or not: README's "${TC130.README_MARK.before}Free credits…" and its last line "${CREDIT_README130}"; locales/en.json the three credit.* keys in the catalog's words; default.hbs the footer block; textFailures(…, { credit: true }) empty for every file`,
+          zipFree.job?.stage === 'done' && readmeFree.includes(`${TC130.README_MARK.before}Free credits${TC130.README_MARK.after}`) && readmeFree.endsWith(`\n${CREDIT_README130}\n`) &&
+          CREDIT_KEYS130.every((k) => enFree[k] === LIB130.CATALOG.keys[k].en) && /<footer class="site-credit">\n\s*<a href="https:\/\/inflozo\.com" rel="nofollow">\{\{t "credit\.built_with"\}\}<\/a>\n\s*<\/footer>/.test(zipFree.files?.['default.hbs'] ?? '') && failsFree.length === 0,
+          JSON.stringify({ job: zipFree.job?.stage ?? null, last: readmeFree.trimEnd().split('\n').at(-1), keys: CREDIT_KEYS130.filter((k) => k in enFree), fails: failsFree.slice(0, 4) }))
+      } catch (e) {
+        if (e !== STOP130) check('step 130 — the step ran to its end', false, scrub130(String(e?.message ?? e).split('\n')[0]))
+      } finally {
+        for (const acc of [R, F]) if (acc.pg !== null && acc.project !== null) await handBack130(acc)
+        for (const ctx of ctxs130) await ctx.close().catch(() => {})
+        if (R.project !== null) await until130(shipJob130, atRest130, 330000).catch(() => {})
+        if (planted130) {
+          note('step 130 — the plant is left in place', `${R.email} (Pro) keeps T1's site record and "Credits test"; ${F.email} (Free) keeps "Free credits" stored off; nothing was uploaded to T1, which still serves ${prev130}; the owner's test ships to T1 and ends with Casper put back and both accounts deleted on his go`)
+        } else {
+          if (R.id !== null || F.id !== null) {
+            const plans = { R: R.id === null ? null : await plan130(R), F: F.id === null ? null : await plan130(F) }
+            check('step 130 — finally: the entitlement rows are as planted — R pro_active, F free', (R.id === null || plans.R === 'pro_active') && (F.id === null || plans.F === 'free'), JSON.stringify(plans))
+          }
+          if (prev130 !== null) {
+            try {
+              const now = await themes130()
+              if (now !== null && now.find((t) => t.active)?.name !== prev130) await staff130('PUT', `themes/${encodeURIComponent(prev130)}/activate/`)
+              const startNames = new Set(start130.map((t) => t.name))
+              for (const t of (await themes130()) ?? []) if (/^inflozo-/.test(t.name) && !startNames.has(t.name)) await staff130('DELETE', `themes/${encodeURIComponent(t.name)}/`)
+              const routesNow = await routesFile130()
+              if (routesBefore130 !== null && routesNow !== null && Buffer.compare(routesBefore130, routesNow) !== 0) await staff130('POST', RU130.ROUTES_PATH, RU130.routesForm(routesBefore130.toString('utf8')))
+              const afterThemes = await themes130()
+              const routesAfter = await routesFile130()
+              check(`step 130 — finally: T1 put back with the staff token — ${prev130} active, every inflozo- theme the run uploaded deleted, routes.yaml byte for byte as at the start, read back`,
+                afterThemes !== null && afterThemes.find((t) => t.active)?.name === prev130 && afterThemes.every((t) => !/^inflozo-/.test(t.name) || startNames.has(t.name)) &&
+                routesAfter !== null && routesBefore130 !== null && Buffer.compare(routesAfter, routesBefore130) === 0,
+                JSON.stringify({ themes: (afterThemes ?? []).map((t) => `${t.name}${t.active ? '*' : ''}`), routes: `${routesBefore130?.length ?? 'unread'} → ${routesAfter?.length ?? 'unread'} bytes` }))
+            } catch (e) {
+              check('step 130 — finally: T1 put back', false, scrub130(String(e?.message ?? e).split('\n')[0]))
+            }
+          }
+          const prefixes = [R, F].filter((a) => a.project !== null).flatMap((a) => [a.project, `${a.project}/live`])
+          if (R.id !== null && R.site !== null) for (const o of await listed130('site-snapshots', `${R.id}/${R.site}`)) await removeObject130('site-snapshots', `${R.id}/${R.site}/${o.name}`)
+          for (const prefix of prefixes) for (const o of await listed130('deploy-artifacts', prefix)) await removeObject130('deploy-artifacts', `${prefix}/${o.name}`)
+          const row = await siteRow130().catch(() => null)
+          if (row !== null && row.disconnected_at === null) {
+            const ctx = steadyRequests(await browser.newContext({ viewport: { width: 1440, height: 900 } }))
+            try {
+              const pd = steady(await ctx.newPage())
+              await pd.goto(await magic(R.email), { waitUntil: 'load' })
+              await pd.goto(at(`/sites/disconnect?site=${R.site}`), { waitUntil: 'load' })
+              await pd.locator('form').getByRole('button', { name: CR130.DISCONNECT.menu, exact: true }).first().click()
+              await until130(siteRow130, (r) => r?.disconnected_at != null, 30000)
+            } catch {} finally {
+              await ctx.close().catch(() => {})
+            }
+          }
+          const leftObjects = [...(R.id === null || R.site === null ? [] : await listed130('site-snapshots', `${R.id}/${R.site}`)), ...(await Promise.all(prefixes.map((p) => listed130('deploy-artifacts', p)))).flat()]
+          const disconnected = R.site === null || (await siteRow130().catch(() => null))?.disconnected_at != null
+          const dels = []
+          for (const acc of [R, F]) if (acc.id !== null) dels.push((await admin(`/admin/users/${acc.id}`, { method: 'DELETE', body: '{}' })).status)
+          const usersAfter = (await users())?.length ?? null
+          const projectsAfter = await projectCount()
+          check(`step 130 — finally: no object left under the accounts' prefixes, T1 disconnected, ${PLANT130 ? 'the failed plant\'s accounts' : 'R and F'} deleted (their sites, projects, jobs and deploys with them), users and projects counted back`,
+            leftObjects.length === 0 && disconnected && dels.every((s) => s === 200) && usersBefore130 !== null && usersAfter === usersBefore130 && projectsBefore130 !== null && projectsAfter === projectsBefore130,
+            `objects ${leftObjects.length}, disconnected ${disconnected}, HTTP ${dels.join(', ')}, users ${usersBefore130} → ${usersAfter}, projects ${projectsBefore130} → ${projectsAfter}`)
+        }
+      }
+      check('step 130 — the step\'s contexts recorded zero CSP violations', csp130.length === 0, JSON.stringify(csp130.slice(0, 3)))
     }
 
     // ── step 9 — the skeleton streams first ──

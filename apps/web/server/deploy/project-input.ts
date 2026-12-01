@@ -6,6 +6,7 @@ import { parseDoc, type ProjectDoc } from '@inflozo/section-runtime'
 import { listsOf, parseRoutesConfig, routedOf, routesYaml, validateRoutes, type RouteProblem, type RoutesConfig } from '@inflozo/section-runtime/routes'
 import type { CompileInput, CompileSetting } from '@inflozo/theme-compiler'
 import { editsHash, nextVersion, themeNameFor, versionNumber, versionOf } from '../../lib/deploy.ts'
+import { creditShown, planFor, type EntitlementState } from '../../lib/plan.ts'
 import { canvasOfPageTwoKey, fileOf, fileOfKey, isRouteKey, routeCanvasOf, templateKeyOf } from '../../lib/editor.ts'
 import { docRefusal, pilot, pilotIds, resolveDoc } from '../../lib/pilots.ts'
 import { templatesOf } from '../../lib/routes.ts'
@@ -108,15 +109,18 @@ function must<T>(answer: { data: T; error: { code?: string } | null }, what: str
   return answer.data
 }
 
-type ProjectRow = { name: string; slug: string; dark_enabled: boolean; posts_per_page: number; style_pack: unknown; language: string; rtl_ack_at?: string | null }
+type ProjectRow = { name: string; slug: string; dark_enabled: boolean; posts_per_page: number; style_pack: unknown; language: string; rtl_ack_at?: string | null; credit_enabled?: boolean }
 
 /** STORY 7.27c — `reads`' EDITABLE SUBSET: every row the compile read that the customer edits — the project (its name, slug,
  *  dark mode, page size, Style Pack and language, never `rtl_ack_at`, an acknowledgement and not a design), the stored docs, the
  *  custom settings, the translation overrides, the card designs, the routing and the Routes Manager templates' files. Never the
  *  Ghost version (the very thing that moves before a compatibility fix), the theme's number (it moves with each deploy) or its
- *  name (frozen per site) */
+ *  name (frozen per site). STORY 7.28 — and `credit`, the one decision `creditShown` makes over the plan and the stored switch:
+ *  hashed once, so `credit_enabled` stays out of `project`, and a change of either (the switch, or the plan) moves the
+ *  fingerprint — a stored artefact goes stale at Ship it, and a compatibility redeploy becomes an ordinary one */
 export type Edits = {
-  project: Omit<ProjectRow, 'rtl_ack_at'>
+  project: Omit<ProjectRow, 'rtl_ack_at' | 'credit_enabled'>
+  credit: boolean
   templates: { template_key: string; doc: unknown }[]
   settings: CompileSetting[]
   overrides: { catalog_key: string; value: string }[]
@@ -131,20 +135,28 @@ export type Edits = {
 /** STORY 7.27c — THE ROW READS `reads` IS BUILT FROM, ordered and scoped by `user_id` (the service role's stand-in for RLS,
  *  and the user's own session's no-op): the rows the compile needs, and `edits`, their editable subset — `editsHash`'s input.
  *  ONE FUNCTION, which `compileInputOf` itself reads through, so the fingerprint a deploy stores and the one every door computes
- *  now (`editsNow`) can never drift apart. Null when the project is not the caller's */
+ *  now (`editsNow`) can never drift apart. Null when the project is not the caller's
+ *
+ *  STORY 7.28 — AND THE ACCOUNT'S PLAN, beside the project row, for FR-J15's credit (`creditShown`). Its own `entitlements` row
+ *  (the user's session reads it under RLS; the service role scoped by `user_id`), turned into a plan by `planFor` (`pro_past_due`
+ *  is Pro); an absent row is Free (AD-28). A FAILED READ THROWS AS INFRA through `must`, so the run retries once (AD-20) and a
+ *  second failure fails the deploy or export: a compile NEVER degrades to Free, because a blip would put the credit on a paying
+ *  customer's live site. AD-28's Free-on-failure stays the rule for what the app shows (`readEntitlement`). */
 export async function editsRead(db: SupabaseClient, a: { projectId: string; userId: string }) {
   const { projectId, userId } = a
-  const [project, templates, settings, overrides, treatments, routing, customs] = await Promise.all([
-    db.from('projects').select('id, name, slug, dark_enabled, posts_per_page, style_pack, language, rtl_ack_at').eq('id', projectId).eq('user_id', userId).maybeSingle(),
+  const [project, templates, settings, overrides, treatments, routing, customs, entitlement] = await Promise.all([
+    db.from('projects').select('id, name, slug, dark_enabled, posts_per_page, style_pack, language, rtl_ack_at, credit_enabled').eq('id', projectId).eq('user_id', userId).maybeSingle(),
     db.from('project_templates').select('template_key, doc').eq('project_id', projectId).eq('user_id', userId).order('template_key'),
     db.from('custom_settings').select('key, type, group_name, visibility_condition, bound_to, position').eq('project_id', projectId).eq('user_id', userId).order('position').order('created_at'),
     db.from('translation_overrides').select('catalog_key, value').eq('project_id', projectId).eq('user_id', userId).order('catalog_key'),
     db.from('project_treatments').select('card_designs').eq('project_id', projectId).eq('user_id', userId).maybeSingle(),
     db.from('routes_config').select('config').eq('project_id', projectId).eq('user_id', userId).maybeSingle(),
     db.from('custom_templates').select('id, filename, display_name, kind, created_at').eq('project_id', projectId).eq('user_id', userId).eq('kind', 'routes').order('created_at'),
+    db.from('entitlements').select('state').eq('user_id', userId).maybeSingle(),
   ])
   const p = must(project, 'the project') as ProjectRow | null
   if (p === null) return null
+  const state = (must(entitlement, 'the plan') as { state: EntitlementState } | null)?.state
   const rows = (must(templates, 'the templates') ?? []) as { template_key: string; doc: unknown }[]
   const settingRows = (must(settings, 'the custom settings') ?? []) as CompileSetting[]
   const overrideRows = (must(overrides, 'the translations') ?? []) as { catalog_key: string; value: string }[]
@@ -152,9 +164,11 @@ export async function editsRead(db: SupabaseClient, a: { projectId: string; user
   const routingRow = must(routing, 'the routing') as { config: unknown } | null
   const routeTemplates = templatesOf(must(customs, 'the custom templates') as Parameters<typeof templatesOf>[0])
   const rawRouting = routingRow?.config ?? {}
-  const { rtl_ack_at: _ack, ...edited } = p
+  const { rtl_ack_at: _ack, credit_enabled: enabled, ...edited } = p
   const edits: Edits = {
     project: edited,
+    // the column defaults true, so only a stored false is the switch off
+    credit: creditShown(planFor(state), enabled !== false),
     templates: rows,
     settings: settingRows,
     overrides: overrideRows,
@@ -258,6 +272,7 @@ export async function compileInputOf(a: { projectId: string; siteId: string | nu
     modules: moduleSources(),
     ghostCards: ghostCards(),
     settings: settingRows,
+    credit: edits.credit,
   }
   return {
     input,

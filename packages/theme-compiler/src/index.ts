@@ -5,13 +5,14 @@
 // the files; Story 7.5 its scripts and README (`tidyLicence` is exported for CI's comparison of Ghost's licence); Story 7.6
 // Ghost's article (`POST_ARTICLE`) and the two markup checks CI also runs, `checkGhostMarkup` and `checkChromeText`; Story
 // 7.8 the required set its quality gate holds (`REQUIRED_TEMPLATES`, `requiredTemplates`); Story 7.12 the locale files
-// (`locales/en.json` and the language's, every value judged by `@inflozo/library/override`); the later stories of the epic fill the rest of the tree. Story 7.7's gscan gate is `@inflozo/theme-compiler/gate`, and it is
+// (`locales/en.json` and the language's, every value judged by `@inflozo/library/override`); Story 7.28 the credit and its named
+// marks (`CREDIT_MARKS`, `README_PLAIN`); the later stories of the epic fill the rest of the tree. Story 7.7's gscan gate is `@inflozo/theme-compiler/gate`, and it is
 // deliberately NOT exported here, so nothing that only compiles loads either gscan.
 
 export const name = '@inflozo/theme-compiler'
 export {
-  checkChromeText, checkGhostMarkup, checkTripleStashes, compileTheme, CSS_BUDGET_BYTES, POST_ARTICLE, README_MARK, REQUIRED_TEMPLATES, requiredTemplates, THEME_MARKER,
-  THEME_MARKS, tidyLicence,
+  checkChromeText, checkGhostMarkup, checkTripleStashes, compileTheme, CREDIT_MARKS, CSS_BUDGET_BYTES, POST_ARTICLE, README_MARK, README_PLAIN, REQUIRED_TEMPLATES,
+  requiredTemplates, THEME_MARKER, THEME_MARKS, tidyLicence,
 } from './compile.ts'
 export type { CompiledTheme, CompileInput, CompileSetting, CssRecord, CustomRecord, JsRecord, PlacedRecord, SectionRecord } from './compile.ts'
 export { claim, partialSlug, RESERVED, sectionSlug, SLUG_MAX } from './slug.ts'

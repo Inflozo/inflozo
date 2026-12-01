@@ -710,6 +710,27 @@ check('Story 7.1 — the five-pilot project compiles with Paper to a theme Handl
   return `${Object.keys(a.files).length} files`
 })
 
+// ── Story 7.28: the credit and white-label (FR-J15, R-306) ──────────────────────────────────────────────────────────
+// The pilots' site doc places no footer, so a credit-on compile carries the credit's own line; each compile is scanned under
+// its OWN `credit` (`themeFailures`' option), and the credit's exemptions are proved conditional by reading the credit-on theme
+// with none.
+check('Story 7.28 — the pilots compiled credit on carry the footer line, README\'s last line and credit.*, clean under the scan with the credit\'s exemptions; compiled credit off they carry none, clean under the scan with no exemption but package.json\'s three marks', () => {
+  const on = pilots.compilePilots(WORDS, THEME)
+  const off = pilots.compilePilots(WORDS, { ...THEME, credit: false })
+  const line = (files) => files['default.hbs'].includes('<footer class="site-credit">') && files['assets/css/screen.css'].includes('.site-credit {')
+  const readme = (files) => files['README.md'].endsWith(`\n${lib.CATALOG.keys['credit.readme'].en}\n`)
+  const keys = (files) => Object.keys(JSON.parse(files['locales/en.json'])).some((k) => k.startsWith('credit.'))
+  if (on.credit !== true || !line(on.files) || !readme(on.files) || !keys(on.files)) throw new Error('the credit-on pilots do not carry the credit\'s three — this row proves nothing')
+  if (off.credit !== false || line(off.files) || readme(off.files) || keys(off.files)) throw new Error('the credit-off pilots still carry part of the credit')
+  const f = [...pilots.themeFailures(on.files, on.instanceIds, { credit: true }), ...pilots.themeFailures(off.files, off.instanceIds, { credit: false })]
+  if (f.length > 0) throw new Error(f.join('\n'))
+  // THE CONTROL: the credit-on theme read with no exemption names each file the credit reaches, and only those
+  const bare = pilots.themeFailures(on.files, on.instanceIds, { credit: false })
+  const named = [...new Set(bare.map((x) => x.split(':')[0]))].sort().join(' ')
+  if (named !== 'README.md default.hbs locales/en.json') throw new Error(`with no exemption the credit-on theme names ${named || 'nothing'}`)
+  return mustFail(bare, /^default\.hbs: the builder's name$/, 'the footer line read with no exemption')
+})
+
 // ── Story 7.3: the standard templates, synthesized and split ────────────────────────────────────────────────────────
 // The pilots hand in Home's and Tag's page 2 and an Author page whose feed is hidden (tools/pilot-theme.mjs), so the theme
 // carries an archive split, an untouched page 1 synthesized, a feed-less archive's layout line and FR-H2's guard.

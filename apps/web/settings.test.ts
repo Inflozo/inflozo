@@ -277,6 +277,61 @@ test('every writer is (previous, formData), refuses without a project id, and ch
   assert.equal(actions.match(/return \{ error: refusalOf\(error, row\.key\) \}/g)?.length, 2, 'promote and edit')
 })
 
+// ─── Story 7.28 — D6a's Credits row and its writer (FR-J15) ───────────────────────────────────────────────────────────
+
+test('7.28: setCredits is a writer of the same shape — the project id, then on/off, then the plan, and a Free "off" refused in D6b\'s sentence BEFORE the one column is written', () => {
+  const fn = actions.slice(actions.indexOf('export async function setCredits('), actions.indexOf('\n}\n', actions.indexOf('export async function setCredits(')))
+  assert.match(fn, /^export async function setCredits\(_previous: SettingsResult \| null, formData: FormData\): Promise<SettingsResult> \{\n  const id = idOf\(formData\)/)
+  const at = (needle: string) => {
+    const i = fn.indexOf(needle)
+    assert.ok(i >= 0, `setCredits carries ${needle}`)
+    return i
+  }
+  // a bad value or no project: the one sentence, before anything is asked
+  assert.match(fn, /if \(!id \|\| \(credits !== 'on' && credits !== 'off'\)\) return \{ error: COULD_NOT\.credits \}/)
+  assert.ok(at("credits !== 'off'") < at('signedIn()') && at('signedIn()') < at('resolveEntitlement(user.id)'), 'validated, then signed in, then the plan')
+  assert.ok(at("if (plan === 'free' && credits === 'off') return { error: THEME_WORDS.creditsFree }") < at('.update('), 'the Free "off" refused before the write')
+  // AD-31: the one column, scoped like setPostsPerPage, and the project's subtree read afresh after it
+  assert.match(fn, /\.from\('projects'\)\.update\(\{ credit_enabled: credits === 'on' \}\)\.eq\('id', id\)\.select\('id'\)/)
+  assert.match(fn, /if \(error \|\| !data \|\| data\.length === 0\) \{\n[^\n]*\n\s*return \{ error: COULD_NOT\.credits \}/)
+  assert.ok(at('.update(') < at('revalidateProject(id)'))
+  assert.match(actions, /credits: "We couldn't change that just now\. Try again in a moment\.",/, 'COULD_NOT.credits is the mode switch\'s sentence')
+})
+
+test('7.28: the Credits row\'s words are THEME_WORDS\' — the label built from the catalog\'s locked credit (R-170) — and the row draws them, never a literal', () => {
+  assert.equal(THEME_WORDS.credits, 'Credits')
+  assert.equal(THEME_WORDS.creditsLabel, 'Show "Built with Inflozo"')
+  assert.equal(THEME_WORDS.creditsCaption, "It appears twice: in your theme's footer, and in the README inside your exported zip.")
+  assert.equal(THEME_WORDS.creditsFree, 'Credits stay on with the Free plan.')
+  const row = page.slice(page.indexOf('function Credits('), page.indexOf('\n}\n', page.indexOf('function Credits(')))
+  for (const w of ['THEME_WORDS.credits}', 'label={THEME_WORDS.creditsLabel}', 'helper={THEME_WORDS.creditsCaption}']) assert.ok(row.includes(w), w)
+  assert.doesNotMatch(row, /Built with|It appears twice|stay on with/, 'no literal sentence in the row')
+  // the last block of the left column, flat under its rule as D6a draws it, and no Pro badge (D6a and D6b draw none)
+  assert.match(page, /<ModeBlock [^>]*\/>\n\s*<Credits projectId=\{projectId\} credit=\{credit\} \/>\n\s*<\/div>/)
+  assert.match(row, /<form ref=\{form\} action=\{dispatch\} data-credits className="flex flex-col gap-2 border-t border-line-faint pt-\[14px\]">/)
+  assert.doesNotMatch(row, /ProBadge|shadow-sm/)
+  // inside the page's ReadOnly with every other block (R-192)
+  assert.match(page, /<ReadOnly on=\{readOnly\}>[\s\S]*<ModeBlock[\s\S]*<Credits[\s\S]*<\/ReadOnly>/)
+})
+
+test('7.28: on Free the row passes the Kit\'s greyed switch ON with D6b\'s reason and the Go Pro link to /billing; on Pro a live switch saving through setCredits, busy while it posts (R-98)', () => {
+  const row = page.slice(page.indexOf('function Credits('), page.indexOf('\n}\n', page.indexOf('function Credits(')))
+  // the state in force, never the stored value: `creditShown` — on for Free whatever is stored
+  assert.match(row, /useOptimistic\(creditShown\(credit\.plan, credit\.enabled\)\)/)
+  assert.match(row, /checked=\{shown\}/)
+  assert.match(row, /greyed=\{free \? \{ reason: THEME_WORDS\.creditsFree \} : undefined\}/)
+  assert.match(row, /\{free \? <Link href="\/billing" className=\{LINK\}>\{goProLabel\(\)\}<\/Link> : null\}/)
+  // Pro's save: Posts per page's shape — the action through useActionState, the new state shown at once, "Saving…" while it posts
+  assert.match(row, /useActionState<SettingsResult \| null, FormData>\(setCredits, null\)/)
+  assert.match(row, /busy=\{saving\}/)
+  assert.match(row, /setShown\(next\)[\s\S]*data\.set\('credits', next \? 'on' : 'off'\)[\s\S]*dispatch\(data\)/)
+  assert.match(row, /<span role="status"[^>]*>\{saving \? THEME_WORDS\.saving : ''\}<\/span>/)
+  assert.match(row, /\{alert\(state\)\}/, 'a refused save is said in a role="alert"')
+  // the page hands the plan editorData already resolved and the stored switch
+  const route = readFileSync(`${SETTINGS}/(theme)/page.tsx`, 'utf8')
+  assert.match(route, /credit=\{\{ enabled: project\.credit_enabled !== false, plan \}\}/)
+})
+
 // ─── Story 7.10 — texts, pictures and the accent; a row's state; the editor's bindings; the words ───────────────────────
 
 const HERO = {

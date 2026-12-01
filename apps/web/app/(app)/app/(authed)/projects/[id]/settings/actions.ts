@@ -4,8 +4,9 @@ import { revalidatePath } from 'next/cache'
 import { checkSetting, claimKey, clearProject, ghostName, parseDoc, postsPerPage, SETTING_WORDS, settingKey, USER_SETTING_CAP } from '@inflozo/section-runtime'
 import type { ProjectDoc, SettingGroup, SettingRow } from '@inflozo/section-runtime'
 import { isUuid, namesOf, settingsPath, templateKeyOf } from '@/lib/editor'
+import { resolveEntitlement } from '@/lib/entitlement'
 import { signedIn, supabaseServer } from '@/lib/supabase/server'
-import { conditionOf, packInForce, placedControls, promotable, refusalOf, ruleRow, SETTING_COLUMNS, storedSettings, type StoredSetting } from '@/lib/theme-settings'
+import { conditionOf, packInForce, placedControls, promotable, refusalOf, ruleRow, SETTING_COLUMNS, storedSettings, THEME_WORDS, type StoredSetting } from '@/lib/theme-settings'
 import { editorData, projectOf } from '../(editor)/read'
 
 /** The route as NEXT sees it — under the internal `/app` prefix the proxy strips, which is the form every other
@@ -44,6 +45,8 @@ export type SettingsResult = { ok: true } | { error: string }
 const COULD_NOT = {
   mode: "We couldn't change that just now. Try again in a moment.",
   clear: "We couldn't clear those just now. Try again in a moment.",
+  // Story 7.28 — the switch's own failure, in the mode switch's sentence
+  credits: "We couldn't change that just now. Try again in a moment.",
 }
 
 const idOf = (formData: FormData) => {
@@ -130,6 +133,31 @@ export async function clearProjectDarkOverrides(_previous: SettingsResult | null
     console.error('projects/settings: clear write refused', { code: rpcError?.code, applied: (answer as { applied?: boolean } | null)?.applied ?? null })
     return { error: COULD_NOT.clear }
   }
+  revalidateProject(id)
+  return { ok: true }
+}
+
+/**
+ * STORY 7.28 — D6a's Credits switch (FR-J15): `credit_enabled`, alone (AD-31), through the caller's own session as every writer
+ * here. A FREE "OFF" IS REFUSED HERE, not only by the greyed switch: `aria-disabled` still lets a hand-made POST through, the
+ * column grant lets the owner write it, and by the spine's rule no trigger reads `entitlements` — so the plan is asked
+ * (`resolveEntitlement`, AD-28: a failed read is Free, the safe side of this refusal) before the write, and the answer is D6b's
+ * own sentence. A stored false on Free would change nothing anyway (`creditShown`); the refusal keeps the row what the page
+ * shows. "On" is never refused: it is what Free has in force.
+ */
+export async function setCredits(_previous: SettingsResult | null, formData: FormData): Promise<SettingsResult> {
+  const id = idOf(formData)
+  const credits = formData.get('credits')
+  if (!id || (credits !== 'on' && credits !== 'off')) return { error: COULD_NOT.credits }
+  const user = await signedIn()
+  const { plan } = await resolveEntitlement(user.id)
+  if (plan === 'free' && credits === 'off') return { error: THEME_WORDS.creditsFree }
+  const { data, error } = await (await supabaseServer()).from('projects').update({ credit_enabled: credits === 'on' }).eq('id', id).select('id')
+  if (error || !data || data.length === 0) {
+    console.error('projects/settings: credits write failed', { code: error?.code })
+    return { error: COULD_NOT.credits }
+  }
+  // what ships changes with it (FR-J15), and the editor's Ship it reads the project afresh
   revalidateProject(id)
   return { ok: true }
 }

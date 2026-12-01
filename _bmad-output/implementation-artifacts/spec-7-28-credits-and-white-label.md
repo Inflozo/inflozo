@@ -2,7 +2,8 @@
 title: 'Story 7.28 — Credits and white-label'
 type: 'feature'
 created: '2026-12-01'
-status: 'ready-for-dev'
+status: 'in-progress'
+baseline_commit: '20b54c34a25a777edc6dd236fca58ebfccb0c33a'
 owner_test: pending
 review_loop_iteration: 0
 context: ['{project-root}/_bmad-output/implementation-artifacts/epic-7-context.md', '{project-root}/_bmad-output/implementation-artifacts/spec-7-26-theme-zip-export.md', '{project-root}/_bmad-output/implementation-artifacts/spec-7-27c-the-compatibility-redeploy.md']
@@ -186,9 +187,9 @@ in one table, Design Notes § Ruled values.
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `apps/web/lib/plan.ts` — add `creditShown(plan: PlanId, enabled: boolean): boolean` (`plan === 'free' || enabled`) with its doc comment
+- [x] `apps/web/lib/plan.ts` — add `creditShown(plan: PlanId, enabled: boolean): boolean` (`plan === 'free' || enabled`) with its doc comment
   (FR-J15: Free always keeps the credit) — the one decision every reader calls.
-- [ ] `packages/theme-compiler/src/compile.ts` — make `CompileInput.credit` required, then:
+- [x] `packages/theme-compiler/src/compile.ts` — make `CompileInput.credit` required, then:
   - **Footer:** while `credit` is true and `site` places no `isSiteFooter` instance, push Design Notes' footer block into
     `bands` after the footers, before `'{{ghost_foot}}'`.
   - **Stylesheet:** append the `.site-credit` rule to screen.css's `global` after `BASE_CSS`, only when that block is emitted.
@@ -198,7 +199,7 @@ in one table, Design Notes § Ruled values.
   - **Marks:** export `CREDIT_MARKS` (README line, footer link line) beside `README_MARK`/`THEME_MARKS`, with a comment on
     why one list.
   - Rationale: FR-J15's three emissions, one input, one list of marks.
-- [ ] `packages/theme-compiler/src/compile.test.ts` — tests:
+- [x] `packages/theme-compiler/src/compile.test.ts` — tests:
   - Pass `credit: true` in `input()`.
   - Re-expect the tail asserts (:320, :810) for a credit-on compile.
   - Re-expect the README asserts (:1254, :2131, :2173).
@@ -210,35 +211,35 @@ in one table, Design Notes § Ruled values.
     - `README_PLAIN`;
     - key-set equality of `en.json` and the language file with credit off.
   - Each new assertion must be seen red under a planted reversion.
-- [ ] `packages/theme-compiler/gate/locales.test.ts`, `gate/custom-settings.test.ts` — pass `credit`. Add one gscan run, both
+- [x] `packages/theme-compiler/gate/locales.test.ts`, `gate/custom-settings.test.ts` — pass `credit`. Add one gscan run, both
   pins, over a credit-on theme: 0 errors / 0 warnings with `{{t "credit.built_with"}}` read from `locales/`.
-- [ ] `tools/pilot-theme.mjs` (+ `tools/check-snapshots.mjs` callers) — `compileTheme` gets `credit: true`:
+- [x] `tools/pilot-theme.mjs` (+ `tools/check-snapshots.mjs` callers) — `compileTheme` gets `credit: true`:
   - `textFailures(path, raw, instanceIds, { credit })`.
   - `unreadme`/`uncredited` and the footer-line exemption run only when `credit` is true and read `CREDIT_MARKS`.
   - Regenerate whatever pilot snapshot the default.hbs/README change moves, and say which.
-- [ ] `apps/web/server/deploy/project-input.ts` — in `editsRead`:
+- [x] `apps/web/server/deploy/project-input.ts` — in `editsRead`:
   - Select `credit_enabled`.
   - Read `entitlements.state` for `userId` through `must` (it throws as infra, never degrades).
   - Set `edits.credit = creditShown(planFor(state), p.credit_enabled !== false)`, with `credit_enabled` kept out of
     `edits.project` so the decision is hashed once.
   - In `compileInputOf`, set `input.credit = edits.credit`.
   - Comment: why a compile never degrades to Free.
-- [ ] `apps/web/deploy-input.test.ts` — tests:
+- [x] `apps/web/deploy-input.test.ts` — tests:
   - Extend the `edits` table: credit true/false by plan × switch, `pro_past_due`.
   - The entitlement read error throws `infra`.
   - `editsHash` moves with the switch and with the plan.
   - Each must be seen red.
-- [ ] `apps/web/components/kit/toggle.tsx` — add the two props, each documented:
+- [x] `apps/web/components/kit/toggle.tsx` — add the two props, each documented:
   - `helper?: ReactNode`, drawn under the label in the left column with the switch top-aligned (`mt-[2px]`), as D6a :125-130
     draws it. Story 10.82's Sharing switches are extrapolated from the same row.
   - `busy?: boolean`: `aria-busy` + `aria-disabled` and `onToggle` ignored while true (R-98).
   - Existing callers are unchanged.
-- [ ] `apps/web/lib/theme-settings.ts` — add to `THEME_WORDS`, all from Design Notes § Words:
+- [x] `apps/web/lib/theme-settings.ts` — add to `THEME_WORDS`, all from Design Notes § Words:
   - `credits`;
   - `creditsLabel`, derived from `CATALOG.keys['credit.built_with'].en`;
   - `creditsCaption`;
   - `creditsFree`.
-- [ ] `apps/web/app/(app)/app/(authed)/projects/[id]/settings/actions.ts` — add `setCredits(previous, formData)` in the
+- [x] `apps/web/app/(app)/app/(authed)/projects/[id]/settings/actions.ts` — add `setCredits(previous, formData)` in the
   writers' shape:
   1. `idOf`.
   2. Validate `credits` ∈ {`on`,`off`}, else `COULD_NOT.credits` (a new key beside `COULD_NOT.mode`, same sentence).
@@ -247,26 +248,26 @@ in one table, Design Notes § Ruled values.
   5. A Free account posting `off` gets `{ error: THEME_WORDS.creditsFree }` and nothing is written.
   6. `.update({ credit_enabled })`, scoped like `setPostsPerPage`.
   7. `revalidateProject`.
-- [ ] `…/projects/[id]/(editor)/read.ts` + `…/settings/(theme)/page.tsx` — `projectOf` selects `credit_enabled`. The page
+- [x] `…/projects/[id]/(editor)/read.ts` + `…/settings/(theme)/page.tsx` — `projectOf` selects `credit_enabled`. The page
   passes `credit={{ enabled: project.credit_enabled, plan: data.plan }}` (`editorData`'s plan, already read).
-- [ ] `…/settings/theme-settings.tsx` — the Credits row (D6a :123-132, D6b :249-260; Design Notes § The row):
+- [x] `…/settings/theme-settings.tsx` — the Credits row (D6a :123-132, D6b :249-260; Design Notes § The row):
   - `Credits`, after `ModeBlock` in the left column.
   - On Pro, a live `Toggle`.
   - On Free, a `greyed` `Toggle` checked (in force), with its reason and D6b's "Go Pro — $15/mo" text link to `/billing`
     (`goProLabel()`).
   - Rewrite the :62 and :707-709 comments to say what is built.
-- [ ] `apps/web/settings.test.ts` + `apps/web/greyed.test.ts` — tests:
+- [x] `apps/web/settings.test.ts` + `apps/web/greyed.test.ts` — tests:
   - `setCredits` in the writer-shape table, refusal before `.update(`.
   - The row's words come from `THEME_WORDS`.
   - The Free branch passes `greyed` with `creditsFree` and the link.
   - Toggle's `busy` sets `aria-busy`/`aria-disabled` and swallows `onToggle`.
   - Each seen red.
-- [ ] `tools/probe/run-verify-editor.cjs` — write step 130 (Verification lists its rows) and `STEP130_PLANT` (two
+- [x] `tools/probe/run-verify-editor.cjs` — write step 130 (Verification lists its rows) and `STEP130_PLANT` (two
   addresses: Pro linked to T1, Free with stored false). Add it to :673's list and the header's usage lines. It is written
   at Dev and run in the main session on the owner's go.
 - [x] Story cards (R-308, R-195): Story 9.9's ACs and Epic 9's preamble carry the in-context switch word for word, with the
   Attribution/Credits naming note (R-170). Done by the ruling's commit, with Story 7.28's card annotated (R-306, R-307, R-308).
-- [ ] Propagation (standing rule 3), each a dated note, never a rewrite:
+- [x] Propagation (standing rule 3), each a dated note, never a rewrite:
   - PRD FR-J15: what was built.
   - PRD FR-Q6: `credit.*` ships while the credit shows.
   - `appendix-h1` S7: the same, if INDEX marks it live.
@@ -295,6 +296,25 @@ in one table, Design Notes § Ruled values.
   own `credit` value.
 
 ## Spec Change Log
+
+- **2026-12-01, Dev — routine calls, none of them a frozen decision moved:**
+  - **The credit's rule carries a `/* Credit */` header** in `screen.css`, as every block of that file does (Tokens, Base, each
+    design); it closes `css.global`, so the budget counts it on every page, and `BASE_CSS` (the canvas's too) is untouched.
+  - **README's credit is its last line even after Routes**, at the margin after a blank line, so the indented routes file above it
+    cannot hold it (`compile.test.ts`' AD-36 routes-sink row re-expected).
+  - **`localeFiles` still JUDGES `credit.*` with the credit off** and only leaves the keys out of the files: an override of one
+    still fails the build, so the off path cannot launder a tampered payload.
+  - **The pilot scans default to the credit on** (`textFailures(…, { credit = true })`, `themeFailures` likewise), because
+    `compilePilots` compiles credit-on by default: the recorder's and every existing `check-snapshots` caller stay as they are, and
+    a credit-off compile passes `{ credit: false }`. The credit-on theme read with no exemption is `check-snapshots`' control.
+  - **The Kit switch is described by its helper** (`aria-describedby`, beside the reason when greyed), so a screen reader hears
+    the sentence the frame prints under the label.
+  - **"Credits" is an `<h2>`** at D6a's 16/700, as the page's other blocks are headings; the row's `role="status"` is mounted
+    empty and `empty:absolute` (the Backup rows' pattern), so it takes no room in the column until it says "Saving…".
+  - **`deploy-run.test.ts`' `EDITS` fixture gains `credit: true`** — `Edits` gained the field, and TypeScript found the caller.
+  - **Walk step 130 answers T1's Safety net Not now and confirms its Backup with the service key** (steps 116 and 117 walk those),
+    and so does `STEP130_PLANT`, so the owner's first Ship it is Destination → Run checks → Ship it. **Step 52 is re-expected:**
+    Credits was R-118's absence there and is drawn now — on the seeded Free project, D6b's greyed switch on.
 
 ## Design Notes
 
@@ -503,3 +523,51 @@ You sign in only as these two.
     - Download theme: README has `README_MARK` and ends with `credit.readme`; `locales/en.json` has the three `credit.*`
       keys; `default.hbs` has the footer block.
   - **After:** T1's active theme is casper again (staff token), and the entitlement rows are as planted.
+
+### Dev results (2026-12-01)
+
+**Real services hit at Dev (R-82):**
+- **T1 `ghost6.inflozo.com`, read only, no key** — plain visitor GETs:
+  - `/` answered 200, Casper's: "Powered by Ghost" present, no `site-credit`. That is step 130's control holding today.
+  - `/package.json/` and `/locales/en.json/` answered 404. `/README.md` answered 301 to `/readme.md`, which is 404. So R-306's
+    "Ghost serves none of the kept marks to visitors" still holds.
+- **Ghost's `{{t}}` reading `locales/en.json`** is not re-run here. It is cited: MEASUREMENTS §80 (T1, 2026-10-15, Story 7.12)
+  read `nav.more` as "More" from `en.json`, and a locale with no file of its own fell back to `en.json`. Step 130c reads it again
+  for `credit.built_with`.
+- **Supabase, Vercel, Resend, Dodo: none were hit at Dev.** The story sends no email and takes no payment. The production writes
+  (two throwaway accounts, one made Pro by `SUPABASE_SECRET_KEY`, the switch pressed, two exports, two ships to T1 with
+  `GHOST6_STAFF_ACCESS_TOKEN` putting Casper back) are walk step 130's. It runs from a clean worktree at the deployed sha on the
+  owner's in-session go, at Review. CI and the deployment (`GITHUB_TOKEN`, `VERCEL_*`) are read after this push, at Review.
+
+**Local gates, all run at Dev:**
+- `pnpm check` (Node 24.18.1): exit 0, 0 failures.
+  - **Ran:** every new 7.28 test, in `compile.test.ts` (4), `gate/locales.test.ts` (gscan 0/0 on both pins, credit on and
+    off), `deploy-input.test.ts` (3), `plan.test.ts`, `settings.test.ts` (3), `greyed.test.ts` (2), and check-snapshots' 7.28 row.
+  - **Seen red:** 17 planted reversions, one per new assertion, each red and restored byte for byte. This was done by the Dev
+    subagent; the main session re-ran `pnpm check` afterwards and it was green.
+- `pnpm keyboard`: 432 passed, exit 0 (the Dev subagent's run). The Kit `Toggle`'s existing callers hold. CI's keyboard job
+  re-runs it on the push.
+- The stress harness under Node 24, `node build.js && node gate.js theme` (re-run in the main session): Ghost 5.x via gscan
+  4.49.7 and Ghost 6.x via gscan 6.4.2, each 0 errors / 0 warnings.
+  - `npm install` was skipped because `tools/stress/node_modules` is root-owned and already installed.
+  - The harness calls `compileTheme` without `credit`, so it compiles white-labelled. `tools/stress/` is untouched (Never).
+- `node tools/check-snapshots.mjs`: PASS. **No pilot snapshot moved**: the snapshots are per-design partials, and the credit
+  lives in `default.hbs`, README and `locales/`.
+- `python3 tools/doc-audit.py --check`: PASS on two consecutive runs.
+- `node --check tools/probe/run-verify-editor.cjs`: clean. Step 130 was written but not run.
+
+**Matrix audit (every row → a check that ran in that state):**
+
+| Row | Check |
+|---|---|
+| Free/on · Pro/on | `compile.test.ts` (7.28) credit on, plus `deploy-input` (free\|null\|pro × true → true) |
+| Pro/off | `compile.test.ts` (7.28, R-306) credit off, plus `deploy-input` (pro_active × false → false) |
+| Lapsed Pro | `deploy-input` (free × false → true); the page's `useOptimistic(creditShown(…))` (`settings.test.ts`); walk 52 and 130d draw it |
+| Past due | `deploy-input` (pro_past_due × false → false); `plan.test.ts` |
+| Visible footer placed | `compile.test.ts` (7.28) visible footer (`a3/` stand-in), with a hidden footer as the control |
+| Entitlement read fails | `deploy-input` 7.28 infra throw: `compileInputOf` and `editsNow` both reject `infra: true` |
+| Plan/switch changes after Run checks · compat after a credit change | `deploy-input` 7.28 fingerprint moves; `reads` carries `credit` (7.27c parity test) |
+| Free posts "off" · bad value | `settings.test.ts` 7.28 writer shape: refused before `.update(`. Executed for real at walk 130d |
+| Pro toggles | `settings.test.ts` 7.28 Free/Pro row: optimistic, `busy`, "Saving…", `alert`. Executed for real at walk 130a |
+| Reading along | `settings.test.ts` 7.28: `<Credits>` inside the page's `ReadOnly` |
+| Duplicate | `projects.test.ts` "duplicateProject carries every column the insert grant allows" (`credit_enabled` included), plus `creditShown('free', false)` |

@@ -31,6 +31,9 @@
 // `locales/de.json` with equal key sets. The fingerprint scan reads a locale file without its `credit.*` keys, the catalog's
 // locked credit (S7), each held equal to the catalog's own words — the only builder words a locale file may carry.
 //
+// Story 7.28: every pilot compile carries the credit by default (`credit: true` — the site doc places no footer, so default.hbs
+// carries its line), and the scans take the theme's `credit`: the credit's marks are exempt only while it shows.
+//
 // Story 7.13: `compilePilots(words, { cardDesigns })` hands in a `project_treatments.card_designs` record, and `ghostCards()`
 // reads Ghost's card stylesheets beside its scripts — the compiler emits `cards.css` on every theme, so §73's scaffold keeps
 // only Story 10.79's stand-in `page.hbs`; `CARDS_DESIGNED` is CI's and the recorder's every-panel record.
@@ -52,7 +55,7 @@ const { iconDrawing } = await import(join(REPO, 'packages/library/src/icons.ts')
 const rt = await import(join(REPO, 'packages/section-runtime/src/index.ts'))
 const { REFERENCE_PACK } = await import(join(REPO, 'packages/section-runtime/src/reference.ts'))
 const { presetOf } = await import(join(REPO, 'packages/library/src/packs.ts'))
-const { checkTripleStashes, compileTheme, CSS_BUDGET_BYTES, README_MARK, THEME_MARKS } = await import(join(REPO, 'packages/theme-compiler/src/index.ts'))
+const { checkTripleStashes, compileTheme, CREDIT_MARKS, CSS_BUDGET_BYTES, README_MARK, THEME_MARKS } = await import(join(REPO, 'packages/theme-compiler/src/index.ts'))
 // Story 7.8: AD-34's leak assertions have one spelling, the quality gate's `leftovers`
 const { leftovers } = await import(join(REPO, 'packages/theme-compiler/gate/index.ts'))
 const { JSDOM } = createRequire(join(REPO, 'packages/theme-compiler/package.json'))('jsdom')
@@ -222,7 +225,7 @@ export const PILOT_THEME = { name: 'inflozo-pilots', version: '1.0.0', descripti
  *  Story 7.5: `modules` replaces the files read, for CI's controls. Story 7.13: `cardDesigns` is a stored
  *  `project_treatments.card_designs` record, reaching `package.json`, `cards.css` and `cards.js`.
  *  Story 7.11: `darkEnabled: false` compiles the project Light only — the same three dark built-ins, Color scheme on Light. */
-export function compilePilots(words, { theme, postsPerPage = 12, find: given = library(), pageTwo: overTwo, cardDesigns, modules = moduleSources(), settings = false, fixture = false, edit, darkEnabled = true, language, strings, routed, lists, routes } = {}) {
+export function compilePilots(words, { theme, postsPerPage = 12, find: given = library(), pageTwo: overTwo, cardDesigns, modules = moduleSources(), settings = false, fixture = false, edit, darkEnabled = true, language, strings, routed, lists, routes, credit = true } = {}) {
   if (!theme) throw new Error('compilePilots needs a theme { name, version, description } — CI passes PILOT_THEME')
   const find = fixture ? withFixture(given) : given
   const project = pilotProject(words, find, { fixture })
@@ -233,6 +236,9 @@ export function compilePilots(words, { theme, postsPerPage = 12, find: given = l
   // Story 7.21 — and `sections`, the fingerprint beside the files (FR-J16), so the drift recorder keeps the manifest the deploy keeps
   const { files, css, js, custom, sections } = compileTheme(new JSDOM('<body></body>').window.document, {
     templates, pageTwo, library: find, pack: REFERENCE_PACK, assets: {}, postsPerPage, theme, pairing: PAPER.pairing, packName: PAPER.name, fonts: poolFonts, darkEnabled,
+    // Story 7.28 — the credit on, as every Free theme and every Pro theme with its switch on: the site doc places no footer, so
+    // default.hbs carries the credit's line; `credit: false` compiles it white-labelled, which `textFailures` reads with no exemption
+    credit,
     modules, ghostCards: ghostCards(), ...(cardDesigns === undefined ? {} : { cardDesigns }),
     ...(settings === false ? {} : { settings: settings === true ? pilotSettings(templates) : settings }),
     ...(language === undefined ? {} : { language }), ...(strings === undefined ? {} : { strings }),
@@ -244,7 +250,7 @@ export function compilePilots(words, { theme, postsPerPage = 12, find: given = l
     ...(routes === undefined ? {} : { routes }),
   })
   const docs = [...Object.values(templates), ...Object.values(pageTwo)]
-  return { files, css, js, custom, sections, templates, pageTwo, find, instanceIds: docs.flatMap((d) => d.instances.map((i) => i.instanceId)) }
+  return { files, css, js, custom, sections, templates, pageTwo, find, credit, instanceIds: docs.flatMap((d) => d.instances.map((i) => i.instanceId)) }
 }
 
 /** A compiled theme's text files alone — a font is bytes, and no text check reads it (Story 7.4). */
@@ -273,13 +279,20 @@ export function unmarked(text) {
 
 /** Story 7.26 — README.md without its one named mark (`README_MARK`): on the line that opens with its `before` and ends with its
  *  `after`, both removed and the project's name between them kept — so the scan still reads the customer's words, and the
- *  builder's name anywhere else in README is caught. */
+ *  builder's name anywhere else in README is caught. Story 7.28 — read only while the theme's credit shows (`textFailures`). */
 export function unreadme(text) {
   return text.split('\n').map((l) => (l.startsWith(README_MARK.before) && l.endsWith(README_MARK.after) ? l.slice(README_MARK.before.length, l.length - README_MARK.after.length) : l)).join('\n')
 }
 
+/** Story 7.28 — a file without the credit's whole lines (`CREDIT_MARKS`: README's last line, the footer's link line), each
+ *  compared whole after its indent; any other line naming the builder stays and is caught. Read only while the credit shows. */
+export function uncreditedLines(text) {
+  return text.split('\n').filter((l) => !CREDIT_MARKS.includes(l.trim())).join('\n')
+}
+
 /** Story 7.12 — a locale file without its `credit.*` keys: the catalog's locked credit (S7), which every locale file carries
- *  verbatim, each held equal to the catalog's own words here — so the scan exempts those exact strings and nothing else. */
+ *  verbatim, each held equal to the catalog's own words here — so the scan exempts those exact strings and nothing else.
+ *  Story 7.28 — read only while the theme's credit shows: a white-labelled theme's locale file carries none (R-306). */
 export function uncredited(text) {
   const rest = JSON.parse(text)
   if (rest === null || typeof rest !== 'object' || Array.isArray(rest)) throw new Error('a locale file is not an object')
@@ -293,18 +306,23 @@ export function uncredited(text) {
 /** One text file's fingerprint scan — `[]` when it holds: no C0 character, no builder's name (outside `package.json`'s named
  *  marks, which must parse), no instance id, no internal reference, no generator line, and a template Handlebars 4.7.9
  *  parses. Every file of a compiled theme passes it, and since Story 7.5 every module file too, since its comments ship
- *  inside every theme's `main.js`. */
-export function textFailures(path, raw, instanceIds = []) {
+ *  inside every theme's `main.js`.
+ *  STORY 7.28 — `credit` is the theme's own (`compilePilots`' default, on): while it shows, the credit's marks are exempt as
+ *  `package.json`'s are — a locale file's `credit.*`, README's `README_MARK` and each whole line of `CREDIT_MARKS` in README and
+ *  `default.hbs`, the two files they are written to; with it
+ *  false nothing but `package.json`'s three is, so a stray credit in a white-labelled theme fails here. */
+export function textFailures(path, raw, instanceIds = [], { credit = true } = {}) {
   const out = []
   if (/[\u0000-\u0009\u000b-\u001f]/.test(raw)) out.push(`${path}: a control character`)
   let body = raw
   if (path === 'package.json') {
     try { body = unmarked(raw) } catch (e) { return [...out, `package.json: it does not parse — ${e.message}`] }
-  }
-  if (/^locales\/[^/]+\.json$/.test(path)) {
+  } else if (credit && /^locales\/[^/]+\.json$/.test(path)) {
     try { body = uncredited(raw) } catch (e) { return [...out, `${path}: ${e.message}`] }
+  } else if (credit && (path === 'README.md' || path === 'default.hbs')) {
+    // the two files the credit's lines are written to, and no other: README's last line and default.hbs's link line
+    body = uncreditedLines(path === 'README.md' ? unreadme(raw) : raw)
   }
-  if (path === 'README.md') body = unreadme(raw)
   if (/inflozo/i.test(body)) out.push(`${path}: the builder's name`)
   for (const id of instanceIds) if (body.includes(id)) out.push(`${path}: the instance id ${id}`)
   if (/\b(?:DW|AD|FR|NFR|R)-\d+\b|\bStory \d|ponytail/.test(body)) out.push(`${path}: an internal reference`)
@@ -320,14 +338,15 @@ export function textFailures(path, raw, instanceIds = []) {
  *  `{{{body}}}` and no other triple-stash but `{{{html}}}` as the paywall's first line (the compiler's own
  *  `checkTripleStashes`, called rather than spelled again); a package.json; and AD-34's leak assertions — no consumed
  *  directive, no expression token or user-text marker, every partial referenced but the paywall, which Ghost's
- *  `{{content}}` runs — through the quality gate's `leftovers` (Story 7.8), never spelled again here. */
-export function themeFailures(all, instanceIds) {
+ *  `{{content}}` runs — through the quality gate's `leftovers` (Story 7.8), never spelled again here. Story 7.28: `credit` is
+ *  the theme's, handed to `textFailures` (on, as `compilePilots` compiles by default). */
+export function themeFailures(all, instanceIds, { credit = true } = {}) {
   const out = []
   // Story 7.4: a font's bytes are no text to scan — only a woff2 under assets/fonts/ may be bytes
   for (const [path, b] of Object.entries(all)) if (typeof b !== 'string' && !/^assets\/fonts\/[a-z0-9-]+\.woff2$/.test(path)) out.push(`${path}: bytes where a text file belongs`)
   const files = textFiles(all)
   if (files['package.json'] === undefined) out.push('package.json: missing')
-  for (const [path, raw] of Object.entries(files)) out.push(...textFailures(path, raw, instanceIds))
+  for (const [path, raw] of Object.entries(files)) out.push(...textFailures(path, raw, instanceIds, { credit }))
   // AD-5's ONE spelling (Story 7.3's review): the compiler's check refuses any triple-stash but the two allowed, opens and
   // closes counted apart; the positive half — default.hbs DOES carry {{{body}}} — is this file's
   try { checkTripleStashes(files) } catch (e) { out.push(e.message) }

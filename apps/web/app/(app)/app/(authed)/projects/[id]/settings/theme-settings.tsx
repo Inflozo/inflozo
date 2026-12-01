@@ -19,16 +19,18 @@ import { glyphOf, LayerThumb } from '@/components/kit/layers-row'
 import { MoonBadge } from '@/components/kit/moon-badge'
 import { Select } from '@/components/kit/select'
 import { StepperBox } from '@/components/kit/stepper'
+import { Toggle } from '@/components/kit/toggle'
 import { sitesPath } from '@/lib/connect-rule'
 import { LOCK_COPY } from '@/lib/lock'
 import { storedTabSession } from '@/lib/lock-client'
+import { creditShown, goProLabel, type PlanId } from '@/lib/plan'
 import { isRich, type Mark, type PropValue } from '@inflozo/section-runtime'
 import {
   choicesOf, conditionWord, droppedWords, fileName, settingsReadOnly, startOf, THEME_WORDS, type Promotable, type RowState, type SiteBasics,
   type StoredSetting,
 } from '@/lib/theme-settings'
 import {
-  clearProjectDarkOverrides, deleteSetting, promoteControl, setPostsPerPage, setProjectMode, updateSetting, type SettingsResult,
+  clearProjectDarkOverrides, deleteSetting, promoteControl, setCredits, setPostsPerPage, setProjectMode, updateSetting, type SettingsResult,
 } from './actions'
 
 /* D6a, AS FAR AS IT IS BUILT (`D6 Theme Settings Completed.dc.html`). Two columns at tablet and up, one below — what Ghost
@@ -38,7 +40,8 @@ import {
    every step is a real submit of a plain form and says "Saving…" while it posts (R-98), the `posts_per_page` chip and the
    caption verbatim; SITE BASICS (Story 7.9's Question 2, ruled option 1, `:69-100`) — the linked site's title, logo and
    accent, read and never written, each row as D6a draws it (the logo's with its way into Ghost Admin), or one caption and a link to Sites
-   where no site is linked; then R-131's PROJECT-MODE BLOCK (`:102-121`) as Story 5.6 built it, flat in the column (Question 4).
+   where no site is linked; then R-131's PROJECT-MODE BLOCK (`:102-121`) as Story 5.6 built it, flat in the column (Question 4);
+   then, since Story 7.28, D6a's CREDITS ROW (`:123-132`) — the column's last block.
 
    THE RIGHT COLUMN: CUSTOM SETTINGS (Story 7.9, `:139-235`) — the meter over the derived seventeen, D6a's two captions
    (its numbers derived, `SETTING_WORDS.limits`), the freeze notice, the project's settings as rows with Edit and Delete,
@@ -59,7 +62,11 @@ import {
 
    D6a's LEFT RAIL is Story 7.12's `settings/layout.tsx`, drawn above this page and Translations, its second.
 
-   STILL ABSENT, a later story's (R-118: absent, not greyed): Credits and D6b's Free row (Story 7.28).
+   STORY 7.28 BUILDS THE CREDITS ROW (FR-J15): on Pro, a live Kit `Toggle` saving `credit_enabled` through `setCredits` as Posts
+   per page saves (`useActionState` + `useOptimistic`, "Saving…" while it posts, the switch `aria-busy` and never `disabled`,
+   R-98); on Free, D6b's row (`:249-260`) in D6a's flat shape — the Kit's greyed switch ON, the state in force whatever is stored,
+   its reason and D6b's Go Pro link to `/billing`. No Pro badge: D6a and D6b draw none. A3's in-context switch is Story 9.9's
+   (R-308).
 
    READING ALONG (R-192): while another session holds the project's lock, the whole page is the Kit's `ReadOnly` — every
    editing control disabled and dimmed as B5a dims the editor's panel, every value readable, and LOCK_COPY's one sentence
@@ -87,6 +94,7 @@ export function ThemeSettings({
   states,
   promote,
   holder,
+  credit,
 }: {
   projectId: string
   darkEnabled: boolean
@@ -108,6 +116,8 @@ export function ThemeSettings({
   promote: string | null
   /** the session holding the project's lock while it is live, or null */
   holder: string | null
+  /** Story 7.28 — `projects.credit_enabled` as stored, and the account's plan (`editorData`'s) */
+  credit: { enabled: boolean; plan: PlanId }
 }) {
   const readOnly = useSyncExternalStore(noSubscribe, () => settingsReadOnly(holder, tabSession()), () => holder !== null)
   return (
@@ -120,6 +130,7 @@ export function ThemeSettings({
             <div aria-hidden className="h-px bg-line-faint" />
             <SiteBasicsGroup basics={basics} />
             <ModeBlock projectId={projectId} darkEnabled={darkEnabled} overriddenSections={overriddenSections} />
+            <Credits projectId={projectId} credit={credit} />
           </div>
           <div aria-hidden className="hidden w-px self-stretch bg-line-faint tablet:block" />
           <CustomSettings projectId={projectId} settings={settings} controls={controls} bound={bound} states={states} promote={promote} />
@@ -706,7 +717,7 @@ function ControlRow({ c }: { c: Promotable }) {
    THE ONE THING THAT GREYS, WITH ITS REASON, IS D6b'S CLEAR ROW (`:271-283`) — because there the overrides genuinely
    exist and are merely not in force. Its sentence is the frame's own, and so is the line under it: the overrides are
    kept, not discarded (FR-D7, AD-17). The Pro label D6a carries is not drawn: dark-mode authoring is a FREE capability
-   (`EXPERIENCE.md:715`, `:859`), and D6a is labelled Pro for the Credits row (Story 7.28).
+   (`EXPERIENCE.md:715`, `:859`). The Credits row below it carries no badge either: D6a and D6b draw none on that row (Story 7.28).
 
    THE COUNT IS DERIVED by walking the project's docs (`darkOverrideCount`), never stored — standing rule 4.
 
@@ -839,6 +850,46 @@ function ModeBlock({ projectId, darkEnabled, overriddenSections }: {
         </dialog>
       </form>
     </div>
+  )
+}
+
+/* ───────────────────────────── Credits (FR-J15, D6a :123-132, D6b :249-260) ─────────────────────────────
+
+   The column's last block, flat under its rule as the mode block is (Story 7.9's Question 4): "Credits" in the display face, then
+   the Kit's switch row with its sentence under the label. THE SWITCH SHOWS WHAT SHIPS (`creditShown`): on Pro the stored value,
+   on Free always on — greyed with D6b's reason, the stored value kept for a re-upgrade (P0-0: a greyed control shows the state in
+   force). A press on Pro shows the new state at once and saves behind it, exactly as Posts per page's steps do; a refused save
+   puts the switch back with its sentence. The whole page's `ReadOnly` disables it while another session holds the lock (R-192).
+   D6b's switch track is drawn in a white card's colours; the Kit's greyed track is P0-0's, and one greyed vocabulary wins (R-74). */
+function Credits({ projectId, credit }: { projectId: string; credit: { enabled: boolean; plan: PlanId } }) {
+  const [state, dispatch, saving] = useActionState<SettingsResult | null, FormData>(setCredits, null)
+  const free = credit.plan === 'free'
+  const [shown, setShown] = useOptimistic(creditShown(credit.plan, credit.enabled))
+  const form = useRef<HTMLFormElement>(null)
+  return (
+    <form ref={form} action={dispatch} data-credits className="flex flex-col gap-2 border-t border-line-faint pt-[14px]">
+      <input type="hidden" name="project" value={projectId} />
+      <h2 className="font-display text-[16px] font-bold tracking-[-0.01em] text-ink">{THEME_WORDS.credits}</h2>
+      <Toggle
+        id="credits"
+        label={THEME_WORDS.creditsLabel}
+        helper={THEME_WORDS.creditsCaption}
+        checked={shown}
+        greyed={free ? { reason: THEME_WORDS.creditsFree } : undefined}
+        busy={saving}
+        onToggle={(next) =>
+          startTransition(() => {
+            setShown(next)
+            const data = new FormData(form.current ?? undefined)
+            data.set('credits', next ? 'on' : 'off')
+            dispatch(data)
+          })
+        }
+      />
+      {free ? <Link href="/billing" className={LINK}>{goProLabel()}</Link> : null}
+      <span role="status" className="text-helper-caption text-ink-soft empty:absolute">{saving ? THEME_WORDS.saving : ''}</span>
+      {alert(state)}
+    </form>
   )
 }
 

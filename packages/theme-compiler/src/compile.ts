@@ -85,6 +85,11 @@
 // Story 7.26 (FR-J12, DW-346, DW-336) gives README the rest of §7.4's: after Styles and before Routes, how to install the zip,
 // the Style Pack (`packName`) and the pairing's two families, and where the design lives — each name put on one line. And no
 // section partial is ever named after a Windows device (`claim`'s `RESERVED`), so the zip extracts everywhere.
+//
+// Story 7.28 (FR-J15, R-306, R-307) makes the credit one input, `credit` (the shell's `creditShown`): while it holds, a
+// `nofollow` "Built with Inflozo" line in `default.hbs` before `{{ghost_foot}}` (when no visible footer is placed) with its rule
+// after Base, README's last line and the locale files' `credit.*`; while it does not, none of them, and README's builder sentence
+// is `README_PLAIN`. The lines that may name the builder are one list, `CREDIT_MARKS`, which both fingerprint scans read.
 
 import {
   bundle, byCategory, CARDS_JS_TAG, cardsCss, cardsCssVersion, cardsJs, cardsVersion, categoryOf, checkThemeJs, checkThemeScripts, COMPILE_TARGETS, compilesTo,
@@ -178,6 +183,12 @@ export type CompileInput = {
    *  key, type, group, condition, binding and place. Their `default_value` and `options` are NOT read — the start is the
    *  canvas's (Question 1). Since Story 7.11 a project with none still emits `config.custom`: the three dark built-ins. */
   settings?: readonly CompileSetting[]
+  /** STORY 7.28 (FR-J15) — whether the theme carries "Built with Inflozo": the shell's `creditShown(plan, credit_enabled)`, read
+   *  once in `editsRead` (Free always true). While true the compile writes three things — the footer line before
+   *  `{{ghost_foot}}` (when the site doc places no visible footer, which draws its own from Story 9.9), README's last line and the
+   *  locale files' `credit.*` keys — and README's builder sentence is `README_MARK`; while false none of them, and that sentence is
+   *  `README_PLAIN` (R-306). Required, so every caller decides it */
+  credit: boolean
 }
 
 /** One stored setting as the compile reads it (`custom_settings`' own column names). */
@@ -330,7 +341,31 @@ export const README_MARK = {
   // R-297 (the owner, 2026-11-29): the action is "download your theme", never "export"
   after: '”. To change it, edit that project in Inflozo and download its theme again, or ship it from there. Inflozo builds the theme from the project, so edits made to these files by hand are not read back.',
 } as const
-const changingSection = (description: string): string[] => ['## Changing this theme', '', `${README_MARK.before}${oneLine(description)}${README_MARK.after}`, '']
+/** STORY 7.28 (R-306) — the same sentence with the credit off: no builder named, so the scans exempt nothing in README */
+export const README_PLAIN = {
+  before: 'This theme was built from the project “',
+  after: '”. To change it, edit that project and download its theme again, or ship it from there. The theme is built from the project, so edits made to these files by hand are not read back.',
+} as const
+const changingSection = (description: string, credit: boolean): string[] => {
+  const words = credit ? README_MARK : README_PLAIN
+  return ['## Changing this theme', '', `${words.before}${oneLine(description)}${words.after}`, '']
+}
+
+/** STORY 7.28 (FR-J15) — the credit, while `CompileInput.credit` holds. README's last line is the catalog's locked `credit.readme`
+ *  (S7); the footer's words are `{{t "credit.built_with"}}`, never a literal (V1), so they reach the page from `locales/`. The link
+ *  is `nofollow` (R-307: Google's spam policy names widely distributed footer links). No frame draws the line (R-74): it is A3's
+ *  legal line extrapolated — 13px muted, centred, alone — and the class names no builder. A direct-child `<footer>` is the page's
+ *  `contentinfo`, and a page with no footer section has no other. Muted on the page is an `AA_PAIRS` pair, so the contrast check
+ *  holds it at 4.5:1 in both modes (every preset in CI; a customer's own pack is warned, FR-E3). */
+const CREDIT_README = CATALOG.keys['credit.readme']?.en as string
+const CREDIT_LINK = '<a href="https://inflozo.com" rel="nofollow">{{t "credit.built_with"}}</a>'
+const CREDIT_FOOTER = `<footer class="site-credit">\n  ${CREDIT_LINK}\n</footer>`
+const CREDIT_CSS = '/* Credit */\n.site-credit { padding: 24px var(--site-margin); font-family: var(--font-body); font-size: 13px; line-height: 1.6; color: var(--text-muted); text-align: center; }\n.site-credit a { color: inherit; }'
+/** STORY 7.28 — THE CREDIT'S NAMED MARKS, the whole lines that may name the builder while the credit shows: README's last line and
+ *  the footer's link line. ONE LIST beside `README_MARK` and `THEME_MARKS`, which both fingerprint scans read (`compile.test.ts`'
+ *  `unmarked`, `tools/pilot-theme.mjs`' `textFailures`) — so a mark cannot land in one scanner and miss the other — and only while
+ *  the theme's `credit` is true: with it false they exempt nothing beyond `package.json`'s three, and a stray credit fails. */
+export const CREDIT_MARKS: readonly string[] = [CREDIT_README, CREDIT_LINK]
 
 // ── package.json (Story 7.2, FR-J2) ──────────────────────────────────────────────────────────────────────────────────
 
@@ -766,10 +801,13 @@ function themeFonts(input: CompileInput, script: Script): { files: Record<string
  *  shape. With `en`, `en.json` carries `strings` (the overrides over the defaults); otherwise `en.json` carries the English
  *  defaults and the language's file `strings`. Every value of a key the Translations surface lists is judged by
  *  `overrideRefusal`, and any other key — `credit.*` (V7), a retired one — ships its default exactly; a refusal fails the
- *  build naming the file, the key and the sentence. Equal key sets by construction, asserted per file (V3). */
-function localeFiles(language: string, strings: Readonly<Record<string, string>> | undefined): Record<string, string> {
+ *  build naming the file, the key and the sentence. Equal key sets by construction, asserted per file (V3).
+ *  STORY 7.28 (R-306): with the credit off, `credit.*` is left out of every file — still judged, so an override of one still
+ *  fails the build — and the key sets stay equal, since every file leaves out the same three. */
+function localeFiles(language: string, strings: Readonly<Record<string, string>> | undefined, credit: boolean): Record<string, string> {
   const english = englishStrings()
   const keys = Object.keys(CATALOG.keys).filter((k) => !(CATALOG.keys[k]?.marks ?? []).includes('canvas'))
+  const shipped = keys.filter((k) => credit || !k.startsWith('credit.'))
   const listed = new Set(translatableKeys())
   const unknown = Object.keys(strings ?? {}).filter((k) => !Object.hasOwn(CATALOG.keys, k)).sort(byCode)
   if (unknown.length > 0) throw new Error(`the strings carry ${unknown.map((k) => `"${k}"`).join(', ')}, which the catalog does not hold — nothing offers such a key, so the build fails rather than drop it.`)
@@ -784,12 +822,12 @@ function localeFiles(language: string, strings: Readonly<Record<string, string>>
       } else if (value !== english[key]) {
         throw new Error(`${path}: "${key}" carries an override, and ${key.startsWith('credit.') ? 'credit.* ships verbatim on every plan (S7, V7)' : 'no surface lists it'} — the build fails rather than ship it.`)
       }
-      out[key] = value
+      if (shipped.includes(key)) out[key] = value
     }
     const text = `${JSON.stringify(out, null, 2)}\n`
-    // V3, per file: exactly the catalog's keys, in its order
+    // V3, per file: exactly the catalog's keys, in its order (with the credit off, all but `credit.*`)
     const back = Object.keys(JSON.parse(text) as Record<string, string>)
-    if (back.length !== keys.length || back.some((k, i) => k !== keys[i])) throw new Error(`${path}: its keys are not the catalog's (V3).`)
+    if (back.length !== shipped.length || back.some((k, i) => k !== shipped[i])) throw new Error(`${path}: its keys are not the catalog's (V3).`)
     return text
   }
   // a key the strings leave out is its English, as the render reads it (`resolveStrings` hands every key)
@@ -998,7 +1036,7 @@ export function compileTheme(doc: RuntimeDocument, input: CompileInput): Compile
   const pkg = packageJson(input, perPage, custom.entries, excludedChunks(cardDesigns, Object.keys(styles)))
   const fonts = themeFonts(input, scriptOf(language))
   // Story 7.12: the locale files, every value judged before anything renders
-  const locales = localeFiles(language, input.strings)
+  const locales = localeFiles(language, input.strings, input.credit)
   noC0('a licence', Object.values(fonts.licences))
   // Story 7.5: the scripts the theme ships are read by the shell, so each is held to the same rule before it is copied
   const sorted = (o: Readonly<Record<string, string>>): string[] => Object.keys(o).sort(byCode).map((k) => o[k] as string)
@@ -1172,11 +1210,16 @@ export function compileTheme(doc: RuntimeDocument, input: CompileInput): Compile
 
   // ── default.hbs: always, the site doc's headers before <main> and its footers after (the canvas's own order) ───────────
   const site = placed.filter((p) => p.file === SITE_DOC)
+  const footers = site.filter((p) => isSiteFooter(p.entry.id))
+  // Story 7.28 (FR-J15): the credit's own line, last before Ghost's foot — only while it shows and no VISIBLE footer is placed
+  // (`placed` holds visible instances alone, FR-D5); a placed footer draws the credit itself from Story 9.9 on (R-308)
+  const credited = input.credit && footers.length === 0
   const bands = [
     ...site.filter((p) => !isSiteFooter(p.entry.id)).map(section),
     // Story 7.3 (DW-150, §7.4): `<main>` wraps `{{{body}}}` alone, once — Story 9.1's skip link lands on `#site-main`
     '<main id="site-main">\n  {{{body}}}\n</main>',
-    ...site.filter((p) => isSiteFooter(p.entry.id)).map(section),
+    ...footers.map(section),
+    ...(credited ? [CREDIT_FOOTER] : []),
     '{{ghost_foot}}',
   ]
   // FR-H2's guard (DW-234, DW-253): a page 2 with no visible feed would repeat page 1, so search engines are told not to
@@ -1240,7 +1283,8 @@ export function compileTheme(doc: RuntimeDocument, input: CompileInput): Compile
   // dark override, read from the library's UNSTRIPPED sheet — then the canvas's base, then each placed design's sheet
   // once, in design order, cut to the rules its placed roots reach ──────────────────────────────────────────────────────
   const overrides: PlacedSection[] = placed.filter((p) => p.hook !== undefined).map((p) => ({ key: p.key, entry: p.entry, state: p.instance }))
-  const global = `/* Tokens */\n${tidyCss(tokens + darkOverrideCss(overrides))}\n\n/* Base */\n${BASE_CSS}`
+  // Story 7.28: the credit line's rule after Base, exactly when default.hbs draws the line (BASE_CSS is the canvas's too, untouched)
+  const global = `/* Tokens */\n${tidyCss(tokens + darkOverrideCss(overrides))}\n\n/* Base */\n${BASE_CSS}${credited ? `\n\n${CREDIT_CSS}` : ''}`
   const designs = [...new Map(placed.map((p) => [p.entry.id, p.entry])).values()].sort(designOrder)
   const sheets: Record<string, string> = {}
   for (const e of designs) {
@@ -1313,10 +1357,12 @@ export function compileTheme(doc: RuntimeDocument, input: CompileInput): Compile
     // Story 7.26 (DW-346): install, the pack and its fonts, and where the design lives — after Styles, before Routes
     ...INSTALL,
     ...packSection(input.packName, input.pairing),
-    ...changingSection(input.theme.description),
+    ...changingSection(input.theme.description, input.credit),
     // Story 7.17 (DW-346, AD-36): the routes file, every line four spaces in — an indented code block, which no line of it
     // can leave, since none starts nearer the margin and `ROUTES_C0` let no line ending but `\n` through
     ...(input.routes == null ? [] : [ROUTES_HEADING, '', ROUTES_SENTENCE, '', ...input.routes.replace(/\n$/, '').split('\n').map((l) => `    ${l}`), '']),
+    // Story 7.28 (FR-J15): the credit is README's last line, at the margin after a blank line, so no code block above holds it
+    ...(input.credit ? [CREDIT_README, ''] : []),
   ].join('\n')
 
   // ── user text, once, last, over every text file; the record in code-unit path order; then the checks over the final

@@ -91,7 +91,7 @@ export const projectOf = cache(async (id: string): Promise<Project | null> => {
   if (!isUuid(id)) return null
   const { data, error } = await (await supabaseServer())
     .from('projects')
-    .select('id, name, slug, dark_enabled, revision, linked_site_id, posts_per_page, style_pack, language, rtl_ack_at')
+    .select('id, name, slug, dark_enabled, revision, linked_site_id, posts_per_page, style_pack, language, rtl_ack_at, credit_enabled')
     .eq('id', id)
     .maybeSingle()
   if (error) throw new Error(`the project could not be read (${error.code})`)
@@ -100,7 +100,9 @@ export const projectOf = cache(async (id: string): Promise<Project | null> => {
 
 /** Story 7.12 — `language` and `rtl_ack_at` join it (FR-Q6): the canvas's strings and faces, Theme settings' Translations page
  *  and its actions all read the language in force off this one cached row. Both columns pre-exist with their grants
- *  (`20260904120000_complete_schema.sql:225`, `:233`, `:1210`), so no migration and no Schema phase (R-99). */
+ *  (`20260904120000_complete_schema.sql:225`, `:233`, `:1210`), so no migration and no Schema phase (R-99).
+ *  Story 7.28 — `credit_enabled` joins it (FR-J15): Theme settings' Credits row draws the stored switch beside the plan. The column
+ *  and its grant pre-exist (`…complete_schema.sql:228`, `:1210`), so no migration and no Schema phase. */
 export type Project = {
   id: string
   name: string
@@ -113,6 +115,8 @@ export type Project = {
   style_pack: unknown
   language: string
   rtl_ack_at: string | null
+  /** Story 7.28 — FR-J15's stored switch (default true); what ships is `creditShown(plan, credit_enabled)` */
+  credit_enabled: boolean
 }
 
 /** STORY 7.12 — the project's translation overrides, through the caller's own session (RLS: the uniform owner policy and the

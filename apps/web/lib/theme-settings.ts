@@ -9,7 +9,7 @@
  * the promote action, the "In Ghost" tag, the lock pill, D6c's confirm, the accent's caution and caption, the row states,
  * the delete-or-hide ask, the park note and the pack-switch ask — is `THEME_WORDS`, one list for the page and the editor. */
 
-import { categoryOf, MARKS, type PropDef, type SectionRegistryEntry } from '@inflozo/library'
+import { CATALOG, categoryOf, MARKS, type PropDef, type SectionRegistryEntry } from '@inflozo/library'
 import { isRich, markupProps, resolveControls, type DocInstance, type Mark, type ProjectDoc, type PropValue } from '@inflozo/section-runtime'
 import {
   accentSettingOf, bindingId, bindingOf, bindingState, ghostName, GHOST_SETTING_GROUPS, GHOST_SETTING_TYPES, GROUP_WORDS, propSettingOf, SETTING_WORDS,
@@ -531,4 +531,12 @@ export const THEME_WORDS = {
   packBody: "Your accent is a Ghost setting. Switching packs restyles your canvas, but once you have deployed, your live site keeps the accent Ghost holds until your site's owner changes it there.",
   packKeep: (current: string) => `Keep ${current}`,
   packSwitch: 'Switch',
+
+  /* ── Story 7.28 — D6a's Credits row (`:123-132`) and D6b's Free row (`:249-260`), FR-J15 ── */
+  credits: 'Credits',
+  /** the switch's label, built from the catalog's locked words so the app and the theme say one thing (R-170) */
+  creditsLabel: `Show "${CATALOG.keys['credit.built_with']?.en}"`,
+  creditsCaption: "It appears twice: in your theme's footer, and in the README inside your exported zip.",
+  /** D6b's reason under the greyed switch, and `setCredits`' refusal of a Free "off" — one sentence */
+  creditsFree: 'Credits stay on with the Free plan.',
 } as const
