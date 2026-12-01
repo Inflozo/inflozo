@@ -480,41 +480,44 @@ word for word, with the note that 9.9 picks one name for "Attribution" and "Cred
 
 ## Owner's manual test
 
-**Before you start:** on your go, Deploy plants two new test accounts and gives their project links here.
-- **`umngkmr+credits728@gmail.com`** is on **Pro**. Its project **"Credits test"** is linked to our test site
+**Before you start:** Deploy planted two new test accounts on your go (2026-12-01, about 11:31 AM your time).
+- **`umngkmr+credits728@gmail.com`** is on **Pro**. Its project **"Credits test"** (`63f59d0e-ce42-4ca3-be5d-c082049988d2`) is linked to our test site
   `ghost6.inflozo.com`, with credits on.
-- **`umngkmr+free728@gmail.com`** is on **Free**. Its project **"Free credits"** has its credits switch stored **off**, as if it
-  had been turned off while the account was Pro.
+- **`umngkmr+free728@gmail.com`** is on **Free**. Its project **"Free credits"** (`64b8b0bb-5698-4706-bfea-b7fae7405396`) has its credits switch stored **off**, as
+  if it had been turned off while the account was Pro.
 
-You sign in only as these two.
+Nothing was uploaded to `ghost6.inflozo.com`: it still shows Casper. You sign in only as these two.
 
 1. **URL:** `https://app.inflozo.com/sign-in`. **Screen:** Sign in. **Do:** sign in and open the link that arrives. **Type:**
    `umngkmr+credits728@gmail.com`. **See:** Projects, with "Credits test".
-2. **URL:** `https://app.inflozo.com/projects/<credits-test-id>/settings` (Deploy fills it). **Screen:** Theme settings.
+2. **URL:** `https://app.inflozo.com/projects/63f59d0e-ce42-4ca3-be5d-c082049988d2/settings`. **Screen:** Theme settings.
    **See:** at the bottom of the left column, under a thin line, **Credits** and `Show "Built with Inflozo"` with "It appears
    twice: in your theme's footer, and in the README inside your downloaded zip." under it. Beside it is an orange switch, on.
    There is no Pro badge.
-3. **URL:** `https://app.inflozo.com/projects/<credits-test-id>`. **Screen:** the editor. **Do:** press **Ship it** and follow
-   the window to its **Ship it** (Deploy lists the window's steps for this plant). This first time, the window then says it could
-   not back up the site's live theme because no Staff Access Token is stored: press **Deploy without a snapshot**. **Then:** open `https://ghost6.inflozo.com`
-   and scroll to the very bottom. **See:** a small grey line, centred, **Built with Inflozo**. Click it: inflozo.com opens.
-4. **URL:** step 2's. **Do:** press the Credits switch. **See:** "Saving…" for a moment and the switch off. Reload the page:
-   it is still off.
-5. **URL:** step 3's. **Do:** open **Ship it ▾** (the small arrow) → **Download theme**, then open the zip's `README.md`.
-   **See:** its last section is "Changing this theme": "This theme was built from the project “Credits test”. To change it,
-   edit that project and download its theme again…". There is no "Built with Inflozo" line, and the word Inflozo appears
-   nowhere in the file.
-6. **Do:** press **Ship it** again and follow the window to its **Ship it**. Then reload `https://ghost6.inflozo.com` and
-   scroll to the bottom. **See:** no "Built with Inflozo".
-7. **Do:** sign out. Sign in as **`umngkmr+free728@gmail.com`** (step 1's way). Open
-   `https://app.inflozo.com/projects/<free-credits-id>/settings`. **See:** the same Credits row in pale grey. Its switch is
+3. **URL:** `https://app.inflozo.com/projects/63f59d0e-ce42-4ca3-be5d-c082049988d2`. **Screen:** the editor. **Do:** press **Ship it** (top right). The
+   window opens on the site: press **Run checks**. When the checks finish, press **Ship it**. This first time, the window then
+   says it could not back up the site's live theme because no Staff Access Token is stored: press **Deploy without a snapshot**,
+   and wait for the ship to finish. **Then:** open `https://ghost6.inflozo.com` in a new tab and scroll to the very bottom.
+   **See:** a small grey line, centred, **Built with Inflozo**. Click it: inflozo.com opens.
+4. **URL:** `https://app.inflozo.com/projects/63f59d0e-ce42-4ca3-be5d-c082049988d2/settings`. **Do:** press the Credits switch. **See:** "Saving…"
+   for a moment and the switch off. Reload the page: it is still off.
+5. **URL:** `https://app.inflozo.com/projects/63f59d0e-ce42-4ca3-be5d-c082049988d2`. **Do:** open **Ship it ▾** (the small arrow) → **Download theme**,
+   then open the zip's `README.md`. **See:** its last section is "Changing this theme": "This theme was built from the project
+   “Credits test”. To change it, edit that project and download its theme again…". There is no "Built with Inflozo" line, and the
+   word Inflozo appears nowhere in the file.
+6. **URL:** `https://app.inflozo.com/projects/63f59d0e-ce42-4ca3-be5d-c082049988d2`. **Do:** press **Ship it** again: **Run checks**, then **Ship it**
+   (no snapshot question this time), and wait for it to finish. Then reload `https://ghost6.inflozo.com` and scroll to the bottom.
+   **See:** no "Built with Inflozo".
+7. **URL:** `https://app.inflozo.com/sign-in`. **Do:** sign out first. Sign in as **`umngkmr+free728@gmail.com`** (step 1's way).
+   Open `https://app.inflozo.com/projects/64b8b0bb-5698-4706-bfea-b7fae7405396/settings`. **See:** the same Credits row in pale grey. Its switch is
    pale and **on** (even though this project's switch was stored off). Under it: **Credits stay on with the Free plan.** and a
    **Go Pro — $15/mo** link. Press the switch: nothing changes.
-8. **URL:** `https://app.inflozo.com/projects/<free-credits-id>`. **Do:** **Ship it ▾ → Download theme**, then open
+8. **URL:** `https://app.inflozo.com/projects/64b8b0bb-5698-4706-bfea-b7fae7405396`. **Do:** **Ship it ▾ → Download theme**, then open
    `README.md`. **See:** "This theme was built in Inflozo from the project “Free credits”…", and its last line is **Built with
    Inflozo — https://inflozo.com**.
 
-**When you are done,** say so: the test site is still showing "Credits test", and Claude puts Casper back on it with your go.
+**When you are done,** say so: the test site is still showing "Credits test". On your go, Claude puts Casper back on it and
+deletes both test accounts.
 
 ## Verification
 
@@ -678,3 +681,41 @@ draws. Dismissed, each read at its call site:
 **Local gates over the Review's patches:**
 - `pnpm check` (Node 24.18.1): exit 0, with 0 failures in every package. check-snapshots passed.
 - The new credit-off guard test was seen red with the guard planted out, and restored byte for byte.
+
+### Deploy results (2026-12-01)
+
+**Deployment: `dpl_5rYTooT7xYFhCQMYd6HAJ8S7yVqx`** (`inflozo-5fg44fcsq-umangkagathara.vercel.app`), READY, target production, built
+from `9c787580` (the Review's head), aliased to `app.inflozo.com`, `inflozo.com` and `www.inflozo.com`.
+- Read with `VERCEL_TOKEN`, `VERCEL_TEAM_ID` and `VERCEL_PROJECT` (`v6/deployments`, `v13/deployments/{id}`), keys read into the
+  command's environment, none printed. `https://app.inflozo.com/sign-in` and `https://inflozo.com/` answered 200.
+- **CI on `9c787580`, green** (`GITHUB_TOKEN`, read only): run 46581045872 (`rls`, `check`, `deploy`), and the Render matrix
+  46581045823.
+- **Schema: none.** `projects.credit_enabled` has been on production since Story 1.2 (read at Review); `git log 20b54c34..9c787580
+  -- supabase/` is empty, so there is nothing to apply and no RLS gate to re-run here.
+
+**The owner's test plant, on his in-session go ("1. Go (RECOMMENDED)", up to 3 tries), run in the main session:**
+- **How:** walk step 130 with `STEP130_PLANT=umngkmr+credits728@gmail.com,umngkmr+free728@gmail.com` and `T1_WRITES=1`, as a cut copy
+  (steps 1–5, hand back, then 130, then the walk's `finally`). It ran from a clean detached worktree at `9c787580`, with
+  `tools/probe/.env` linked in (never copied). The copy was never committed, and the worktree was removed after. The launcher read
+  `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `VERCEL_TOKEN` and `VERCEL_TEAM_ID` in-process, and the step read its own `GHOST6_*` keys.
+  The walk confirmed Vercel serving its HEAD before it started.
+- **Run 1 of 3: 0 FAIL, 44 PASS**, no `stall` note.
+  - **Start:** T1 was read with the staff token: `casper*`, `racer`, `source`, `inflozo-ghost6`; no `inflozo-credits-test*` theme and
+    no binding of that name. The control held: T1's home is Casper's, with "Powered by Ghost", no Inflozo stylesheet and no credit
+    line. The plant's guard found both addresses new (they were also checked, GET only, before the ask: users 29, neither present).
+  - **Pro:** `umngkmr+credits728@gmail.com` was made Pro by the service key (`pro_active`, read back). It connected T1 through the
+    wizard. "Credits test" (`63f59d0e-ce42-4ca3-be5d-c082049988d2`) was seeded and linked, credits stored on, its Safety net answered
+    Not now and its Backup confirmed. Its theme name is `inflozo-credits-test`.
+  - **Free:** `umngkmr+free728@gmail.com`, Free, holds "Free credits" (`64b8b0bb-5698-4706-bfea-b7fae7405396`), no site, credits
+    stored off.
+  - Zero CSP violations. The step-1 throwaways were deleted: users 29 → 31 and projects 22 → 24 (two each kept by the plant).
+    **Nothing was uploaded to T1**, which still serves Casper.
+- **Read back afterwards, GET only** (`SUPABASE_URL`, `SUPABASE_SECRET_KEY`; key columns printed only as held or not):
+  - `umngkmr+credits728@gmail.com`: confirmed, entitlement `pro_active`. One project, "Credits test" (slug `credits-test`,
+    `credit_enabled` true), linked to `https://ghost6.inflozo.com`: Ghost 6.58.0, capability `full`, healthy, not disconnected,
+    Admin and Content keys held, no staff token, Safety net declined and Backup confirmed. No deploy job.
+  - `umngkmr+free728@gmail.com`: confirmed, entitlement `free`. One project, "Free credits" (slug `free-credits`, no site,
+    `credit_enabled` false). No deploy job.
+- **Owed after the owner's test, on his go:** T1 put back on Casper with `GHOST6_STAFF_ACCESS_TOKEN` (the `inflozo-credits-test`
+  theme his ships upload deleted, `routes.yaml` checked), then both accounts deleted, their site record and keys with them.
+- **The owner's test (R-80): pending.**
