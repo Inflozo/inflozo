@@ -2,9 +2,9 @@
 title: 'Story 7.27c — The compatibility redeploy'
 type: 'feature'
 created: '2026-11-30'
-status: 'in-review'
+status: 'done'
 baseline_commit: '12483d79366ba1a8a137d546244c462572234095'
-owner_test: pending
+owner_test: passed
 review_loop_iteration: 1
 context: ['{project-root}/_bmad-output/implementation-artifacts/epic-7-context.md', '{project-root}/_bmad-output/implementation-artifacts/spec-7-27a-library-updates-and-the-consent-step.md', '{project-root}/_bmad-output/implementation-artifacts/spec-7-27b-the-backward-compatibility-contract.md']
 ---
@@ -505,6 +505,25 @@ Casper. You sign in only as that account. When your test is finished, tell Claud
    and ship** and **Wait** — not the Ship it window: an ordinary redeploy still needs the editor. **Do:** press **Wait**.
 
 Tell Claude when you are done, and it deletes the account.
+
+## Owner's test findings
+
+**Owner's test (owner, 2026-12-01): passed.** The owner replied *"passed"* on the deployed site (`dpl_ANhTyDh1dbm3hzLxNEuBA4UsMzxU`,
+`https://app.inflozo.com`). No findings.
+
+**What production showed before the record.** GET-only reads, keys read in process by name: `SUPABASE_URL`, `SUPABASE_SECRET_KEY`
+(the auth admin user, `deploys`, `deploy_jobs`, `projects` of "Compat test" `834755d1-…`) and `VERCEL_TOKEN`, `VERCEL_TEAM_ID`
+(Vercel's request-logs rows for paths holding the project id). All times UTC, 2026-12-01; the plant at 02:02:
+- `umngkmr+compat727c@gmail.com` signed in at 02:48:37 (step 1), after the plant's own sign-in.
+- The editor opened at 02:49:06, then a server action on the project at 02:49:08–02:49:10 (step 2: Review and redeploy, the
+  Ship it window and Next).
+- The editor opened a second time at 02:49:29, with its own action at 02:49:30 (step 3's second tab); the lock's beats ran on to
+  02:50:00.
+- Nothing shipped, as the steps intend: the one `deploys` row is still the plant's (`live`, `normal`, release `'1'`), no
+  `deploy_jobs` row exists, and the project is unchanged since the plant (`updated_at` 02:02:31). Not now, the take-over window
+  and Wait write nothing, so they leave no row.
+
+The plant's account and project are left in place; deleting them is owed on the owner's go. Nothing on T1 to put back.
 
 ## Verification
 
