@@ -582,9 +582,17 @@ run and to production; "1. Set it back for good" to T1's sign-up). Keys read ins
     table assumed: `THEME_BUDGET` stands. After: `casper` active, no §94 theme installed, `routes.yaml` 130 B as found.
 - **Read only:** the npm tarballs of `ghost@6.58.0`, `gscan@6.4.2`, `@tryghost/zip` 3.5.0/3.5.1 and `extract-zip` 2.0.1
   (registry.npmjs.org) — the total limit is recorded from source (VERIFY-AT-BUILD item 3's dated note).
-- **Owed after the Dev deploy (this session, the same go):** the canvas on production — the first plant's session `GET
-  https://app.inflozo.com/canvas?image=<id>&w=800` → 302 → 200 with the 800 rendition's bytes, the second plant's 404 — then the
-  clean-up (objects first, AD-29; rows; users; each read back). Recorded in the next commit.
+- **The canvas on production, after the Dev deploy** — the Dev head `7d81aab4` CI green (`check`, `rls`, `deploy`; the render matrix
+  green) and live as `dpl_EgppgtRtjwCfn6mEihERQkF2Mm9x` (READY, its `githubCommitSha` the Dev head; `VERCEL_TOKEN`). Each plant signed
+  in by magic link (`generate_link` → `/auth/confirm`, `SUPABASE_SECRET_KEY`): **12 PASS, 0 FAIL** — the first plant's
+  `GET https://app.inflozo.com/canvas?image=<id>&w=800` → 302 (`private, max-age=300`, an empty body: no bytes through the function)
+  to a `/storage/v1/object/sign/assets/…` URL → 200 with the 800 object's bytes (sha256 equal); `&w=400`, `&w=1600` the same; no `w`
+  and `&w=500` the original's bytes; the second plant asking for that id → 404, nothing signed; an id with no row → 404.
+  **Controls:** signed out → 303 to `/sign-in`; the second plant's own image → 302 for it; the pool's `feature-01` → 200
+  `image/svg+xml`.
+- **Clean-up, read back** — per plant: its four objects deleted first (AD-29), the folder lists 0; its `assets` row deleted (1), rows
+  now 0; the user deleted, read back 404. Users 29 → 31 → 29. T1 was left on `casper` with `routes.yaml` 130 B by the recorder's
+  own read-back, and its sign-up stays "Anyone can sign up" on the owner's ruling.
 
 **Local gates:**
 - `pnpm check` (Node 24.18.1): exit 0, 0 failures in every package; `check-snapshots` PASS; `busy.test.ts` green (no new busy label).
@@ -622,5 +630,5 @@ run and to production; "1. Set it back for good" to T1's sign-up). Keys read ins
 | Missing object | deploy-input `7.29 a contract break is ours…; a missing object is infrastructure…` |
 | Contract break | deploy-input (same test); compile `(7.29) a contract break is ours, by name…` (incl. the collision) |
 | Picture replaced | deploy-input `7.29 a picture replaced under its id makes the artefact stale…` |
-| Canvas, own id / Canvas, stranger | frame-guard `the canvas route answers an owner's image with a 302…`; production after the Dev deploy (owed, above) |
+| Canvas, own id / Canvas, stranger | frame-guard `the canvas route answers an owner's image with a 302…`; production after the Dev deploy (12 PASS, above) |
 | Host lower than ours | deploy `uploadAnswer…` (413, `ENTRY_TOO_LARGE`) and `deployError` `theme_too_large`, unchanged |
