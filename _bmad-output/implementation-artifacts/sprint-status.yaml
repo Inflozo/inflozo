@@ -167,7 +167,7 @@ development_status:
   7-27c-the-compatibility-redeploy: done
   7-28-credits-and-white-label: done
   7-29-deploy-time-asset-bundling: done
-  7-30-the-post-deploy-template-binding-checklist: ready-for-dev
+  7-30-the-post-deploy-template-binding-checklist: in-progress
   7-31-the-deploy-failure-email: backlog
   7-32-partial-success-uploaded-not-activated: backlog
   7-33-compile-ci-synthetic-themes-over-the-whole-library: backlog

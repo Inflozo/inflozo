@@ -2,7 +2,7 @@
 title: 'Story 7.30 — The post-deploy template-binding checklist'
 type: 'feature'
 created: '2026-12-01'
-status: 'ready-for-dev'
+status: 'in-progress'
 baseline_commit: '2589b339e8e6e5b95983bab50132899291291970'
 owner_test: pending
 review_loop_iteration: 0
@@ -213,10 +213,14 @@ rulings decide sits in one table, Design Notes § What the two questions decide:
 ## Tasks & Acceptance
 
 **Schema (pushed alone first, R-99; applied to production by hand through `SUPABASE_DB_POOLER_URL` on the owner's in-session go):**
-- [ ] `supabase/migrations/20261201120000_template_binding.sql` -- add `deploys.binding_opened_at timestamptz` and
+- [x] `supabase/migrations/20261201120000_template_binding.sql` *(Dev: applied to production through the pooler on the owner's
+  in-session go, 2026-12-01 — `deploys` 25 → 27 columns, both `timestamptz`, nullable, no default, commented, `authenticated`
+  INSERT/UPDATE false on both)* -- add `deploys.binding_opened_at timestamptz` and
   `deploys.binding_nudged_at timestamptz`, both nullable, server-written (AD-8, no grant), each with a `comment on`. Use
   7.27c's header and body shape.
-- [ ] `SCHEMA.sql`, `RLS-TEST.sql`, `supabase/tests/rls.sql` -- mirror the columns.
+- [x] `SCHEMA.sql`, `RLS-TEST.sql`, `supabase/tests/rls.sql` -- mirror the columns. *(Dev: the gate green with `PASS (7.30)` on
+  both databases; the control — the migration moved aside and `SCHEMA.sql` at HEAD — exited 3 at the F3 list, `column
+  "binding_opened_at" of relation "deploys" does not exist`.)*
   - Both columns join the server-only column list (`rls.sql:604-610`).
   - Add a 7.30 block asserting type, nullability and comment text, and that `authenticated` cannot update either column.
   - Commit with the spec, `sprint-status.yaml` and the board, as `Story 7.30 - Schema - …`.

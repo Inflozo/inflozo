@@ -542,8 +542,13 @@ create table public.deploys (
   -- Story 7.27c: FR-C5's "no unshipped change" — a sha-256 over the rows the customer edits as this artefact compiled them,
   -- without the Ghost version, the theme's number or name, or the RTL ack, so it survives app deploys and the Ghost upgrade
   -- that prompts a compatibility fix (`inputs_sha256` moves with both). Null before 7.27c and never equal. Server-written,
-  -- select-only. LAST.
-  edits_sha256  text
+  -- select-only.
+  edits_sha256  text,
+  -- Story 7.30: FR-I6's template checklist — when its card was first drawn in front of the user (any of its three hosts), and
+  -- the claim `prune-artifacts`' fourth pass takes before the one nudge for a live deploy left unopened and unticked a day
+  -- after `activated_at`. Server-written, select-only. LAST.
+  binding_opened_at timestamptz,
+  binding_nudged_at timestamptz
 );
 comment on column public.deploys.preflight is
   'Pre-flight''s compile facts (Story 7.18b): {templates: string[], custom: object, noindex: string[], freeAsks: string[]} — every .hbs file shipped, config.custom as shipped, FR-H2''s feed-guarded contexts, and the files carrying @site.allow_self_signup. Written only by the server; null before 7.18b.';
@@ -553,6 +558,10 @@ comment on column public.deploys.accepted_at is
   'When Ghost last accepted this artefact''s files (Story 7.23a): written by the server when Ghost accepts a Ship it''s upload or a Roll back''s re-upload. Orders the History list, retention''s newest (DW-400) and the drift baseline (R-287: the newest upload Ghost accepted). Null on a row Ghost never accepted; select-only to the client (AD-8).';
 comment on column public.deploys.edits_sha256 is
   'FR-C5 (Story 7.27c): SHA-256 over the canonical JSON of the rows the customer edits, as this artefact compiled them (editsHash over editsRead) — never the Ghost version, the theme''s number or name, or the RTL acknowledgement. A redeploy is a compatibility redeploy only while the project''s fingerprint equals its baseline''s. Null before 7.27c, and null is never equal; written only by the server, select-only to the client (AD-8).';
+comment on column public.deploys.binding_opened_at is
+  'FR-I6 (Story 7.30): when the template checklist card was first drawn in front of the user for this deploy (the Live ending, the Template switcher''s dialog or the Sites card), set by the server only where null. An opened checklist is never nudged. Null before 7.30; written only by the server, select-only to the client (AD-8).';
+comment on column public.deploys.binding_nudged_at is
+  'FR-I6 (Story 7.30): the claim prune-artifacts takes before writing the one deploy notification for a live deploy whose checklist is unopened and unticked a day after activated_at; a compare-and-set from null, so no run writes two. Null before 7.30; written only by the server, select-only to the client (AD-8).';
 create index on public.deploys (project_id, site_id, created_at desc);
 create index on public.deploys (site_id, created_at desc) where status = 'live';
 

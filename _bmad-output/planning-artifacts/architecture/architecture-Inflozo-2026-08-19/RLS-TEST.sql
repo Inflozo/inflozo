@@ -605,6 +605,7 @@ begin
     ('deploy_jobs','stage','BOTH'),('deploy_jobs','error','BOTH'),
     ('deploys','pinned','BOTH'),('deploys','quality','BOTH'),('deploys','inputs_sha256','BOTH'),
     ('deploys','preflight','BOTH'),('deploys','accepted_at','BOTH'),('deploys','edits_sha256','BOTH'),
+    ('deploys','binding_opened_at','BOTH'),('deploys','binding_nudged_at','BOTH'),
     ('template_binding_checklist','filename','BOTH')
   ) as v(t,c,verbs)
   cross join lateral (values ('INSERT'),('UPDATE')) as p(priv)
@@ -3635,4 +3636,32 @@ begin
     raise exception 'FAIL (7.27c): authenticated can write deploys.edits_sha256';
   end if;
   raise notice 'PASS (7.27c): deploys.edits_sha256 is a nullable text with no default, commented and client-unwritable';
+end $$;
+
+-- ============================================================================
+-- Story 7.30 — `deploys.binding_opened_at` / `binding_nudged_at`: FR-I6's template checklist. The first records the card drawn
+-- in front of the user; the second is `prune-artifacts`' claim before its one nudge. Server-written: the F3 list above holds
+-- that `authenticated` cannot write either; this block holds that both exist with their shape and comment. With the 7.30
+-- migration withheld it fails.
+-- ============================================================================
+do $$
+declare c text;
+begin
+  foreach c in array array['binding_opened_at','binding_nudged_at'] loop
+    if (select count(*) from information_schema.columns
+         where table_schema = 'public' and table_name = 'deploys' and column_name = c
+           and data_type = 'timestamp with time zone' and is_nullable = 'YES' and column_default is null) <> 1 then
+      raise exception 'FAIL (7.30): deploys.% (timestamptz, nullable, no default) is missing', c;
+    end if;
+    if coalesce(col_description('public.deploys'::regclass,
+         (select attnum from pg_attribute where attrelid = 'public.deploys'::regclass and attname = c)), '')
+       not like '%FR-I6%7.30%select-only to the client%' then
+      raise exception 'FAIL (7.30): deploys.%''s comment does not name FR-I6, this story and AD-8''s select-only', c;
+    end if;
+    if has_column_privilege('authenticated', 'public.deploys', c, 'INSERT')
+       or has_column_privilege('authenticated', 'public.deploys', c, 'UPDATE') then
+      raise exception 'FAIL (7.30): authenticated can write deploys.%', c;
+    end if;
+  end loop;
+  raise notice 'PASS (7.30): deploys.binding_opened_at and binding_nudged_at are nullable timestamptz with no default, commented and client-unwritable';
 end $$;
