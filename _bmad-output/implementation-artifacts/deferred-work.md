@@ -11353,3 +11353,23 @@ reason: a picture replaced under its id must make the artefact stale, and the gu
   9.1's logo header with an owner's asset id over a fake `assets` table and bucket. It asserts that `reads.pictures` carries
   the row and moves `inputsHash`, that `tooBig` is the guard's verdict over the budget, and that after `loadPictures` the
   compile ships the `assets/images/…` files. Each assertion is red under its planted reversion.
+
+## Deferred from: spec-7-30-the-post-deploy-template-binding-checklist's Create (2026-12-01)
+
+### DW-423: nothing writes `deployed_template_names`, so "a name you already shipped can't be reused" never fires
+
+plain: A rule says that once a project has shipped a template of its own, say "Long Read", that name can never be given to a new
+  template in the same project, because a Ghost page may still point at the old file. The database refuses such a name, but only
+  if it was told the name shipped. Nothing tells it today.
+status: open
+severity: medium
+origin: Story 7.30's Create (2026-12-01), read in the code: `deployed_template_names` (`complete_schema.sql:292-300`, append-only,
+  `filename` frozen) feeds `guard_custom_template_name` (`:1316-1348`) on `custom_templates` insert and rename, and FR-I3 (§7.4
+  collision kind 2) names it. Story 7.16a built the naming step's refusal over it and proved it with planted rows. No app code
+  inserts a row, so the refusal is reachable only by a plant.
+owner: Story 7.30's Dev, whose spec carries it as a task and a criterion: at the upload Ghost accepts (`shipHeld`, beside
+  `freeze`), every file in the deploy's `emitted_custom_templates` is upserted, logged and never fatal.
+location: `apps/web/server/deploy/run.ts` (`shipHeld`) · `apps/web/server/deploy/deploy-io.ts`
+reason: FR-I3's promise (a deployed name is never reused) holds only once something records what was deployed. Only
+  `routes`-kind rows pass through `custom_templates` (`routes/actions.ts:151, :422`), so membership canvases are never refused
+  by it.
