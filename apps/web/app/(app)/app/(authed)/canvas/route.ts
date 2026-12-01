@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import { currentUser } from '@/lib/supabase/server'
+import { currentUser, supabaseServer } from '@/lib/supabase/server'
 import { canvasCaching } from '@/lib/canvas'
+import { isUuid } from '@/lib/editor'
+import { RENDITION_KEYS } from '@inflozo/section-runtime'
 import { pilotIds, pilotImage, pilotsCanvasDocument, poolFont, poolFontIs } from '@/lib/pilots'
 import { presetOf } from '@inflozo/library/packs'
 import { surfaceCss } from '@/lib/style-guide'
@@ -19,7 +21,17 @@ import { surfaceCss } from '@/lib/style-guide'
  *
  * It sits beside the pages and not under their layouts, so it guards itself the way `controls/frame/route.ts` does —
  * BEFORE any body is built.
+ *
+ * STORY 7.29 — AN OWNER'S OWN IMAGE (`?image=<asset id>&w=<400|800|1600>`): its `assets` row read on the USER'S OWN session, so RLS
+ * decides whose it is — another account's id, or none, is the 404 an unknown picture is — then a 302 to a short-lived signed URL of
+ * that rendition, or of the original where `w` is absent or not a key it holds (AD-13: no bytes through this function). The
+ * bucket's `assets_owner` policy lets the owner sign their own folder, so no service role is needed. The browser may keep the
+ * redirect for less than the URL lives (`OWN_IMAGE_TTL_S`), so a repaint never follows an expired one.
  */
+
+/** Story 7.29 — the signed URL's life, and how long the browser may keep the redirect to it (below that life) */
+const OWN_IMAGE_TTL_S = 600
+const OWN_IMAGE_KEEP_S = 300
 export async function GET(request: NextRequest) {
   if (!(await currentUser())) return NextResponse.redirect(new URL('/sign-in', request.url), 303)
   // what the browser may keep, and for how long: `lib/canvas.ts`'s one rule, which the harness's copy calls too
@@ -41,6 +53,27 @@ export async function GET(request: NextRequest) {
     })
   }
   const image = request.nextUrl.searchParams.get('image')
+  if (image !== null && isUuid(image)) {
+    const sb = await supabaseServer()
+    const { data: row, error } = await sb.from('assets').select('renditions').eq('id', image).maybeSingle()
+    if (error) {
+      console.error('canvas: an image could not be read', { code: error.code })
+      return new NextResponse('that picture could not be read', { status: 502, headers })
+    }
+    const renditions = (row?.renditions ?? null) as Record<string, unknown> | null
+    if (renditions === null) return new NextResponse('that picture is not yours', { status: 404, headers })
+    const w = request.nextUrl.searchParams.get('w')
+    const key = w !== null && (RENDITION_KEYS as readonly string[]).includes(w) && typeof renditions[w] === 'string' ? w : 'original'
+    const object = renditions[key]
+    if (typeof object !== 'string') return new NextResponse('that picture is not yours', { status: 404, headers })
+    const { data: signed, error: signError } = await sb.storage.from('assets').createSignedUrl(object, OWN_IMAGE_TTL_S)
+    if (signError || !signed?.signedUrl) {
+      console.error('canvas: an image could not be signed', { message: signError?.message })
+      // an object that is gone is a 404, never a 502 that invites retries (`deploy/live`'s rule)
+      return new NextResponse('that picture could not be read', { status: (signError as { code?: string } | null)?.code === 'NoSuchKey' ? 404 : 502, headers })
+    }
+    return new NextResponse(null, { status: 302, headers: { ...headers, location: signed.signedUrl, 'cache-control': `private, max-age=${OWN_IMAGE_KEEP_S}` } })
+  }
   if (image !== null) {
     const svg = pilotImage(image)
     if (svg === null) return new NextResponse('that picture is not in Orbit Weekly', { status: 404, headers })

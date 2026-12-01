@@ -2,7 +2,7 @@
 title: 'Story 7.29 — Deploy-time asset bundling'
 type: 'feature'
 created: '2026-12-01'
-status: 'ready-for-dev'
+status: 'in-progress'
 baseline_commit: '5b5203f15cd360329860466723670295e615c073'
 owner_test: none
 review_loop_iteration: 0
@@ -217,7 +217,7 @@ the bundled files and records Ghost's real limits; the limits live in one table 
 live in one table (Design Notes § Ruled values).
 
 **Execution:**
-- [ ] `packages/section-runtime/src/core.ts` — the picture the runtime writes:
+- [x] `packages/section-runtime/src/core.ts` — the picture the runtime writes:
   - `RenderInput.assets` values become `string | Picture`, with `Picture = { src: string; set: readonly { url: string; w: number }[] }`;
   - the theme emitter writes a `Picture`'s `src` and each `url` as `{{asset "…"}}` through `tokens.put`, after
     `BUNDLED_PICTURE_RE` (exported) admits it — anything else throws;
@@ -226,13 +226,13 @@ live in one table (Design Notes § Ruled values).
   - the promoted picture's own-picture branch asks on both branches (I/O row "Promoted, own picture"); the `ponytail:` note goes;
   - a plain string behaves exactly as today.
   - Why here: one writer for both emitters (§7.3).
-- [ ] `packages/section-runtime/src/ad36.test.ts` -- add the pair:
+- [x] `packages/section-runtime/src/ad36.test.ts` -- add the pair:
   - a `Picture` whose path is `images/x"}}{{@site.title}}.webp` is refused (inert);
   - `images/0123456789abcdef-400.webp` renders.
-- [ ] `packages/section-runtime/src/agreement.test.ts` -- add a picture case. Both emitters agree on the element, its `sizes`, the
+- [x] `packages/section-runtime/src/agreement.test.ts` -- add a picture case. Both emitters agree on the element, its `sizes`, the
   `srcset` widths in order, and each address naming the same picture and width; the promoted case is decided both ways.
   The existing string cases stay.
-- [ ] `packages/theme-compiler/src/compile.ts` -- the compile's pictures:
+- [x] `packages/theme-compiler/src/compile.ts` -- the compile's pictures:
   - **Input.** `CompileInput.assets` is replaced by `pictures` (id → `{ name, mime, w, hash, renditions }`) and
     `pictureBytes: (objectName) => Uint8Array`. A missing picture is absent, never an error.
   - **Naming.** Build each picture's theme `Picture` from Design Notes § Files.
@@ -244,19 +244,19 @@ live in one table (Design Notes § Ruled values).
     `{{asset "images/…"}} Nw` candidates, each file present and each width a fixed key or the original's; and the `{{#if}}` pair
     of the two. `sizes` is still required.
   - **Comments.** Fix the stale `assets` comment.
-- [ ] `packages/theme-compiler/src/compile.test.ts` (+ `gate/*.test.ts` callers) -- the matrix's compile rows:
+- [x] `packages/theme-compiler/src/compile.test.ts` (+ `gate/*.test.ts` callers) -- the matrix's compile rows:
   - use a stand-in library entry with an image prop and `sizes`;
   - rule 4's refusals: a candidate outside the set, a missing file, and no `sizes`;
   - only referenced files ship;
   - move the URL-handing tests to `pictures`.
-- [ ] `packages/theme-compiler/src/budget.ts` (new, exported) -- `THEME_BUDGET` (Design Notes § Ruled values) and
+- [x] `packages/theme-compiler/src/budget.ts` (new, exported) -- `THEME_BUDGET` (Design Notes § Ruled values) and
   `themeBudget(files, zipBytes, record)`:
   - it returns `null`, or `{ over: 'zip' | 'entry' | 'unpacked', size, limit, file?, top }`;
   - it checks in that order;
   - `top` is at most five contributors, largest first: each image by name, `Icons` (`iconBytes`), `Fonts` (`assets/fonts/*`),
     and `Everything else`.
   - Add a test with a control: a theme 1 byte under each limit passes.
-- [ ] `apps/web/server/deploy/project-input.ts` -- read the pictures:
+- [x] `apps/web/server/deploy/project-input.ts` -- read the pictures:
   - collect the ids that image props hold in visible sections of every stored doc. Each design's content schema says which
     props are images, and only UUID-shaped ids count;
   - read those rows with `user_id` = the owner through `must`, and check the contract;
@@ -265,29 +265,29 @@ live in one table (Design Notes § Ruled values).
   - otherwise download each object from the `assets` bucket and hand `pictures` and `pictureBytes` to the compile;
   - add the rows to `reads`;
   - the export reads the same way (`siteId: null`).
-- [ ] `apps/web/server/deploy/run.ts` -- the budget in deploy and export:
+- [x] `apps/web/server/deploy/run.ts` -- the budget in deploy and export:
   - in `compileAndCheck`, after the deploy row exists, `read.tooBig` writes the blocked verdict and `fail`s before `io.compile`;
   - after `io.zip`, `themeBudget` runs; its Finding joins `quality.errors`, so `quality.blocked` takes the existing blocked branch;
   - `exportTheme` does both and fails on the same Finding.
-- [ ] `apps/web/lib/deploy.ts` -- the words and the place:
+- [x] `apps/web/lib/deploy.ts` -- the words and the place:
   - add `budgetFinding(verdict, names)` and the words to `DEPLOY_WORDS` (Design Notes § Words). Its `refs[0]` is the template file
     that first places the largest named image (`CANVASES[key].file` for the guard), so `checkRows` gives "Fix in editor";
   - re-point `isTooLarge`'s comment.
-- [ ] `apps/web/app/(app)/app/(authed)/canvas/route.ts` + `apps/web/lib/canvas.ts` + `read.ts` -- the canvas's own images:
+- [x] `apps/web/app/(app)/app/(authed)/canvas/route.ts` + `apps/web/lib/canvas.ts` + `read.ts` -- the canvas's own images:
   - **the route:** for a UUID `image`, read the row with the user's own session (RLS), then 302 to `createSignedUrl` of
     `renditions[w]` (`w` ∈ 400/800/1600) or the original, with `cache-control: private, max-age` below the URL's lifetime; a row
     not found is a 404;
   - **the map:** `canvasAssets(pool, rows)` maps each owner row to a canvas `Picture` (`canvas?image=<id>[&w=]`);
   - **the data:** `editorData` reads the owner's rows (id, renditions keys, w).
   - Fix `image-picker.tsx`'s stale comment.
-- [ ] `apps/web/deploy-run.test.ts`, `deploy-input.test.ts`, `deploy.test.ts` (+ a canvas route test) -- cover the matrix's shell rows:
+- [x] `apps/web/deploy-run.test.ts`, `deploy-input.test.ts`, `deploy.test.ts` (+ a canvas route test) -- cover the matrix's shell rows:
   - the guard downloads nothing;
   - a stranger's id is never read;
   - over budget stores nothing and uploads nothing, on both deploy and export;
   - the words and the place;
   - staleness;
   - the canvas 302 and 404.
-- [ ] `tools/probe/record-theme-assembly.py` (+ a probe design beside it, never in `packages/library/designs/`) -- §94. The
+- [x] `tools/probe/record-theme-assembly.py` (+ a probe design beside it, never in `packages/library/designs/`) -- §94. The
   recorder:
   - **renditions:** makes them with Chrome's `canvas.toBlob('image/webp', 0.82)` (AD-12's own encoder) at 400/800/1600 plus a 2400
     original;
@@ -298,7 +298,9 @@ live in one table (Design Notes § Ruled values).
   - **limits:** probes them (Design Notes § Probe);
   - **largest theme:** uploads a theme at `THEME_BUDGET.zip` to T1 and sees it accepted;
   - restores Casper.
-- [ ] Propagation -- the documents this story changes (standing rule 3):
+  *(Dev: written and its local half proven — `LOCAL_ONLY=1` holds 22 rows; the T1 and store run is the main session's, on the
+  owner's go — Verification.)*
+- [x] Propagation -- the documents this story changes (standing rule 3):
   - **PRD:** FR-J3, FR-J5 and FR-K5 dated notes (`prd.md`).
   - **Spine:** AD-12 (the `renditions` contract in Design Notes § Files) and AD-13 (the canvas's signed 302).
   - **MEASUREMENTS §94**, and VERIFY-AT-BUILD item 3, closed for T1 and our store.
@@ -346,6 +348,40 @@ live in one table (Design Notes § Ruled values).
   pilot theme (no pictures) compiles byte for byte as before.
 
 ## Spec Change Log
+
+- **2026-12-01, Dev — routine calls, none of them a frozen decision moved:**
+  - **`pictures` and `pictureBytes` are optional** on `CompileInput`: absent is no picture, so the pilots, the gate tests and every
+    caller with none hand nothing (the spec's "a missing picture is absent, never an error").
+  - **`PICTURE_EXT` lives in the runtime beside `BUNDLED_PICTURE_RE`**, whose extensions are its values: the compile's names and
+    the shell's contract check read the one list, and the shell needs no compiler import.
+  - **A picture with no rendition (an SVG, a small upload) is `src` alone**: `pictureOf` adds the original to the set only beside a
+    fixed key it holds, since one candidate says nothing `src` does not. The promoted pair over such a picture writes
+    `{{#if f}}srcsetExpr(f){{/if}}` (Ghost's alone while set); rule 4's third shape admits the pair with its `{{else}}` absent.
+  - **Rule 4's bundled shape** checks the candidates ascending, each `BUNDLED_PICTURE_RE`'s and present, a rendition's width its
+    key and the original's a whole number past them (Story 8.1's "no rendition wider than the original"), not the row's `w`,
+    which `checkGhostMarkup` is not handed. `checkGhostMarkup` takes a file record with bytes, so the compile hands it the
+    bundled files beside the text.
+  - **A picture in another URL attribute** writes its `src` there; the `srcset` goes only on `src`.
+  - **`budgetFinding(verdict)` takes the verdict alone:** `themeBudget`'s parts carry each image's name and the file that first
+    places it, so no second map is handed. **The guard asks `themeBudget` too** — over no files, the rows' stored bytes as the
+    zip, the rows as the record — so it stays the only judge.
+  - **The wizard draws the guard's row** (`weighedOnly`): blocked before any compile, the job fails in Compiling with only the
+    quality verdict stored, and `checksDone` (which waits for gscan's verdict) never drew the box — the row sits under the failed
+    Compiling row. The Code Map expected no change there; without it the I/O row "Too big before download" showed only the
+    greyed Ship it. Journey 7.29 (`tools/keyboard/journey.spec.mjs`, keyboard only) holds it: the guard's row, the zip weighed's row and the
+    control (a failed compile with no deploy row draws no box).
+  - **`reads.pictures` is written only when there are rows**, so every pre-7.29 artefact keeps its `inputsHash` and is not re-made.
+  - **`editorData` asks for every lowercase UUID a doc's content holds**, hidden sections included (the canvas draws them on
+    un-hide), RLS deciding whose; no library walk, and no query when there is none.
+  - **The canvas route signs on the user's own session** (the `assets_owner` policy), so no service role joins it: a 600 s signed
+    URL, the redirect kept privately 300 s; a sign whose object is gone is a 404 (`deploy/live`'s rule).
+  - **`@inflozo/theme-compiler/budget`** is its own export, so `lib/deploy.ts` and `run.ts` load no compile.
+  - **The codec check** (AD-12's "no image codec is imported") is `deploy.test.ts`' 7.29 row: the compiler's own tests may read no
+    file (AD-1's lint).
+  - **The recorder's probe design is JSON** (`tools/probe/picture-probe-design.json`, held to `validateDesign`): `doc-audit.py`
+    catalogues every `.mjs` under `tools/`. Its zero-filled entry is the zip's FIRST entry, since Ghost cleans up only an
+    extraction that passed (`storage.js:149-157`) and a refusal leaves the entries before it in T1's tmp. gscan pins
+    `@tryghost/zip` 3.5.0 (Ghost's direct dependency is 3.5.1; the two `extract.js` are byte-identical).
 
 ## Design Notes
 
@@ -508,3 +544,83 @@ a project whose header logo is a planted 46 MB image.
   - the second plant's session gets 404.
 - **Clean-up:** the plants' rows and objects are deleted (bucket objects first, AD-29), the accounts are removed, and T1 is
   restored. Each is read back.
+
+### Dev results (2026-12-01)
+
+**Real services hit at Dev (R-82)** — every write in the main session, on the owner's in-session go (2026-12-01: "1. Go" to the T1
+run and to production; "1. Set it back for good" to T1's sign-up). Keys read inside each process by variable name, none printed.
+- **Our store (production Supabase)** — `GET /v1/projects/{ref}/config/storage` (`SUPABASE_ACCESS_TOKEN`) → 200, `fileSizeLimit`
+  52428800; bucket `deploy-artifacts` (`SUPABASE_SECRET_KEY`) → `file_size_limit` null, private. A put of exactly 47,185,920 B to
+  `deploy-artifacts/probe-7-29/<uuid>/at-budget.zip` → 200, `info` size 47185920; **the control**, 52,428,801 B → 400 with
+  `statusCode` 413 `EntityTooLarge`. Both removed; the prefix lists empty and `info` answers 404 `NoSuchKey`. The recorder repeated
+  it (below) under `probe-theme-budget/`, read back byte for byte, removed and read back absent.
+- **The read on production** — two throwaway accounts planted through the Auth Admin API (both addresses absent first; users 29 → 31):
+  `umngkmr+assets729` and `umngkmr+other729`, each one `assets` row (WebP, `w` 2400, `hash` the original's sha256, `renditions`
+  `400/800/1600/original`, `stored_bytes` 53000) and four objects in its own folder of the `assets` bucket. The app's own
+  `readPictures` (`server/deploy/project-input.ts`, Node 24, the service key), asked for BOTH ids as the first account: **8 PASS,
+  0 FAIL** — the owner's row alone; the second account's id in no picture, no `reads`, none of its objects downloaded; each of the four
+  objects byte-identical (sha256) to the planted bytes; four downloads and no guard. **Control:** the second account's own read returns
+  its row (so the first read's silence is the owner filter). With the owner's `stored_bytes` set to 47,185,921 the guard fired
+  (`over: 'zip'`, size 47185921, limit 47185920, top "Planted owner photo" on `home.hbs`) with **0 downloads** (a proxy over the real
+  client counted them); `stored_bytes` put back to 53000 and read back; **control:** the same read then downloads all four.
+- **T1 `ghost6.inflozo.com` (6.58.0)** — `python3 tools/probe/record-theme-assembly.py` (`GHOST6_URL`, `GHOST6_STAFF_ACCESS_TOKEN`,
+  `GHOST6_CONTENT_API_KEY`, `SUPABASE_URL`, `SUPABASE_ACCESS_TOKEN`, `SUPABASE_SECRET_KEY`).
+  - **Run 1 VOID, nothing written:** §70's control "/ carries at least one data-portal" found 0, and A22 #1's note was missing on two
+    pages. Cause, read on T1 (read only): `members_signup_access` was `invite`, so `@site.allow_self_signup` was false and A22 #1's
+    form and A1 #1's ask hid themselves, as designed. Not this story's code. The owner ruled "set it back for good": `PUT settings/`
+    `members_signup_access` = `all`, read back `all` (Content API `allow_self_signup` true). The recorder now voids up front with that
+    sentence when T1 is not "Anyone can sign up" (beside `main`'s first T1 read — standing rule 3).
+  - **Run 2: every row held, MEASUREMENTS §94 written.** The §70–§84 phases re-recorded, then §94: Chrome's WebP renditions (400 ×
+    267, 800, 1600, 2400 × 1600 original); the picture theme with exactly the four `assets/images/cc6545e3d8175f6e[-key].webp` files,
+    both pinned gscans 0/0, `themeBudget` null at 503,614 B; on T1 `src` the original and `srcset` the four ascending at Ghost's
+    `/assets/images/…?v=` addresses, each answering 200 `image/webp` byte for byte; **the control** — a planted `-400` candidate for a
+    file the theme lacks — 404; Chromium's `currentSrc` `-400` at 400 px and `-1600` at 1600 px (DPR 1). The limits: one entry of
+    536,870,913 B refused HTTP 415 `ENTRY_TOO_LARGE` with `limitBytes` 536870912 (**control**, the 1 MiB entry, accepted); a POST
+    declaring 1,073,741,825 B refused 413 by `nginx/1.24.0` before any body (**control**, a 1,016 B zip, 422 — not 413); the unpacked
+    total read in source and not probed (`extract-zip` writes each entry before the running total refuses — ~4 GiB on T1 first); the
+    largest theme, exactly 47,185,920 B, accepted (`themeBudget` null; one byte heavier `over: 'zip'`). No limit lower than the ruled
+    table assumed: `THEME_BUDGET` stands. After: `casper` active, no §94 theme installed, `routes.yaml` 130 B as found.
+- **Read only:** the npm tarballs of `ghost@6.58.0`, `gscan@6.4.2`, `@tryghost/zip` 3.5.0/3.5.1 and `extract-zip` 2.0.1
+  (registry.npmjs.org) — the total limit is recorded from source (VERIFY-AT-BUILD item 3's dated note).
+- **Owed after the Dev deploy (this session, the same go):** the canvas on production — the first plant's session `GET
+  https://app.inflozo.com/canvas?image=<id>&w=800` → 302 → 200 with the 800 rendition's bytes, the second plant's 404 — then the
+  clean-up (objects first, AD-29; rows; users; each read back). Recorded in the next commit.
+
+**Local gates:**
+- `pnpm check` (Node 24.18.1): exit 0, 0 failures in every package; `check-snapshots` PASS; `busy.test.ts` green (no new busy label).
+- `python3 tools/doc-audit.py --check`: PASS on two consecutive runs (after `tools/story-board.py` regenerated the board).
+- The pilot theme byte for byte: `compilePilots` at `HEAD` and on this tree hash identically (dark on/off × credit on/off, and the
+  default) — no `assets/images/`.
+- `LOCAL_ONLY=1 python3 tools/probe/record-theme-assembly.py`: 22 rows held, 0 failed — Chromium's WebP renditions, the compiled
+  tree's four files and `srcset`, both pinned gscans 0/0, the quality gate empty, the largest zip exactly 47,185,920 B, the per-entry
+  probe's header read back, and `currentSrc` picking `-400` and `-1600` over the markup served locally.
+- **Seen red:** one planted reversion per key assertion, each red and restored byte for byte — the `sizes` condition, `assetExpr`'s
+  check, the promoted pair, only-referenced files, rule 4's bundled shape, the collision check, `iconBytes`, the budget's order and
+  its `>`, the run's guard, the zip weighed, the export's guard, the owner scope, the read's guard, a hidden section, the owner's
+  folder, the canvas's `w` and its 404.
+- **Journey 7.29** (keyboard only, the deploy route answered by `plantDeploy`): `bash tools/keyboard/run-keyboard-gate.sh --grep "7\.29"
+  --repeat-each 3` — 3 passed; red with `weighedOnly` planted out (the row's count 0), restored byte for byte; the no-pointer
+  sentinel green. `pnpm check` green again after it.
+- **The main session's own runs on the final tree:** `pnpm check` (Node 24.18.1) exit 0, `check-snapshots` PASS; `pnpm keyboard`
+  whole: 433 passed (24.8 min), the 7.29 journey among them; `python3 tools/doc-audit.py --check` PASS twice.
+
+**The I/O matrix, row → the check that ran and passed** (step-03's audit):
+| Row | Check |
+|---|---|
+| Bundled picture, responsive | compile `(7.29) a bundled picture, responsive…`; agreement `Story 7.29 — an owner's picture…`; T1 §94 (files 200 byte for byte, `currentSrc`) |
+| No `sizes` | compile `(7.29) only what the theme references ships…` (the mark picture); agreement (`g__mark`) |
+| SVG | compile `(7.29) only what the theme references ships…` (pic-2) |
+| Placed twice | compile `(7.29) placed twice…` |
+| Promoted, own picture bundled | agreement `Story 7.29 (DW-354)… decided both ways`; compile `(7.29, DW-354)…`; `gate/custom-settings` gscan 0/0 |
+| Promoted, no own picture | Story 7.10's agreement and compile tests, unchanged and green |
+| Another account's id | deploy-input `7.29 readPictures: the owner's rows only…`; production read proof (8 PASS) |
+| Pool id | deploy-input `7.29 pictureIdsIn…`; compile `only what…`; frame-guard's pool control |
+| Hidden section | deploy-input `7.29 pictureIdsIn…`; compile `only what…` (pic-3) |
+| Zip over / One file over / Unpacked over | budget `each limit fires one byte over it…` and `the order…`; deploy-run `7.29 the zip weighed…`; deploy `7.29 budgetFinding…`; journey `7.29 ·` (after-zip state) |
+| Too big before download | deploy-input `7.29 the guard…`; deploy-run `7.29 the guard…`; journey `7.29 ·` (guard state); production read proof (0 downloads) |
+| Export over | deploy-run `7.29 the export…` |
+| Missing object | deploy-input `7.29 a contract break is ours…; a missing object is infrastructure…` |
+| Contract break | deploy-input (same test); compile `(7.29) a contract break is ours, by name…` (incl. the collision) |
+| Picture replaced | deploy-input `7.29 a picture replaced under its id makes the artefact stale…` |
+| Canvas, own id / Canvas, stranger | frame-guard `the canvas route answers an owner's image with a 302…`; production after the Dev deploy (owed, above) |
+| Host lower than ours | deploy `uploadAnswer…` (413, `ENTRY_TOO_LARGE`) and `deployError` `theme_too_large`, unchanged |

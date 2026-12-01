@@ -12,8 +12,10 @@ import { createRequire } from 'node:module'
 import { readdirSync, readFileSync, realpathSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { defaultContent } from '@inflozo/section-runtime'
-import { compileInputOf, editsNow, editsRead } from './server/deploy/project-input.ts'
-import { editsHash } from './lib/deploy.ts'
+import { compileInputOf, editsNow, editsRead, pictureIdsIn, readPictures } from './server/deploy/project-input.ts'
+import { editsHash, inputsHash } from './lib/deploy.ts'
+import { THEME_BUDGET } from '@inflozo/theme-compiler/budget'
+import type { SectionRegistryEntry } from '@inflozo/library'
 import { preflightFacts } from './server/deploy/run.ts'
 import { pilot } from './lib/pilots.ts'
 
@@ -419,4 +421,127 @@ test('7.28: the fingerprint moves with the switch and with the plan — so a sto
   assert.equal(await of(true, 'free'), pro)
   assert.equal(await of(false, 'free'), await of(true, 'free'))
   assert.equal(await of(true, 'pro_past_due'), pro)
+})
+
+// ── Story 7.29 — the owner's pictures: which ids the visible sections hold, then the owner's rows, the guard and the downloads ─
+
+const OWNER = U
+const STRANGER = '00000000-0000-4000-8000-0000000000dd'
+const PIC = '6f1c2b0a-0000-4000-8000-00000000a729'
+const THEIRS = '6f1c2b0a-0000-4000-8000-00000000beef'
+const OTHER = '6f1c2b0a-0000-4000-8000-00000000c0de'
+/** a stand-in design with a picture prop and an authored array of pictures — no library design declares one before Story 9.1 */
+const PICTURED = { id: 'a4/77', contentSchema: { hero: { type: 'image', label: 'Hero' }, 'logos[].src': { type: 'image', label: 'Logo' }, title: { type: 'text', label: 'Title' } } } as unknown as SectionRegistryEntry
+const pictureDoc = (content: Record<string, unknown>, over: Record<string, unknown> = {}) => ({ schemaVersion: 1, instances: [{ instanceId: `pic-${++n}-x9q`, layerName: 'P', designId: 'a4/77', content, controls: {}, data: {}, darkOverrides: {}, hidden: false, ...over }] }) as never
+
+test('7.29 pictureIdsIn: the image props\' ids of the VISIBLE sections, each with the file that first places it — an array item\'s too; a hidden section, a pool picture, a text that looks like an id, an uppercase id and an unknown design are never read', () => {
+  const ids = pictureIdsIn([
+    { key: 'site', doc: pictureDoc({ hero: PIC }) },
+    { key: 'home', doc: pictureDoc({ hero: PIC, logos: [{ src: OTHER }, { src: 'feature-03' }] }) },
+    { key: 'index', doc: pictureDoc({ hero: THEIRS }, { hidden: true }) },
+    { key: 'tag-paged', doc: pictureDoc({ title: THEIRS, hero: PIC.toUpperCase() }) },
+    { key: 'home', doc: pictureDoc({ hero: THEIRS }, { designId: 'a4/99' }) },
+  ], (id) => (id === 'a4/77' ? PICTURED : undefined))
+  assert.deepEqual([...ids], [[PIC, 'default.hbs'], [OTHER, 'home.hbs']])
+})
+
+/** the `assets` table as Postgres answers the service role scoped by `user_id`: only that owner's rows, of the ids asked */
+type AssetRow = { id: string; user_id: string; display_name: string; mime: string; w: number | null; hash: string; renditions: Record<string, unknown>; renditions_version: number; stored_bytes: number }
+function assetsDb(rows: AssetRow[], objects: Record<string, Uint8Array | null>, log: string[]): SupabaseClient {
+  return {
+    from: (table: string) => {
+      assert.equal(table, 'assets')
+      const seen: Record<string, unknown> = {}
+      const q = {
+        select: () => q,
+        eq: (col: string, v: unknown) => ((seen[col] = v), q),
+        in: (col: string, v: unknown[]) => ((seen[col] = v), q),
+        order: () => q,
+        then: (resolve: (v: unknown) => void) => {
+          log.push(`assets: user_id=${String(seen['user_id'])} ids=${(seen['id'] as string[]).join(',')}`)
+          resolve({ data: rows.filter((r) => r.user_id === seen['user_id'] && (seen['id'] as string[]).includes(r.id)).map(({ user_id: _u, ...r }) => r), error: null })
+        },
+      }
+      return q
+    },
+    storage: {
+      from: (bucket: string) => ({
+        download: async (name: string) => {
+          log.push(`download: ${bucket}/${name}`)
+          const b = objects[name]
+          return b == null ? { data: null, error: { name: 'StorageUnknownError' } } : { data: new Blob([b as BlobPart]), error: null }
+        },
+      }),
+    },
+  } as unknown as SupabaseClient
+}
+const row = (over: Partial<AssetRow> = {}): AssetRow => ({
+  id: PIC, user_id: OWNER, display_name: 'Harbour', mime: 'image/webp', w: 2400, hash: '0123456789abcdef0123', stored_bytes: 900_000, renditions_version: 1,
+  renditions: { 400: `${OWNER}/h-400.webp`, 800: `${OWNER}/h-800.webp`, 1600: `${OWNER}/h-1600.webp`, original: `${OWNER}/h.webp`, 2400: `${OWNER}/extra.webp` },
+  ...over,
+})
+const bytesOf = (name: string) => new TextEncoder().encode(`bytes of ${name}`)
+const ALL_OBJECTS: Record<string, Uint8Array | null> = Object.fromEntries(['h-400.webp', 'h-800.webp', 'h-1600.webp', 'h.webp', 'h2.webp', 'extra.webp', 't.webp'].map((f) => [`${OWNER}/${f}`, bytesOf(`${OWNER}/${f}`)]))
+
+test('7.29 readPictures: the owner\'s rows only — a stranger\'s id is never read nor downloaded; the fixed set\'s objects come down byte for byte, an extra key ignored; no id, no query', async () => {
+  const log: string[] = []
+  const theirs = row({ id: THEIRS, user_id: STRANGER, renditions: { original: `${STRANGER}/t.webp` } })
+  const read = await readPictures(assetsDb([row(), theirs], ALL_OBJECTS, log), { userId: OWNER, ids: new Map([[PIC, 'home.hbs'], [THEIRS, 'home.hbs']]) })
+  assert.deepEqual(log.filter((l) => l.startsWith('assets:')), [`assets: user_id=${OWNER} ids=${PIC},${THEIRS}`], 'one read, scoped to the owner')
+  assert.deepEqual(Object.keys(read.pictures), [PIC], 'the stranger\'s id is no row, so it is unset')
+  assert.deepEqual(read.pictures[PIC], { name: 'Harbour', mime: 'image/webp', w: 2400, hash: '0123456789abcdef0123', renditions: { 400: `${OWNER}/h-400.webp`, 800: `${OWNER}/h-800.webp`, 1600: `${OWNER}/h-1600.webp`, original: `${OWNER}/h.webp` } })
+  assert.deepEqual(log.filter((l) => l.startsWith('download:')).sort(), ['h-1600.webp', 'h-400.webp', 'h-800.webp', 'h.webp'].map((f) => `download: assets/${OWNER}/${f}`).sort())
+  for (const [name, bytes] of read.bytes) assert.deepEqual(bytes, bytesOf(name), name)
+  assert.equal(read.tooBig, null)
+  const none: string[] = []
+  assert.deepEqual(await readPictures(assetsDb([], {}, none), { userId: OWNER, ids: new Map() }), { pictures: {}, bytes: new Map(), reads: [], tooBig: null })
+  assert.deepEqual(none, [], 'no id, no query')
+})
+
+test('7.29 the guard: stored bytes over the zip\'s budget → tooBig, naming the image and the file that places it, and NOTHING downloaded; the control one byte under downloads', async () => {
+  const log: string[] = []
+  const big = row({ display_name: 'Huge logo', stored_bytes: THEME_BUDGET.zip + 1 })
+  const read = await readPictures(assetsDb([big], ALL_OBJECTS, log), { userId: OWNER, ids: new Map([[PIC, 'default.hbs']]) })
+  assert.deepEqual(read.tooBig, { over: 'zip', size: THEME_BUDGET.zip + 1, limit: THEME_BUDGET.zip, top: [{ kind: 'image', bytes: THEME_BUDGET.zip + 1, name: 'Huge logo', file: 'default.hbs' }] })
+  assert.ok(!log.some((l) => l.startsWith('download:')), 'nothing downloaded')
+  assert.deepEqual(Object.keys(read.pictures), [PIC], 'the rows are still read, for reads')
+  const at = await readPictures(assetsDb([row({ stored_bytes: THEME_BUDGET.zip })], ALL_OBJECTS, log), { userId: OWNER, ids: new Map([[PIC, 'default.hbs']]) })
+  assert.equal(at.tooBig, null)
+  assert.ok(log.some((l) => l.startsWith('download:')))
+})
+
+test('7.29 a contract break is ours (thrown plain, never retried); a missing object is infrastructure (retried with the read), logged with the asset id', async () => {
+  const read = (r: AssetRow, objects = ALL_OBJECTS) => readPictures(assetsDb([r], objects, []), { userId: OWNER, ids: new Map([[PIC, 'home.hbs']]) })
+  for (const [what, r] of [
+    ['an uppercase hash', row({ hash: '0123456789ABCDEF' })],
+    ['a short hash', row({ hash: '0123456789abcde' })],
+    ['a mime off the allowlist', row({ mime: 'image/avif' })],
+    ['an object in another folder', row({ renditions: { original: `${STRANGER}/h.webp` } })],
+    ['an object climbing out', row({ renditions: { original: `${OWNER}/../${STRANGER}/h.webp` } })],
+    ['no original', row({ renditions: { 400: `${OWNER}/h-400.webp` } })],
+  ] as const) {
+    await assert.rejects(read(r), (e: Error & { infra?: boolean }) => /breaks Story 8\.1's contract/.test(e.message) && e.infra !== true, what)
+  }
+  const errors: unknown[][] = []
+  const was = console.error
+  console.error = (...a: unknown[]) => void errors.push(a)
+  try {
+    await assert.rejects(read(row(), { ...ALL_OBJECTS, [`${OWNER}/h-800.webp`]: null }), (e: Error & { infra?: boolean }) => e.infra === true)
+  } finally {
+    console.error = was
+  }
+  assert.deepEqual(errors.map((a) => (a[1] as { asset?: string }).asset), [PIC], 'logged with the asset id')
+  // the control: the same row, sound and present, reads
+  assert.equal((await read(row())).tooBig, null)
+})
+
+test('7.29 a picture replaced under its id makes the artefact stale: the rows read move inputsHash — its hash, or its renditions — and an unchanged read does not', async () => {
+  const reads = async (r: AssetRow) => (await readPictures(assetsDb([r], ALL_OBJECTS, []), { userId: OWNER, ids: new Map([[PIC, 'home.hbs']]) })).reads
+  const base = { project: { id: P } }
+  const hash = async (r: AssetRow) => inputsHash({ ...base, pictures: await reads(r) }, 'r1')
+  const first = await hash(row())
+  assert.equal(await hash(row()), first, 'the control: unchanged, the same hash')
+  assert.notEqual(await hash(row({ hash: 'fedcba98765432100123' })), first)
+  assert.notEqual(await hash(row({ renditions: { ...row().renditions, original: `${OWNER}/h2.webp` } })), first)
+  assert.notEqual(await hash(row({ renditions_version: 2 })), first)
 })

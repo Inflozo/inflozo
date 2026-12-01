@@ -837,3 +837,22 @@ test('AD-36 (7.16c) · the noindex guard\'s {{#is}} is a sink: a context is rebu
   assert.match(l?.context ?? '', CONTEXT_RE)
   assert.doesNotMatch(l?.context ?? '', /["{},\s]/)
 })
+
+test('AD-36 (7.29) · a bundled picture\'s path is a sink: it reaches {{asset}} only when BUNDLED_PICTURE_RE admits it, and a sound path renders', () => {
+  const schema = { picture: { type: 'image', label: 'Picture' } } as RenderInput['schema']
+  const at = (src: string, set: { url: string; w: number }[] = []) =>
+    renderTheme(doc(), '<section class="s"><img class="s__img" data-prop-attr="src:picture" data-empty="hide" sizes="50vw" alt=""></section>', { schema, content: { picture: 'pic' }, assets: { pic: { src, set } } }).template
+  // inert: a path that would close the asset's string and open an expression is refused before it is written — as src, and as a candidate
+  for (const bad of ['images/x"}}{{@site.title}}.webp', 'images/0123456789abcdef.webp"}}', '../package.json', 'images/0123456789ABCDEF.webp', 'images/0123456789abcdef-500.webp', 'images/0123456789abcdef.svg?x']) {
+    assert.throws(() => at(bad), /AD-36: .* is not a bundled picture's path/, bad)
+    assert.throws(() => at('images/0123456789abcdef.webp', [{ url: bad, w: 400 }]), /AD-36/, bad)
+  }
+  // …and a width is a whole number, rebuilt, never spliced
+  assert.throws(() => at('images/0123456789abcdef.webp', [{ url: 'images/0123456789abcdef-400.webp', w: '400w}}{{x' as unknown as number }]), /AD-36: .* is not a candidate's width/)
+  // the legitimate case: the same tag writes the original through {{asset}} and its candidates ascending
+  const ok = at('images/0123456789abcdef.webp', [{ url: 'images/0123456789abcdef-800.webp', w: 800 }, { url: 'images/0123456789abcdef-400.webp', w: 400 }])
+  assert.ok(ok.includes('src="{{asset "images/0123456789abcdef.webp"}}"'), ok)
+  assert.ok(ok.includes('srcset="{{asset "images/0123456789abcdef-400.webp"}} 400w, {{asset "images/0123456789abcdef-800.webp"}} 800w"'), ok)
+  // the spec's own pair: a rendition's path is a picture's path too
+  assert.ok(at('images/0123456789abcdef-400.webp').includes('src="{{asset "images/0123456789abcdef-400.webp"}}"'))
+})

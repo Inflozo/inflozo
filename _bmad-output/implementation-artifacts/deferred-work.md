@@ -3474,8 +3474,11 @@ reason: R-51 gives focus two axes (Centre · Top · Bottom and Centre · Left ·
 plain: The icon set's licence has to travel with every theme that uses one of its icons, and the extra
   size of drawing icons inline has to be counted against the theme's size limit. The licence text is in
   the library today, but no compiler story copies it into the theme or counts the icons.
-status: open
-resolution: the LICENCE half is done — Story 7.4 (2026-10-08): `compileTheme` records each icon its lookup draws, and a
+status: done 2026-12-01 (Story 7.29)
+resolution: the BUDGET half is done — Story 7.29's Dev (2026-12-01): `compileTheme`'s record carries `iconBytes`, the UTF-8 bytes of
+  every inline `<svg>…</svg>` the emitted templates draw, and `themeBudget` names them as Icons among what takes the most room when
+  a theme is over the budget (`budget.ts`, `budget.test.ts`; `compile.test.ts` (7.29) counts them, none on a theme that draws none).
+  The LICENCE half is done — Story 7.4 (2026-10-08): `compileTheme` records each icon its lookup draws, and a
   theme whose placed sections draw one ships `LICENSE-tabler.txt` at its root, byte for byte `TABLER_LICENSE`; with no
   icon drawn there is no file (`compile.test.ts`, its control). The BUDGET half stays open: the theme-size budget moved
   word for word to Story 7.29 (Story 7.4's Question 1, owner, 2026-10-08), and with it "the inline icons' bytes count in
@@ -9595,6 +9598,12 @@ owner: Story 8.1 (Upload, optimise and sanitise), whose card carries this entry 
 location: `ARCHITECTURE-SPINE.md` AD-12 · `epics.md` Story 8.1, Story 7.29 · prd.md FR-J3
 reason: FR-J3's 400 / 800 / 1600 + original set is bundled by Story 7.29 and made by the upload (AD-12); with no
   criterion, Epic 8 could ship an upload that makes one file and leave 7.29 nothing to bundle.
+note: Story 7.29's Dev (2026-12-01) — the contract the compile now reads, appended to Story 8.1's card dated (AD-12's dated
+  rule): `renditions` holds `400`, `800`, `1600` and `original`, each an object name in the `assets` bucket whose first folder is
+  the owner's id; `hash` lowercase hex of at least 16 characters, of the original's bytes; `mime` on the allowlist (`image/webp`,
+  `image/svg+xml`, `image/png`, `image/jpeg`, `image/gif`); `w` the original's width; `stored_bytes` the sum of every object; no
+  rendition wider than the original. A row that breaks it fails the deploy as Inflozo's own fault. Still open: Story 8.1 makes
+  the set.
 
 ## Deferred from: spec-7-5-js-bundling-two-files-two-origins (2026-10-08)
 
@@ -9859,7 +9868,12 @@ plain: When a section has its own picture and that picture is handed to the site
   picture at one size only, whether it shows the owner's choice or the section's own. A section with no picture of its own
   already asks Ghost for the right sizes. No design on a real project has its own picture until Story 9.1, and the
   section's own picture's sizes are Story 7.29's work, so the two halves are built together there.
-status: open
+status: done 2026-12-01 (Story 7.29)
+resolution: Story 7.29's Dev (2026-12-01) — over a bundled picture of the section's own, on a tag carrying the design's `sizes`,
+  the promoted picture writes `srcset="{{#if f}}<srcsetExpr(f)>{{else}}<the bundled candidates>{{/if}}"` beside its `src` pair
+  (an SVG, with no candidate of its own, keeps Ghost's alone); `checkGhostMarkup`'s rule 4 admits the pair, and both pinned gscans
+  pass it (`gate/custom-settings.test.ts`). The `ponytail:` note is gone. A plain string still writes `src` alone. Held by
+  `agreement.test.ts` (7.29, DW-354), decided both ways, and `compile.test.ts` (7.29, DW-354).
 severity: low
 origin: Story 7.10's Review (2026-10-10). `core.ts`'s promoted-picture branch writes `src="{{#if f}}{{img_url f}}{{else}}<the
   section's picture>{{/if}}"` with no `srcset` (its `ponytail:` note names Story 7.29), while the branch with no picture of
@@ -11281,3 +11295,23 @@ location: `tools/keyboard/journey.spec.mjs` (Theme settings, `promoteAddress`), 
   `apps/web/app/(app)/app/(authed)/projects/[id]/settings/{actions.ts,theme-settings.tsx}`
 reason: the project's harness for a rendered switch is the keyboard journey (33 minutes a run); this story's real-infra proof is
   walk step 130, and the journey's pass over Theme settings belongs with the suite.
+
+## Deferred from: spec-7-29-deploy-time-asset-bundling (2026-12-01)
+
+### DW-421: Ghost(Pro)'s theme-size limit is unmeasured
+
+plain: Inflozo now stops a theme bigger than 45 MB before it is sent. That number comes from our own storage, which is the
+  smallest limit we could measure. Ghost(Pro) publishes no theme limit, and our test sites cannot upload a theme to Ghost(Pro), so
+  a Ghost(Pro) site might still refuse a theme under 45 MB. If it does, the customer sees "Your theme is larger than … accepts."
+status: open
+severity: medium
+origin: Story 7.29's Create and Dev (2026-12-01): `THEME_BUDGET` (R-310) sits under our store's 50 MiB and Ghost 6.58.0's
+  self-hosted defaults (1 GiB / 512 MiB / 4 GiB, read in source; T1's per-entry and compressed limits are MEASUREMENTS §94). The
+  Starter plan (T4) cannot upload a theme, and no Publisher site (T2) is provisioned; Ghost(Pro)'s published "5 MB" is its media
+  limit (VERIFY-AT-BUILD item 3).
+owner: Story 15.7 (the Ghost 5 and Ghost(Pro) verification pass, DW-326's), whose card carries this entry word for word with its
+  id (R-195); its Create decides how to reach a Ghost(Pro) site that uploads themes.
+location: `packages/theme-compiler/src/budget.ts` (`THEME_BUDGET`) · `apps/web/lib/deploy.ts` (`isTooLarge`, `tooBig`) ·
+  VERIFY-AT-BUILD item 3 · MEASUREMENTS §94
+reason: the ruled rule is "below the lowest limit observed"; a host Inflozo cannot observe cannot enter it. A refusal from such a
+  host is still caught and said (`theme_too_large`, Story 7.18a), so nothing ships broken — the customer only learns later.

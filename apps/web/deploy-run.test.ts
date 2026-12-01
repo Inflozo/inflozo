@@ -7,9 +7,10 @@ import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { CompileRefusal } from '@inflozo/theme-compiler/refusal'
 import type { CompiledTheme } from '@inflozo/theme-compiler'
+import { THEME_BUDGET } from '@inflozo/theme-compiler/budget'
 import { LIBRARY_VERSION, type Changelog } from '@inflozo/library'
 import type { Finding, QualityVerdict, Verdict } from '@inflozo/theme-compiler/gate'
-import { ACCOUNT_COMPILES_PER_HOUR, DEPLOY_WORDS, editsHash, endingOf, EXPORT_WORDS, exportPath, SITE_DEPLOYS_PER_HOUR, SNAPSHOT_WORDS, stepOf } from './lib/deploy.ts'
+import { ACCOUNT_COMPILES_PER_HOUR, budgetFinding, DEPLOY_WORDS, editsHash, endingOf, EXPORT_WORDS, exportPath, SITE_DEPLOYS_PER_HOUR, SNAPSHOT_WORDS, stepOf } from './lib/deploy.ts'
 import type { RoutesOutcome } from './lib/routes-upload.ts'
 import { abandon, activate, cancel, compileBudget, exportTheme, exportView, preflight, preflightFacts, ship, siteLimit, start, startExport, STALLED_MS, uploadOnlyRefused, view, type DeployIo, type DeployRow, type JobRow } from './server/deploy/run.ts'
 import type { ProjectRead } from './server/deploy/project-input.ts'
@@ -51,8 +52,10 @@ function world(over: {
   liveProject?: string | null
   /** Story 7.18b — the project's link as Ship it reads it NOW; by default the job's own site */
   link?: { now: { id: string; url: string } | null; was: string | null }
-  /** Story 7.18b — the compiled files (by default two) */
-  files?: Record<string, string>
+  /** Story 7.18b — the compiled files (by default two); Story 7.29: a picture's bytes too */
+  files?: Record<string, string | Uint8Array>
+  /** Story 7.29 — the compiler's record of the pictures it shipped (by default none) */
+  pictures?: CompiledTheme['pictures']
   /** Story 7.20a — whether any project of the user's has a binding for the site; by default YES (not the first upload) */
   siteBound?: boolean
   /** Story 7.20a — the capture's answers in turn (by default a theme captured), and a hook run while it works */
@@ -124,6 +127,7 @@ function world(over: {
     rtlAckAt: null,
     names: {},
     preset: 'paper',
+    tooBig: null,
   })
   const io: DeployIo = {
     read: async ({ siteId }) => {
@@ -133,7 +137,7 @@ function world(over: {
     compile: () => {
       events.push('compile')
       if (over.compile) over.compile()
-      return { files: { ...(over.files ?? { 'package.json': '{}\n', 'index.hbs': 'x' }) }, css: {} as never, js: { bundled: [], atRest: [] }, custom: { emitted: [], parked: [] }, noindex: [], sections: over.sections ?? {}, placed: over.placed ?? PLACED }
+      return { files: { ...(over.files ?? { 'package.json': '{}\n', 'index.hbs': 'x' }) }, css: {} as never, js: { bundled: [], atRest: [] }, custom: { emitted: [], parked: [] }, noindex: [], sections: over.sections ?? {}, placed: over.placed ?? PLACED, pictures: over.pictures ?? {}, iconBytes: 0 }
     },
     gscan: async (_files, major) => {
       events.push(`gscan:${major}`)
@@ -2300,4 +2304,62 @@ test('7.27c (the matrix\'s "Drift / budget / limit"): a `compat_redeploy` job is
   assert.deepEqual(compatRefused, await siteLimit({ siteId: normal.site_id as string, userId: normal.user_id }, full.io), 'exactly as a normal job\'s')
   // R-295's compile budget at Run checks is held by the route's own order (`deploy.test.ts`, 7.27c's route test): the compat arm's
   // verdict comes BEFORE `compileBudget`, which then refuses a compatibility redeploy's Run checks as any other — no kind skips it
+})
+
+// ── Story 7.29 — the theme-size budget in Pre-flight and the export: the guard before any download, and the zip weighed ──────
+
+/** the guard's verdict, as `readPictures` hands it: the pictures' stored bytes over the zip's budget */
+const OVER = { over: 'zip', size: 46 * 1024 * 1024, limit: THEME_BUDGET.zip, top: [{ kind: 'image', bytes: 46 * 1024 * 1024, name: 'Huge logo', file: 'home.hbs' }] } as const
+/** a compiled theme with one picture past the one-file budget — its size read off `length`, never allocated */
+const HUGE = { 'package.json': '{}\n', 'index.hbs': 'x', 'assets/images/0123456789abcdef.webp': { length: THEME_BUDGET.entry + 1 } as unknown as Uint8Array }
+const HUGE_RECORD: CompiledTheme['pictures'] = { pic: { name: 'Huge logo', files: ['assets/images/0123456789abcdef.webp'], bytes: THEME_BUDGET.entry + 1, templates: ['home.hbs'] } }
+
+test('7.29 the guard: pictures whose stored bytes are over the budget block Pre-flight before any compile — the deploy row failed with the quality verdict alone, the job failed on the same finding, nothing stored', async () => {
+  const w = world({ read: () => ({ ...w.baseRead(), tooBig: OVER }) })
+  const job = await begin(w)
+  assert.equal(job.stage, 'failed')
+  assert.deepEqual(job.error, budgetFinding(OVER))
+  assert.equal(job.error?.code, 'theme-too-big')
+  assert.ok(!w.events.includes('compile'), 'nothing compiled')
+  const d = w.deploys.get(job.deploy_id as string) as DeployRow
+  assert.equal(d.status, 'failed')
+  assert.deepEqual(d.quality, { blocked: true, errors: [budgetFinding(OVER)], warnings: [] })
+  assert.equal(d.gscan, null, 'no checker ran')
+  assert.equal(w.bucket.size, 0, 'nothing stored')
+  assert.equal(w.calls.length, 0, 'nothing sent')
+  // the control: the same project under the budget compiles and rests at awaiting_ship
+  assert.equal((await begin(world({}))).stage, 'awaiting_ship')
+})
+
+test('7.29 the zip weighed: a compiled theme over the budget joins its finding to the quality verdict\'s errors, so the existing blocked branch fails it — both verdicts kept, nothing stored, nothing uploaded', async () => {
+  const w = world({ files: HUGE, pictures: HUGE_RECORD, quality: quality([], [finding('warning')]) })
+  const job = await begin(w)
+  assert.equal(job.stage, 'failed')
+  assert.equal(job.error?.code, 'theme-too-big')
+  assert.equal(job.error?.message, DEPLOY_WORDS.overEntry('Huge logo', '230.0 MB', '230.0 MB'))
+  const d = w.deploys.get(job.deploy_id as string) as DeployRow
+  assert.equal(d.quality?.blocked, true)
+  assert.equal(d.quality?.errors[0]?.code, 'theme-too-big')
+  assert.equal(d.quality?.warnings.length, 1, 'the warnings kept')
+  assert.ok(d.gscan !== null, 'gscan ran and is kept')
+  assert.equal(d.artifact_path, null)
+  assert.equal(w.bucket.size, 0, 'nothing stored')
+  assert.equal(w.calls.length, 0, 'nothing uploaded')
+})
+
+test('7.29 the export: the guard and the zip weighed each fail the export on the same finding — no export.zip stored, no row, nothing frozen', async () => {
+  const guarded = world({ files: EMITTED, settings: STORED(), read: () => ({ ...guarded.baseRead(), tooBig: OVER }) })
+  const a = await exporting(guarded)
+  assert.equal(a.stage, 'failed')
+  assert.deepEqual(a.error, budgetFinding(OVER))
+  assert.ok(!guarded.events.includes('compile'))
+  const weighed = world({ files: HUGE, pictures: HUGE_RECORD, settings: STORED() })
+  const b = await exporting(weighed)
+  assert.equal(b.stage, 'failed')
+  assert.equal(b.error?.code, 'theme-too-big')
+  for (const w of [guarded, weighed]) {
+    assert.equal(w.bucket.size, 0, 'no export.zip')
+    assert.deepEqual(w.exported, [], 'no exports row')
+    assert.ok(!w.events.some((e) => e.startsWith('freeze:')), 'nothing frozen')
+  }
 })

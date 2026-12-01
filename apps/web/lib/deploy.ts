@@ -15,6 +15,7 @@
 
 import type { Finding, QualityVerdict, Verdict } from '@inflozo/theme-compiler/gate'
 import { refusalOf, type RefusalTag } from '@inflozo/theme-compiler/refusal'
+import type { BudgetPart, BudgetVerdict } from '@inflozo/theme-compiler/budget'
 import { SETTING_WORDS } from '@inflozo/section-runtime/custom-settings'
 import {
   CANVASES, canvasPath, labelOf, routeCanvasOf, settingsPath, translationsPath, type Canvas, type CanvasKey,
@@ -263,7 +264,9 @@ const ghostError = (body: unknown): { type?: string; code?: string; message?: st
  *  `errors.js`, thrown by `customThemes`' `AllowlistLimit` on upload and on activate — both majors), read in source and
  *  never observed (F7: VERIFY 1–3). */
 const isPlanRefusal = (answer: GhostAnswer): boolean => ghostError(answer.body)?.type === 'HostLimitError'
-/** Too large (the budget is 7.29's): an HTTP 413 from the server in front of Ghost, or a limit code ending `_TOO_LARGE`. */
+/** Too large: an HTTP 413 from the server in front of Ghost, or a limit code ending `_TOO_LARGE` — a host whose limit is lower than
+ *  ours. Since Story 7.29 our own budget (`THEME_BUDGET`, `budgetFinding`) stops a theme past ours in Pre-flight, before any upload, so
+ *  this is said only for a host below it (FR-J3; Ghost(Pro)'s is DW-421's, Story 15.7). */
 const isTooLarge = (answer: GhostAnswer): boolean =>
   answer.status === 413 || /_TOO_LARGE\b/.test(`${ghostError(answer.body)?.code ?? ''} ${ghostError(answer.body)?.type ?? ''}`)
 
@@ -480,6 +483,14 @@ export const DEPLOY_WORDS = {
   unreachable: (host: string) => `We couldn't reach ${host}. Check it's online, then try again.`,
   moved: (host: string) => `${host} now answers at a different address. Reconnect it in Sites.`,
   tooBig: (host: string) => `Your theme is larger than ${host} accepts.`,
+  /** STORY 7.29 — the theme-size budget's row (R-310), its sizes `themeSize`'s; "image" is the word, as S8b says it */
+  overZip: (size: string, limit: string) => `Your theme is ${size}, and a theme can be at most ${limit}.`,
+  overEntry: (what: string, size: string, limit: string) => `${what} is ${size}, and one file in a theme can be at most ${limit}.`,
+  overUnpacked: (size: string, limit: string) => `Unpacked, your theme is ${size}, and it can be at most ${limit}.`,
+  overDetail: (parts: readonly string[]) => `These take the most room: ${parts.join(' · ')}. Use smaller or fewer images, then run the checks again.`,
+  overIcons: 'Icons',
+  overFonts: 'Fonts',
+  overOther: 'Everything else',
   infrastructure: 'Something went wrong on our side before anything reached your site. Try again.',
   /** STORY 7.27a — Ship it's stale re-make found a library release since the checks that touches this site: nothing was sent */
   libraryMoved: "Inflozo's library was updated after your checks ran. Run checks again to review what changed.",
@@ -662,6 +673,23 @@ export const GHOST_PLANS_HELP = 'https://ghost.org/pricing/'
  *  megabytes to one place — `sizeLabel`'s rule (`routes-upload.ts`, a `routes.yaml`'s "1.4 KB") stepped once more.
  *  Locale-free (AD-1). */
 export const themeSize = (bytes: number): string => (bytes < 1024 * 1024 ? sizeLabel(bytes) : `${(bytes / (1024 * 1024)).toFixed(1)} MB`)
+
+/** STORY 7.29 — THE THEME-SIZE BUDGET'S ROW (R-310), one finding for Pre-flight and the export alike (`theme-too-big`, an error in the
+ *  quality verdict, so `checkRows` draws it and Ship it is greyed by `fixErrors`): which limit, then what takes the room — each image by
+ *  its name, then Icons, Fonts or Everything else — each size `themeSize`'s. `refs[0]` is the template file that first places the
+ *  largest image, so the row's Fix in editor opens that canvas; with no image, none. */
+export function budgetFinding(v: BudgetVerdict): Finding {
+  const W = DEPLOY_WORDS
+  const said = (p: BudgetPart): string =>
+    `${p.kind === 'image' ? (p.name ?? '') : p.kind === 'icons' ? W.overIcons : p.kind === 'fonts' ? W.overFonts : W.overOther} — ${themeSize(p.bytes)}`
+  const message = v.over === 'zip' ? W.overZip(themeSize(v.size), themeSize(v.limit))
+    : v.over === 'entry' ? W.overEntry(v.name ?? v.file ?? '', themeSize(v.size), themeSize(v.limit))
+    : W.overUnpacked(themeSize(v.size), themeSize(v.limit))
+  const place = v.top.find((p) => p.kind === 'image' && p.file !== undefined)?.file
+  return { code: THEME_TOO_BIG, message, detail: W.overDetail(v.top.map(said)), level: 'error', fatal: false, refs: place === undefined ? [] : [place] }
+}
+/** STORY 7.29 — the budget's code, one spelling */
+export const THEME_TOO_BIG = 'theme-too-big'
 
 /** Seconds to one place, locale-free (AD-1). */
 export const seconds = (ms: number): string => (Math.max(0, ms) / 1000).toFixed(1)

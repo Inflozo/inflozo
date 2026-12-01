@@ -2,12 +2,13 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { resolveStrings, type SectionRegistryEntry } from '@inflozo/library'
-import { parseDoc, type ProjectDoc } from '@inflozo/section-runtime'
+import { parseDoc, PICTURE_EXT, RENDITION_KEYS, type ProjectDoc } from '@inflozo/section-runtime'
 import { listsOf, parseRoutesConfig, routedOf, routesYaml, validateRoutes, type RouteProblem, type RoutesConfig } from '@inflozo/section-runtime/routes'
-import type { CompileInput, CompileSetting } from '@inflozo/theme-compiler'
+import type { CompileInput, CompilePicture, CompileSetting } from '@inflozo/theme-compiler'
+import { themeBudget, type BudgetVerdict } from '@inflozo/theme-compiler/budget'
 import { editsHash, nextVersion, themeNameFor, versionNumber, versionOf } from '../../lib/deploy.ts'
 import { creditShown, planFor, type EntitlementState } from '../../lib/plan.ts'
-import { canvasOfPageTwoKey, fileOf, fileOfKey, isRouteKey, routeCanvasOf, templateKeyOf } from '../../lib/editor.ts'
+import { canvasOfPageTwoKey, fileOf, fileOfKey, isRouteKey, isUuid, routeCanvasOf, templateKeyOf } from '../../lib/editor.ts'
 import { docRefusal, pilot, pilotIds, resolveDoc } from '../../lib/pilots.ts'
 import { templatesOf } from '../../lib/routes.ts'
 import { cardChunks, chunkUniverse, ORBIT_WEEKLY_DIR, PACKAGES } from '../../lib/style-guide.ts'
@@ -42,6 +43,13 @@ import { heldNamesIn } from './held-names.ts'
  * their own — a site's deploy number means nothing for a zip with no site), and `site` is null. Every deploy caller is unchanged.
  * The library, the font pool, the modules and Ghost's card files come through `PACKAGES()` (`lib/style-guide.ts`'s one
  * finder, DW-269), the form Turbopack traces into the deployed function.
+ *
+ * STORY 7.29 — THE OWNER'S PICTURES (FR-J3, FR-K5, AD-12, AD-13): the ids the visible sections' image props hold (`pictureIdsIn`,
+ * each design's content schema saying which props are images; a pool picture's name is no id), then `readPictures`: those
+ * `assets` rows with `user_id` the OWNER's — another account's id is no row, so its image is unset as an unknown one is — each
+ * held to Story 8.1's contract, and THE GUARD before any byte moves (`themeBudget` over the rows' `stored_bytes`: over the budget,
+ * `tooBig` and nothing downloaded); else every object of the fixed set from the `assets` bucket, kept inside this function and
+ * handed to the compile as `pictureBytes`. The rows join `reads`, so a picture replaced under its id makes the artefact stale.
  */
 
 /** What the compile was handed, and what decides whether a stored artefact is stale (`inputsHash`): every row read. */
@@ -65,6 +73,90 @@ export type ProjectRead = {
   names: Record<string, string>
   /** Story 7.27a — `projects.style_pack.preset`, as FR-J14's touch rule names it (`server/library-updates.ts`) */
   preset: string | null
+  /** STORY 7.29 — the guard's verdict: the pictures' stored bytes are over the theme-size budget, so nothing was downloaded and the
+   *  run blocks before the compile (`budgetFinding`); null otherwise */
+  tooBig: BudgetVerdict | null
+}
+
+/** STORY 7.29 — the image props' asset ids in the VISIBLE sections of `docs`, each with the template file that first places it, in
+ *  the docs' order: each design's content schema says which props are images (an authored array's `items[].picture` included). Only
+ *  an id an upload makes counts — a lowercase UUID — so Orbit Weekly's sample pictures (`feature-03`) are never read, and stay
+ *  unset in the theme as before. A hidden section is never read */
+export function pictureIdsIn(docs: readonly { key: string; doc: ProjectDoc }[], library: (id: string) => SectionRegistryEntry | undefined): Map<string, string> {
+  const out = new Map<string, string>()
+  const at = (o: unknown, path: string): unknown => path.split('.').reduce<unknown>((a, k) => (a !== null && typeof a === 'object' && Object.hasOwn(a, k) ? (a as Record<string, unknown>)[k] : undefined), o)
+  const values = (o: unknown, path: string): unknown[] => {
+    const cut = path.indexOf('[].')
+    if (cut === -1) return [at(o, path)]
+    const items = at(o, path.slice(0, cut))
+    return Array.isArray(items) ? items.flatMap((item) => values(item, path.slice(cut + 3))) : []
+  }
+  for (const { key, doc } of docs) {
+    for (const instance of doc.instances) {
+      if (instance.hidden) continue
+      for (const [path, def] of Object.entries(library(instance.designId)?.contentSchema ?? {})) {
+        if (def.type !== 'image') continue
+        for (const v of values(instance.content, path)) if (typeof v === 'string' && isUuid(v) && v === v.toLowerCase() && !out.has(v)) out.set(v, fileOfKey(key))
+      }
+    }
+  }
+  return out
+}
+
+/** The bucket an owner's pictures live in, `{ownerId}/…` (AD-29; the `assets_owner` Storage policy) */
+export const ASSET_BUCKET = 'assets'
+
+type AssetRow = { id: string; display_name: string; mime: string; w: number | null; hash: string; renditions: unknown; renditions_version: number; stored_bytes: number | string }
+
+/** STORY 7.29 — what the compile is handed of the owner's pictures, what `reads` keeps of them, and the guard's verdict */
+export type PictureRead = { pictures: Record<string, CompilePicture>; bytes: ReadonlyMap<string, Uint8Array>; reads: unknown[]; tooBig: BudgetVerdict | null }
+
+/** STORY 7.29 — THE OWNER'S PICTURES, read on the service role, so `user_id` is the project's owner: an id of another account's is
+ *  no row. Each row is held to Story 8.1's contract (a broken one is thrown plain — Inflozo's own fault, never retried); then the
+ *  guard over the rows' `stored_bytes` (every object ships, so their sum over the zip's budget means the zip would be over) before
+ *  any download; then each object of the fixed set (`400`, `800`, `1600`, `original` — any other key is ignored), whose failed read
+ *  is infrastructure, logged with the asset's id, and retried with the whole read (AD-20). The bytes never leave the function (AD-13) */
+export async function readPictures(db: SupabaseClient, a: { userId: string; ids: ReadonlyMap<string, string> }): Promise<PictureRead> {
+  if (a.ids.size === 0) return { pictures: {}, bytes: new Map(), reads: [], tooBig: null }
+  const rows = (must(
+    await db.from('assets').select('id, display_name, mime, w, hash, renditions, renditions_version, stored_bytes').eq('user_id', a.userId).in('id', [...a.ids.keys()]).order('id'),
+    'the pictures',
+  ) ?? []) as AssetRow[]
+  const pictures: Record<string, CompilePicture> = {}
+  for (const r of rows) {
+    const broken = (why: string): Error => new Error(`deploy: picture ${r.id} breaks Story 8.1's contract (AD-12): ${why}`)
+    if (typeof r.hash !== 'string' || !/^[0-9a-f]{16,}$/.test(r.hash)) throw broken('its hash is not lowercase hex of at least 16 characters')
+    if (!Object.hasOwn(PICTURE_EXT, r.mime)) throw broken(`${JSON.stringify(r.mime)} is not on the allowlist`)
+    const stored = typeof r.renditions === 'object' && r.renditions !== null ? r.renditions as Record<string, unknown> : {}
+    const renditions: Record<string, string> = {}
+    for (const key of [...RENDITION_KEYS, 'original']) {
+      const object = stored[key]
+      if (object === undefined) continue
+      // the owner's own folder, and nothing that could climb out of it
+      if (typeof object !== 'string' || !object.startsWith(`${a.userId}/`) || object.split('/').some((part) => part === '' || part === '.' || part === '..')) throw broken(`its ${key} is not an object in its owner's folder`)
+      renditions[key] = object
+    }
+    if (renditions['original'] === undefined) throw broken('its renditions name no original')
+    pictures[r.id] = { name: r.display_name, mime: r.mime, w: typeof r.w === 'number' ? r.w : null, hash: r.hash, renditions }
+  }
+  // what a replaced picture moves: `inputsHash` reads these
+  const reads = rows.map((r) => ({ id: r.id, hash: r.hash, renditions_version: r.renditions_version, renditions: r.renditions, mime: r.mime, w: r.w }))
+  const tooBig = themeBudget({}, rows.reduce((n, r) => n + Number(r.stored_bytes), 0), {
+    pictures: Object.fromEntries(rows.map((r) => [r.id, { name: r.display_name, files: [], bytes: Number(r.stored_bytes), templates: [a.ids.get(r.id) as string] }])),
+    iconBytes: 0,
+  })
+  if (tooBig !== null) return { pictures, bytes: new Map(), reads, tooBig }
+  const objects = [...new Set(Object.values(pictures).flatMap((p) => Object.values(p.renditions)))]
+  const owner = new Map(Object.entries(pictures).flatMap(([id, p]) => Object.values(p.renditions).map((o) => [o, id] as const)))
+  const read = await Promise.all(objects.map(async (object) => {
+    const got = await db.storage.from(ASSET_BUCKET).download(object)
+    if (got.error || !got.data) {
+      console.error('deploy: a picture could not be read from storage', { asset: owner.get(object), code: (got.error as { name?: string } | null)?.name })
+      throw Object.assign(new Error(`deploy: picture ${owner.get(object)} could not be read`), { infra: true })
+    }
+    return [object, new Uint8Array(await got.data.arrayBuffer())] as const
+  }))
+  return { pictures, bytes: new Map(read), reads, tooBig: null }
 }
 
 const MODULES = () => join(PACKAGES(), 'library', 'modules')
@@ -225,6 +317,8 @@ export async function compileInputOf(a: { projectId: string; siteId: string | nu
   }))
   const docs: Record<string, ProjectDoc> = {}
   const pageTwo: Record<string, ProjectDoc> = {}
+  // Story 7.29 — every doc that ships, by its key, for the pictures its visible sections place
+  const shipped: { key: string; doc: ProjectDoc }[] = []
   // each design read once for the whole project, as `read.ts`' `entries` (the Review)
   const designs: Parameters<typeof docRefusal>[2] = {}
   for (const row of [...rows].sort((x, y) => (x.template_key < y.template_key ? -1 : 1))) {
@@ -241,7 +335,11 @@ export async function compileInputOf(a: { projectId: string; siteId: string | nu
     const paged = canvasOfPageTwoKey(key)
     if (paged !== null) pageTwo[fileOf(paged)] = doc
     else docs[fileOfKey(key)] = doc
+    shipped.push({ key, doc })
   }
+  const library = libraryReader()
+  // Story 7.29 — the owner's pictures those docs place, and the guard (the export's read too: `siteId` null changes nothing here)
+  const pictures = await readPictures(db, { userId, ids: pictureIdsIn(shipped, library) })
 
   const { pack, pairing, name: packName } = enginePackOf(p.style_pack)
   const activated = uploads
@@ -257,11 +355,16 @@ export async function compileInputOf(a: { projectId: string; siteId: string | nu
     templates: docs,
     pageTwo,
     ...(config === null ? {} : { routed: routedOf(config), lists, routes: routesYaml(config) }),
-    library: libraryReader(),
+    library,
     pack,
     pairing,
     packName,
-    assets: {},
+    pictures: pictures.pictures,
+    pictureBytes: (object) => {
+      const bytes = pictures.bytes.get(object)
+      if (bytes === undefined) throw new Error(`deploy: ${object} was not read before the compile`)
+      return bytes
+    },
     strings: resolveStrings(Object.fromEntries(overrideRows.map((r) => [r.catalog_key, r.value]))),
     language: p.language,
     postsPerPage: p.posts_per_page,
@@ -278,7 +381,8 @@ export async function compileInputOf(a: { projectId: string; siteId: string | nu
     input,
     // the edits, with what the customer does not edit beside them: the whole project row (its RTL acknowledgement too), the Ghost
     // version, the number and the name — the same keys and values as before Story 7.27c split them
-    reads: { ...edits, project: p, major: s?.ghost_version ?? null, n, themeName },
+    // Story 7.29 — and the pictures read, only when there are any, so a project with none hashes as it did before the story
+    reads: { ...edits, project: p, major: s?.ghost_version ?? null, n, themeName, ...(pictures.reads.length === 0 ? {} : { pictures: pictures.reads }) },
     edits,
     routing: { config, unreadable: !parsed.ok, problems },
     site: s,
@@ -288,6 +392,7 @@ export async function compileInputOf(a: { projectId: string; siteId: string | nu
     projectName: p.name,
     rtlAckAt: typeof p.rtl_ack_at === 'string' ? p.rtl_ack_at : null,
     preset: presetIdIn(p.style_pack),
+    tooBig: pictures.tooBig,
     names: Object.fromEntries(routeTemplates.flatMap((t) => {
       const canvas = routeCanvasOf(t.file)
       return canvas === null ? [] : [[canvas, t.name]]

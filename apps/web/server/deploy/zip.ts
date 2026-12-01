@@ -8,7 +8,7 @@ import { crc32, deflateRawSync, inflateRawSync } from 'node:zlib'
  *   - every timestamp the DOS epoch, 1980-01-01 00:00:00, and no extra field (no Unix time, no uid);
  *   - DEFLATE through `deflateRawSync` at level 9, CRC-32 through `zlib.crc32`; UTF-8 names (flag bit 11);
  *   - no ZIP64: a theme past 4 GiB or 65,535 files is refused here (Ghost 6.58.0's own ceiling is 1 GiB compressed — 7.4's
- *     reading — and the size budget is Story 7.29's).
+ *     reading — and the theme-size budget, 45 MiB zipped, is `THEME_BUDGET`'s, weighed after this zip by `themeBudget`, Story 7.29).
  * `zip.test.ts` reads every entry back with `inflateRawSync` and holds two runs byte-identical.
  */
 

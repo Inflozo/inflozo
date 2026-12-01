@@ -6,11 +6,11 @@
 
 import { DEFAULT_LIMIT, orbitWeekly, postAccess, safeCssColor } from '@inflozo/library'
 import type { DataBinding, IconLookup, Listed, SectionRegistryEntry, Visitor } from '@inflozo/library'
-import { contentCta, renderCanvas, withData } from '@inflozo/section-runtime'
+import { contentCta, pictureOf, renderCanvas, withData } from '@inflozo/section-runtime'
 import { isCustom } from './pack-edit.ts'
 import { DEFAULT_PRESET } from './pack-switch.ts'
 import { PAYWALL_WORDS } from './paywall.ts'
-import type { ControlState, MemberState, RuntimeDocument } from '@inflozo/section-runtime'
+import type { ControlState, MemberState, Picture, RuntimeDocument } from '@inflozo/section-runtime'
 import { reader, SETTINGS, siteRows, siteSource, sitePieces, zoneOf, type LiveQuery, type Look, type Row } from './live-content.ts'
 
 /** A section's queries' rows, each in both orders at the Count's ceiling (`sampleRows`, `siteRows`). */
@@ -220,8 +220,23 @@ export const previewSrc = (src: string, designId: string, pack: string = DEFAULT
 export const withImages = (html: string) =>
   html.replace(new RegExp(`${orbitWeekly.ORBIT_WEEKLY_ORIGIN.replace(/[.]/g, '\\.')}/images/([a-z0-9-]+)\\.svg`, 'g'), 'canvas?image=$1')
 
-/** An asset id resolves only through this map (AD-27(b)), relative to the canvas document. */
-export const canvasAssets = (pool: readonly { id: string }[]) => Object.fromEntries(pool.map((a) => [a.id, `canvas?image=${a.id}`]))
+/** STORY 7.29 — one of the owner's own images as the editor reads it: its id, the rendition keys its row holds, the original's width */
+export type OwnImage = { id: string; renditions: readonly string[]; w: number | null }
+/** `assets` rows (`id, renditions, w`) as `OwnImage`s — a row of another shape is left out */
+export const ownImages = (rows: readonly { id: unknown; renditions: unknown; w: unknown }[]): OwnImage[] =>
+  rows.flatMap((r) => (typeof r.id !== 'string' ? [] : [{
+    id: r.id,
+    renditions: typeof r.renditions === 'object' && r.renditions !== null ? Object.keys(r.renditions) : [],
+    w: typeof r.w === 'number' ? r.w : null,
+  }]))
+
+/** An asset id resolves only through this map (AD-27(b)), relative to the canvas document: a pool picture by its name, and since
+ *  Story 7.29 an owner's image as a `Picture` — `canvas?image=<id>` for the original and `&w=<key>` for each rendition, by the
+ *  runtime's one rule (`pictureOf`), so the canvas's `srcset` is the theme's widths, each a short-lived signed URL (AD-13) */
+export const canvasAssets = (pool: readonly { id: string }[], own: readonly OwnImage[] = []): Record<string, string | Picture> => ({
+  ...Object.fromEntries(pool.map((a) => [a.id, `canvas?image=${a.id}`])),
+  ...Object.fromEntries(own.map((r) => [r.id, pictureOf(r.renditions, r.w, (key) => `canvas?image=${r.id}${key === null ? '' : `&w=${key}`}`)])),
+})
 
 /** DW-209 (Story 5.11): a wheel that lands on a pill drawn OVER the canvas is forwarded to the canvas document, the
  *  one the pointer looks like it is over — the editor's page does not scroll, so the canvas simply stalled while the
@@ -248,7 +263,7 @@ export function renderSection(
     feed: orbitWeekly.FeedState
     member: Exclude<MemberState, 'everyone'>
     visibility: MemberState
-    assets: Readonly<Record<string, string>>
+    assets: Readonly<Record<string, string | Picture>>
     icons: IconLookup
     /** Story 5.3 — the editor asks for the editing stamps (`takeStamps` lifts them off as it mounts); `/pilots` does not */
     editing?: boolean

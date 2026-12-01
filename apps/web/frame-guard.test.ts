@@ -13,6 +13,33 @@ import { NextRequest } from 'next/server.js'
 // — `mock.module` resolves the name first and fails the same way.
 let user: { id: string } | null = null
 export const currentUser = async () => user
+/** STORY 7.29 — the user's own session as the canvas route reads an owner's image through it: `assets` rows answered as RLS does
+ *  (the signed-in user's alone), and Storage signing an object (each sign recorded with its life) */
+const ASSETS: Record<string, { user_id: string; renditions: Record<string, string> }> = {}
+const signed: { object: string; ttl: number }[] = []
+export const supabaseServer = async () => ({
+  from: (table: string) => {
+    assert.equal(table, 'assets')
+    const q = {
+      select: () => q,
+      eq: (_col: string, id: string) => ({
+        maybeSingle: async () => {
+          const row = ASSETS[id]
+          return { data: row !== undefined && row.user_id === user?.id ? { renditions: row.renditions } : null, error: null }
+        },
+      }),
+    }
+    return q
+  },
+  storage: {
+    from: (bucket: string) => ({
+      createSignedUrl: async (object: string, ttl: number) => {
+        signed.push({ object, ttl })
+        return { data: { signedUrl: `https://storage.example/${bucket}/${object}?token=t` }, error: null }
+      },
+    }),
+  },
+})
 
 registerHooks({
   resolve(specifier, context, nextResolve) {
@@ -127,4 +154,39 @@ test('the canvas route serves a pool face as woff2, kept a year only under its o
     if (was === undefined) delete env.NODE_ENV
     else env.NODE_ENV = was
   }
+})
+
+// STORY 7.29 — AN OWNER'S OWN IMAGE ON THE CANVAS (AD-13): its row read on the user's own session, then a 302 to a short-lived signed URL
+// of the rendition asked for — the original where none is asked or held — kept by the browser for less than the URL lives; another
+// account's id, or none, is the 404 an unknown picture is
+test('the canvas route answers an owner\'s image with a 302 to a signed URL of its rendition, the original when w is absent or unknown, and a 404 to anyone else', async () => {
+  const ID = '6f1c2b0a-0000-4000-8000-00000000a729'
+  ASSETS[ID] = { user_id: 'owner', renditions: { 400: 'owner/h-400.webp', 800: 'owner/h-800.webp', original: 'owner/h.webp' } }
+  signed.length = 0
+  await as({ id: 'owner' }, async () => {
+    const eight = await get(`/app/canvas?image=${ID}&w=800`)
+    assert.equal(eight.status, 302)
+    assert.equal(eight.headers.get('location'), 'https://storage.example/assets/owner/h-800.webp?token=t')
+    const keep = Number(/max-age=(\d+)/.exec(eight.headers.get('cache-control') ?? '')?.[1])
+    assert.match(eight.headers.get('cache-control') ?? '', /^private, max-age=\d+$/)
+    assert.ok(keep > 0 && keep < (signed[0]?.ttl ?? 0), `the redirect is kept ${keep}s, under the URL's ${signed[0]?.ttl}s`)
+    assert.equal(eight.body, null, 'no bytes through the function')
+    for (const w of ['', '&w=500', '&w=1600', '&w=original']) {
+      const answer = await get(`/app/canvas?image=${ID}${w}`)
+      assert.equal(answer.headers.get('location'), 'https://storage.example/assets/owner/h.webp?token=t', w)
+    }
+  })
+  // another account's id, and an id with no row: the unknown picture's 404, and nothing signed
+  const before = signed.length
+  await as({ id: 'stranger' }, async () => assert.equal((await get(`/app/canvas?image=${ID}&w=800`)).status, 404))
+  await as({ id: 'owner' }, async () => assert.equal((await get('/app/canvas?image=6f1c2b0a-0000-4000-8000-00000000dead')).status, 404))
+  assert.equal(signed.length, before)
+  // signed out, the guard first, as every branch
+  assert.equal((await get(`/app/canvas?image=${ID}&w=800`)).status, 303)
+  // the control: a pool picture's name is still Orbit Weekly's, served whole, never read as an asset
+  await as({ id: 'owner' }, async () => {
+    const pool = await get('/app/canvas?image=feature-01')
+    assert.equal(pool.status, 200)
+    assert.equal(pool.headers.get('content-type'), 'image/svg+xml')
+  })
 })

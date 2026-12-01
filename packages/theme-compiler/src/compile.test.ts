@@ -40,7 +40,7 @@ import { REFERENCE_PACK } from '@inflozo/section-runtime/reference'
 import {
   checkChromeText, checkGhostMarkup, checkImportant, checkPageData, checkPaywallReached, checkSizes, checkTripleStashes, compileTheme, CREDIT_MARKS, POST_ARTICLE, README_MARK, README_PLAIN, THEME_MARKER, THEME_MARKS, tidyLicence,
 } from './compile.ts'
-import type { CompiledTheme, CompileInput, CompileSetting } from './compile.ts'
+import type { CompiledTheme, CompileInput, CompilePicture, CompileSetting } from './compile.ts'
 import { REFUSAL, refusalOf, type RefusalKind } from './refusal.ts'
 
 const doc = () => new JSDOM('<body></body>').window.document
@@ -187,8 +187,14 @@ const GHOST_CARDS = {
 }
 
 const THEME = { name: 'inflozo-field-notes', version: '1.4.0', description: 'Field Notes' }
+/** Story 7.29 — an owner's picture as the shell hands it (Story 8.1's contract): WebP at the fixed three widths and its 2400px
+ *  original, its objects in its owner's folder; an SVG, its original alone. Each object's bytes are its own name's, so a shipped
+ *  file is seen to be the very bytes copied */
+const WEBP_ROW: CompilePicture = { name: 'Harbour at dawn', mime: 'image/webp', w: 2400, hash: '0123456789abcdef0123456789abcdef', renditions: { 400: 'u1/h-400.webp', 800: 'u1/h-800.webp', 1600: 'u1/h-1600.webp', original: 'u1/h.webp', 2400: 'u1/ignored.webp' } }
+const SVG_ROW: CompilePicture = { name: 'Logo', mime: 'image/svg+xml', w: null, hash: 'fedcba9876543210fedcba9876543210', renditions: { original: 'u1/logo.svg' } }
+const pictureBytes = (object: string): Uint8Array => new TextEncoder().encode(`the bytes of ${object}`)
 const input = (templates: Record<string, ProjectDoc>, over: Partial<CompileInput> = {}): CompileInput => ({
-  templates, library: (id) => LIB[id], pack: REFERENCE_PACK, assets: {}, postsPerPage: 12, theme: THEME, pairing: 'D1', packName: 'Paper', fonts: poolFonts, darkEnabled: true,
+  templates, library: (id) => LIB[id], pack: REFERENCE_PACK, postsPerPage: 12, theme: THEME, pairing: 'D1', packName: 'Paper', fonts: poolFonts, darkEnabled: true,
   modules: { core: CORE }, ghostCards: GHOST_CARDS, credit: true, ...over,
 })
 /** The whole compile: every file — a font's bytes too — and AD-14's record. */
@@ -433,12 +439,13 @@ test('one design, many placements: post-card is written once; two different bodi
   )
 })
 
-test('(review) the compile\'s other inputs may carry no C0 character — a string, an asset URL or the pack\'s CSS — since the formatter\'s own marks are C0 (AD-36)', () => {
+test('(review) the compile\'s other inputs may carry no C0 character — a string or the pack\'s CSS — since the formatter\'s own marks are C0 (AD-36); Story 7.29: a picture\'s text reaches no file, its names are rebuilt from its hash', () => {
   const templates = project()
   assert.throws(() => compile(templates, { strings: { 'pagination.older': `x${String.fromCharCode(5)}y` } }), /a string carries a control character/)
-  assert.throws(() => compile(templates, { assets: { pic: `https://x/\u0005` } }), /an asset URL carries a control character/)
   // the control: the same inputs without the character compile
-  assert.doesNotThrow(() => compile(templates, { strings: { 'pagination.older': 'xy' }, assets: { pic: 'https://x/' } }))
+  assert.doesNotThrow(() => compile(templates, { strings: { 'pagination.older': 'xy' } }))
+  // a display name with a C0 character compiles: it is Pre-flight's word, never a theme file's
+  assert.doesNotThrow(() => compile(templates, { pictures: { pic: { ...WEBP_ROW, name: `x${String.fromCharCode(5)}y` } }, pictureBytes }))
 })
 
 test('(review) a stylesheet header part cannot close the comment early: `*\/` is dropped until none re-forms', () => {
@@ -575,7 +582,7 @@ test('determinism: the same input, its templates and every object\'s keys in ano
   const cards = { video: { play: 'large', bar: 'light' }, toggle: { chevron: 'left' }, header: { height: 'generous' }, bookmark: { side: 'left' } }
   const a = build(project(), { cardDesigns: cards })
   const b = build(shuffled as Record<string, ProjectDoc>, {
-    assets: reverse({ x: '/x', y: '/y' }), theme: reverse(THEME) as typeof THEME, cardDesigns: reverse(Object.fromEntries(Object.entries(cards).map(([k, v]) => [k, reverse(v)]))),
+    pictures: reverse({ x: WEBP_ROW, y: SVG_ROW }), theme: reverse(THEME) as typeof THEME, cardDesigns: reverse(Object.fromEntries(Object.entries(cards).map(([k, v]) => [k, reverse(v)]))),
     ghostCards: { ...GHOST_CARDS, styles: reverse(GHOST_CARDS.styles) },
   })
   assert.deepEqual(Object.keys(b.files), Object.keys(a.files))
@@ -1621,7 +1628,7 @@ const ALL = (): CompileSetting[] => [
   row('accent_colour', 'color', { kind: 'token', token: 'accent' }, { group_name: 'site_wide' }),
 ]
 const promote = (settings: readonly CompileSetting[], home = promoHome(), over: Partial<CompileInput> = {}) =>
-  build({ 'home.hbs': home }, { pageTwo: projectTwo(), library: (id) => PROMO_LIB[id], assets: { 'asset-1': 'https://cdn.example/one.png' }, settings, ...over })
+  build({ 'home.hbs': home }, { pageTwo: projectTwo(), library: (id) => PROMO_LIB[id], pictures: { 'asset-1': WEBP_ROW }, pictureBytes, settings, ...over })
 const custom = (t: CompiledTheme) => (JSON.parse(t.files['package.json'] as string) as { config: Record<string, unknown> }).config
 /** Story 7.11 — the three dark built-ins as a Light + Dark Paper project declares them, after any user setting */
 const BUILT_INS = {
@@ -1652,8 +1659,9 @@ test('(7.10) every kind compiles: config.custom carries each live setting last i
   // a text: Ghost's words, the element shown only while they are words, the link's words and never the link
   assert.match(section, /\{\{#if @custom\.sub\}\}\n\s*<p class="a4-2__sub">\{\{@custom\.sub\}\}<\/p>\n\s*\{\{\/if\}\}/)
   assert.doesNotMatch(section, /example\.com|One essay/)
-  // a picture: Ghost's while set, else the section's own
-  assert.ok(section.includes('src="{{#if @custom.picture}}{{img_url @custom.picture}}{{else}}https://cdn.example/one.png{{/if}}"'), section)
+  // a picture: Ghost's while set, else the section's own — Story 7.29: bundled, its original alone on a tag with no sizes
+  assert.ok(section.includes('src="{{#if @custom.picture}}{{img_url @custom.picture}}{{else}}{{asset "images/0123456789abcdef.webp"}}{{/if}}"'), section)
+  assert.deepEqual(Object.keys(t.files).filter((f) => f.startsWith('assets/images/')), ['assets/images/0123456789abcdef.webp'])
   // the stored default and options are never read: the canvas decides (Question 1)
   const stale = ALL().map((r) => ({ ...r, default_value: 'Medium', options: [{ value: 'x', label: 'X' }] }))
   assert.equal(custom(promote(stale))['custom'] !== undefined && JSON.stringify(custom(promote(stale))), JSON.stringify(config))
@@ -2337,4 +2345,128 @@ test('(7.28, R-306) with the credit off no template may read credit.*: a footer 
 test('(7.28, V7) with the credit off, credit.* is still judged: an override reaching the compile fails it as with the credit on', () => {
   assert.throws(() => build({}, { credit: false, strings: { ...englishStrings(), 'credit.built_with': 'Made by me' } }), /"credit\.built_with" carries an override, and credit\.\* is never overridden/)
   assert.doesNotThrow(() => build({}, { credit: false, strings: englishStrings() }), 'the control')
+})
+
+// ─── Story 7.29: the owner's pictures, bundled — the spec's I/O matrix as compile rows ─────────────────────────────────────
+
+/** A stand-in design with two image props: `hero` on a tag carrying the design's own `sizes`, `mark` on one without */
+const GALLERY = design('a4/7', 'Picture', {
+  compileTarget: ['home.hbs', 'index.hbs', 'tag.hbs'],
+  contentSchema: { hero: { type: 'image', label: 'Hero' } as PropDef, mark: { type: 'image', label: 'Mark' } as PropDef },
+  html: `<section class="a4-7">
+  <img class="a4-7__hero" data-prop-attr="src:hero" data-empty="hide" sizes="(min-width: 960px) 50vw, 100vw" alt="">
+  <img class="a4-7__mark" data-prop-attr="src:mark" data-empty="hide" alt="">
+</section>`,
+})
+const GALLERY_LIB: Record<string, SectionRegistryEntry> = { ...LIB, 'a4/7': GALLERY }
+const H = '0123456789abcdef'
+const gallery = (content: Record<string, unknown>, over: Partial<DocInstance> = {}) => at('a4/7', 'Gallery', { content, ...over })
+const pictured = (templates: Record<string, ProjectDoc>, over: Partial<CompileInput> = {}) =>
+  build(templates, { library: (id) => GALLERY_LIB[id], pictures: { 'pic-1': WEBP_ROW, 'pic-2': SVG_ROW }, pictureBytes, ...over })
+const imagesOf = (t: CompiledTheme) => Object.keys(t.files).filter((f) => f.startsWith('assets/images/'))
+const galleryPartial = (t: CompiledTheme, file = 'partials/sections/home/gallery.hbs') => textOf(t.files)[file] ?? ''
+
+test('(7.29) a bundled picture, responsive: four files named from the hash, src through {{asset}}, srcset the fixed widths and the original\'s ascending, sizes untouched — the bytes copied as handed', () => {
+  const t = pictured({ 'home.hbs': docOf(gallery({ hero: 'pic-1' })) })
+  assert.deepEqual(imagesOf(t), [`assets/images/${H}-1600.webp`, `assets/images/${H}-400.webp`, `assets/images/${H}-800.webp`, `assets/images/${H}.webp`])
+  const section = galleryPartial(t)
+  assert.ok(section.includes(`src="{{asset "images/${H}.webp"}}"`), section)
+  assert.ok(section.includes(`srcset="{{asset "images/${H}-400.webp"}} 400w, {{asset "images/${H}-800.webp"}} 800w, {{asset "images/${H}-1600.webp"}} 1600w, {{asset "images/${H}.webp"}} 2400w"`), section)
+  assert.ok(section.includes('sizes="(min-width: 960px) 50vw, 100vw"'), section)
+  // never image_sizes, and no Storage or CDN address
+  assert.doesNotMatch(section, /img_url|size="|https?:/)
+  // the compile never decodes: every file is the very bytes the shell handed, the extra `2400` key ignored
+  for (const [file, object] of [['-400.webp', 'u1/h-400.webp'], ['.webp', 'u1/h.webp']]) assert.deepEqual(t.files[`assets/images/${H}${file}`], pictureBytes(object))
+  assert.ok(!Object.values(t.files).some((v) => v instanceof Uint8Array && new TextDecoder().decode(v).includes('ignored')))
+  // the record: the picture by its name, its files, their bytes and the template that places it
+  assert.deepEqual(t.pictures['pic-1'], {
+    name: 'Harbour at dawn', files: imagesOf(t), bytes: imagesOf(t).reduce((n, f) => n + (t.files[f] as Uint8Array).length, 0), templates: ['home.hbs'],
+  })
+  assert.equal(checkGhostMarkup(t.files).length, 0)
+})
+
+test('(7.29) only what the theme references ships: no sizes → the original alone; an SVG → its one file, src only; a hidden section, an unknown id, a pool id → nothing, the element left out', () => {
+  const read: string[] = []
+  const spy = (object: string) => (read.push(object), pictureBytes(object))
+  const t = pictured({ 'home.hbs': docOf(gallery({ mark: 'pic-1' }), gallery({ hero: 'pic-2' }), gallery({ hero: 'pic-3' }, { hidden: true }), gallery({ hero: 'feature-03', mark: 'not-handed' })) }, {
+    pictures: { 'pic-1': WEBP_ROW, 'pic-2': SVG_ROW, 'pic-3': { ...WEBP_ROW, hash: 'aaaaaaaaaaaaaaaa' } }, pictureBytes: spy,
+  })
+  assert.deepEqual(imagesOf(t), [`assets/images/${H}.webp`, 'assets/images/fedcba9876543210.svg'])
+  assert.deepEqual(read.sort(), ['u1/h.webp', 'u1/logo.svg'], 'only the referenced objects are read')
+  const all = Object.entries(textOf(t.files)).filter(([f]) => f.endsWith('.hbs')).map(([, b]) => b).join('\n')
+  assert.ok(all.includes(`<img class="a4-7__mark" alt="" src="{{asset "images/${H}.webp"}}">`), all)
+  assert.ok(all.includes('src="{{asset "images/fedcba9876543210.svg"}}"'), all)
+  assert.doesNotMatch(all, /\.svg"\}\} \d+w|aaaaaaaaaaaaaaaa|feature-03|not-handed/)
+  assert.deepEqual(Object.keys(t.pictures).sort(), ['pic-1', 'pic-2'], 'a picture nothing references is in no record')
+})
+
+test('(7.29) placed twice — two sections, two templates — each file is written once and its bytes counted once; the record names both templates', () => {
+  const t = pictured({ 'home.hbs': docOf(gallery({ hero: 'pic-1' })), 'tag.hbs': docOf(gallery({ hero: 'pic-1', mark: 'pic-1' })) })
+  assert.equal(imagesOf(t).length, 4)
+  assert.deepEqual(t.pictures['pic-1']?.templates, ['home.hbs', 'tag.hbs'])
+  // two rows of one hash with the same bytes: one file, counted once, by the first id that names it
+  const twin = pictured({ 'home.hbs': docOf(gallery({ hero: 'pic-1', mark: 'pic-9' })) }, { pictures: { 'pic-1': WEBP_ROW, 'pic-9': WEBP_ROW } })
+  assert.equal(imagesOf(twin).length, 4)
+  assert.equal((twin.pictures['pic-1']?.bytes ?? 0) + (twin.pictures['pic-9']?.bytes ?? 0), imagesOf(twin).reduce((n, f) => n + (twin.files[f] as Uint8Array).length, 0))
+})
+
+test('(7.29) a contract break is ours, by name: a hash not lowercase hex of 16, a mime off the allowlist, no original, two rows whose one name holds different bytes, a read with no bytes', () => {
+  const home = { 'home.hbs': docOf(gallery({ hero: 'pic-1', mark: 'pic-2' })) }
+  const broken = (row: Partial<CompilePicture>) => () => pictured(home, { pictures: { 'pic-1': { ...WEBP_ROW, ...row }, 'pic-2': SVG_ROW } })
+  assert.throws(broken({ hash: '0123456789ABCDEF' }), /picture pic-1: its hash is not lowercase hex of at least 16 characters/)
+  assert.throws(broken({ hash: '0123456789abcde' }), /picture pic-1: its hash is not lowercase hex/)
+  assert.throws(broken({ hash: '0123456789abcdef"}}{{x' }), /picture pic-1: its hash is not lowercase hex/)
+  assert.throws(broken({ mime: 'image/avif' }), /picture pic-1: "image\/avif" is not a picture the theme bundles/)
+  assert.throws(broken({ renditions: { 400: 'u1/h-400.webp' } }), /picture pic-1: its renditions name no original/)
+  const twins = { 'home.hbs': docOf(gallery({ hero: 'pic-1', mark: 'pic-9' })) }
+  assert.throws(() => pictured(twins, { pictures: { 'pic-1': WEBP_ROW, 'pic-9': { ...WEBP_ROW, renditions: { ...WEBP_ROW.renditions, original: 'u1/other.webp' } } } }), /assets\/images\/0123456789abcdef\.webp: two pictures with one name hold different bytes \(pic-1, pic-9\)/)
+  assert.throws(() => pictured(home, { pictureBytes: (o) => (o === 'u1/logo.svg' ? undefined as unknown as Uint8Array : pictureBytes(o)) }), /picture pic-2: u1\/logo\.svg read no bytes/)
+  // the control: the same project, sound, compiles
+  assert.doesNotThrow(() => pictured(home))
+})
+
+test('(7.29, DW-354) a promoted picture over a bundled one asks for its sizes on both branches, and both pinned shapes pass rule 4', () => {
+  const PROMO_SIZED = { ...PROMO, html: PROMO.html.replace('data-empty="hide" alt=""', 'data-empty="hide" sizes="100vw" alt=""') }
+  const t = promote(ALL().filter((r) => r.key === 'picture'), promoHome(), { library: (id) => (id === 'a4/2' ? PROMO_SIZED : PROMO_LIB[id]) })
+  const section = sectionOf(t)
+  assert.ok(section.includes(`src="{{#if @custom.picture}}{{img_url @custom.picture}}{{else}}{{asset "images/${H}.webp"}}{{/if}}"`), section)
+  assert.ok(section.includes(`srcset="{{#if @custom.picture}}${srcsetExpr('@custom.picture')}{{else}}{{asset "images/${H}-400.webp"}} 400w, {{asset "images/${H}-800.webp"}} 800w, {{asset "images/${H}-1600.webp"}} 1600w, {{asset "images/${H}.webp"}} 2400w{{/if}}"`), section)
+  assert.equal(imagesOf(t).length, 4)
+  assert.deepEqual(checkGhostMarkup(t.files), [])
+})
+
+test('(7.29) rule 4 refuses a bundled srcset it did not write: a candidate outside the set, a width that is not its key, a file the theme lacks, out of order, and no sizes — the compiled one passes', () => {
+  const file = 'partials/sections/home/gallery.hbs'
+  const t = pictured({ 'home.hbs': docOf(gallery({ hero: 'pic-1' })) })
+  const files = { ...t.files }
+  const good = galleryPartial(t)
+  assert.deepEqual(checkGhostMarkup(files), [])
+  const own = (set: string) => checkGhostMarkup({ ...files, [file]: good.replace(/srcset="[^\n]*"/, `srcset="${set}"`) }).join('\n')
+  const c = (key: string, w: number) => `{{asset "images/${H}${key}.webp"}} ${w}w`
+  for (const [what, set] of [
+    ['outside the set', `${c('-500', 500)}, ${c('', 2400)}`],
+    ['a width that is not its key', `${c('-400', 800)}, ${c('', 2400)}`],
+    ['out of order', `${c('-800', 800)}, ${c('-400', 400)}`],
+    ['no such file', `${c('-400', 400)}, {{asset "images/aaaaaaaaaaaaaaaa.webp"}} 2400w`],
+    ['image_sizes over an asset', `{{asset "images/${H}.webp" size="s"}} 400w`],
+  ] as const) assert.match(own(set), /^partials\/sections\/home\/gallery\.hbs: <img> srcset=".*" is not the theme's own/, what)
+  // a promoted pair whose else is not a bundled list, or whose first branch is not Ghost's own, is refused too
+  assert.match(own(`{{#if @custom.x}}${srcsetExpr('@custom.y')}{{else}}${c('-400', 400)}{{/if}}`), /is not the theme's own/)
+  assert.match(own(`{{#if @custom.x}}${srcsetExpr('@custom.x')}{{else}}${c('-500', 500)}{{/if}}`), /is not the theme's own/)
+  assert.equal(own(`{{#if @custom.x}}${srcsetExpr('@custom.x')}{{else}}${c('-400', 400)}{{/if}}`), '', 'the pair passes')
+  assert.equal(own(`{{#if @custom.x}}${srcsetExpr('@custom.x')}{{/if}}`), '', 'the pair with no candidate of its own passes')
+  // no sizes: still refused, as Story 7.6's rule
+  assert.match(checkGhostMarkup({ ...files, [file]: good.replace(/\n\s*sizes="[^"]*"/, '') }).join('\n'), /carries a srcset and no sizes/)
+})
+
+test('(7.29) the inline icons\' bytes are counted (DW-108): every <svg> an emitted template draws, in UTF-8 — none on a theme that draws none', () => {
+  const iconRow = design('a22/9', 'Icon Row', { compileTarget: ['home.hbs', 'tag.hbs'], contentSchema: { icon: { type: 'icon', label: 'Icon' } as PropDef }, html: '<section class="a22-9">\n  <span class="a22-9__icon" data-prop="icon"></span>\n</section>' })
+  const lib = (id: string) => (id === 'a22/9' ? iconRow : LIB[id])
+  // two templates, two different icons, so two files each carry one drawing
+  const { iconBytes, files } = build({ 'home.hbs': docOf(at('a22/9', 'Icons', { content: { icon: 'star' } })), 'tag.hbs': docOf(at('a22/9', 'Icons', { content: { icon: 'heart-filled' } })) }, { library: lib })
+  const svgs = Object.entries(textOf(files)).filter(([f]) => f.endsWith('.hbs')).flatMap(([, b]) => b.match(/<svg\b[^]*?<\/svg>/g) ?? [])
+  assert.equal(svgs.length, 2, 'the control: both icons are drawn')
+  assert.equal(iconBytes, svgs.reduce((n, s) => n + new TextEncoder().encode(s).length, 0))
+  assert.ok(iconBytes > 0)
+  assert.equal(build({ 'home.hbs': docOf(at('a22/9', 'Icons', { content: { icon: '' } })) }, { library: lib }).iconBytes, 0)
 })

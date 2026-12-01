@@ -199,8 +199,10 @@ export type RenderInput = {
    *  to one before this story, which is the control. */
   instance?: string
   /** AD-27(b): asset id → URL. An `image` prop stores an id and resolves ONLY through here — the
-   *  review page hands it the sample pool, Epic 7 the theme's asset paths. */
-  assets?: Readonly<Record<string, string>>
+   *  review page hands it the sample pool. STORY 7.29 — or a `Picture`: the canvas hands an owner's image as its
+   *  `canvas?image=` addresses, the compile as its bundled `images/…` paths (`BUNDLED_PICTURE_RE`), which the theme writes
+   *  through `{{asset}}`; a plain string behaves as before. */
+  assets?: Readonly<Record<string, string | Picture>>
   /** the library's icon lookup (`@inflozo/library/icons`), handed in so the core never imports the
    *  drawings. A design with an `icon` prop rendered without it refuses by name. */
   icons?: IconLookup
@@ -257,6 +259,50 @@ export type RenderInput = {
 }
 
 export type MemberState = (typeof MEMBER_STATES)[number]
+
+// ─── Story 7.29 — a picture of the owner's own: one address and the set a `srcset` reads ───────────────────────────
+
+/** STORY 7.29 (FR-J3, FR-J5, AD-12) — an owner's image as both emitters write it: `src` the original, `set` the candidates a
+ *  `srcset` lists, ascending (empty: `src` alone). The compile hands bundled paths, the canvas `canvas?image=` addresses. */
+export type Picture = { src: string; set: readonly { url: string; w: number }[] }
+export const isPicture = (v: unknown): v is Picture =>
+  typeof v === 'object' && v !== null && typeof (v as Picture).src === 'string' && Array.isArray((v as Picture).set)
+
+/** FR-J3's fixed rendition set, never `image_sizes` (AD-12): each key is its candidate's width */
+export const RENDITION_KEYS = ['400', '800', '1600'] as const
+
+/** AD-36 — the ONLY bundled path the theme writes into `{{asset}}`: rebuilt by the compile from the row's hash, the key and the
+ *  mime allowlist's extension, never a row's text */
+export const BUNDLED_PICTURE_RE = /^images\/[0-9a-f]{16}(-(400|800|1600))?\.(webp|svg|png|jpg|gif)$/
+
+/** Story 8.1's mime allowlist and the extension each bundled file takes (AD-12) — the compile's names and the shell's contract
+ *  check read this one list, and `BUNDLED_PICTURE_RE`'s extensions are its values */
+export const PICTURE_EXT: Readonly<Record<string, string>> = { 'image/webp': 'webp', 'image/svg+xml': 'svg', 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif' }
+
+/** THE ONE RULE both sides build a `Picture` by (the compile's bundled paths, the canvas's addresses): each fixed key the
+ *  renditions hold, then the original at its own width `w` when that is a positive whole number no key already gives. A
+ *  picture with no rendition (an SVG, a small upload) is `src` alone — one candidate says nothing `src` does not. `at(null)`
+ *  is the original's address. */
+export function pictureOf(renditions: readonly string[], w: unknown, at: (key: string | null) => string): Picture {
+  const keys = RENDITION_KEYS.filter((k) => renditions.includes(k))
+  const set = keys.map((k) => ({ url: at(k), w: Number(k) }))
+  if (set.length > 0 && typeof w === 'number' && Number.isInteger(w) && w > 0 && !set.some((c) => c.w === w)) set.push({ url: at(null), w })
+  return { src: at(null), set: set.sort((a, b) => a.w - b.w) }
+}
+
+/** `{{asset "images/…"}}` for a bundled path, which `BUNDLED_PICTURE_RE` must admit — anything else throws (AD-36) */
+function assetExpr(path: string): string {
+  if (!BUNDLED_PICTURE_RE.test(path)) throw new Error(`AD-36: ${JSON.stringify(path)} is not a bundled picture's path — the theme writes only images/{hash}[-{400|800|1600}].{webp|svg|png|jpg|gif}.`)
+  return `{{asset "${path}"}}`
+}
+
+/** A picture's candidates as the theme writes them (`{{asset}}` and its width), ascending; each width a whole number (AD-36) */
+function bundledSet(set: Picture['set']): string {
+  return [...set].sort((a, b) => a.w - b.w).map((c) => {
+    if (!Number.isInteger(c.w) || c.w <= 0) throw new Error(`AD-36: ${JSON.stringify(c.w)} is not a candidate's width.`)
+    return `${assetExpr(c.url)} ${c.w}w`
+  }).join(', ')
+}
 
 // R2-7: the compiler's own tokens are built from C0 control characters, which a section author's
 // `index.html` cannot carry as text — so a design containing `<!--__HBS_0__-->` is inert instead of
@@ -1411,8 +1457,15 @@ function applyProps(
             el.setAttribute('src', tokens.put(`{{img_url ${field}}}`))
             if (el.getAttribute('sizes') !== null) el.setAttribute('srcset', tokens.put(srcsetExpr(field)))
             wrapGuard(doc, el, field, tokens)
+          } else if (isPicture(raw)) {
+            // STORY 7.29 (DW-354): the section's own picture is bundled — Ghost's setting while it is set, else the bundle, and
+            // on a tag with the design's `sizes` the srcset asks on both branches (with no candidate of its own, Ghost's alone)
+            el.setAttribute('src', tokens.put(`{{#if ${field}}}{{img_url ${field}}}{{else}}${assetExpr(raw.src)}{{/if}}`))
+            if (el.getAttribute('sizes') !== null) {
+              el.setAttribute('srcset', tokens.put(`{{#if ${field}}}${srcsetExpr(field)}${raw.set.length === 0 ? '' : `{{else}}${bundledSet(raw.set)}`}{{/if}}`))
+            }
           } else {
-            // ponytail: no srcset over the section's own picture — a bundled picture's rendition set is Story 7.29's
+            // a plain string, as Story 7.10 left it: no srcset
             el.setAttribute('src', `${tokens.put(`{{#if ${field}}}{{img_url ${field}}}{{else}}`)}${users.put(path, safeUrl(oneLine(String(isRich(raw) ? raw.text : raw))), 'attribute', def)}${tokens.put('{{/if}}')}`)
           }
           continue
@@ -1422,6 +1475,18 @@ function applyProps(
         if (URL_ATTRS.has(attr)) throw new Error(`data-prop-attr="${attr}:${path}" — a promoted text never reaches a URL attribute (AD-36).`)
         // a catalog text keeps its translated string while Ghost's value is empty, as it does in an element (review, 2026-10-10)
         el.setAttribute(attr, tokens.put(linked === null ? `{{${field}}}` : `{{#if ${field}}}{{${field}}}{{else}}{{t "${linked}"}}{{/if}}`))
+        continue
+      }
+      // STORY 7.29 — an owner's picture, ONE writer for both emitters (§7.3): its `src` into the attribute — the theme's through
+      // `{{asset}}` behind `BUNDLED_PICTURE_RE`, the canvas's through `safeUrl` — and, on `src` of a tag that carries the design's
+      // own `sizes`, a `srcset` of its candidates ascending, never `image_sizes` (FR-J3, AD-12)
+      if (isPicture(raw)) {
+        el.setAttribute(attr, users !== null ? tokens.put(assetExpr(raw.src)) : safeUrl(oneLine(raw.src)))
+        if (attr === 'src' && el.getAttribute('sizes') !== null && raw.set.length > 0) {
+          el.setAttribute('srcset', users !== null
+            ? tokens.put(bundledSet(raw.set))
+            : [...raw.set].sort((a, b) => a.w - b.w).map((c) => `${safeUrl(oneLine(c.url))} ${c.w}w`).join(', '))
+        }
         continue
       }
       if (def?.type === 'date' && !isIsoDate(raw)) raw = undefined

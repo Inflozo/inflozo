@@ -90,6 +90,13 @@
 // `nofollow` "Built with Inflozo" line in `default.hbs` before `{{ghost_foot}}` (when no visible footer is placed) with its rule
 // after Base, README's last line and the locale files' `credit.*`; while it does not, none of them, and README's builder sentence
 // is `README_PLAIN`. The lines that may name the builder are one list, `CREDIT_MARKS`, which both fingerprint scans read.
+//
+// Story 7.29 (FR-J3, FR-J5, AD-12, AD-36) makes it carry the owner's pictures: `pictures` (the `assets` rows the shell read) become
+// the runtime's `Picture`s, named `images/{hash16}[-{key}].{ext}` from each row's hash, the fixed 400 / 800 / 1600 + original set
+// and the mime allowlist (`pictureNames`) — never a row's text — and after the render only the files an emitted template names in
+// `{{asset}}` are copied, as bytes, through `pictureBytes` (the compile never decodes an image). `checkGhostMarkup`'s rule 4 admits
+// a bundled `srcset` and the promoted pair beside Ghost's own, and the record carries each shipped picture and the inline icons'
+// bytes (`pictures`, `iconBytes`) for the theme-size budget (`budget.ts`).
 
 import {
   bundle, byCategory, CARDS_JS_TAG, cardsCss, cardsCssVersion, cardsJs, cardsVersion, categoryOf, checkThemeJs, checkThemeScripts, COMPILE_TARGETS, compilesTo,
@@ -103,13 +110,13 @@ import { DEFAULT_LANGUAGE, languageRefusal, scriptOf, type Script } from '@inflo
 import { overrideRefusal } from '@inflozo/library/override'
 import { pairingFaces, pairingFonts, pairingOf, POOL } from '@inflozo/library/packs'
 import {
-  BASE_CSS, BUILT_IN_PATH, bindingOf, bindingState, builtInSettings, checkChromeLiterals, checkSetting, customPath, darkHook, darkOverrideCss, designate,
+  BASE_CSS, BUILT_IN_PATH, BUNDLED_PICTURE_RE, bindingOf, bindingState, builtInSettings, checkChromeLiterals, checkSetting, customPath, darkHook, darkOverrideCss, designate,
   feedQuery, ghostEntry, ghostName, gscanInert, iconSvg, isDesigned, keyRefusal, markupProps, packTokensCss, pageTwoStack, renderTheme, resolveControls,
-  schemeClassChain, sectionKey, SETTING_ACCENT, SETTING_DARK_ACCENT, SETTING_DARK_LOGO, SETTING_WORDS, srcsetExpr, synthesize, U0, U1, USER_SETTING_CAP,
+  PICTURE_EXT, pictureOf, RENDITION_KEYS, schemeClassChain, sectionKey, SETTING_ACCENT, SETTING_DARK_ACCENT, SETTING_DARK_LOGO, SETTING_WORDS, srcsetExpr, synthesize, U0, U1, USER_SETTING_CAP,
   UserText, visibleFeed, bindingId,
 } from '@inflozo/section-runtime'
 import type {
-  DocInstance, Pack, PlacedSection, ProjectDoc, RenderInput, RuntimeDocument, SettingGroup, SettingRow, SettingType, SynthesisLibrary, Visibility,
+  DocInstance, Pack, Picture, PlacedSection, ProjectDoc, RenderInput, RuntimeDocument, SettingGroup, SettingRow, SettingType, SynthesisLibrary, Visibility,
 } from '@inflozo/section-runtime'
 import { fontFaceCss, pairingFiles, preloadFiles } from '@inflozo/section-runtime/fonts'
 import { CONTEXT_RE } from '@inflozo/section-runtime/routes'
@@ -142,8 +149,14 @@ export type CompileInput = {
   library: (designId: string) => SectionRegistryEntry | undefined
   /** the pack in force, an own pack already resolved */
   pack: Pack
-  /** asset id → URL; Story 7.4 points these at bundled files */
-  assets: Readonly<Record<string, string>>
+  /** STORY 7.29 (FR-J3, AD-12) — the owner's pictures the visible sections' image props name, by asset id: the `assets` rows the
+   *  shell read (the project owner's alone, AD-14: values). Each becomes the runtime's `Picture` over bundled names built from its
+   *  hash, the fixed rendition keys and its mime (`pictureNames`); `name` is the row's `display_name`, which reaches Pre-flight's
+   *  words through the record and never a theme file. An id with no entry is absent — the image is unset, never an error */
+  pictures?: Readonly<Record<string, CompilePicture>>
+  /** STORY 7.29 — an object's bytes from the `assets` bucket, by its object name (a `renditions` value), read by the shell before
+   *  the compile (AD-1): the compile copies the bytes of the files its templates name and never decodes them (AD-12) */
+  pictureBytes?: (objectName: string) => Uint8Array
   /** `resolveStrings`' output over the project's stored overrides (`translation_overrides`); the catalog's English when
    *  omitted. Since Story 7.12 every value is also written to the locale files, each judged by `overrideRefusal` */
   strings?: Readonly<Record<string, string>>
@@ -191,6 +204,37 @@ export type CompileInput = {
   credit: boolean
 }
 
+/** STORY 7.29 — one `assets` row as the compile reads it: Story 8.1's contract (AD-12) — `hash` lowercase hex of at least 16
+ *  characters, `mime` on the allowlist (`PICTURE_EXT`), `w` the original's width, `renditions` the object names by key (`400`,
+ *  `800`, `1600`, `original`; any other key ignored). A row that breaks it is refused, as Inflozo's own fault. */
+export type CompilePicture = { name: string; mime: string; w: number | null; hash: string; renditions: Readonly<Record<string, string>> }
+
+const HASH_RE = /^[0-9a-f]{16,}$/
+
+/** STORY 7.29 — a row's `Picture` over its bundled names, and each name's object: the original `images/{hash16}.{ext}`, a rendition
+ *  `images/{hash16}-{key}.{ext}` — rebuilt from the row's hash, a fixed key and the allowlist's extension, never its text (AD-36).
+ *  Refuses a row that breaks the contract by its id; the runtime's `pictureOf` is the one rule for the set. */
+export function pictureNames(id: string, row: CompilePicture): { picture: Picture; objects: Record<string, string> } {
+  const ext = Object.hasOwn(PICTURE_EXT, row.mime) ? PICTURE_EXT[row.mime] as string : undefined
+  if (typeof row.hash !== 'string' || !HASH_RE.test(row.hash)) throw new Error(`picture ${id}: its hash is not lowercase hex of at least 16 characters — Story 8.1's contract (AD-12), so the theme cannot name its files.`)
+  if (ext === undefined) throw new Error(`picture ${id}: ${JSON.stringify(row.mime)} is not a picture the theme bundles (${Object.keys(PICTURE_EXT).join(', ')}).`)
+  const renditions = row.renditions ?? {}
+  if (typeof renditions['original'] !== 'string') throw new Error(`picture ${id}: its renditions name no original — Story 8.1's contract (AD-12).`)
+  const h = row.hash.slice(0, 16)
+  const keys = RENDITION_KEYS.filter((k) => typeof renditions[k] === 'string')
+  const nameOf = (key: string | null): string => `images/${h}${key === null ? '' : `-${key}`}.${ext}`
+  const objects: Record<string, string> = { [nameOf(null)]: renditions['original'] }
+  for (const k of keys) objects[nameOf(k)] = renditions[k] as string
+  return { picture: pictureOf([...keys, 'original'], row.w, nameOf), objects }
+}
+
+/** STORY 7.29 — the record of one shipped picture, for the theme-size budget's words: its `display_name`, the theme files it ships
+ *  as (`assets/images/…`), their bytes, and the template files that place it, in the compile's order */
+export type PictureRecord = { name: string; files: readonly string[]; bytes: number; templates: readonly string[] }
+
+/** STORY 7.29 — `{{asset "images/…"}}` in a template: a bundled name it references */
+const ASSET_IMAGE = /\{\{asset "(images\/[^"]+)"\}\}/g
+
 /** One stored setting as the compile reads it (`custom_settings`' own column names). */
 export type CompileSetting = {
   key: string
@@ -203,7 +247,7 @@ export type CompileSetting = {
 }
 
 /** NFR-2's per-template CSS budget, gzipped at level 9 — the one figure, read by CI's `cssFailures` (tools/pilot-theme.mjs)
- *  and by whatever Story 7.33 and 7.29 measure. */
+ *  and by whatever Story 7.33 measures. The theme-size budget (Story 7.29) is `budget.ts`' `THEME_BUDGET`. */
 export const CSS_BUDGET_BYTES = 50 * 1024
 
 /** AD-14's reachability record (Story 7.4): what `screen.css` is made of, and which designs each template reaches —
@@ -246,6 +290,10 @@ export type CompiledTheme = {
   files: Readonly<Record<string, string | Uint8Array>>; css: CssRecord; js: JsRecord; custom: CustomRecord; noindex: readonly string[]
   sections: Readonly<Record<string, SectionRecord>>
   placed: readonly PlacedRecord[]
+  /** STORY 7.29 — each shipped picture by its asset id (`PictureRecord`), and the UTF-8 bytes of every inline `<svg>…</svg>` the
+   *  emitted templates carry (R-26, DW-108): the theme-size budget's facts (`themeBudget`) */
+  pictures: Readonly<Record<string, PictureRecord>>
+  iconBytes: number
 }
 
 /** The site doc's file. */
@@ -503,8 +551,34 @@ export function checkTripleStashes(files: Readonly<Record<string, string>>): voi
 export const POST_ARTICLE = '<article class="{{post_class}}{{#unless access}} post-access-{{visibility}}{{/unless}}">'
 
 /** A template's text with its Handlebars comments taken out — Ghost never prints one, and a layer name lands in one. */
-const uncommented = (files: Readonly<Record<string, string>>): [string, string][] =>
-  Object.entries(files).filter(([path]) => path.endsWith('.hbs')).map(([path, body]) => [path, body.replace(HBS_COMMENT, '')])
+const uncommented = (files: Readonly<Record<string, string | Uint8Array>>): [string, string][] =>
+  Object.entries(files).filter((e): e is [string, string] => e[0].endsWith('.hbs') && typeof e[1] === 'string').map(([path, body]) => [path, body.replace(HBS_COMMENT, '')])
+
+/** Rule 4's first shape: Ghost's own candidate list — `srcsetExpr` of the path its first candidate names */
+const ghostSrcset = (set: string): boolean => {
+  const path = /^\{\{img_url\s+([^\s}]+)/.exec(set)?.[1]
+  try {
+    return path !== undefined && srcsetExpr(path) === set
+  } catch {
+    return false
+  }
+}
+
+/** STORY 7.29 — rule 4's second shape: a bundled picture's candidates, `{{asset "images/…"}} Nw` each, ascending — each path one
+ *  `BUNDLED_PICTURE_RE` admits and a file the theme carries (`assets/images/…`), a rendition's width its key and the original's a
+ *  whole number past them (Story 8.1's contract: no rendition is wider than the original) */
+const bundledSrcset = (set: string, files: Readonly<Record<string, unknown>>): boolean => {
+  let last = 0
+  return set.split(', ').every((candidate) => {
+    const m = /^\{\{asset "([^"]+)"\}\} ([1-9][0-9]*)w$/.exec(candidate)
+    const path = m?.[1] ?? ''
+    const w = Number(m?.[2])
+    if (m === null || !BUNDLED_PICTURE_RE.test(path) || !Object.hasOwn(files, `assets/${path}`) || w <= last) return false
+    const key = /-(\d+)\.[a-z]+$/.exec(path)?.[1]
+    last = w
+    return key === undefined || Number(key) === w
+  })
+}
 
 /** A mustache naming the helper or path `name` first, as `{{name}}` or `{{~ name …}}`. */
 const names = (mustache: string, name: string): boolean => new RegExp(String.raw`^\{\{~?\s*${name}\b`).test(mustache)
@@ -549,8 +623,11 @@ const nonBlank = (lines: readonly string[], from: number, step: 1 | -1): number 
  *   2. `{{body_class}}` appears once, in `default.hbs`, opening `<body>`'s `class` (a later story may add classes after it);
  *   3. `{{post_class}}` appears only in `POST_ARTICLE`, which is the first line inside every `{{#post}}`, whose last line
  *      is `</article>`;
- *   4. every `srcset` is `srcsetExpr` of the path its first candidate names, on a tag that carries `sizes` — without one
- *      the browser assumes the full viewport and fetches the largest file (NFR-2 (1));
+ *   4. every `srcset` is one of three shapes, on a tag that carries `sizes` — without one the browser assumes the full
+ *      viewport and fetches the largest file (NFR-2 (1)): `srcsetExpr` of the path its first candidate names (a picture Ghost
+ *      hosts); since Story 7.29, a bundled picture's candidates (`bundledSrcset`: `{{asset "images/…"}} Nw` each, the file in
+ *      the theme, the fixed widths or the original's, ascending); or the promoted pair `{{#if P}}srcsetExpr(P){{else}}<the
+ *      bundled candidates>{{/if}}` — its `{{else}}` absent where the section's own picture has no candidate (DW-354);
  *   5. every `data-portal` names a page both majors' Portal opens (`PORTAL_PAGE`), each mustache in it read as an id;
  *   6. a mustache that names `@member` is a block helper's condition (`{{#…}}`, `{{^…}}`, `{{else …}}`) and never a
  *      value or a hash argument — a hash STRING holding one (`filter="author:{{@member.id}}"`, AD-36's vector) included
@@ -560,7 +637,7 @@ const nonBlank = (lines: readonly string[], from: number, step: 1 | -1): number 
  * Rules 1 and 2's line rules read `default.hbs` when it is among the files; their counts read every file, so a design's
  * own text (CI's every-design row) carries none of the three.
  */
-export function checkGhostMarkup(files: Readonly<Record<string, string>>): string[] {
+export function checkGhostMarkup(files: Readonly<Record<string, string | Uint8Array>>): string[] {
   const out: string[] = []
   const hbs = uncommented(files)
   // ── 1 and 2: Ghost's head, foot and body class — default.hbs's, once each, nowhere else ──
@@ -613,11 +690,12 @@ export function checkGhostMarkup(files: Readonly<Record<string, string>>): strin
     for (const tag of startTags(body)) {
       const set = tag.attrs.get('srcset')
       if (set !== undefined) {
-        // a bundled picture's srcset, composed from its rendition set, is Story 7.29's — it widens this rule then
-        const path0 = /^\{\{img_url\s+([^\s}]+)/.exec(set)?.[1]
-        let want: string | undefined
-        try { want = path0 === undefined ? undefined : srcsetExpr(path0) } catch { want = undefined }
-        if (want !== set) out.push(`${path}: <${tag.name}> srcset="${set}" is not the theme's own — a srcset is srcsetExpr's: one {{img_url}} per image_sizes key, each asking for WebP.`)
+        // Story 7.29: Ghost's own list, a bundled picture's, or the promoted pair of the two
+        const pair = /^\{\{#if ([^\s}]+)\}\}([^]*?)(?:\{\{else\}\}([^]*))?\{\{\/if\}\}$/.exec(set)
+        const own = pair === null
+          ? ghostSrcset(set) || bundledSrcset(set, files)
+          : ghostSrcset(pair[2] as string) && srcsetExpr(pair[1] as string) === pair[2] && (pair[3] === undefined || bundledSrcset(pair[3], files))
+        if (!own) out.push(`${path}: <${tag.name}> srcset="${set}" is not the theme's own — a srcset is srcsetExpr's (one {{img_url}} per image_sizes key, each asking for WebP), a bundled picture's ({{asset "images/…"}} at its fixed widths, each file in the theme), or the two in a promoted picture's {{#if}}.`)
         if (!tag.attrs.has('sizes')) out.push(`${path}: <${tag.name}> carries a srcset and no sizes — without sizes the browser assumes the full viewport width and fetches the largest file (NFR-2 (1)).`)
       }
       const portal = tag.attrs.get('data-portal')
@@ -1016,7 +1094,6 @@ export function compileTheme(doc: RuntimeDocument, input: CompileInput): Compile
     }
   }
   noC0('a string', Object.values(input.strings ?? {}))
-  noC0('an asset URL', Object.values(input.assets))
   noC0('the routes file', input.routes == null ? [] : [input.routes], ROUTES_C0)
   // Story 7.10 — the settings, judged before anything renders, over every stored doc: each page 1, then each page 2
   const storedDocs = [
@@ -1064,6 +1141,15 @@ export function compileTheme(doc: RuntimeDocument, input: CompileInput): Compile
   const ownSettings = cardsSheet.includes(OWN_RULES_HEAD)
   const { stacks, pageTwos } = stacksOf(input)
   const listed = listedOf(input)
+  // Story 7.29 — the owner's pictures as the runtime writes them, each judged by Story 8.1's contract before anything renders; and
+  // every bundled name's objects (two rows of one hash share a name, so a name may have two), in id order
+  const assets: Record<string, Picture> = {}
+  const objects = new Map<string, { id: string; object: string }[]>()
+  for (const id of Object.keys(input.pictures ?? {}).sort(byCode)) {
+    const named = pictureNames(id, input.pictures?.[id] as CompilePicture)
+    assets[id] = named.picture
+    for (const [name, object] of Object.entries(named.objects)) objects.set(name, [...(objects.get(name) ?? []), { id, object }])
+  }
 
   // ── render every visible instance, with ONE UserText — file by file, page 1 before page 2 ─────────────────────────────
   const users = new UserText()
@@ -1108,7 +1194,7 @@ export function compileTheme(doc: RuntimeDocument, input: CompileInput): Compile
             data: instance.data,
             ...(entry.dataBindings === undefined ? {} : { dataBindings: entry.dataBindings }),
             visibility: instance.memberVisibility,
-            assets: input.assets,
+            assets,
             icons,
             ...(input.strings === undefined ? {} : { strings: input.strings }),
             users,
@@ -1368,6 +1454,22 @@ export function compileTheme(doc: RuntimeDocument, input: CompileInput): Compile
   // ── user text, once, last, over every text file; the record in code-unit path order; then the checks over the final
   // text. A font's bytes are never substituted: `UserText.substitute` is a string `replace` ────────────────────────────
   const text = Object.fromEntries(Object.keys(tree).map((path) => [path, users.substitute(tree[path] as string)]))
+  // Story 7.29 — ONLY WHAT THE THEME REFERENCES SHIPS: the bundled names an emitted template writes in `{{asset}}`, each copied as
+  // bytes through `pictureBytes` (never decoded, AD-12) — one file per name, however many sections place it; two rows whose one
+  // name holds different bytes are refused, never one shipped over the other
+  const used = [...new Set(uncommented(text).flatMap(([, body]) => [...body.matchAll(ASSET_IMAGE)].map((m) => m[1] as string)))].sort(byCode)
+  const pictureFiles: Record<string, Uint8Array> = {}
+  for (const name of used) {
+    const from = objects.get(name)
+    if (from === undefined) throw new Error(`a template names ${name}, a picture the compile was not handed.`)
+    for (const { id, object } of from) {
+      const bytes = input.pictureBytes?.(object)
+      if (!(bytes instanceof Uint8Array)) throw new Error(`picture ${id}: ${object} read no bytes — a picture the theme names ships with its file, so a missing read is refused.`)
+      const had = pictureFiles[`assets/${name}`]
+      if (had !== undefined && (had.length !== bytes.length || had.some((b, i) => b !== bytes[i]))) throw new Error(`assets/${name}: two pictures with one name hold different bytes (${from.map((f) => f.id).join(', ')}) — Story 8.1's hash is of the original's bytes, so neither ships.`)
+      pictureFiles[`assets/${name}`] ??= new Uint8Array(bytes)
+    }
+  }
   checkSizes(text)
   checkPageData(text)
   checkPaywallReached(text)
@@ -1382,7 +1484,7 @@ export function compileTheme(doc: RuntimeDocument, input: CompileInput): Compile
   if (important.length > 0) throw new Error(`the theme's styles: ${important.join(' · ')}`)
   // Story 7.6: Ghost's markup over the final text, and V1 over the tree before substitution — where a customer's words are
   // still markers, so a typed label and a customer's text are told apart
-  const markup = [...checkGhostMarkup(text), ...checkChromeText(doc, tree)]
+  const markup = [...checkGhostMarkup({ ...pictureFiles, ...text }), ...checkChromeText(doc, tree)]
   if (markup.length > 0) throw new Error(`the theme's markup: ${markup.join(' · ')}`)
   // Story 7.28 (R-306): with the credit off `localeFiles` leaves `credit.*` out, so no template may read one — Ghost would print
   // the key itself on the live page. Today nothing can (only the credit's own line reads it); a placed footer that draws the
@@ -1401,7 +1503,26 @@ export function compileTheme(doc: RuntimeDocument, input: CompileInput): Compile
     const why = undeclared.length === 0 ? unreadWhy(input, unread, placed) : null
     throw why === null ? new Error(sentence) : refuse('settingUnread', sentence, why)
   }
-  const all: Record<string, string | Uint8Array> = { ...fonts.files, ...text }
+  const all: Record<string, string | Uint8Array> = { ...fonts.files, ...pictureFiles, ...text }
+  // Story 7.29 — the budget's facts: each shipped picture (its files counted once, by the first id that names them) with the
+  // placement files that write it, in the compile's order; and every inline icon's bytes, wherever a template draws one (DW-108)
+  const pictures: Record<string, PictureRecord> = {}
+  const counted = new Set<string>()
+  for (const id of Object.keys(assets)) {
+    const files = used.filter((name) => objects.get(name)?.some((o) => o.id === id)).map((name) => `assets/${name}`)
+    if (files.length === 0) continue
+    const names = files.map((f) => f.slice('assets/'.length))
+    const fresh = files.filter((f) => !counted.has(f))
+    for (const f of fresh) counted.add(f)
+    pictures[id] = {
+      name: (input.pictures?.[id] as CompilePicture).name,
+      files,
+      bytes: fresh.reduce((n, f) => n + (pictureFiles[f] as Uint8Array).length, 0),
+      templates: [...new Set(placed.filter((p) => names.some((n) => p.template.includes(`{{asset "${n}"}}`))).map((p) => p.file))],
+    }
+  }
+  const utf8 = new TextEncoder()
+  const iconBytes = uncommented(text).reduce((n, [, body]) => n + [...body.matchAll(/<svg\b[^]*?<\/svg>/g)].reduce((k, m) => k + utf8.encode(m[0]).length, 0), 0)
   return { files: Object.fromEntries(Object.keys(all).sort(byCode).map((path) => [path, all[path] as string | Uint8Array])), css: { global, sheets, reach }, js, custom: custom.record, noindex, sections: Object.fromEntries(Object.keys(sections).sort(byCode).map((path) => [path, sections[path] as SectionRecord])),
-    placed: placed.map((p) => ({ sectionId: p.instance.instanceId, designId: p.entry.id, template: p.file })) }
+    placed: placed.map((p) => ({ sectionId: p.instance.instanceId, designId: p.entry.id, template: p.file })), pictures, iconBytes }
 }

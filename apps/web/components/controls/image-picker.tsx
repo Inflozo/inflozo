@@ -9,7 +9,8 @@ import type { ReactNode } from 'react'
    pool of pictures. An image prop stores an ASSET ID and the render resolves it (AD-27(b)), so what this
    hands back is an id from `assets`, never a URL. Replace opens the pool in a `popover="auto"` grid —
    EXTRAPOLATED: no frame draws the pool, so it is the Kit's own menu surface holding the asset row's
-   thumbnail at a larger size. Uploading is Epic 5's. */
+   thumbnail at a larger size. Uploading is Epic 8's (Story 8.1); an owner's uploaded image is already drawn on the canvas
+   (`canvasAssets`' `Picture`, a signed 302) and bundled into the theme (Story 7.29). */
 
 export type Asset = { id: string; src: string; meta: string }
 

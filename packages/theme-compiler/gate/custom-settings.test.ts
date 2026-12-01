@@ -138,7 +138,7 @@ const PROMO_DESIGNS: Record<string, SectionRegistryEntry> = Object.fromEntries([
       { name: 'headline-size', type: 'segmented', label: 'Headline size', group: 'style', values: ['medium', 'large', 'display'], default: 'large' },
     ] as ControlDef[],
     css: '.a4-2 { color: var(--text-body); }\n.a4-2[data-headline-size="display"] .a4-2__h { font-size: 3rem; }\n.a4-2[data-primary-action="off"] .a4-2__sub { display: none; }\n',
-    html: '<section class="a4-2">\n  <h1 class="a4-2__h" data-prop="headline" data-empty="hide">Headline</h1>\n  <p class="a4-2__sub" data-prop="sub" data-empty="hide">Sub</p>\n  <img class="a4-2__picture" data-prop-attr="src:picture" data-empty="hide" alt="">\n</section>',
+    html: '<section class="a4-2">\n  <h1 class="a4-2__h" data-prop="headline" data-empty="hide">Headline</h1>\n  <p class="a4-2__sub" data-prop="sub" data-empty="hide">Sub</p>\n  <img class="a4-2__picture" data-prop-attr="src:picture" data-empty="hide" sizes="100vw" alt="">\n</section>',
   }),
   entryOf('a4/3', 'Heroes', 'Plain', {
     compileTarget: ['home.hbs', 'index.hbs'],
@@ -204,7 +204,10 @@ function compiledWithSettings(settings: readonly CompileSetting[] = SETTINGS, da
     instance('a17/1', 'Post grid', { isMainFeed: true }),
   ] }
   const { files } = compileTheme(doc, {
-    templates: { 'home.hbs': home }, library: (id) => PROMO_DESIGNS[id], pack: REFERENCE_PACK, assets: { 'asset-1': 'https://cdn.example/one.png' }, postsPerPage: 12,
+    templates: { 'home.hbs': home }, library: (id) => PROMO_DESIGNS[id], pack: REFERENCE_PACK, postsPerPage: 12,
+    // Story 7.29 — the section's own picture bundled: its four files in the theme and the promoted pair's srcset over both branches
+    pictures: { 'asset-1': { name: 'Harbour', mime: 'image/webp', w: 2400, hash: '0123456789abcdef0123', renditions: { 400: 'u/h-400.webp', 800: 'u/h-800.webp', 1600: 'u/h-1600.webp', original: 'u/h.webp' } } },
+    pictureBytes: (object) => new TextEncoder().encode(`RIFF bytes of ${object}`),
     theme: { name: 'gate-settings', version: '1.0.0', description: 'Settings' }, pairing: 'D1', packName: 'Paper', fonts: poolFonts, darkEnabled,
     modules: { core: 'export function core(win, modules) {\n  return { stop() {}, paused: [] }\n}\n' }, ghostCards: { scripts: {}, styles: {}, licence: 'MIT\n' }, settings, credit: true,
   })
@@ -231,7 +234,9 @@ test('(7.10) the controls, each failing its own code on both pins: a reader remo
   const body = files[section] as string
   const pkg = JSON.parse(files['package.json'] as string) as { config: { custom: Record<string, Record<string, unknown>> } }
   // one reader removed: the picture's src falls back to the section's own
-  const unread = { ...files, [section]: body.replace(/src="\{\{#if @custom\.picture\}\}\{\{img_url @custom\.picture\}\}\{\{else\}\}([^{]*)\{\{\/if\}\}"/, 'src="$1"') }
+  // (Story 7.29: the section's own picture is bundled, and the srcset's pair reads the setting too — both fall back)
+  const unread = { ...files, [section]: body.replace(/src="\{\{#if @custom\.picture\}\}\{\{img_url @custom\.picture\}\}\{\{else\}\}(\{\{asset "[^"]+"\}\})\{\{\/if\}\}"/, 'src="$1"').replace(/srcset="\{\{#if @custom\.picture\}\}[^]*?\{\{else\}\}([^]*?)\{\{\/if\}\}"/, 'srcset="$1"') }
+  assert.doesNotMatch(unread[section] as string, /@custom\.picture/, 'every reader of the picture removed')
   assert.notEqual(unread[section], body, 'the control edited something')
   // a match against a label the select does not offer
   const unknown = { ...files, [section]: body.replace('"Medium"}}medium', '"Huge"}}medium') }

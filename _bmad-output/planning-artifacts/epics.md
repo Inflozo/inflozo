@@ -2995,6 +2995,14 @@ overwritten, routes uploaded automatically, and every theme setting and translat
 >    **Story 7.18a** (DW-355);
 > 3. a promoted picture's `srcset` over a section's own picture, on both branches — **Story 7.29** (DW-354).
 >
+> **Built by Story 7.29's Dev (2026-12-01):** every item above that names Story 7.29 — the pictures, the theme-size budget with
+> its Pre-flight message and the inline icons' share (DW-108), FR-J5's bundled `srcset`, and the promoted picture on both branches
+> (DW-354). The over-budget message's hand test moved on, word for word, to Story 9.1 (R-309), and Epic 9's list carries it.
+>
+> **Given owners by Story 7.29's Dev (2026-12-01), so none is missed (R-195).**
+>
+> 1. Ghost(Pro)'s theme-size limit, measured on a Ghost(Pro) site that uploads themes — **Story 15.7** (DW-421).
+>
 > **Given owners by Story 7.11's Create (2026-10-14; Question 2 ruled option 1 by the owner), so none is missed (R-195).**
 >
 > 1. Ghost's comments box following a light/dark change made after it loads — **Story 10.93** (DW-356): no design carries
@@ -5034,6 +5042,15 @@ same extract refusing a name of 254 bytes or more, and a symlink; each error car
 5.130.6 has no `uploadLimits` key, and gscan 4.49.7 extracts with no limit. Ghost-CLI's nginx takes 1g on the SSL vhost
 (MEASUREMENTS §15h). Ghost(Pro)'s "5 MB" is its **media** limit (`ghost.org/help/media-file-size-limits`, read
 2026-10-08: Starter 5 MB, Publisher 100 MB, Business 250 MB, Custom 1 GB), and it names no theme limit.
+**And** *(as landed, Story 7.29's Dev, 2026-12-01)* the shell reads the owner's `assets` rows its visible sections' image props name
+(`user_id` the owner's; another account's id is unset) and downloads the fixed set's objects only under the budget's guard (the rows'
+`stored_bytes`); the compile names each file `images/{hash16}[-{400|800|1600}].{ext}` from the row and copies only those an emitted
+template writes in `{{asset}}`; `srcset` is the fixed widths and the original's, ascending, on a tag carrying `sizes`, and the
+promoted picture asks on both branches (DW-354, done); `THEME_BUDGET` (45 / 230 / 230 MiB, R-310) is judged by `themeBudget` over the
+zip Pre-flight and the export would store, its finding `theme-too-big` in the quality verdict naming the images, Icons (DW-108,
+done), Fonts and Everything else, Ship it greyed by the check rows' path; the canvas draws an owner's image through a signed 302
+(AD-13). Ghost 6.58.0's total limit is recorded from source (`@tryghost/zip` writes each entry before the total is checked), the rest
+probed by `record-theme-assembly.py`'s MEASUREMENTS §94; Ghost(Pro)'s theme limit is DW-421's, Story 15.7's.
 
 **FRs:** FR-K5; FR-J3's pictures and theme-size budget (from Story 7.4); FR-J5's bundled-asset `srcset` (from Story 7.6). · **Frame:** `S8 Deploy.dc.html` S8b — the
 over-budget message surfaces in Pre-flight (from Story 7.4). · **Owner test:** none — the over-budget message's hand test
@@ -5297,6 +5314,10 @@ has no keyboard path (UX-DR10)
 **And** *(DW-345 — from Story 7.4's Create, 2026-10-08)* the upload makes, in the browser, the rendition set AD-12 says
 it makes — **400 / 800 / 1600 px wide plus the original**, recorded in `assets.renditions` — so Story 7.29 has the files
 FR-J3 bundles; no Epic 8 story's criteria said so.
+**And** *(the contract Story 7.29 reads, appended at its Dev, 2026-12-01 — AD-12)* `renditions` holds the keys `400`, `800`,
+`1600` and `original`, each an object name in the `assets` bucket whose first folder is the owner's id; `hash` is lowercase hex,
+at least 16 characters, of the original's bytes; `mime` is one of `image/webp`, `image/svg+xml`, `image/png`, `image/jpeg`,
+`image/gif`; `w` is the original's width; `stored_bytes` is the sum of every object; and no rendition is wider than the original.
 
 **FRs:** FR-K2. · **Frame:** `S10 Assets.dc.html` S10a–d · `D8 Editor Below 1440.dc.html` D8d. · **Owner test:**
 yes.
@@ -10368,6 +10389,7 @@ Requirements page, which may not ship claiming verified Ghost(Pro) behaviour unt
 **And** the **Ghost 5 pass** runs at this gate, before public launch (R-238, DW-326). The owner spins up a fresh Ghost 5 server, and everything postponed when T3 was retired on 2026-10-04 runs on it: every `T1 and T3` verification, the probe scripts' GHOST5 legs, and a re-recording of the frozen `ghost5` fixtures. NFR-7's 5.x claim is tested again, not assumed.
 **And** before `tools/probe/record-mode-resolution.py` runs again on any server, its three cleanup gaps are closed (DW-332, from Story 6.5's Review, 2026-10-05): the upload sits inside the `try`, an interrupt during the restore still returns the article to draft, and the publish fallback is triggered by the missing `scheme-dark` body class rather than by the page's status alone.
 **And** *(given an owner by Story 7.23a's Review, 2026-11-25)* each deploy records the Ghost major it was compiled for, and the History drawer's Roll back of a version compiled for a major the site has since left is refused, warned or allowed as this pass decides — the Ghost 5 server is the one place both majors meet (DW-401).
+**And** *(given an owner by Story 7.29's Dev, 2026-12-01 — DW-421, word for word)* Ghost(Pro)'s theme-size limit is measured on a Ghost(Pro) site that uploads themes — this story's Create decides how to reach one (T4 Starter cannot upload a theme; no Publisher site, T2, is provisioned) — and recorded in MEASUREMENTS; if it is lower than `THEME_BUDGET`'s 45 MiB, the budget is recomputed by R-310's rule (90% of the lowest observed, whole MiB down) and the owner asked first.
 
 **Owner test:** yes. · **Verification:** a real Ghost(Pro) Starter site (T4). · **Note:** the owner already
 holds this as an action item with a trigger — buy the Starter trial when E13 closes and E14 opens.

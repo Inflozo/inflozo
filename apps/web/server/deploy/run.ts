@@ -2,9 +2,10 @@ import type { CompiledTheme, CompileInput, PlacedRecord } from '@inflozo/theme-c
 import { ASK_FLAGS, CHANGELOG, libraryVersion, releaseOf, type Changelog } from '@inflozo/library'
 import { DEFAULT_LANGUAGE, isRtl } from '@inflozo/library/languages'
 import type { Finding, QualityVerdict, Verdict } from '@inflozo/theme-compiler/gate'
+import { themeBudget } from '@inflozo/theme-compiler/budget'
 import type { RoutesOutcome } from '../../lib/routes-upload.ts'
 import {
-  ACCOUNT_COMPILES_PER_HOUR, activateAnswer, CANCELLABLE, deployError, DEPLOY_WORDS, editsHash, EXPORT_WORDS, exportPath, HOUR_MS, isMoving, isSnapshotError, overLimit, refusalWords, ROUTES_REASONS, SITE_DEPLOYS_PER_HOUR, snapshotError, thrownCode, uploadAnswer, versionNumber,
+  ACCOUNT_COMPILES_PER_HOUR, activateAnswer, budgetFinding, CANCELLABLE, deployError, DEPLOY_WORDS, editsHash, EXPORT_WORDS, exportPath, HOUR_MS, isMoving, isSnapshotError, overLimit, refusalWords, ROUTES_REASONS, SITE_DEPLOYS_PER_HOUR, snapshotError, thrownCode, uploadAnswer, versionNumber,
   type DeployCode, type DeployError, type DeployKind, type DeployStatus, type DeployView, type ExportView, type Locked, type Mode, type PreflightFacts, type RoutesEnding, type SnapshotTiming, type Stage, type Timings,
 } from '../../lib/deploy.ts'
 import { hostOf } from '../../lib/connect-rule.ts'
@@ -55,6 +56,11 @@ import { unzipTheme } from './zip.ts'
  * held) copies its kind to its deploy row at the insert, as every job does. Every Ship it of it asks `compatOn` again (the Review: not only a stale one), the baseline
  * read `except` its own deploy, after `libraryMoved` (which runs first, for every job): a project changed since the checks, or
  * any other kind now pending, is no longer only the fix — the deploy is failed, nothing is uploaded, `compat_changed`.
+ *
+ * STORY 7.29 — THE THEME-SIZE BUDGET (FR-J3, R-310), in Pre-flight and the export alike, one judge (`themeBudget`) and one finding
+ * (`budgetFinding`, `theme-too-big`) in the quality verdict, so Ship it is greyed by the check rows' own path: the read's guard
+ * (`ProjectRead.tooBig`, the pictures' stored bytes, nothing downloaded) blocks before the compile, and the zip a compile made is
+ * weighed before anything is stored. Over it, nothing is stored and nothing is uploaded.
  */
 
 export type JobRow = {
@@ -435,6 +441,11 @@ export function preflightFacts(theme: Pick<CompiledTheme, 'files' | 'noindex'>):
   }
 }
 
+/** STORY 7.29 — the quality verdict with the theme-size budget's finding first among its errors when the zip is over it, so a
+ *  verdict over budget is blocked and its row is drawn first */
+const weighed = (quality: QualityVerdict, over: ReturnType<typeof themeBudget>): QualityVerdict =>
+  over === null ? quality : { blocked: true, errors: [budgetFinding(over), ...quality.errors], warnings: quality.warnings }
+
 /** PRE-FLIGHT'S REFUSALS BEFORE ANY COMPILE, shared by Story 7.26's export: a right-to-left language ships only once acknowledged
  *  (FR-Q6 — Translations' Understood writes `rtl_ack_at`), and the routing (S9b's line, R-261's way out). Null: compile. */
 function beforeCompile(read: ProjectRead, projectId: string, ctx: { host: string }): DeployError | null {
@@ -492,6 +503,14 @@ async function compileAndCheck(io: DeployIo, job: SiteJob, c: Clock, existing: D
     await twice(io, 'deploy reset', () => io.deploys.update(deploy!.id, job.user_id, reset))
     deploy = { ...deploy, ...reset }
   }
+  // Story 7.29 — the guard: the pictures alone are over the theme-size budget, so nothing was downloaded and nothing compiles — the
+  // blocked verdict stored on the row, the check rows' path (`budgetFinding`)
+  if (read.tooBig !== null) {
+    const finding = budgetFinding(read.tooBig)
+    await twice(io, 'deploy blocked', () => io.deploys.update(deploy!.id, job.user_id, { status: 'failed', quality: { blocked: true, errors: [finding], warnings: [] } }))
+    await fail(c, finding)
+    return { kind: 'stopped' }
+  }
   const hash = await io.hash(read.reads)
   // Story 7.27c — FR-C5's fingerprint of what the customer edits, over the very rows this compile reads
   const edits = await editsHash(read.edits)
@@ -508,12 +527,14 @@ async function compileAndCheck(io: DeployIo, job: SiteJob, c: Clock, existing: D
   }
   const zip = io.zip(theme.files)
   c.note('compiling', { bytes: zip.length })
+  // Story 7.29 — the zip this would store, weighed (R-310)
+  const over = themeBudget(theme.files, zip.length, theme)
   if (await cancelled(io, job, c)) return { kind: 'stopped' }
 
   await c.enter('checking')
   await twice(io, 'deploy checking', () => io.deploys.update(deploy!.id, job.user_id, { status: 'checking' }))
   const gscan = await io.gscan(theme.files, major)
-  const quality = io.quality(theme.files, read.input)
+  const quality = weighed(io.quality(theme.files, read.input), over)
   // Story 7.18b — the facts only the compile knows, kept beside the two verdicts (Pre-flight's warning rows read them)
   const preflight = preflightFacts(theme)
   if (await cancelled(io, job, c)) return { kind: 'stopped' }
@@ -1149,6 +1170,8 @@ export async function exportTheme(a: { jobId: string; userId: string }, io: Depl
     if (read === null) return void (await fail(c, exportInfra()))
     const refused = beforeCompile(read, job.project_id, { host: '' })
     if (refused !== null) return void (await fail(c, refused))
+    // Story 7.29 — the guard, as Pre-flight's: over the budget before any picture is downloaded, nothing compiles or is stored
+    if (read.tooBig !== null) return void (await fail(c, budgetFinding(read.tooBig)))
     let theme: CompiledTheme
     try {
       theme = io.compile(read.input)
@@ -1163,7 +1186,8 @@ export async function exportTheme(a: { jobId: string; userId: string }, io: Depl
     await c.enter('checking')
     const five = await io.gscan(theme.files, 5)
     const six = await io.gscan(theme.files, 6)
-    const quality = io.quality(theme.files, read.input)
+    // Story 7.29 — the zip it would store, weighed: over the budget, the export fails on the same finding and nothing is stored
+    const quality = weighed(io.quality(theme.files, read.input), themeBudget(theme.files, zip.length, theme))
     c.note('checking', { warnings: new Set([...six.warnings, ...five.warnings, ...quality.warnings].map((f) => f.code)).size })
     if (five.blocked || six.blocked || quality.blocked) {
       const first = six.errors[0] ?? five.errors[0] ?? quality.errors[0] ?? { code: 'theme_check_failed', message: DEPLOY_WORDS.fixErrors(1), level: 'error', fatal: false, refs: [] }

@@ -1417,7 +1417,11 @@ export function DeployWizard({
      the major's line, as the frame lists it (`D3 The Drift Report.dc.html:206-225`) */
   const cleanLine = driftClean === null ? null : DW.clean(driftClean.since)
   const passes = cleanLine === null ? checked.passes : [...checked.passes.slice(0, 1), cleanLine, ...checked.passes.slice(1)]
-  const passesBox = checksDone && (passes.length > 0 || checked.rows.length > 0) ? (
+  /* STORY 7.29 — the theme-size guard blocked before any compile (`ProjectRead.tooBig`): no checker ran, so the job failed in
+     Compiling with the quality verdict alone stored — its one row (`budgetFinding`) is drawn under the failed Compiling row, in the
+     same box, and Ship it is greyed by `fixErrors` as every blocked check greys it */
+  const weighedOnly = stage === 'failed' && view?.deploy?.gscan == null && view?.deploy?.quality != null
+  const passesBox = (checksDone || weighedOnly) && (passes.length > 0 || checked.rows.length > 0) ? (
     <div data-check-rows className="ml-[31px] overflow-hidden rounded-thumb border border-line">
       {passes.map((p) => <PassRow key={p} words={p} clean={p === cleanLine} />)}
       {checked.rows.map((row, i) => (

@@ -6704,7 +6704,8 @@ just under today's storage ceiling. Nothing to change and nothing extra to pay. 
   - ✅ Story 7.29's spec (Question 2's Ruled line; Design Notes § Ruled values);
   - ✅ `epics.md`: Story 7.29's card;
   - ✅ `epic-7-context.md`;
-  - ☐ `prd.md` FR-J3's dated note, `packages/theme-compiler/src/budget.ts` and `deferred-work.md` DW-421 — Story 7.29's Dev.
+  - ✅ `prd.md` FR-J3's dated note, `packages/theme-compiler/src/budget.ts` and `deferred-work.md` DW-421 — Story 7.29's Dev
+    (2026-12-01), with Story 15.7's card carrying DW-421 word for word.
 
 ## B · Approved decisions superseded by this session
 

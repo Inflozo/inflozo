@@ -35,7 +35,7 @@ import {
 } from '@inflozo/library'
 import { CONTENT_API_KEY_PLACEHOLDER, imgUrl } from '@inflozo/ghost-shim'
 import type { PropDef } from '@inflozo/library'
-import { PAGE_NUMBER_HBS, REFUSED_DIRECTIVES, RENDERED_DIRECTIVES, SITE_LOGO_ATTR, checkChromeLiterals, renderCanvas, renderTheme as renderThemeRaw, serializeMarks, srcsetExpr, stampControls } from './index.ts'
+import { PAGE_NUMBER_HBS, REFUSED_DIRECTIVES, RENDERED_DIRECTIVES, SITE_LOGO_ATTR, checkChromeLiterals, pictureOf, renderCanvas, renderTheme as renderThemeRaw, serializeMarks, srcsetExpr, stampControls } from './index.ts'
 import { iconDrawing } from '@inflozo/library/icons'
 import type { ControlDef } from '@inflozo/library'
 import type { RenderInput, RuntimeElement } from './index.ts'
@@ -1862,4 +1862,75 @@ test('Story 7.16c — an UNLISTED template\'s SECONDARY feed: its own get, no pa
   // THE CONTROL: as a main feed (no query handed) the same markup on the same unlisted file is refused — its pager and its
   // native posts do not exist there
   for (const render of [renderCanvas, renderTheme]) assert.throws(() => render(doc(), FEED, feedInput(undefined, route)), /R-7|FR-H7/)
+})
+
+// ── STORY 7.29 — an owner's picture: the canvas hands its `canvas?image=` addresses, the compile its bundled paths, each built by
+//    the one rule (`pictureOf`). The emitters agree on the element, its `sizes`, the srcset's widths in order and which picture
+//    and width each address names; the promoted picture is decided both ways (DW-354). ──
+const PICTURE_SRC = `<section class="g">
+  <img class="g__hero" data-prop-attr="src:hero" data-empty="hide" sizes="(min-width: 960px) 50vw, 100vw" alt="">
+  <img class="g__mark" data-prop-attr="src:mark" data-empty="hide" alt="">
+</section>`
+const PICTURE_ID = '6f1c2b0a-0000-4000-8000-00000000a729'
+const HASH = '0123456789abcdef'
+const KEYS = ['400', '800', '1600', 'original']
+const canvasPicture = pictureOf(KEYS, 2400, (k) => `canvas?image=${PICTURE_ID}${k === null ? '' : `&w=${k}`}`)
+const themePicture = pictureOf(KEYS, 2400, (k) => `images/${HASH}${k === null ? '' : `-${k}`}.webp`)
+const pictureInput = (picture: typeof canvasPicture, promoted?: RenderInput['promoted']): RenderInput => ({
+  schema: { hero: { type: 'image', label: 'Hero' } as PropDef, mark: { type: 'image', label: 'Mark' } as PropDef },
+  content: { hero: PICTURE_ID, mark: PICTURE_ID },
+  assets: { [PICTURE_ID]: picture },
+  ...(promoted === undefined ? {} : { promoted }),
+})
+/** each candidate as [which width of the picture it names, its descriptor] — the canvas's `&w={key}`, the theme's `-{key}.` */
+const candidates = (srcset: string): [string, string][] => srcset.split(', ').map((c) => {
+  const url = c.slice(0, c.lastIndexOf(' '))
+  const w = c.slice(c.lastIndexOf(' ') + 1)
+  return [/(?:&w=|-)(400|800|1600)(?:\.|$)/.exec(url)?.[1] ?? 'original', w]
+})
+/** an `<img>`'s attribute by its class, as written — each mustache parked first, so a quote inside one (`size="xs"`) ends nothing */
+const attrOf = (html: string, cls: string, name: string): string | undefined => {
+  const held: string[] = []
+  const flat = html.replace(/\{\{[^]*?\}\}/g, (m) => `\u0001${held.push(m) - 1}\u0002`)
+  const tag = new RegExp(`<img\\s+class="${cls}"[^>]*>`).exec(flat)?.[0] ?? ''
+  return new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1]?.replace(/\u0001(\d+)\u0002/g, (_, i: string) => held[Number(i)] as string).replace(/&amp;/g, '&')
+}
+
+test('Story 7.29 — an owner\'s picture: both emitters agree on the element, its sizes, the srcset\'s widths in order and each address\'s picture and width', () => {
+  const canvas = renderCanvas(doc(), PICTURE_SRC, pictureInput(canvasPicture))
+  const theme = renderTheme(doc(), PICTURE_SRC, pictureInput(themePicture)).template
+  assert.deepEqual(skeleton(htmlSafe(canvas)), skeleton(htmlSafe(theme)), 'the two structures differ')
+  // a tag with the design's sizes: the same sizes, and the four candidates ascending — 400w, 800w, 1600w, then the original at 2400w
+  assert.equal(attrOf(canvas, 'g__hero', 'sizes'), attrOf(theme, 'g__hero', 'sizes'))
+  const want: [string, string][] = [['400', '400w'], ['800', '800w'], ['1600', '1600w'], ['original', '2400w']]
+  assert.deepEqual(candidates(attrOf(canvas, 'g__hero', 'srcset') ?? ''), want, canvas)
+  assert.deepEqual(candidates(attrOf(theme, 'g__hero', 'srcset') ?? ''), want, theme)
+  // the theme writes each address through {{asset}}; the canvas its own route
+  assert.equal(attrOf(theme, 'g__hero', 'src'), `{{asset "images/${HASH}.webp"}}`)
+  assert.equal(attrOf(canvas, 'g__hero', 'src'), `canvas?image=${PICTURE_ID}`)
+  // a tag without sizes: src alone, on both
+  for (const html of [canvas, theme]) assert.equal(attrOf(html, 'g__mark', 'srcset'), undefined, html)
+  // never image_sizes: no img_url and no Ghost width in either
+  assert.doesNotMatch(theme, /img_url|150w|750w|2000w/)
+  // the control: a plain string behaves as before — src alone, no srcset, on a tag with sizes too
+  const plain = bothWays(PICTURE_SRC, { ...pictureInput(canvasPicture), assets: { [PICTURE_ID]: '/pool/one.svg' } })
+  for (const html of [plain.canvas, plain.theme]) assert.equal(attrOf(html, 'g__hero', 'srcset'), undefined, html)
+})
+
+test('Story 7.29 (DW-354) — a promoted picture over a bundled one of the section\'s own asks for its sizes on both branches, decided both ways', () => {
+  const promoted: RenderInput['promoted'] = { props: { hero: 'hero_picture' } }
+  const theme = renderTheme(doc(), PICTURE_SRC, pictureInput(themePicture, promoted)).template
+  assert.ok(theme.includes(`src="{{#if @custom.hero_picture}}{{img_url @custom.hero_picture}}{{else}}{{asset "images/${HASH}.webp"}}{{/if}}"`), theme)
+  assert.ok(theme.includes(`srcset="{{#if @custom.hero_picture}}${srcsetExpr('@custom.hero_picture')}{{else}}${themePicture.set.map((c) => `{{asset "${c.url}"}} ${c.w}w`).join(', ')}{{/if}}"`), theme)
+  const canvas = renderCanvas(doc(), PICTURE_SRC, pictureInput(canvasPicture, promoted))
+  for (const set of [true, false]) {
+    const decided = decide(theme, { '@custom.hero_picture': set })
+    assert.deepEqual(skeleton(htmlSafe(canvas)), skeleton(htmlSafe(decided)), `decided ${set}`)
+    // set: Ghost's own image_sizes candidates; unset: the bundle's, exactly the canvas's widths
+    assert.deepEqual(candidates(attrOf(decided, 'g__hero', 'srcset') ?? '').map(([, w]) => w), set ? ['150w', '400w', '750w', '1200w', '2000w'] : ['400w', '800w', '1600w', '2400w'])
+  }
+  // the control: a bundled picture with no rendition (an SVG) asks Ghost's set alone while the setting is set, src alone otherwise
+  const svg = pictureOf(['original'], null, (k) => `images/${HASH}${k === null ? '' : `-${k}`}.svg`)
+  const lone = renderTheme(doc(), PICTURE_SRC, pictureInput(svg, promoted)).template
+  assert.ok(lone.includes(`srcset="{{#if @custom.hero_picture}}${srcsetExpr('@custom.hero_picture')}{{/if}}"`), lone)
 })

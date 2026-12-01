@@ -12,9 +12,12 @@
 export const name = '@inflozo/theme-compiler'
 export {
   checkChromeText, checkGhostMarkup, checkTripleStashes, compileTheme, CREDIT_MARKS, CSS_BUDGET_BYTES, POST_ARTICLE, README_MARK, README_PLAIN, REQUIRED_TEMPLATES,
-  requiredTemplates, THEME_MARKER, THEME_MARKS, tidyLicence,
+  requiredTemplates, THEME_MARKER, THEME_MARKS, tidyLicence, pictureNames,
 } from './compile.ts'
-export type { CompiledTheme, CompileInput, CompileSetting, CssRecord, CustomRecord, JsRecord, PlacedRecord, SectionRecord } from './compile.ts'
+export type { CompiledTheme, CompileInput, CompilePicture, CompileSetting, CssRecord, CustomRecord, JsRecord, PictureRecord, PlacedRecord, SectionRecord } from './compile.ts'
+// Story 7.29 — the theme-size budget, one table and one judge (`budget.ts`; also `@inflozo/theme-compiler/budget`, which loads no compile)
+export { THEME_BUDGET, themeBudget } from './budget.ts'
+export type { BudgetPart, BudgetVerdict } from './budget.ts'
 export { claim, partialSlug, RESERVED, sectionSlug, SLUG_MAX } from './slug.ts'
 // Story 7.18a — the compile's customer-caused refusals, one list (`refusal.ts`; also `@inflozo/theme-compiler/refusal`)
 export { CompileRefusal, REFUSAL, refusalOf } from './refusal.ts'

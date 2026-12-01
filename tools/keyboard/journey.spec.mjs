@@ -9281,6 +9281,71 @@ test('7.18a · "Fix in editor" closes the wizard and opens the finding\'s canvas
   await expect(page).toHaveURL(new RegExp(`${HARNESS}/post$`))
 })
 
+/* ── Story 7.29 — THE THEME-SIZE BUDGET'S ROW (R-310), drawn by the wizard's own check rows ─────────────────────────────────────
+   (1) THE GUARD: the pictures alone are over the budget, so the job fails in Compiling with no checker run — the compiling stage
+   closed as the server closes it (an `ms`, no zip's `bytes`) and the deploy's quality verdict the only one stored. The row is drawn
+   under the failed Compiling row (`weighedOnly`), its words `budgetFinding`'s, Fix in editor to the canvas that places the image,
+   and Ship it greyed and silent. (2) THE ZIP WEIGHED: the same finding in `quality.errors` beside a passing gscan verdict draws the
+   same row. (3) THE CONTROL: a failed compile with no deploy row (an unreadable routing) draws no check box at all. */
+
+const BUDGET = await import(new URL('../../packages/theme-compiler/src/budget.ts', import.meta.url).href)
+const MIB = 1024 * 1024
+/** a zip over the budget whose one image is placed on Home's own file */
+const OVER_BUDGET = DEPLOY.budgetFinding({ over: 'zip', size: 46.3 * MIB, limit: BUDGET.THEME_BUDGET.zip, top: [{ kind: 'image', bytes: 46 * MIB, name: 'Huge logo', file: 'home.hbs' }] })
+const budgetBlocked = (gscan) => ({ status: 'failed', gscan, quality: { blocked: true, errors: [OVER_BUDGET], warnings: [] } })
+
+test('7.29 · the theme-size budget\'s row: the guard\'s block draws it under a failed Compiling row with Fix in editor to Home and Ship it greyed and silent; the zip weighed draws the same row; a failed compile with no deploy draws no check box', async ({ page }) => {
+  // the words are the one list's, never retyped here (R-170)
+  expect(OVER_BUDGET.message).toBe(DW.overZip(DEPLOY.themeSize(46.3 * MIB), DEPLOY.themeSize(BUDGET.THEME_BUDGET.zip)))
+  expect(OVER_BUDGET.detail).toBe(DW.overDetail([`Huge logo — ${DEPLOY.themeSize(46 * MIB)}`]))
+  await page.setExtraHTTPHeaders({ 'x-inflozo-harness-ship': 'full' })
+  // (1) the guard: no compile, so no zip's size and no gscan verdict
+  const guard = viewOf('failed', { compiling: { at: AT, ms: 40 } }, { error: OVER_BUDGET, deploy: deployOf(budgetBlocked(null)) })
+  const sent = await plantDeploy(page, { preflight: [...PREFLIGHT.slice(0, 2), guard] })
+  await open(page)
+  await openWizard(page)
+  await runChecks(page)
+  const row = wizard(page).locator('[data-finding="error"]')
+  await expect(row).toHaveCount(1, { timeout: 15_000 })
+  await expect(row).toContainText(OVER_BUDGET.message)
+  await expect(row).toContainText(OVER_BUDGET.detail)
+  await expect(row.locator('a', { hasText: DW.fixInEditor })).toHaveAttribute('href', HARNESS)
+  await expect(wizard(page).locator('[data-check-rows]')).toHaveCount(1)
+  await expect(wizard(page)).toContainText(DW.stageFailed(DEPLOY.STAGE_NAMES.compiling))
+  await expect(wizard(page)).not.toContainText(DW.compiled)
+  const ship = page.locator('#deploy-ship')
+  await expect(ship).toHaveAttribute('aria-disabled', 'true')
+  await expect(page.locator('#deploy-ship-reason')).toHaveText(DW.fixErrors(1))
+  await ship.focus()
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(300)
+  expect(sent.map((b) => b.intent), 'the greyed Ship it sends nothing').toEqual(['preflight'])
+  // (2) the zip weighed: compiled and checked, gscan passing, the same finding among the quality verdict's errors
+  await page.locator('#deploy-back').focus()
+  await page.keyboard.press('Enter')
+  await expect(wizard(page)).toHaveAttribute('data-deploy-wizard', 'destination')
+  await page.unrouteAll()
+  await plantDeploy(page, { preflight: [...PREFLIGHT.slice(0, 3), viewOf('failed', CHECKED, { error: OVER_BUDGET, deploy: deployOf(budgetBlocked(verdictOf([], []))) })] })
+  await runChecks(page)
+  await expect(page.locator('#deploy-ship-reason')).toHaveText(DW.fixErrors(1), { timeout: 15_000 })
+  await expect(row).toHaveCount(1)
+  await expect(row).toContainText(OVER_BUDGET.message)
+  await expect(row).toContainText(OVER_BUDGET.detail)
+  await expect(row.locator('a', { hasText: DW.fixInEditor })).toHaveAttribute('href', HARNESS)
+  await expect(wizard(page)).toContainText(DW.compiled)
+  await expect(page.locator('#deploy-ship')).toHaveAttribute('aria-disabled', 'true')
+  // (3) the control: a failed compile that stored no deploy row draws no check box — `weighedOnly` asks for a stored verdict
+  await page.locator('#deploy-back').focus()
+  await page.keyboard.press('Enter')
+  await expect(wizard(page)).toHaveAttribute('data-deploy-wizard', 'destination')
+  await page.unrouteAll()
+  await plantDeploy(page, { preflight: [viewOf('failed', { compiling: { at: AT, ms: 40 } }, { deploy: null, error: DEPLOY.deployError('routes_unreadable', { host: 'harness.example' }) })] })
+  await runChecks(page)
+  await expect(page.locator('#deploy-ship-reason')).toContainText(DW.routesUnreadable, { timeout: 15_000 })
+  await expect(wizard(page).locator('[data-check-rows]')).toHaveCount(0)
+  await expect(wizard(page).locator('[data-finding]')).toHaveCount(0)
+})
+
 /* ── Story 7.18a — R-264: Deploy only cannot keep the old version live once this project's theme is the live one ─────────────
    (a) greyed — the ▾ row and S8a's card — with the reason in each one's caption slot, while Inflozo's record says so
    (`x-inflozo-harness-ship: live`), and a press there sends nothing; `shipped` is the control, where Deploy only is free.

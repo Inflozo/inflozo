@@ -3,7 +3,7 @@
 // the words the matrix names.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { CompileRefusal, REFUSAL } from '@inflozo/theme-compiler/refusal'
 import type { Finding } from '@inflozo/theme-compiler/gate'
 import { SETTING_WORDS } from '@inflozo/section-runtime/custom-settings'
@@ -909,4 +909,51 @@ test('7.27c: the route\'s compat arm — the lock asked once (Cancel never); Run
   const exportRoute = readFileSync('app/(app)/app/(authed)/projects/[id]/export/route.ts', 'utf8')
   assert.match(exportRoute, /if \(!\(await holdsLock\(projectId, session\)\)\) return no\(423, /)
   assert.doesNotMatch(exportRoute, /compat/)
+})
+
+// ── Story 7.29 — the theme-size budget's row: its words (one list, R-170), its sizes `themeSize`'s, and its place ─────────
+test('7.29 budgetFinding: the zip, one file and unpacked sentences; the detail naming what takes the room — images by name, then Icons, Fonts, Everything else; refs[0] the template that places the largest image, so checkRows gives Fix in editor', async () => {
+  const { budgetFinding, checkRows, themeSize, DEPLOY_WORDS: W } = await import('./lib/deploy.ts')
+  const { THEME_BUDGET } = await import('@inflozo/theme-compiler/budget')
+  const MIB = 1024 * 1024
+  const zip = budgetFinding({ over: 'zip', size: 46.3 * MIB, limit: THEME_BUDGET.zip, top: [{ kind: 'image', bytes: 46 * MIB, name: 'Huge logo', file: 'partials/sections/default/header.hbs' }] })
+  assert.deepEqual(zip, {
+    code: 'theme-too-big',
+    message: 'Your theme is 46.3 MB, and a theme can be at most 45.0 MB.',
+    detail: 'These take the most room: Huge logo — 46.0 MB. Use smaller or fewer images, then run the checks again.',
+    level: 'error', fatal: false, refs: ['partials/sections/default/header.hbs'],
+  })
+  // the frame's row through the check rows' own path: an error, placed on "Every page", whose Fix in editor opens Home
+  const rows = checkRows({ gscan: null, quality: { blocked: true, errors: [zip], warnings: [] } }, 6, [])
+  assert.equal(rows.blocked, true)
+  assert.deepEqual(rows.rows[0], { level: 'error', code: 'theme-too-big', message: zip.message, detail: zip.detail, place: 'Every page', canvas: 'home' })
+  assert.equal(W.fixErrors(rows.errors), 'Fix the error above to ship.')
+  // one file over, by its image's name, or its path where it is no image
+  assert.equal(budgetFinding({ over: 'entry', size: 231 * MIB, limit: THEME_BUDGET.entry, file: 'assets/images/0123456789abcdef.webp', name: 'Huge logo', top: [] }).message, 'Huge logo is 231.0 MB, and one file in a theme can be at most 230.0 MB.')
+  assert.equal(budgetFinding({ over: 'entry', size: 231 * MIB, limit: THEME_BUDGET.entry, file: 'assets/js/main.js', top: [] }).message, 'assets/js/main.js is 231.0 MB, and one file in a theme can be at most 230.0 MB.')
+  assert.equal(budgetFinding({ over: 'unpacked', size: 231 * MIB, limit: THEME_BUDGET.unpacked, top: [] }).message, 'Unpacked, your theme is 231.0 MB, and it can be at most 230.0 MB.')
+  // the other parts in their words, and with no image there is nothing to open — no ref, no Fix in editor
+  const rest = budgetFinding({ over: 'zip', size: 46 * MIB, limit: THEME_BUDGET.zip, top: [{ kind: 'fonts', bytes: 30 * MIB }, { kind: 'icons', bytes: 300 * 1024 }, { kind: 'other', bytes: 2048 }] })
+  assert.equal(rest.detail, 'These take the most room: Fonts — 30.0 MB · Icons — 300.0 KB · Everything else — 2.0 KB. Use smaller or fewer images, then run the checks again.')
+  assert.deepEqual(rest.refs, [])
+  // every size is themeSize's, the limit's "45.0 MB" included
+  assert.equal(themeSize(THEME_BUDGET.zip), '45.0 MB')
+  // a shared partial has no canvas: its row names no place, as every shared file's
+  const shared = budgetFinding({ over: 'zip', size: 46 * MIB, limit: THEME_BUDGET.zip, top: [{ kind: 'image', bytes: 46 * MIB, name: 'Logo', file: 'partials/sections/shared/header.hbs' }] })
+  assert.equal(checkRows({ gscan: null, quality: { blocked: true, errors: [shared], warnings: [] } }, 6, []).rows[0]?.canvas, null)
+})
+
+// AD-12 (Story 7.29): the compile never decodes an image — read here, since the compiler's own tests may not read files (AD-1)
+test('7.29 AD-12: packages/theme-compiler imports no image codec — its dependencies and its sources name none', () => {
+  const root = '../../packages/theme-compiler'
+  const pkg = JSON.parse(readFileSync(`${root}/package.json`, 'utf8')) as Record<string, Record<string, string> | undefined>
+  const deps = [...Object.keys(pkg['dependencies'] ?? {}), ...Object.keys(pkg['devDependencies'] ?? {})]
+  const CODECS = /^(sharp|jimp|canvas|@napi-rs\/canvas|skia-canvas|pngjs|jpeg-js|gifwrap|omggif|image-js|@squoosh\/.*|wasm-vips|imagescript|upng-js)$/
+  assert.deepEqual(deps.filter((d) => CODECS.test(d)), [])
+  assert.ok(deps.includes('gscan6'), 'the control: the dependency list was read')
+  for (const dir of ['src', 'gate']) {
+    for (const f of readdirSync(`${root}/${dir}`).filter((n) => n.endsWith('.ts') && !n.endsWith('.test.ts'))) {
+      assert.doesNotMatch(readFileSync(`${root}/${dir}/${f}`, 'utf8'), /from '(sharp|jimp|canvas|pngjs|jpeg-js|@napi-rs\/canvas)'/, f)
+    }
+  }
 })

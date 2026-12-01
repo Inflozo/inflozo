@@ -864,6 +864,7 @@ function EditorShell({
   entries,
   postsPerPage,
   pool,
+  images = [],
   links,
   memberVisibility,
   timezone,
@@ -3708,7 +3709,8 @@ function EditorShell({
     const lock = noteRef.current?.kind === 'lock' ? { words: noteRef.current.words, at: sameLock(noteRef.current.words).indexOf(noteRef.current.el) } : null
     showNote(null)
     try {
-      const assets = canvasAssets(pool)
+      // Story 7.29 — the sample pool's pictures and the owner's own images (`editorData`'s `images`), each through the canvas route
+      const assets = canvasAssets(pool, images)
       // STORY 5.16 — THE PAGE IN FORCE, at the render door: `second` is page 2 of the list this page renders, and the
       // page's own ADDRESS — `/`, `/page/2/`, `/tag/<slug>/`… — is handed to EVERY section, the site-wide header
       // included, which renders at `default.hbs` and would otherwise always be told `/`. So `{{navigation}}` marks what

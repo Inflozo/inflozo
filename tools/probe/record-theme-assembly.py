@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stories 7.1 to 7.16c's recorder — the five pilots, compiled by `compileTheme` to the formatting contract with the
+"""Stories 7.1 to 7.29's recorder — the five pilots, compiled by `compileTheme` to the formatting contract with the
 `package.json` it writes, since Story 7.3 every standard template synthesized where untouched, since Story 7.4 the
 pairing's fonts, the licences and the stripped stylesheet with one section's dark hook, since Story 7.5 the theme's
 `main.js` behind its `defer` tag and its `README.md`, and since Story 7.6 Ghost's article around each post's sections and
@@ -16,9 +16,13 @@ own `cards.css` and `cards.js` — `cards.js`'s first real Ghost; and since Stor
 compiler writes FLAT, drawing its section at a static route added to T1's own `routes.yaml` (put back and read back byte for
 byte), where the same template hand-wrapped in the entry form — `{{#post}}` and the article — draws nothing (F1); and since
 Story 7.16c (§84) a collection's and a channel's templates LISTED — the collection listing its own `limit:` of the posts it
-owns and Home none of them, and one `noindex` guard naming a feed-less channel's context beside a tag's (F1–F5).
+owns and Home none of them, and one `noindex` guard naming a feed-less channel's context beside a tag's (F1–F5); and since
+Story 7.29 (§94) the owner's pictures bundled into the theme — four WebP files named from the picture's hash, served byte for
+byte and picked by width in a real browser — and the theme's real size limits on T1 and in our store, a theme at
+`THEME_BUDGET.zip` accepted by both.
 
     python3 tools/probe/record-theme-assembly.py
+    LOCAL_ONLY=1 python3 tools/probe/record-theme-assembly.py   # step 20's local half alone: no T1, no store, no key read
 
 It takes no flags. Like every recorder here, an argument it does not know is NOT a no-op: any argument prints this
 text and exits, so `--help` uploads nothing. Run it only on the owner's go in the session itself, and in the main
@@ -274,6 +278,40 @@ it, that Ghost reads it as claimed is a hypothesis.
      none, a printed note). Its `finally` uploads T1's own file back and reads it back byte for byte, then
      `restore_and_delete`; both addresses answer 404 again.
 
+ 20. STORY 7.29 (§94) — THE OWNER'S PICTURES IN THE THEME, AND THE THEME'S REAL SIZE LIMITS (FR-J3, FR-J5, FR-K5, AD-12, R-310):
+     LOCALLY, before anything uploads (and alone under `LOCAL_ONLY=1`, which reads no key and reaches nothing but the pinned
+     Ghost tarball on npm): Chromium (the repository's Playwright) makes the probe picture with AD-12's own encoder,
+     `canvas.toBlob('image/webp', 0.82)` — a 2400 × 1600 original and its 400, 800 and 1600 px renditions drawn from the decoded
+     original — each WebP decoding at its width; Ghost 6.58.0's three `theme.uploadLimits` are read in its pinned tarball with
+     the lines that read them. The pilots and `picture-probe-design.json` beside this file — never a library design: one `<img>`
+     with an image prop and `sizes="100vw"`, held to `validateDesign` and `assembleEntry` — placed on Home with the picture as
+     Story 8.1's contract hands it (its `hash` the original's sha256, its objects in a made-up owner's folder), compiled under
+     `inflozo-probe-pictures`: `themeFailures`, both pinned gscans 0/0 and the quality gate empty; exactly the four
+     `assets/images/{hash16}[-{key}].webp` files, each the very bytes Chrome made; `src` the original's `{{asset}}` and `srcset`
+     the four candidates ascending, `sizes` untouched, no `image_sizes` candidate and no address; the compile's record naming
+     the picture. The PRODUCT's zip (`zipTheme`) weighed by `themeBudget`, inside; the LARGEST theme — the same tree and one
+     incompressible file sized until the product's zip is exactly `THEME_BUDGET.zip` — judged inside and, one byte heavier,
+     over (the CONTROL), gated 0/0; the per-entry probe (one zero entry one byte past the source's limit, FIRST, then the tree)
+     and its 1 MiB control built and read back as an unzipper meets them — both headers' sizes, every byte zero, the CRC; and
+     Chromium picking 400w at a 400 px viewport and 1600w at 1600 px (DPR 1) over the compiled partial served locally. Read in
+     source, so the unpacked total is never probed: `onEntry` (`@tryghost/zip`'s `extract.js:175-188`, gscan's 3.5.0, identical
+     to Ghost's 3.5.1) refuses an entry's declared size before writing it but sums the total entry by entry, and `extract-zip`
+     2.0.1 writes each entry before reading the next — so nine 500 MiB entries would write about 4 GiB to T1 first.
+     On T1, behind `start_guard`, ONE `finally` enclosing every upload (`restore_and_delete` over every §94 name): the picture
+     theme uploaded and activated, `/` read until it shows the page word; the probe `<img>`'s `src` and `srcset` name the four
+     files at Ghost's asset addresses, each answering 200 with the bundled bytes; a planted candidate for a file the theme does
+     not carry answers 404 (the CONTROL); Chromium at 400 and 1600 px reads `currentSrc` naming `-400` and `-1600`, each
+     decoded at that width. Then the limits: the per-entry probe answered `ENTRY_TOO_LARGE` with `limitBytes` the source's, its
+     1 MiB control accepted; a POST declaring `Content-Length` one byte past Ghost's compressed limit answered nginx's 413 before
+     any byte of its body is sent, the same POST carrying a ~1 KiB zip that is no theme answered otherwise (the CONTROL); and the
+     largest theme accepted, none of them activated. After the restore: the site's theme active, no §94 theme installed, and
+     T1's `routes.yaml` byte for byte as §94 found it (nothing here writes it). In OUR STORE (production, R-82): the project's
+     `fileSizeLimit` through the Management API (`SUPABASE_ACCESS_TOKEN`), then the largest theme put to
+     `deploy-artifacts/probe-theme-budget/{nonce}.zip` with the service key (`SUPABASE_SECRET_KEY`) — the path free first (the
+     CONTROL) — read back byte for byte, removed in a `finally` and read back absent. The record holds 90% of the lowest limit
+     observed in each dimension, whole MiB down, beside `THEME_BUDGET` and what the ruled table assumed, and says plainly when a
+     limit was observed lower or the budget sits above the rule.
+
 What it writes to the SERVER: three theme uploads, their activations and deletes; Story 7.8's quality probe, its
 activation and delete; Story 7.7's three probe uploads, none activated, and their deletes; the `w750` rendition, and the one
 `w750` WebP rendition, Ghost saves the first time it is asked for each; and — only when T1 hosts no picture of its own —
@@ -289,14 +327,21 @@ theme (`inflozo-probe-cards`), uploaded, activated and deleted; and Story 7.16b'
 (`inflozo-probe-route-template`, `inflozo-probe-route-entry`), each uploaded, activated and deleted, with T1's own
 `routes.yaml` (`POST settings/routes/yaml/`) given one line and put back and read back byte for byte in a `finally`; and
 Story 7.16c's probe theme (`inflozo-probe-list-template`), uploaded, activated and deleted, with T1's `routes.yaml` replaced
-by `routesYaml`'s file for the probe routing and put back and read back byte for byte in a `finally` — no content, no other
-site setting, no key; the style-guide page is read through its preview link and never written; keys are read by variable
-name and no URL that carries one is printed. To disk it writes MEASUREMENTS.md §84 alone, replacing an earlier §84 of its
-own so a re-run re-records; §70 to §81 stay Stories 7.1's to 7.13's records, §82 is `record-routes.mjs`'s (Story 7.16a) and
-§83 Story 7.16b's. The Ghost 5 half is DW-326's.
+by `routesYaml`'s file for the probe routing and put back and read back byte for byte in a `finally`; and Story 7.29's five
+probe uploads, every one deleted in one `finally` that encloses them and the site's theme read back — `inflozo-probe-pictures`
+(activated), `inflozo-probe-entry-limit` (refused, leaving gscan's extraction directory in T1's tmp, empty: its zero entry
+is first), `inflozo-probe-entry-control` and `inflozo-probe-largest` (a zip of exactly `THEME_BUDGET.zip`), neither
+activated, and `inflozo-probe-compressed-control` (a ~1 KiB zip that is no theme) — plus one POST declaring a body one byte
+past Ghost's compressed limit, of which no byte is sent — no content, no other site setting, no key; the style-guide page is
+read through its preview link and never written. In our STORE (production, Story 7.29): one object of exactly
+`THEME_BUDGET.zip` bytes put to `deploy-artifacts/probe-theme-budget/{nonce}.zip`, read back, removed in a `finally` and read
+back absent; the Management API is only read. Keys are read by variable name and no URL that carries one is printed. To disk
+it writes MEASUREMENTS.md §94 alone, replacing an earlier §94 of its own so a re-run re-records; §70 to §84 stay Stories
+7.1's to 7.16c's records (§82 is `record-routes.mjs`'s, Story 7.16a's), and §85 to §93 other recorders' and stories'. The
+Ghost 5 half is DW-326's, and Ghost(Pro)'s theme limit DW-421's.
 """
-import os, re, sys, json, time, html, uuid, base64, hashlib, datetime, secrets, shutil, subprocess, tarfile, tempfile, importlib.util
-import urllib.error, urllib.parse, urllib.request
+import os, re, io, sys, json, time, html, uuid, base64, struct, hashlib, datetime, secrets, shutil, zipfile, subprocess, tarfile, tempfile, importlib.util
+import http.client, urllib.error, urllib.parse, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -306,7 +351,7 @@ COMMAND = 'python3 tools/probe/record-theme-assembly.py'
 THEME_NAME = 'inflozo-probe-theme-assembly'   # Ghost names a theme by its zip's filename (VERIFY-AT-BUILD 30)
 # package.json's identity, handed to the compile (Story 7.2); the description must pass themeFailures' fingerprint scan
 THEME = {'name': THEME_NAME, 'version': '1.0.0', 'description': 'The five pilots, compiled'}
-SECTION = '84'   # §70 to §81 stay Stories 7.1's to 7.13's records (§82 is record-routes.mjs's, Story 7.16a's; §83 is Story 7.16b's)
+SECTION = '94'   # §70 to §84 stay Stories 7.1's to 7.16c's records (§82 is record-routes.mjs's, Story 7.16a's); §85 to §93 are other recorders' and stories'
 # Story 7.7: the four brace-free words gscan counts as errors (its spec's Facts 7), typed after the nonce's page word, and
 # the inert form the runtime's escaper writes for each (`GSCAN_INERT`, AD-36)
 TYPED = 'currency_symbol @site.lang @labs.members ghost.url.api'
@@ -1317,23 +1362,28 @@ process.stdout.write(JSON.stringify(out))
 """
 
 
+def ghost_tarball(tmp, prefixes):
+    """Ghost 6.58.0's npm tarball, read only and refused unless it is the pinned one, with the files under `prefixes`
+    extracted into `tmp`: the package's root. §77's Casper and Source and, since Story 7.29, §94's limits read it."""
+    tgz = os.path.join(tmp, 'ghost.tgz')
+    with urllib.request.urlopen(GHOST_TARBALL, timeout=300) as r, open(tgz, 'wb') as f:
+        shutil.copyfileobj(r, f)
+    got = 'sha512-' + base64.b64encode(hashlib.sha512(open(tgz, 'rb').read()).digest()).decode()
+    if got != GHOST_TARBALL_INTEGRITY:
+        raise Void(f'the Ghost tarball is not the pinned one: integrity {got[:24]}… (pinned {GHOST_TARBALL_INTEGRITY[:24]}…)')
+    with tarfile.open(tgz) as t:
+        members = [m for m in t.getmembers() if m.name.startswith(prefixes) and m.isfile() and '..' not in m.name.split('/')]
+        t.extractall(tmp, members=members, filter='data')
+    return os.path.join(tmp, 'package')
+
+
 def negative_control():
     """§77's rows (3): Ghost 6.58.0's own Casper and Source, from its npm tarball (read only), through
     `tools/quality-gate.mjs` — each fails at least one rule, every finding shown at its line in the theme's own source —
     and gscan 6.4.2 at `v6`, their own Ghost's checker, passing each 0/0. Returns `(rows, themes)`."""
     tmp = tempfile.mkdtemp(prefix='inflozo-negative-')
     try:
-        tgz = os.path.join(tmp, 'ghost.tgz')
-        with urllib.request.urlopen(GHOST_TARBALL, timeout=300) as r, open(tgz, 'wb') as f:
-            shutil.copyfileobj(r, f)
-        got = 'sha512-' + base64.b64encode(hashlib.sha512(open(tgz, 'rb').read()).digest()).decode()
-        if got != GHOST_TARBALL_INTEGRITY:
-            raise Void(f'the Ghost tarball is not the pinned one: integrity {got[:24]}… (pinned {GHOST_TARBALL_INTEGRITY[:24]}…)')
-        with tarfile.open(tgz) as t:
-            members = [m for m in t.getmembers() if m.name.startswith('package/content/themes/') and m.isfile()
-                       and '..' not in m.name.split('/')]
-            t.extractall(tmp, members=members, filter='data')
-        base = os.path.join(tmp, 'package', 'content', 'themes')
+        base = os.path.join(ghost_tarball(tmp, ('package/content/themes/',)), 'content', 'themes')
         dirs = [os.path.join(base, n) for n in ('casper', 'source')]
         run = subprocess.run([core.node24(), '--input-type=module', '-e', GSCAN6], capture_output=True, text=True, timeout=600,
                              env={**os.environ, 'ROOT': ROOT, 'DIRS': json.dumps(dirs)})
@@ -2775,6 +2825,661 @@ def list_phase(g, lt, li, arch):
         row(st == 404, path, 'after the restore the address is free again (404) — T1 routes as it did', f'HTTP {st}')
     return rows
 
+# ── Story 7.29 (§94): the owner's PICTURES bundled into the theme, and the theme's REAL size limits ───────────────────────
+# A probe design beside this file (`picture-probe-design.json` — never a library design: one `<img>` with an image prop and
+# `sizes="100vw"`) placed on Home of the pilots and handed ONE picture as Story 8.1's contract will hand it: WebP made by Chrome's
+# own encoder (`canvas.toBlob('image/webp', 0.82)`, AD-12's) at the fixed widths from a 2400 px original, its `hash` the sha256
+# of the original's bytes, its objects in a made-up owner's folder. The compile bundles exactly the files its markup names and
+# writes `src`/`srcset` as `{{asset}}`s; the PRODUCT's zip (`zipTheme`, Story 7.18a's writer) carries them to T1, which must serve
+# each byte for byte and let a browser pick by width. Then the limits on the path, each beside its control, and a theme whose
+# zip is exactly `THEME_BUDGET.zip` — accepted by T1 and stored by `deploy-artifacts`.
+PICTURE_THEME = 'inflozo-probe-pictures'
+ENTRY_THEME = 'inflozo-probe-entry-limit'                # a valid theme plus one zero entry ONE byte past Ghost's per-entry limit
+ENTRY_CONTROL_THEME = 'inflozo-probe-entry-control'      # the same with that entry at 1 MiB — the CONTROL
+LARGEST_THEME = 'inflozo-probe-largest'                  # the picture theme padded until its zip is exactly THEME_BUDGET.zip
+COMPRESSED_CONTROL = 'inflozo-probe-compressed-control'  # a ~1 KiB zip that is no theme: Ghost's answer, never nginx's 413
+PICTURE_THEMES = [PICTURE_THEME, ENTRY_THEME, ENTRY_CONTROL_THEME, LARGEST_THEME, COMPRESSED_CONTROL]
+PICTURE_DESIGN = os.path.join(HERE, 'picture-probe-design.json')
+PICTURE_ROOT = 'probe-1__picture'   # the probe's <img>, by its class
+ORIGINAL_W, ORIGINAL_H, WEBP_QUALITY = 2400, 1600, 0.82   # the original's size; 0.82 is AD-12's quality
+RENDITIONS = ['400', '800', '1600']   # the widths Chrome makes; the compile refuses them unless they ARE the runtime's RENDITION_KEYS
+PICKED = (400, 1600)   # the two viewports (DPR 1) whose `currentSrc` must name their own rendition under `sizes="100vw"`
+ZERO_ENTRY = 'assets/probe-zero.bin'
+MIB = 1024 * 1024
+UPLOAD_LIMITS = ('compressedBytes', 'entryUncompressedBytes', 'totalUncompressedBytes')
+STORE_BUCKET = 'deploy-artifacts'
+CURL_UA = {'User-Agent': 'curl/8.5.0'}   # configure-supabase-auth.py: Cloudflare answers urllib's own agent with a 1010
+# WHY THE UNPACKED TOTAL IS NEVER PROBED (the spec's Design Notes § Probe, step 1), read in the npm tarballs at Story 7.29's Dev
+# (2026-12-01), read only:
+EXTRACT_CITE = (
+    "Ghost 6.58.0's `core/server/services/themes/validate.js` hands its two unpacked limits to `gscan.checkZip`, gscan 6.4.2's "
+    "`lib/checker.js:109` to `readZip`, and `lib/read-zip.js:39-41` to `@tryghost/zip`'s `extract` — 3.5.0, gscan's own pin, as "
+    "Ghost's `pnpm-lock.yaml` resolves it (Ghost's direct dependency is 3.5.1; the two `lib/extract.js` are byte-identical). Its "
+    "`onEntry` (`extract.js:175-188`) refuses an entry whose DECLARED size passes the per-entry limit before that entry is written "
+    "(`throwOnEntryTooLarge`, :75-90), but adds to the running total entry by entry (`throwOnTotalTooLarge`, :92-108); and "
+    "`extract-zip` 2.0.1 reads one entry at a time, writing each before it reads the next (`index.js:22` `lazyEntries`, `:84-85` "
+    "`onEntry`, `:132` the write, `:67` the next read). So every entry before the one that crosses the total is already on T1's "
+    "disk — nine 500 MiB entries would write about 4 GiB first. The total is recorded from source, never probed.")
+
+
+def ghost_limits():
+    """Ghost 6.58.0's three theme-upload limits as its own source sets them — `theme.uploadLimits` in
+    `core/shared/config/defaults.json` — and every line that reads each (the upload's multer for the compressed size, gscan's
+    zip extract for the two unpacked ones), from the pinned tarball, read only: `{key: {bytes, set, read}}`. A key set or read
+    otherwise is a Void: the source moved, and nothing here would be Ghost's."""
+    tmp = tempfile.mkdtemp(prefix='inflozo-limits-')
+    try:
+        defaults = 'core/shared/config/defaults.json'
+        readers = ('core/server/services/themes/validate.js', 'core/server/web/api/middleware/upload.js')
+        root = ghost_tarball(tmp, tuple(f'package/{p}' for p in (defaults, *readers)))
+        text = open(os.path.join(root, defaults), encoding='utf8').read()
+        values = json.loads(text)['theme']['uploadLimits']
+        lines = {r: open(os.path.join(root, r), encoding='utf8').read().split('\n') for r in readers}
+        out = {}
+        for key in UPLOAD_LIMITS:
+            at = [n for n, line in enumerate(text.split('\n'), 1) if f'"{key}"' in line]
+            read = [f'{r}:{n}' for r, ls in lines.items() for n, line in enumerate(ls, 1) if f'theme:uploadLimits:{key}' in line]
+            if len(at) != 1 or not read or not isinstance(values.get(key), int):
+                raise Void(f'Ghost 6.58.0 sets theme.uploadLimits.{key} at {at} and reads it at {read} — re-read the source before probing it')
+            out[key] = {'bytes': values[key], 'set': f'{defaults}:{at[0]}', 'read': read}
+        return out
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+# Chromium (the repository's Playwright) as an upload's encoder: the original drawn with detail at every scale, encoded, DECODED,
+# and each rendition drawn from the decoded picture and encoded again — as Epic 8 resizes an upload in the browser (AD-12).
+RENDITIONS_DRIVER = r"""
+const { chromium } = require(process.env.PLAYWRIGHT)
+const job = JSON.parse(process.env.JOB)
+;(async () => {
+  const browser = await chromium.launch()
+  try {
+    const page = await browser.newPage()
+    const made = await page.evaluate(async ({ w, h, widths, quality }) => {
+      const encode = (canvas) => new Promise((ok) => canvas.toBlob(ok, 'image/webp', quality))
+      const read = async (blob) => {
+        const bytes = new Uint8Array(await blob.arrayBuffer())
+        let s = ''
+        for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+        const back = await createImageBitmap(blob)
+        return { type: blob.type, w: back.width, h: back.height, base64: btoa(s) }
+      }
+      const big = Object.assign(document.createElement('canvas'), { width: w, height: h })
+      const g = big.getContext('2d')
+      const ground = g.createLinearGradient(0, 0, w, h)
+      ground.addColorStop(0, '#1d3557'); ground.addColorStop(0.5, '#e9c46a'); ground.addColorStop(1, '#e76f51')
+      g.fillStyle = ground; g.fillRect(0, 0, w, h)
+      g.strokeStyle = 'rgba(255, 255, 255, 0.35)'
+      for (let x = 0; x < w; x += 24) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke() }
+      for (let y = 0; y < h; y += 24) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke() }
+      for (let r = 40; r < h / 2; r += 60) { g.beginPath(); g.arc(w / 2, h / 2, r, 0, 2 * Math.PI); g.stroke() }
+      const original = await encode(big)
+      const out = { original: await read(original) }
+      const bitmap = await createImageBitmap(original)
+      for (const width of widths) {
+        const c = Object.assign(document.createElement('canvas'), { width, height: Math.round(h * width / w) })
+        c.getContext('2d').drawImage(bitmap, 0, 0, c.width, c.height)
+        out[String(width)] = await read(await encode(c))
+      }
+      return out
+    }, job)
+    process.stdout.write(JSON.stringify(made))
+  } finally {
+    await browser.close()
+  }
+})().catch((e) => { process.stderr.write(String((e && e.stack) || e)); process.exit(2) })
+"""
+
+
+def renditions():
+    """The probe picture by AD-12's own encoder: `{key: bytes}` — `original` (2400 × 1600) and each of RENDITIONS — and the
+    rows that hold each as WebP (the blob's type, its `RIFF … WEBP` header) decoding at its own width."""
+    run = subprocess.run(['node', '-e', RENDITIONS_DRIVER], capture_output=True, text=True, timeout=300,
+                         env={**os.environ, 'PLAYWRIGHT': core.PLAYWRIGHT,
+                              'JOB': json.dumps({'w': ORIGINAL_W, 'h': ORIGINAL_H, 'widths': [int(k) for k in RENDITIONS], 'quality': WEBP_QUALITY})})
+    if run.returncode != 0:
+        raise Void(f'Chromium did not encode the probe picture:\n{run.stderr[-2000:]}')
+    made, rows = {}, []
+    for key, m in json.loads(run.stdout).items():
+        b = base64.b64decode(m['base64'])
+        want = ORIGINAL_W if key == 'original' else int(key)
+        rows.append((m['type'] == 'image/webp' and b[:4] == b'RIFF' and b[8:12] == b'WEBP' and m['w'] == want, f'picture {key}',
+                     f"Chrome's canvas.toBlob('image/webp', {WEBP_QUALITY}) made WebP that decodes {want} px wide", f'{m["type"]}, {m["w"]}×{m["h"]}, {len(b)} B'))
+        made[key] = b
+    rows.append((len(set(made.values())) == len(made) == len(RENDITIONS) + 1, 'picture', 'each of the four is its own bytes', f'{len(set(made.values()))} distinct'))
+    return made, rows
+
+
+# The pilots plus the probe design on Home, holding the probe picture; the tree zipped by the PRODUCT's writer and weighed by the
+# one judge; and the LARGEST theme — the same tree and one incompressible file (AES-256-CTR's keystream over zeros, the same every
+# run) sized until the product's zip is exactly THEME_BUDGET.zip. A stored deflate block costs 5 bytes, so a size the zip steps
+# over is reached with a longer file name (2 bytes a character: local header and directory).
+COMPILE_PICTURES = r"""
+const root = process.env.ROOT
+const { readFileSync, writeFileSync } = await import('node:fs')
+const { join } = await import('node:path')
+const { createCipheriv } = await import('node:crypto')
+const pilots = await import(`${root}/tools/pilot-theme.mjs`)
+const lib = await import(`${root}/packages/library/src/index.ts`)
+const { iconDrawing } = await import(`${root}/packages/library/src/icons.ts`)
+const rt = await import(`${root}/packages/section-runtime/src/index.ts`)
+const { REFERENCE_PACK } = await import(`${root}/packages/section-runtime/src/reference.ts`)
+const gate = await import(`${root}/packages/theme-compiler/gate/index.ts`)
+const { THEME_BUDGET, themeBudget } = await import(`${root}/packages/theme-compiler/src/index.ts`)
+const { zipTheme, LIVE_MAX_BYTES } = await import(`${root}/apps/web/server/deploy/zip.ts`)
+const { LIVE_COPY_MAX_BYTES } = await import(`${root}/apps/web/lib/drift.ts`)
+const chunks = []
+for await (const c of process.stdin) chunks.push(c)
+const job = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+if (JSON.stringify(rt.RENDITION_KEYS) !== JSON.stringify(job.keys)) throw new Error(`the runtime's fixed set is ${rt.RENDITION_KEYS}, and the recorder made ${job.keys}`)
+// the probe design, held to the library's own validator and assembler — as tools/pilot-theme.mjs holds the controls fixture
+const p = JSON.parse(readFileSync(job.design, 'utf8'))
+const failures = lib.validateDesign({ html: p.html, design: p.design, content: p.content, icons: iconDrawing, css: p.css })
+if (failures.length > 0) throw new Error(`the picture probe does not validate: ${failures.map((f) => f.code).join(', ')}`)
+const probe = lib.assembleEntry({ dir: p.dir, design: p.design, content: p.content, html: p.html, css: p.css })
+if (typeof probe === 'string') throw new Error(`the picture probe does not assemble: ${probe}`)
+const library = pilots.library()
+if (library(probe.id) !== undefined) throw new Error(`${probe.id} is a library design — the probe must never be one`)
+const find = (id) => (id === probe.id ? probe : library(id))
+find.ids = [...library.ids, probe.id]
+const objects = new Map(Object.entries(job.objects).map(([o, b64]) => [o, new Uint8Array(Buffer.from(b64, 'base64'))]))
+const words = { pageWord: job.pageWord, layerWord: job.layerWord }
+const edit = (project) => {
+  project.templates['home.hbs'].instances.push(rt.parseDoc({ schemaVersion: 1, instances: [{
+    instanceId: 'pics-01-x9q', layerName: `Picture probe ${words.layerWord}`, designId: probe.id,
+    content: { ...rt.defaultContent(probe.contentSchema), picture: job.id }, controls: {}, data: {}, darkOverrides: {},
+  }] }, probe.id).instances[0])
+}
+const c = pilots.compilePilots(words, { theme: job.theme, postsPerPage: job.perPage, find, edit, pictures: { [job.id]: job.row }, pictureBytes: (o) => objects.get(o) })
+const clash = Object.keys(pilots.SCAFFOLD).filter((f) => Object.hasOwn(c.files, f))
+if (clash.length > 0) throw new Error(`the scaffold would replace compiled files: ${clash}`)
+const tree = { ...c.files, ...pilots.SCAFFOLD }
+const record = { pictures: c.pictures, iconBytes: c.iconBytes }
+const zip = zipTheme(tree)
+writeFileSync(join(job.dir, 'pictures.zip'), zip)
+const pad = createCipheriv('aes-256-ctr', Buffer.alloc(32), Buffer.alloc(16)).update(Buffer.alloc(THEME_BUDGET.zip))
+let largest = null
+for (let extra = 0; extra < 4 && largest === null; extra++) {
+  const name = `assets/probe-pad${'0'.repeat(extra)}.bin`
+  let n = THEME_BUDGET.zip - zip.length - 256
+  for (let i = 0; i < 6; i++) {
+    const made = zipTheme({ ...tree, [name]: pad.subarray(0, n) })
+    if (made.length === THEME_BUDGET.zip) { largest = { name, n, zip: made }; break }
+    n += THEME_BUDGET.zip - made.length
+  }
+}
+if (largest === null) throw new Error(`no padding lands the product's zip on THEME_BUDGET.zip (${THEME_BUDGET.zip} B) exactly`)
+writeFileSync(join(job.dir, 'largest.zip'), largest.zip)
+const large = { ...tree, [largest.name]: pad.subarray(0, largest.n) }
+process.stdout.write(JSON.stringify({
+  files: Object.fromEntries(Object.entries(tree).map(([f, b]) => [f, typeof b === 'string' ? b : { base64: Buffer.from(b).toString('base64') }])),
+  failures: pilots.themeFailures(c.files, c.instanceIds),
+  quality: gate.qualityGate(tree, { pack: REFERENCE_PACK, library: find }),
+  partial: Object.keys(tree).find((f) => f.startsWith('partials/sections/') && typeof tree[f] === 'string' && tree[f].includes(job.root)) ?? null,
+  pictures: c.pictures, iconBytes: c.iconBytes, zip: zip.length, verdict: themeBudget(tree, zip.length, record),
+  largest: { file: largest.name, bytes: largest.n, zip: largest.zip.length, verdict: themeBudget(large, largest.zip.length, record), over: themeBudget(large, largest.zip.length + 1, record) },
+  budget: THEME_BUDGET, liveMax: LIVE_MAX_BYTES, liveCopyMax: LIVE_COPY_MAX_BYTES,
+}))
+"""
+
+
+def zero_entry_zip(files, size):
+    """`ZERO_ENTRY` — `size` zero bytes, deflated as they stream, never held whole, so one byte past 512 MiB packs to about half
+    a megabyte — then `files` (DEFLATE, as `contexts.zip_bytes` zips). The zero entry is FIRST: a refused probe is refused
+    before a byte of anything is written, and Ghost removes only a CHECKED theme's extraction (`storage.js:149-157`), so a
+    refusal later in the zip would leave the files before it in T1's tmp. The output is seekable, so zipfile writes the sizes
+    into the local header too (no data descriptor), and below 2 GiB there is no ZIP64."""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        chunk, left = bytes(MIB), size
+        with z.open(ZERO_ENTRY, 'w') as f:
+            while left:
+                f.write(chunk[:min(left, MIB)])
+                left -= min(left, MIB)
+        for rel, body in sorted(files.items()):
+            z.writestr(rel, body)
+    return buf.getvalue()
+
+
+def entry_header(zipped):
+    """`ZERO_ENTRY` as an unzipper meets it: the central directory's sizes, the local header's own (the size Ghost's extract
+    judges before it writes a byte), and what it inflates to — counted as it streams, every byte zero, zipfile checking the CRC at
+    the end — so the header's claim is the entry's."""
+    with zipfile.ZipFile(io.BytesIO(zipped)) as z:
+        info = z.getinfo(ZERO_ENTRY)
+        local = struct.unpack('<IHHHHHIIIHH', zipped[info.header_offset:info.header_offset + 30])
+        n, zero = 0, True
+        with z.open(ZERO_ENTRY) as f:
+            while chunk := f.read(MIB):
+                zero = zero and chunk.count(0) == len(chunk)
+                n += len(chunk)
+    return {'central': info.file_size, 'local': local[8], 'packed': info.compress_size, 'inflated': n, 'zero': zero,
+            'flags': local[2], 'zip': len(zipped)}
+
+
+# Chromium at one viewport width after another (DPR 1, a fresh context each, so no candidate is cached): the probe <img>
+# scrolled into view and loaded, then its `currentSrc` and `naturalWidth`. Handed `serve`, it answers `http://probe.test/` from
+# that map alone — §94's LOCAL dry run over the compiled partial, before T1 renders it.
+CURRENT_SRC_DRIVER = r"""
+const { chromium } = require(process.env.PLAYWRIGHT)
+const job = JSON.parse(require('fs').readFileSync(0, 'utf8'))
+;(async () => {
+  const browser = await chromium.launch()
+  const out = []
+  try {
+    for (const width of job.widths) {
+      const context = await browser.newContext({ viewport: { width, height: 900 }, deviceScaleFactor: 1 })
+      if (job.serve) {
+        await context.route('http://probe.test/**', (route) => {
+          const path = new URL(route.request().url()).pathname
+          const body = job.serve[path]
+          return body === undefined ? route.fulfill({ status: 404, body: '' })
+            : route.fulfill({ status: 200, contentType: path === '/' ? 'text/html' : 'image/webp', body: Buffer.from(body, 'base64') })
+        })
+      }
+      const page = await context.newPage()
+      const response = await page.goto(job.url, { waitUntil: 'load' })
+      const img = page.locator(job.selector).first()
+      await img.scrollIntoViewIfNeeded()
+      await page.waitForFunction((s) => { const i = document.querySelector(s); return i !== null && i.complete && i.naturalWidth > 0 }, job.selector, { timeout: 20000 })
+      const read = await page.evaluate(({ selector, word }) => {
+        const i = document.querySelector(selector)
+        return { ours: document.documentElement.outerHTML.includes(word), dpr: devicePixelRatio, inner: innerWidth, currentSrc: i.currentSrc, natural: i.naturalWidth }
+      }, { selector: job.selector, word: job.word })
+      out.push({ width, status: response.status(), ...read })
+      await context.close()
+    }
+  } finally {
+    await browser.close()
+  }
+  process.stdout.write(JSON.stringify(out))
+})().catch((e) => { process.stderr.write(String((e && e.stack) || e)); process.exit(2) })
+"""
+
+
+def current_src(job):
+    run = subprocess.run(['node', '-e', CURRENT_SRC_DRIVER], input=json.dumps(job), capture_output=True, text=True, timeout=300,
+                         env={**os.environ, 'PLAYWRIGHT': core.PLAYWRIGHT})
+    if run.returncode != 0:
+        raise Void(f'the Chromium driver failed:\n{run.stderr[-2000:]}')
+    return json.loads(run.stdout)
+
+
+def picked(readings, h16, where):
+    """[(ok, page, what, detail)]: at each width the `<img>`'s `currentSrc` is that width's rendition, and it decoded at it."""
+    out = []
+    for r in readings:
+        want = f'/assets/images/{h16}-{r["width"]}.webp'
+        got = urllib.parse.urlparse(r['currentSrc'] or '').path
+        out.append((r['status'] == 200 and r['ours'] and r['dpr'] == 1 and got == want and r['natural'] == r['width'], f'{where} @ {r["width"]} px',
+                    f'at a {r["width"]} px viewport (DPR 1) Chromium picks the {r["width"]}w candidate under sizes="100vw"',
+                    f'currentSrc …{got[-24:]}, natural {r["natural"]} px, innerWidth {r["inner"]}, DPR {r["dpr"]}'))
+    return out
+
+
+def pictures_local(nonce, per_page):
+    """§94's LOCAL half — no T1, no store, no key, before anything uploads; a row that does not hold voids the run. The probe
+    picture made by Chrome; Ghost's limits read in its pinned tarball; the pilots plus the probe design compiled with the picture
+    (themeFailures, both pinned gscans 0/0, the quality gate empty), the four files in the tree with the very bytes Chrome made and
+    the `src`/`srcset` text as the runtime writes it; the product's zip weighed by `themeBudget`; the largest theme's zip exactly
+    THEME_BUDGET.zip, judged inside and one byte more outside (the CONTROL), gated 0/0; the per-entry probe and its control built
+    and their headers read back; and Chromium picking each width over the compiled partial. Returns everything §94's T1 half,
+    store half and record need."""
+    rows = []
+
+    def row(ok, page, what, detail):
+        rows.append((bool(ok), page, what, detail))
+        print(f'    {"PASS" if ok else "FAIL"}  {page:<34} {what} — {str(detail)[:140]}')
+
+    made, made_rows = renditions()
+    for r in made_rows:
+        row(*r)
+    limits = ghost_limits()
+    for key, v in limits.items():
+        print(f'    note  Ghost 6.58.0 {key} = {v["bytes"]} B, set at {v["set"]}, read at {", ".join(v["read"])}')
+    pid, owner = str(uuid.uuid4()), str(uuid.uuid4())
+    h = hashlib.sha256(made['original']).hexdigest()
+    h16 = h[:16]
+    objects = {k: f'{owner}/{pid}/{k}.webp' for k in made}
+    words = {'pageWord': f'Page{nonce}', 'layerWord': f'Layer{nonce}'}
+    tmp = tempfile.mkdtemp(prefix='inflozo-pictures-')
+    try:
+        job = {**words, 'dir': tmp, 'design': PICTURE_DESIGN, 'root': PICTURE_ROOT, 'keys': RENDITIONS, 'id': pid, 'perPage': per_page,
+               'theme': {**THEME, 'name': PICTURE_THEME},
+               'row': {'name': 'Probe picture', 'mime': 'image/webp', 'w': ORIGINAL_W, 'hash': h, 'renditions': objects},
+               'objects': {objects[k]: base64.b64encode(b).decode() for k, b in made.items()}}
+        run = subprocess.run([core.node24(), '--input-type=module', '-e', COMPILE_PICTURES], input=json.dumps(job), capture_output=True,
+                             text=True, timeout=900, env={**os.environ, 'ROOT': ROOT})
+        if run.returncode != 0:
+            raise Void(f'the picture compile did not run:\n{run.stderr[-1500:]}')
+        out = json.loads(run.stdout)
+        zipped = open(os.path.join(tmp, 'pictures.zip'), 'rb').read()
+        largest = open(os.path.join(tmp, 'largest.zip'), 'rb').read()
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    if out['failures']:
+        raise Void('the picture tree fails the check CI holds it to:\n      ' + '\n      '.join(out['failures']))
+    tree = {p: base64.b64decode(b['base64']) if isinstance(b, dict) else b for p, b in out['files'].items()}
+    # ── the files and the markup ──
+    want = {f'assets/images/{h16}{"" if k == "original" else "-" + k}.webp': b for k, b in made.items()}
+    shipped = {p: b for p, b in tree.items() if p.startswith('assets/images/')}
+    row(sorted(shipped) == sorted(want), 'assets/images/', 'exactly the four files, named from the hash (images/{hash16}[-{key}].webp)', ', '.join(sorted(shipped)))
+    row(all(shipped.get(p) == b for p, b in want.items()), 'assets/images/', 'each file is the very bytes Chrome made — copied, never decoded (AD-12)',
+        f'{sum(len(b) for b in shipped.values())} B')
+    partial = tree.get(out['partial'] or '', '')
+    tag = re.search(r'<img\b[^>]*\bclass="' + PICTURE_ROOT + r'"[^>]*>', partial)
+    tag = tag.group(0) if tag else ''
+    want_src = f'src="{{{{asset "images/{h16}.webp"}}}}"'
+    want_set = ('srcset="' + ', '.join(f'{{{{asset "images/{h16}-{k}.webp"}}}} {k}w' for k in RENDITIONS)
+                + f', {{{{asset "images/{h16}.webp"}}}} {ORIGINAL_W}w"')
+    # an attribute as the template carries it, each mustache (its own quotes and all) one unit — `attrs_of` stops at the first quote
+    shown = lambda a: m.group(0).strip() if (m := re.search(r'\s' + a + r'="(?:\{\{.*?\}\}|[^"{])*"', tag)) else 'absent'
+    row(want_src in tag, out['partial'], "src is the original through {{asset}}", shown('src'))
+    row(want_set in tag, out['partial'], "srcset is the fixed widths and the original's, ascending, each through {{asset}}", shown('srcset'))
+    row('sizes="100vw"' in tag, out['partial'], "the design's own sizes is untouched", shown('sizes'))
+    row(not re.search(r'img_url|image_sizes|https?:|' + re.escape(owner), partial), out['partial'], 'no image_sizes candidate, no address and no object name in the template', 'none')
+    rec = (out['pictures'] or {}).get(pid) or {}
+    row(rec.get('files') == sorted(shipped) and rec.get('bytes') == sum(len(b) for b in shipped.values()) and rec.get('templates') == ['home.hbs'],
+        'record', "the compile's record names the picture, its four files, their bytes and home.hbs", json.dumps({k: rec.get(k) for k in ('name', 'bytes', 'templates')}))
+    # ── the gates ──
+    row(not said(out['quality']), PICTURE_THEME, 'the quality gate gives the picture tree an empty verdict', ', '.join(said(out['quality'])) or 'empty')
+    entry_limit = limits['entryUncompressedBytes']['bytes']
+    entry_zip, entry_control_zip = zero_entry_zip(tree, entry_limit + 1), zero_entry_zip(tree, MIB)
+    with zipfile.ZipFile(io.BytesIO(largest)) as z:   # the pad as the product's zip holds it — read back through its CRC
+        large_tree = {**tree, out['largest']['file']: z.read(out['largest']['file'])}
+    local = gated({'pictures': tree, 'pictures-entry-control': {**tree, ZERO_ENTRY: bytes(MIB)}, 'pictures-largest': large_tree})
+    gates = clean(local, 'pictures')
+    clean(local, 'pictures-entry-control')
+    clean(local, 'pictures-largest')
+    row(True, PICTURE_THEME, 'both pinned gscans give the picture tree, the entry control and the largest theme 0 errors / 0 warnings',
+        ' · '.join(f'gscan {g["gscan"]} at {g["checkVersion"]}' for g in gates))
+    # ── the budget, judged on the product's zip ──
+    budget = out['budget']
+    row(len(zipped) == out['zip'] and out['verdict'] is None, PICTURE_THEME, "the product's zip of the picture tree is inside THEME_BUDGET (themeBudget: null)", f'{len(zipped)} B')
+    lg = out['largest']
+    row(len(largest) == lg['zip'] == budget['zip'], LARGEST_THEME, "the product's zip of the largest theme is exactly THEME_BUDGET.zip", f'{len(largest)} B ({lg["file"]}, {lg["bytes"]} B of keystream)')
+    row(lg['verdict'] is None, LARGEST_THEME, 'themeBudget judges it inside — the limit is the most a theme may weigh, never less', 'null')
+    row((lg['over'] or {}).get('over') == 'zip', LARGEST_THEME, 'CONTROL — the same theme judged one byte heavier is over the zip budget',
+        json.dumps({k: (lg['over'] or {}).get(k) for k in ('over', 'size', 'limit')}))
+    # ── the per-entry probe and its control, read back as an unzipper reads them ──
+    for name, zipped_entry, size in ((ENTRY_THEME, entry_zip, entry_limit + 1), (ENTRY_CONTROL_THEME, entry_control_zip, MIB)):
+        e = entry_header(zipped_entry)
+        row(e['central'] == e['local'] == e['inflated'] == size and e['zero'] and not e['flags'] & 0x08, name,
+            f'{ZERO_ENTRY} declares {size} B in its local header and the directory, and inflates to exactly that many zero bytes',
+            f'packed {e["packed"]} B, zip {e["zip"]} B')
+    # ── the dry run: Chromium picks each width over the compiled partial, served locally (T1 renders the same markup) ──
+    page = (f'<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
+            f'<meta name="probe" content="{words["pageWord"]}"></head><body>'
+            + re.sub(r'\{\{[^}]*\}\}', '', re.sub(r'\{\{asset "(images/[^"]+)"\}\}', r'/assets/\1', partial)) + '</body></html>')
+    serve = {'/': base64.b64encode(page.encode()).decode(), **{'/' + p: base64.b64encode(b).decode() for p, b in shipped.items()}}
+    for r in picked(current_src({'url': 'http://probe.test/', 'widths': list(PICKED), 'selector': f'img.{PICTURE_ROOT}', 'word': words['pageWord'], 'serve': serve}), h16, 'local'):
+        row(*r)
+    if not all(r[0] for r in rows):
+        raise Void('a §94 LOCAL row did not hold — nothing uploads:\n      ' + '\n      '.join(f'{p}: {w} — {d}' for ok, p, w, d in rows if not ok))
+    return {'rows': rows, 'gates': gates, 'tree': tree, 'zip': zipped, 'largest': largest, 'largest_file': lg['file'], 'entry_zip': entry_zip,
+            'entry_control_zip': entry_control_zip, 'h16': h16, 'id': pid, 'limits': limits, 'budget': budget, 'liveMax': out['liveMax'],
+            'liveCopyMax': out['liveCopyMax'], 'page_word': words['pageWord'], 'partial': out['partial'], 'tag': tag, 'sizes': {k: len(b) for k, b in made.items()}}
+
+
+def uploaded(g, name, data, timeout=180):
+    """(status, answer) of a theme upload under `name` — a refusal's answer too, never raised."""
+    try:
+        return g._multipart('themes/upload/', [('file', f'{name}.zip', 'application/zip', data)], timeout=timeout)
+    except urllib.error.HTTPError as e:
+        raw = e.read()
+        try:
+            return e.code, json.loads(raw)
+        except ValueError:
+            return e.code, {'raw': raw[:300].decode('utf8', 'replace')}
+
+
+def declared(g, length, data=None, name=COMPRESSED_CONTROL):
+    """A POST to the theme upload DECLARING `Content-Length: length`: with `data`, the whole multipart body of that zip (its
+    own length); without, no byte of a body at all — nginx judges the declared length against `client_max_body_size` (§15h: 1g
+    on the SSL vhost) before it reads one. (status, Server header, the answer's first bytes); status None when nothing answers
+    within a minute, which is no 413."""
+    bnd = '----inflozo' + uuid.uuid4().hex
+    body = b'' if data is None else (f'--{bnd}\r\nContent-Disposition: form-data; name="file"; filename="{name}.zip"\r\n'
+                                     'Content-Type: application/zip\r\n\r\n').encode() + data + f'\r\n--{bnd}--\r\n'.encode()
+    u = urllib.parse.urlparse(g.url)
+    conn = http.client.HTTPSConnection(u.hostname, u.port or 443, timeout=60)
+    try:
+        conn.putrequest('POST', '/ghost/api/admin/themes/upload/', skip_accept_encoding=True)
+        for k, v in g._h({'Content-Type': f'multipart/form-data; boundary={bnd}', 'Content-Length': str(length if data is None else len(body)),
+                          'User-Agent': 'inflozo-probe'}).items():
+            conn.putheader(k, v)
+        conn.endheaders()
+        if body:
+            conn.send(body)
+        r = conn.getresponse()
+        return r.status, r.getheader('Server') or '', r.read(600)
+    except (OSError, http.client.HTTPException) as err:
+        return None, '', f'{type(err).__name__}: {err}'.encode()
+    finally:
+        conn.close()
+
+
+def pictures_phase(g, pc):
+    """§94 on T1, behind `start_guard` and ONE `finally` enclosing every upload — `restore_and_delete` over every §94 name (a
+    refused one is a 404 there, which counts as gone): the picture theme uploaded and activated, `/` read, every `src`/`srcset`
+    file fetched and compared byte for byte, a planted candidate for a missing file (the CONTROL), and Chromium's `currentSrc` at
+    each PICKED width; then the limits — the per-entry probe and its control, the compressed POST and its control, and the
+    largest theme — none activated. After the restore: the site's theme active and none of §94's installed, and T1's
+    `routes.yaml` as §94 found it (nothing here writes it). Returns (rows, what Ghost and nginx answered)."""
+    rows, seen = [], {}
+
+    def row(ok, page, what, detail):
+        rows.append((bool(ok), page, what, detail))
+        print(f'    {"PASS" if ok else "FAIL"}  {page:<34} {what} — {str(detail)[:140]}')
+
+    def name_of(res):
+        return ((res.get('themes') or [{}])[0]).get('name')
+
+    limits = pc['limits']
+    routes_before = routes_yaml_get(g)
+    previous = shim.start_guard(g)
+    seen['previous'] = previous
+    try:
+        st, res = uploaded(g, PICTURE_THEME, pc['zip'])
+        if st != 200 or name_of(res) != PICTURE_THEME:
+            raise Void(f'T1 answered the picture theme HTTP {st} ({json.dumps(res)[:300]}) — nothing to read')
+        g.api('PUT', f'themes/{PICTURE_THEME}/activate/')
+        for _ in range(15):
+            st, body = g.page('/')
+            if st == 200 and pc['page_word'] in body:
+                break
+            time.sleep(2)
+        else:
+            raise Void(f'/ never served the picture theme (last HTTP {st}) — nothing read there is a result')
+        row(True, '/', "CONTROL — / is this run's picture theme (its page word)", f'HTTP {st}')
+        tag = re.search(r'<img\b[^>]*\bclass="' + PICTURE_ROOT + r'"[^>]*>', body)
+        tag = tag.group(0) if tag else ''
+        get = lambda a: html.unescape(m.group(1)) if (m := re.search(r'\s' + a + r'="([^"]*)"', tag)) else ''
+        path = lambda u: urllib.parse.urlparse(u).path
+        src, srcset, sizes = get('src'), get('srcset'), get('sizes')
+        cands = [c.strip().rsplit(' ', 1) for c in srcset.split(',') if c.strip()]
+        h16 = pc['h16']
+        row(path(src) == f'/assets/images/{h16}.webp', '/', "src is the original at Ghost's asset address", src)
+        row([(path(u), w) for u, w in cands] == [(f'/assets/images/{h16}-{k}.webp', f'{k}w') for k in RENDITIONS] + [(f'/assets/images/{h16}.webp', f'{ORIGINAL_W}w')],
+            '/', "srcset is the fixed widths and the original's, ascending, each at Ghost's asset address", srcset)
+        row(sizes == '100vw', '/', "the design's sizes reaches the page", sizes)
+        for address in dict.fromkeys([src] + [u for u, _ in cands]):
+            st, ctype, got = fetched(g, address)
+            bundled = pc['tree'].get(path(address).lstrip('/'))
+            row(st == 200 and bundled is not None and got == bundled, path(address), 'answers 200 with the bundled bytes, byte for byte',
+                f'HTTP {st}, {ctype}, {len(got)} B (bundled {len(bundled or b"")} B)')
+        miss = f'/assets/images/{secrets.token_hex(8)}-400.webp'
+        st, _, _ = fetched(g, miss)
+        row(st == 404, miss, 'CONTROL — a planted candidate for a file the theme does not carry answers 404', f'HTTP {st}')
+        for r in picked(current_src({'url': g.url + '/', 'widths': list(PICKED), 'selector': f'img.{PICTURE_ROOT}', 'word': pc['page_word']}), h16, '/'):
+            row(*r)
+        # ── the limits: per entry (Ghost's extract refuses the DECLARED size before it writes the entry) ──
+        st, res = uploaded(g, ENTRY_THEME, pc['entry_zip'], timeout=600)
+        err = (res.get('errors') or [{}])[0]
+        details = err.get('details') if isinstance(err.get('details'), dict) else {}
+        seen['entry'] = details.get('limitBytes')
+        seen['entry_answer'] = f'HTTP {st} {err.get("type")} {err.get("code")}'
+        row(st != 200 and err.get('code') == 'ENTRY_TOO_LARGE' and seen['entry'] == limits['entryUncompressedBytes']['bytes'], f'themes/upload/ {ENTRY_THEME}',
+            f'one entry of {limits["entryUncompressedBytes"]["bytes"] + 1} B (one past the source\'s limit, {len(pc["entry_zip"])} B zipped) is refused ENTRY_TOO_LARGE with its limit',
+            f'{seen["entry_answer"]}, details {json.dumps(details)[:160]}')
+        st, res = uploaded(g, ENTRY_CONTROL_THEME, pc['entry_control_zip'])
+        row(st == 200 and name_of(res) == ENTRY_CONTROL_THEME, f'themes/upload/ {ENTRY_CONTROL_THEME}', f'CONTROL — the same theme with that entry at {MIB} B is accepted',
+            f'HTTP {st} -> {name_of(res)!r}')
+        # ── compressed: nginx reads the declared length before any byte of the body ──
+        st, server, head = declared(g, limits['compressedBytes']['bytes'] + 1)
+        seen['nginx'] = f'HTTP {st}, Server {server!r}'
+        row(st == 413 and 'nginx' in (server + head.decode('latin-1')).lower(), 'themes/upload/ (declared)',
+            f'a POST declaring {limits["compressedBytes"]["bytes"] + 1} B (one past Ghost\'s compressed limit) is refused 413 by nginx before any byte of its body is sent',
+            seen['nginx'])
+        small = io.BytesIO()
+        with zipfile.ZipFile(small, 'w', zipfile.ZIP_STORED) as z:
+            z.writestr('probe.bin', os.urandom(900))
+        st, server, head = declared(g, None, small.getvalue())
+        seen['compressed_control'] = f'HTTP {st}'
+        row(st is not None and st != 413, 'themes/upload/ (declared)', f'CONTROL — the same POST carrying a {len(small.getvalue())} B zip, its own length declared, is no 413',
+            f'HTTP {st}, Server {server!r}, {head[:120].decode("utf8", "replace")!r}')
+        # ── the largest theme: exactly THEME_BUDGET.zip, the product's zip ──
+        st, res = uploaded(g, LARGEST_THEME, pc['largest'], timeout=1800)
+        row(st == 200 and name_of(res) == LARGEST_THEME, f'themes/upload/ {LARGEST_THEME}', f'a theme whose zip is exactly THEME_BUDGET.zip ({len(pc["largest"])} B) is accepted',
+            f'HTTP {st} -> {name_of(res)!r}')
+    finally:
+        shim.restore_and_delete(g, previous, PICTURE_THEMES)
+    left = [t['name'] for t in g.api('GET', 'themes/')['themes']]
+    active = shim.active_theme(g)
+    row(active == previous and not set(PICTURE_THEMES) & set(left), 'themes/', f'after the restore `{previous}` is active and no §94 probe theme is installed (read back)',
+        f'active {active!r}, installed {left}')
+    after = routes_yaml_get(g)
+    row(after == routes_before, 'settings/routes/yaml/', "T1's routes.yaml is as §94 found it, byte for byte (nothing here writes it)", f'{len(after)} bytes')
+    return rows, seen
+
+
+def store_phase(env, largest, nonce):
+    """§94's store rows, on PRODUCTION (R-82: only on the owner's go, in the main session): the project's storage
+    `fileSizeLimit` through the Management API (`SUPABASE_ACCESS_TOKEN`), then the largest theme — exactly THEME_BUDGET.zip — put
+    to a probe path in `deploy-artifacts` with the service key (`SUPABASE_SECRET_KEY`), read back byte for byte, removed in a
+    `finally` and read back absent. Keys are read by name and never printed, and no address carries one. Returns (rows,
+    fileSizeLimit)."""
+    rows = []
+
+    def row(ok, page, what, detail):
+        rows.append((bool(ok), page, what, detail))
+        print(f'    {"PASS" if ok else "FAIL"}  {page:<34} {what} — {str(detail)[:140]}')
+
+    base = env['SUPABASE_URL'].rstrip('/')
+    ref = urllib.parse.urlparse(base).hostname.split('.')[0]
+    req = urllib.request.Request(f'https://api.supabase.com/v1/projects/{ref}/config/storage',
+                                 headers={'Authorization': f'Bearer {env["SUPABASE_ACCESS_TOKEN"]}', **CURL_UA})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        limit = json.load(r).get('fileSizeLimit')
+    row(isinstance(limit, int) and limit >= len(largest), 'config/storage', "the project's fileSizeLimit holds a theme at THEME_BUDGET.zip", f'{limit} B')
+    path = f'probe-theme-budget/{nonce}.zip'
+    key = env['SUPABASE_SECRET_KEY']
+
+    def call(method, data=None, extra=None):
+        req = urllib.request.Request(f'{base}/storage/v1/object/{STORE_BUCKET}/{path}', data=data, method=method,
+                                     headers={'apikey': key, 'Authorization': f'Bearer {key}', **CURL_UA, **(extra or {})})
+        try:
+            with urllib.request.urlopen(req, timeout=900) as r:
+                return r.status, r.read()
+        except urllib.error.HTTPError as e:
+            return e.code, e.read()
+
+    # absent is Storage's own not-found answer — a refused key is a 400 too, and would make both rows hold on nothing
+    absent = lambda st, body: st in (400, 404) and re.search(rb'not[ _]found', body.lower()) is not None
+    st, body = call('GET')
+    row(absent(st, body), f'{STORE_BUCKET}/{path}', 'CONTROL — the probe path is free before the put (Storage answers not found)', f'HTTP {st}')
+    try:
+        st, body = call('POST', largest, {'Content-Type': 'application/zip', 'x-upsert': 'false'})
+        row(st == 200, f'{STORE_BUCKET}/{path}', f'the store accepts an object of exactly THEME_BUDGET.zip ({len(largest)} B, the largest theme)',
+            f'HTTP {st}' + ('' if st == 200 else f' {body[:160]!r}'))
+        st, body = call('GET')
+        row(st == 200 and body == largest, f'{STORE_BUCKET}/{path}', 'read back byte for byte', f'HTTP {st}, {len(body)} B')
+    finally:
+        st, _ = call('DELETE')
+        print(f'    note  DELETE {STORE_BUCKET}/{path} -> HTTP {st}')
+        st, body = call('GET')
+        row(absent(st, body), f'{STORE_BUCKET}/{path}', 'removed, and read back absent (Storage answers not found)', f'HTTP {st}')
+    return rows, limit
+
+
+def ruled(pc, seen, store_limit):
+    """The spec's rule (Design Notes § Ruled values) over what §94 observed — 90% of the lowest limit in each dimension, whole
+    MiB down, one file also bounded by all files — beside THEME_BUDGET and the lowest the table ASSUMED: `[(dimension, lowest,
+    where, assumed, rule, budget)]`."""
+    rule = lambda b: b * 9 // 10 // MIB * MIB
+    gh = {k: v['bytes'] for k, v in pc['limits'].items()}
+    dims = [
+        ('zip', [(store_limit, "our store's `fileSizeLimit` (Management API)"), (gh['compressedBytes'], "Ghost's `COMPRESSED_TOO_LARGE` and nginx `1g` (413 one byte past it)")],
+         pc['liveCopyMax']),
+        ('unpacked', [(pc['liveMax'], "our drift reader's `LIVE_MAX_BYTES`"), (gh['totalUncompressedBytes'], "Ghost's `TOTAL_TOO_LARGE` (source; never probed)")], pc['liveMax']),
+        ('entry', [(seen['entry'], "Ghost's `ENTRY_TOO_LARGE` `limitBytes` (probed)")], gh['entryUncompressedBytes']),
+    ]
+    out = []
+    for dim, seen_at, assumed in dims:
+        lowest, where = min((v, w) for v, w in seen_at if isinstance(v, int))
+        r = rule(lowest) if dim != 'entry' else min(rule(lowest), out[1][4])
+        out.append((dim, lowest, where, assumed, r, pc['budget'][dim]))
+    return out
+
+
+LIMIT_NAMES = {'zip': 'The zip (compressed)', 'entry': 'One file, unpacked', 'unpacked': 'All files, unpacked'}
+
+
+def ruled_words(rules):
+    """`ruled`'s verdict in words: a limit observed LOWER than the table assumed, or a budget above the rule, said plainly."""
+    lower = [r for r in rules if r[1] < r[3]]
+    above = [r for r in rules if r[5] > r[4]]
+    words = []
+    if lower:
+        words.append('**A limit was observed LOWER than the ruled table assumes:** ' + '; '.join(
+            f'{LIMIT_NAMES[d]} — {lo} B, where the table assumed {a} B' for d, lo, _, a, _r, _b in lower) + '.')
+    if above:
+        words.append('**`THEME_BUDGET` sits ABOVE the rule** (90% of the lowest observed, whole MiB down): ' + '; '.join(
+            f'`{d}` {b} B against {r} B' for d, _lo, _w, _a, r, b in above)
+                     + '. Recompute the row by the same rule (the spec\'s Design Notes § Ruled values) and say so in the Dev commit.')
+    if not words:
+        words.append('No limit was observed lower than the ruled table assumes, and `THEME_BUDGET` sits at or below the rule — 90% '
+                     'of the lowest observed, whole MiB down — in every dimension.')
+    return ' '.join(words)
+
+
+def pictures_section(pc, pic_rows, seen, store_rows, store_limit, rules):
+    """§94's subsection (m): what was compiled and uploaded, every row, the limits with their sources, and the ruled table."""
+    lim = pc['limits']
+    mib = lambda b: f'{b / MIB:g} MiB'
+    tag = re.sub(r'\s+', ' ', pc['tag'])
+    out = ['', f'### (m) The owner\'s pictures, bundled — `{PICTURE_THEME}` — and the theme\'s real size limits (Story 7.29)', '',
+           f'The pilots with the probe design (`tools/probe/{os.path.basename(PICTURE_DESIGN)}`, never a library design: one `<img>` '
+           'with an image prop and `sizes="100vw"`, held to `validateDesign` and `assembleEntry`) placed on Home, holding one picture as '
+           f'Story 8.1\'s contract hands it — WebP from Chrome\'s own encoder (`canvas.toBlob(\'image/webp\', {WEBP_QUALITY})`, AD-12\'s), '
+           f'a {ORIGINAL_W} × {ORIGINAL_H} original and its ' + ', '.join(f'{k} px' for k in RENDITIONS) + ' renditions drawn from the '
+           'decoded original (' + ', '.join(f'{k} {v} B' for k, v in pc['sizes'].items()) + '), its `hash` the sha256 of the '
+           'original\'s bytes, its objects in a made-up owner\'s folder. The compile wrote '
+           f'`{tag}` and shipped exactly the four `assets/images/{pc["h16"]}…webp` files, the very bytes '
+           f'Chrome made; the product\'s own zip (`zipTheme`) was {len(pc["zip"])} B, inside `THEME_BUDGET`. Gated 0/0 on both pinned '
+           'gscans with an empty quality verdict, and Chromium picking each width over the same markup served locally, before '
+           'anything uploaded.', '']
+    out += table(pc['rows'] + pic_rows + store_rows)
+    out += ['', '**The limits.** Ghost 6.58.0 sets three in `theme.uploadLimits`: ' + '; '.join(
+                f'`{k}` {v["bytes"]} B at `{v["set"]}`, read at ' + ', '.join(f'`{r}`' for r in v['read']) for k, v in lim.items()) + '. '
+            f'**Per entry, probed:** one zero entry of {lim["entryUncompressedBytes"]["bytes"] + 1} B, first in a valid theme '
+            f'({len(pc["entry_zip"])} B zipped), was answered {seen["entry_answer"]} with `limitBytes` {seen["entry"]}; the same entry '
+            f'at {MIB} B was accepted (the control). **Compressed:** a POST declaring one byte past `compressedBytes` was answered '
+            f'{seen["nginx"]} before any byte of its body was sent; the same POST carrying a ~1 KiB zip, its own length declared, '
+            f'{seen["compressed_control"]} (the control). **The unpacked total, NOT probed:** ' + EXTRACT_CITE
+            + f' **Our store:** `fileSizeLimit` {store_limit} B through the Management API. **The largest theme** — the picture tree '
+            f'and `{pc["largest_file"]}`, incompressible, so the product\'s zip is exactly `THEME_BUDGET.zip`, {len(pc["largest"])} B — '
+            f'was accepted by T1 and stored in `{STORE_BUCKET}`, each then deleted and read back. A refused per-entry probe leaves '
+            'gscan\'s extraction directory in T1\'s tmp (Ghost removes only a checked theme\'s, `storage.js:149-157`); its zero entry '
+            'is the zip\'s first, so nothing was written into it.', '',
+            '| Limit | Lowest observed | Where | The table assumed | 90%, whole MiB down | `THEME_BUDGET` |', '|---|---|---|---|---|---|']
+    for dim, lowest, where, assumed, r, b in rules:
+        out.append(f'| {LIMIT_NAMES[dim]} | {lowest} B ({mib(lowest)}) | {where} | {assumed} B ({mib(assumed)}) | {r} B ({mib(r)}) | {b} B ({mib(b)}) |')
+    out += ['', ruled_words(rules)]
+    return out
+
+
 # ── §72 ───────────────────────────────────────────────────────────────────────
 def table(rows):
     out = ['| Page | Row | Held |', '|---|---|---|']
@@ -2784,7 +3489,7 @@ def table(rows):
     return out
 
 
-def section(rec, gates, files, c, pay, probes, local, q, promoted, built, loc, carded, route, listing):
+def section(rec, gates, files, c, pay, probes, local, q, promoted, built, loc, carded, route, listing, pictured):
     today = datetime.date.today().isoformat()
     gline = ' · '.join(f'Ghost {g["major"]} via gscan {g["gscan"]} at `{g["checkVersion"]}` — {g["errors"]} errors / {g["warnings"]} warnings' for g in gates)
     parts = sorted(p for p in files if p.startswith('partials/'))
@@ -2798,7 +3503,13 @@ def section(rec, gates, files, c, pay, probes, local, q, promoted, built, loc, c
     card_rows, cc = carded
     route_rows, rtc = route
     list_rows, lt, li = listing
-    out = [f'## {SECTION}. A collection\'s and a channel\'s templates LISTED on T1 — the collection listing exactly its own `limit:` of '
+    pc, pic_rows, seen, store_rows, store_limit = pictured
+    rules = ruled(pc, seen, store_limit)
+    out = [f'## {SECTION}. The owner\'s pictures bundled into the theme on T1 — four WebP files named from the picture\'s hash, served '
+           f'byte for byte at their `{{{{asset}}}}` addresses and picked by width in a real browser — and the theme\'s real size limits: '
+           f'Ghost\'s per-entry refusal probed, nginx\'s 413 one byte past 1 GiB, our store\'s `fileSizeLimit`, and a theme at the '
+           f'{pc["budget"]["zip"] // MIB} MiB budget accepted by T1 and stored — beside '
+           f'a collection\'s and a channel\'s templates LISTED on T1 — the collection listing exactly its own `limit:` of '
            f'the posts it owns and Home none of them, and the `noindex` guard naming a feed-less channel\'s context beside a tag\'s in '
            f'one comma list while the collection\'s page 2, which has a feed, carries none — with T1\'s own `routes.yaml` put back byte '
            f'for byte — beside a Routes Manager template compiled FLAT — no `{{{{#post}}}}`, no article — drawing its section at a static '
@@ -2837,12 +3548,19 @@ def section(rec, gates, files, c, pay, probes, local, q, promoted, built, loc, c
            'Story 7.16c\'s probe theme (`' + LIST_THEME + '`), uploaded and activated, with T1\'s `routes.yaml` replaced by '
            '`routesYaml`\'s file for the probe routing, then put back and read back byte for byte, and the theme restored and '
            'deleted the same way; the Content API read with the emitted filters and one malformed one (a 400); '
+           f'Story 7.29\'s probe themes — `{PICTURE_THEME}` uploaded and activated, `{ENTRY_THEME}` refused, `{ENTRY_CONTROL_THEME}` and '
+           f'`{LARGEST_THEME}` ({len(pc["largest"])} B) uploaded, none of them activated, and a ~1 KiB zip that is no theme '
+           f'(`{COMPRESSED_CONTROL}`) — the site\'s theme restored and every one deleted in one `finally` that encloses the uploads, '
+           'read back; one POST declaring a body one byte past Ghost\'s compressed limit, of which no byte was sent; and in our '
+           f'store one object of exactly `THEME_BUDGET.zip` bytes put to `{STORE_BUCKET}/probe-theme-budget/…`, read back, removed '
+           'and read back absent; '
            'the one `w750` rendition and the one `w750` WebP rendition Ghost saves '
            'the first time it is asked for each; no content, no other site setting and no key written. The picture is '
            + (f'`{rec["uploaded"]}`, uploaded by this run because T1 hosts no picture of its own (owner, 2026-10-06, '
               'Story 7.2\'s Question 4) — it stays, as Ghost\'s API deletes no picture' if rec['uploaded'] else
               f'`/content/images/{rec["picture"]}`') + '. T1 only (R-238); the Ghost 5 half is DW-326\'s, at Story 15.7. '
-           "§70 to §81 are Stories 7.1's to 7.13's records (§82 is Story 7.16a's routes recorder); this re-runs their rows beside Story 7.16b's. Ghost 6.58.0's npm "
+           "§70 to §84 are Stories 7.1's to 7.16c's records (§82 is Story 7.16a's routes recorder; §85 to §93 are other recorders' and "
+           "stories'); this re-runs their rows beside Story 7.29's. Ghost 6.58.0's npm "
            f"tarball (`{GHOST_TARBALL}`) is read, never installed, for Casper and Source.", '',
            '**Why.** Story 7.3\'s compiler resolves every standard template through `designate`, `synthesize` and '
            '`pageTwoStack`, writes an archive\'s designed page 2 inside `{{#is "paged"}}`, wraps `{{{body}}}` in '
@@ -2980,9 +3698,18 @@ def section(rec, gates, files, c, pay, probes, local, q, promoted, built, loc, c
             f'anything uploaded, its guard `{lt["guard"]}`. The file T1 was given is `routesYaml`\'s own:', '', '```yaml',
             lt['yaml'].rstrip('\n'), '```', '']
     out += table(list_rows)
+    out += pictures_section(pc, pic_rows, seen, store_rows, store_limit, rules)
     cards_line = ("its `cards.min.css` hash equals the site theme's, whose `card_assets` is `true`" if rec['site_cards'] is True else
                   f"the cards hash was not compared: the site theme's `card_assets` is `{rec['site_cards']!r}`, not `true`")
     out += ['', '### What it means', '',
+            '- **The owner\'s pictures travel inside the theme, and a browser picks by width.** T1 served every `src` and `srcset` '
+            'file at its `{{asset}}` address byte for byte as bundled, a candidate for a file the theme does not carry answered 404, '
+            'and Chromium at ' + ' and '.join(f'{w} px' for w in PICKED) + ' (DPR 1, `sizes="100vw"`) took the ' + ' and '.join(f'{w}w' for w in PICKED)
+            + ' files — no address to Inflozo and no `image_sizes` candidate (FR-J3, FR-J5, AD-12). The compile copied bytes and '
+            'decoded none.',
+            f'- **A theme at the budget fits every ceiling on its path.** A theme whose zip is exactly `THEME_BUDGET.zip` '
+            f'({len(pc["largest"])} B) was accepted by T1 and stored by `{STORE_BUCKET}`, and `themeBudget` judges one byte more '
+            'over. ' + ruled_words(rules),
             '- **A collection\'s or a channel\'s template is a list page, and Ghost fills it as the canvas does.** The collection '
             'listed exactly its own `limit:` of the posts whose Primary tag it names, Home listed none of them under the index '
             'collection\'s inverse filter, and each had a page 2 that renders the same file. Ghost reads one filter two ways: '
@@ -3093,7 +3820,10 @@ def section(rec, gates, files, c, pay, probes, local, q, promoted, built, loc, c
             "source (Home's page 2 has a feed here). Ghost 5 names a collection's context by the same rule "
             "(`CollectionRouter.js`), read in source, not rendered (DW-326). Story 7.4's dark rule was read as "
             "served, never drawn: which mode a visitor sees is the token block's, held in Chromium by the keyboard gate "
-            "(`mode.spec.mjs`), and the strip's soundness is CI's (`cssFailures`), not a page read.", '']
+            "(`mode.spec.mjs`), and the strip's soundness is CI's (`cssFailures`), not a page read. Story 7.29's unpacked total is "
+            "Ghost's source, never probed (it would write about 4 GiB to T1 first), and nginx's 413 shows only that one byte past "
+            "1 GiB is refused; no picture was uploaded through Inflozo (Epic 8), so the probe's row is planted to Story 8.1's "
+            "contract; Ghost(Pro)'s theme limit is DW-421's, at Story 15.7.", '']
     return '\n'.join(out)
 
 
@@ -3111,14 +3841,32 @@ if __name__ == '__main__':
     if sys.argv[1:]:
         print(__doc__)   # a recorder that ran on `--help` would upload to T1; the docstring is the help
         sys.exit(0)
-    env = shim.load_env()
     nonce = secrets.token_hex(8)
+    if os.environ.get('LOCAL_ONLY') == '1':
+        # Story 7.29: §94's LOCAL half alone — no T1 read (so posts_per_page is compilePilots' own default, CI's), no store, no
+        # key read, nothing written to disk but temporary files; the only network is the pinned Ghost tarball from npm
+        try:
+            pc = pictures_local(nonce, 12)
+        except (Void, RuntimeError, urllib.error.URLError, OSError, KeyError, subprocess.SubprocessError, ValueError) as err:
+            print(f'\n  ** LOCAL HALF VOID. {type(err).__name__}: {err}')
+            sys.exit(1)
+        print(f'\n    §94 local half: {len(pc["rows"])} row(s) held, 0 failed; the picture zip {len(pc["zip"])} B, the largest '
+              f'{len(pc["largest"])} B (THEME_BUDGET.zip {pc["budget"]["zip"]} B), the per-entry probe {len(pc["entry_zip"])} B. '
+              'Nothing uploaded, nothing written.')
+        sys.exit(0)
+    env = shim.load_env()
     try:
         g = shim.Ghost(env['GHOST6_URL'], env['GHOST6_STAFF_ACCESS_TOKEN'], '6', env['GHOST6_CONTENT_API_KEY'])
         st, listed = g.content('posts/?limit=1&fields=id')
         total = (((listed or {}).get('meta') or {}).get('pagination') or {}).get('total') or 0
         if st != 200 or total < 2:
             raise Void(f'T1 publishes {total} post(s) (HTTP {st}) — a /page/2/ needs at least two')
+        # Story 7.29's Dev (2026-12-01): T1 was found invite-only, so A22 #1's form and A1 #1's ask (`@site.allow_self_signup`)
+        # rendered nothing and §70's hostile-text and data-portal CONTROL rows voided the run. Every record assumes "Anyone can
+        # sign up" (the owner set it back that day); say so plainly instead of failing a control. Read only.
+        if shim.staff_setting(g, 'members_signup_access') != 'all':
+            raise Void("T1's Subscription access is not \"Anyone can sign up\" (members_signup_access != 'all'), so every sign-up ask "
+                       'hides itself and the sign-up rows read nothing — ask the owner to set it back (Settings → Membership)')
         arch = archives(g)
         # T1's published posts overflow it, and so do the busiest tag's and author's, so each has a page 2
         per_page = min(12, total - 1, arch['tag'][1] - 1, arch['author'][1] - 1)
@@ -3140,6 +3888,8 @@ if __name__ == '__main__':
         rtc = route_compiled(nonce, per_page)
         # Story 7.16c: a collection's and a channel's templates, listed, and a feed-less Tag page, the same way
         lt = list_compiled(nonce, per_page, li)
+        # Story 7.29: §94's local half — the picture tree, the largest theme and the per-entry probes, every local row held
+        pc = pictures_local(nonce, per_page)
         local = gated({'pilots': files, 'cards': cc['tree'], 'route': rtc['tree'], 'route-entry': rtc['control'], 'list': lt['tree'], **trees, **{f'settings-{n}': t for n, t in sc['trees'].items()},
                        **{f'built-ins-{n}': t for n, t in bi['trees'].items()},
                        **{f'locales-{n}': t for n, t in lc['trees'].items()}, **{f'locales-{n}': t for n, t in lc['probes'].items()}})
@@ -3180,15 +3930,20 @@ if __name__ == '__main__':
         cards = cards_phase(g, cc, local)
         routed = route_phase(g, rtc)
         listed = list_phase(g, lt, li, arch)
+        # Story 7.29: the pictures on T1 and the limits there, then our store (production, R-82)
+        pic_rows, seen = pictures_phase(g, pc)
+        store_rows, store_limit = store_phase(env, pc['largest'], nonce)
     except (Void, RuntimeError, urllib.error.HTTPError, urllib.error.URLError, OSError, KeyError, subprocess.SubprocessError, ValueError) as err:
         detail = err.read()[:400].decode('utf8', 'replace') if isinstance(err, urllib.error.HTTPError) else ''
         print(f'\n  ** RUN VOID — nothing written. {type(err).__name__}: {err} {detail}')
         sys.exit(1)
-    failed = [v for v in rec['verdicts'] + pay + probes + qrows + qprobe + neg_rows + promoted + built_ins + locales + cards + routed + listed if not v[0]]
+    failed = [v for v in rec['verdicts'] + pay + probes + qrows + qprobe + neg_rows + promoted + built_ins + locales + cards + routed + listed
+              + pc['rows'] + pic_rows + store_rows if not v[0]]
     if failed:
         print(f'\n  ** {len(failed)} row(s) did not hold — nothing written. STOP AND ASK: Ghost does not render the '
               'compiled theme as the compiler claims.')
         sys.exit(1)
-    write_section(section(rec, gates, files, c, pay, probes, local, (qrows, qprobe, neg_rows, neg), promoted, (built_ins, logo_url, dark_logo_url), (locales, lc), (cards, cc), (routed, rtc), (listed, lt, li)))
+    write_section(section(rec, gates, files, c, pay, probes, local, (qrows, qprobe, neg_rows, neg), promoted, (built_ins, logo_url, dark_logo_url), (locales, lc), (cards, cc), (routed, rtc), (listed, lt, li),
+                          (pc, pic_rows, seen, store_rows, store_limit)))
     print(f'\n    MEASUREMENTS.md §{SECTION} written — every row held on T1, behind its controls.')
     sys.exit(0)

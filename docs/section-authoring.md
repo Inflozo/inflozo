@@ -1713,6 +1713,17 @@ design's own attribute**, set from its spec in the design export (`lazy` below t
 depend on where it sits. **A picture drawn at one small fixed size** — an author photo — takes one rendition
 (`src:…|img_url:xs`) and no `srcset`.
 
+*(Story 7.29)* **A picture of the customer's own** — an `image` prop, bound with `data-prop-attr="src:<path>"` — is
+bundled into the theme, and **its `srcset` needs the design's `sizes` too**. On a tag that carries `sizes`, both emitters
+write the picture's fixed rendition set — 400, 800 and 1600 px wide and the original at its own width, ascending — the
+theme through `{{asset "images/…"}}`, the canvas through its signed addresses; on a tag with no `sizes` the picture is
+`src` alone and only its original ships. It is never `image_sizes` (FR-J3, AD-12). So write `sizes` on every `<img>` that
+draws an image prop at more than one width, from the design's own layout, exactly as for a Ghost picture:
+
+```html
+<img class="hero__logo" data-prop-attr="src:logo" data-empty="hide" sizes="(max-width: 40rem) 50vw, 20rem" alt="">
+```
+
 **Exit 5 · controls.** There is no directive, and there must not be one: the root's control
 attributes are **generated from `controlSchema`**, and the validator asserts the two match in **both
 directions** — an attribute the schema does not declare is refused, and a control the root does not

@@ -53,6 +53,7 @@ const DESIGNS = join(REPO, 'packages/library/designs')
 const lib = await import(join(REPO, 'packages/library/src/index.ts'))
 const { iconDrawing } = await import(join(REPO, 'packages/library/src/icons.ts'))
 const rt = await import(join(REPO, 'packages/section-runtime/src/index.ts'))
+const { BUNDLED_PICTURE_RE } = rt
 const { REFERENCE_PACK } = await import(join(REPO, 'packages/section-runtime/src/reference.ts'))
 const { presetOf } = await import(join(REPO, 'packages/library/src/packs.ts'))
 const { checkTripleStashes, compileTheme, CREDIT_MARKS, CSS_BUDGET_BYTES, README_MARK, THEME_MARKS } = await import(join(REPO, 'packages/theme-compiler/src/index.ts'))
@@ -225,7 +226,7 @@ export const PILOT_THEME = { name: 'inflozo-pilots', version: '1.0.0', descripti
  *  Story 7.5: `modules` replaces the files read, for CI's controls. Story 7.13: `cardDesigns` is a stored
  *  `project_treatments.card_designs` record, reaching `package.json`, `cards.css` and `cards.js`.
  *  Story 7.11: `darkEnabled: false` compiles the project Light only — the same three dark built-ins, Color scheme on Light. */
-export function compilePilots(words, { theme, postsPerPage = 12, find: given = library(), pageTwo: overTwo, cardDesigns, modules = moduleSources(), settings = false, fixture = false, edit, darkEnabled = true, language, strings, routed, lists, routes, credit = true } = {}) {
+export function compilePilots(words, { theme, postsPerPage = 12, find: given = library(), pageTwo: overTwo, cardDesigns, modules = moduleSources(), settings = false, fixture = false, edit, darkEnabled = true, language, strings, routed, lists, routes, credit = true, pictures, pictureBytes } = {}) {
   if (!theme) throw new Error('compilePilots needs a theme { name, version, description } — CI passes PILOT_THEME')
   const find = fixture ? withFixture(given) : given
   const project = pilotProject(words, find, { fixture })
@@ -234,8 +235,9 @@ export function compilePilots(words, { theme, postsPerPage = 12, find: given = l
   const templates = project.templates
   const pageTwo = overTwo ?? project.pageTwo
   // Story 7.21 — and `sections`, the fingerprint beside the files (FR-J16), so the drift recorder keeps the manifest the deploy keeps
-  const { files, css, js, custom, sections } = compileTheme(new JSDOM('<body></body>').window.document, {
-    templates, pageTwo, library: find, pack: REFERENCE_PACK, assets: {}, postsPerPage, theme, pairing: PAPER.pairing, packName: PAPER.name, fonts: poolFonts, darkEnabled,
+  // Story 7.29 — and the shipped pictures' record and the inline icons' bytes, the facts `themeBudget` weighs (the recorder's §94)
+  const { files, css, js, custom, sections, pictures: shipped, iconBytes } = compileTheme(new JSDOM('<body></body>').window.document, {
+    templates, pageTwo, library: find, pack: REFERENCE_PACK, postsPerPage, theme, pairing: PAPER.pairing, packName: PAPER.name, fonts: poolFonts, darkEnabled,
     // Story 7.28 — the credit on, as every Free theme and every Pro theme with its switch on: the site doc places no footer, so
     // default.hbs carries the credit's line; `credit: false` compiles it white-labelled, which `textFailures` reads with no exemption
     credit,
@@ -248,9 +250,11 @@ export function compilePilots(words, { theme, postsPerPage = 12, find: given = l
     ...(lists === undefined ? {} : { lists }),
     // Story 7.17 — the routes file README.md carries (CI's themeFailures row over a routed README)
     ...(routes === undefined ? {} : { routes }),
+    // Story 7.29 — the owner's pictures and their objects' bytes (the recorder's §94 probe design); the pilots carry none
+    ...(pictures === undefined ? {} : { pictures, pictureBytes }),
   })
   const docs = [...Object.values(templates), ...Object.values(pageTwo)]
-  return { files, css, js, custom, sections, templates, pageTwo, find, credit, instanceIds: docs.flatMap((d) => d.instances.map((i) => i.instanceId)) }
+  return { files, css, js, custom, sections, pictures: shipped, iconBytes, templates, pageTwo, find, credit, instanceIds: docs.flatMap((d) => d.instances.map((i) => i.instanceId)) }
 }
 
 /** A compiled theme's text files alone — a font is bytes, and no text check reads it (Story 7.4). */
@@ -342,8 +346,9 @@ export function textFailures(path, raw, instanceIds = [], { credit = true } = {}
  *  the theme's, handed to `textFailures` (on, as `compilePilots` compiles by default). */
 export function themeFailures(all, instanceIds, { credit = true } = {}) {
   const out = []
-  // Story 7.4: a font's bytes are no text to scan — only a woff2 under assets/fonts/ may be bytes
-  for (const [path, b] of Object.entries(all)) if (typeof b !== 'string' && !/^assets\/fonts\/[a-z0-9-]+\.woff2$/.test(path)) out.push(`${path}: bytes where a text file belongs`)
+  // Story 7.4: a font's bytes are no text to scan — only a woff2 under assets/fonts/ may be bytes; Story 7.29: and a bundled
+  // picture under assets/images/, by the one name the runtime admits (`BUNDLED_PICTURE_RE`)
+  for (const [path, b] of Object.entries(all)) if (typeof b !== 'string' && !/^assets\/fonts\/[a-z0-9-]+\.woff2$/.test(path) && !(path.startsWith('assets/') && BUNDLED_PICTURE_RE.test(path.slice('assets/'.length)))) out.push(`${path}: bytes where a text file belongs`)
   const files = textFiles(all)
   if (files['package.json'] === undefined) out.push('package.json: missing')
   for (const [path, raw] of Object.entries(files)) out.push(...textFailures(path, raw, instanceIds, { credit }))

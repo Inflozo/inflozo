@@ -16,6 +16,7 @@ import { resolveEntitlement } from '@/lib/entitlement'
 import { storedCards } from '@/lib/cards'
 import type { PlanId } from '@/lib/plan'
 import { carriesMemberVisibility, docRefusal, pilot, pilotIds, resolveDoc, type Fallback } from '@/lib/pilots'
+import { ownImages, type OwnImage } from '@/lib/canvas'
 import { signedIn, supabaseServer } from '@/lib/supabase/server'
 import { readViewed, type Visitor } from '@/lib/view-as'
 import { SETTING_COLUMNS, storedSettings, type StoredSetting } from '@/lib/theme-settings'
@@ -191,6 +192,11 @@ export type EditorData = {
   docs: Readonly<Record<string, ProjectDoc>>
   entries: Readonly<Record<string, SectionRegistryEntry>>
   pool: readonly { id: string; bytes: number }[]
+  /** STORY 7.29 — the owner's own images the stored docs name (`assets` rows, through the user's own session and RLS): each id, the
+   *  rendition keys it holds and the original's width — what the canvas's `canvasAssets` builds each `Picture` from (`canvas?image=`,
+   *  a signed 302). A failed read is none, logged: the canvas shows those images unset, and the theme reads its own rows.
+   *  Optional for the harness's reason: none */
+  images?: readonly OwnImage[]
   /** STORY 5.19 — the project's `posts_per_page` (FR-H2): what the main feed's list is paginated at on the sample and
    *  on the site alike, what its greyed Count shows (D5c), and a secondary feed's starting Count. Since this story the
    *  sample's `{{#get}}` rows are no longer handed over per DESIGN: a query is the INSTANCE's — its Source, tag, writer
@@ -306,6 +312,10 @@ export type EditorData = {
    *  written until the customer saves it. Optional for the harness's reason: none unless it plants one */
   fallbacks?: readonly Fallback[]
 }
+
+/** STORY 7.29 — every lowercase UUID string anywhere in a doc's content: the ids an owner's image prop can hold (an upload's) */
+const uuidsIn = (v: unknown): string[] =>
+  typeof v === 'string' ? (isUuid(v) && v === v.toLowerCase() ? [v] : []) : v !== null && typeof v === 'object' ? Object.values(v).flatMap(uuidsIn) : []
 
 export async function editorData(projectId: string): Promise<EditorData> {
   // the client first, so the two reads below really run together (an await inside the array would serialise them)
@@ -546,12 +556,21 @@ export async function editorData(projectId: string): Promise<EditorData> {
   const language = project?.language ?? DEFAULT_LANGUAGE
   const script = scriptOf(language)
 
+  /* STORY 7.29 — THE OWNER'S IMAGES THE DOCS NAME, for the canvas (AD-13: the canvas route answers each with a signed 302). Any
+     lowercase UUID a doc's content holds is asked for, hidden sections included (the canvas draws them on un-hide); RLS keeps it to
+     the user's own rows, so another account's id reads nothing and stays unset. None named, no query */
+  const named = [...new Set(Object.values(docs).flatMap((d) => d.instances.flatMap((i) => uuidsIn(i.content))))]
+  const imageRows = named.length === 0 ? { data: [], error: null } : await sb.from('assets').select('id, renditions, w').in('id', named)
+  if (imageRows.error) console.error('editorData: the owner\'s images could not be read', { code: imageRows.error.code })
+  const images = imageRows.error ? [] : ownImages(imageRows.data ?? [])
+
   return {
     docs,
     entries,
     postsPerPage: project?.posts_per_page ?? orbitWeekly.postsPerPage(),
     memberVisibility: Object.fromEntries(Object.values(entries).map((e) => [e.id, carriesMemberVisibility(e.id)])),
     pool: imagePool(),
+    images,
     darkEnabled: project?.dark_enabled !== false,
     revision: project?.revision ?? 0,
     userId: user.id,
