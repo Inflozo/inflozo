@@ -9218,3 +9218,8 @@ hypothesis until read in its source (standing rule 1). The Create read them; the
   with the admin) and the owner's own test (the Template dropdown listing Default, Landing and Long Read; the page drawing Long Read's
   section) are the executions, on the owner's in-session go, and are appended here as a dated note when they run. The Ghost 5 half
   waits for DW-326's pass at Story 15.7 (R-238).
+- **Executed on T1, 2026-12-01 (Story 7.30's Review, walk 131 runs 2 and 3, the owner's in-session go):** with the shipped theme
+  active, `GET themes/` (staff token) listed its templates as `custom-archive`, `custom-landing`, `custom-long-read` — **the file
+  WITHOUT `.hbs`** — named "Archive", "Landing", "Long Read" (`ghostLabel`'s words), the routed one included; and
+  `https://ghost6.inflozo.com/ghost/` answered 200 with the admin. T1 was put back to `casper` and `routes.yaml` byte for byte both
+  times. The owner's test executes the dropdown itself.

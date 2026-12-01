@@ -683,7 +683,28 @@ of steps 1–5 and 131, `T1_WRITES=1`; keys read in-process by name):
   - `finally`: T1 back on `casper`, every run theme deleted, `routes.yaml` byte for byte (130 → 130); the account, its deploys and
     rows deleted; users 31 → 31, projects 24 → 24; zero CSP violations.
   - The walk now derives the order from the compile and strips `.hbs` (it also checks Ghost's labels), and the owner's test reads
-    Landing first. A green run of the patched walk needs a third T1 run, which is a new ask (below).
+    Landing first.
+- **Run 3, on the Review head `717ae3b3` (`dpl_8xz6f9EGJt1dJXYFrz8XVMnyEADm` READY; CI's `check`, `rls`, `deploy` and the Render
+  matrix green; the owner's in-session go for one more run): 0 FAIL, 54 PASS.** Every 131 check above passed as patched: the rows
+  Landing then Long Read; Ghost's labels for the live theme read "Archive", "Landing", "Long Read" beside `custom-archive`,
+  `custom-landing`, `custom-long-read`; the switcher's count said "1 left to tick"; the Sites disclosure (now `BindingDisclosure`)
+  open at "1 of 2 done" and closed at "2 of 2 done" after the reload; R-313's re-ship with no card; the control with nothing.
+  `finally` put T1 back (`casper`, run themes deleted, `routes.yaml` 130 → 130 bytes) and deleted the account (users 31 → 31,
+  projects 24 → 24).
+
+**The nudge on production, on the Review head** (the owner's in-session go; `nudge730.mjs` in the session's scratchpad, the service
+key and `CRON_SECRET` read in-process by name): a throwaway account with three made-up `*.invalid` sites (never contacted), one
+project and three live deploys activated 25 h ago — DUE (two unticked rows, both stamps null), OPENED (`binding_opened_at` set) and
+TICKED (both rows ticked).
+- Before any run: no notification for the account (the control).
+- `GET https://inflozo.com/api/cron/prune-artifacts` with `Authorization: Bearer $CRON_SECRET`: 200,
+  `{"abandoned":0,"dropped":0,"pruned":0,"nudged":1,"failed":0}`. Exactly one notification: kind `deploy`, title "One step left on
+  nudge-due-….invalid", body "Pick Long Read and Landing from the Template dropdown in Ghost. We can't see whether you did this, so
+  tick each one off in your Template checklist.", link `/sites`, `data` `{event:'template_binding', deploy_id, site_id, project_id}`
+  parsing under `bindingNudgeData`; DUE's `binding_nudged_at` set. OPENED and TICKED: no notification and no claim. So PostgREST
+  accepts pass 4's new `!inner` filter on production (`failed: 0`).
+- The same call again: 200, `nudged: 0` — still one notification.
+- `finally`: the account deleted (its deploys and its notification with it); users 29 → 29, projects 22 → 22.
 
 **Ghost's source (6.58.0 and 5.130.6 admin, npm tarball, read only):** the Template dropdown is "Default" first, then the templates by
 `name` through Ember's `sortBy`, which compares with `localeCompare` — `offered()`'s order. Recorded in MEASUREMENTS §95.
