@@ -1,0 +1,500 @@
+---
+title: 'Story 7.28 — Credits and white-label'
+type: 'feature'
+created: '2026-12-01'
+status: 'ready-for-dev'
+owner_test: pending
+review_loop_iteration: 0
+context: ['{project-root}/_bmad-output/implementation-artifacts/epic-7-context.md', '{project-root}/_bmad-output/implementation-artifacts/spec-7-26-theme-zip-export.md', '{project-root}/_bmad-output/implementation-artifacts/spec-7-27c-the-compatibility-redeploy.md']
+---
+
+## In plain English
+
+Every theme Inflozo makes now says "Built with Inflozo" in a small line at the bottom of every page of the live site and
+on the last line of the README inside the theme, and a Pro customer can switch both off for one project from its Theme
+settings page — under a new **Credits** heading — so the site reads as entirely theirs. A Free customer sees the same switch
+greyed and on, with "Credits stay on with the Free plan." and a "Go Pro — $15/mo" link under it, and their themes always
+carry the credit, even if the project's switch was turned off while the account was Pro. With credits off, the README no
+longer names Inflozo either: its "Changing this theme" sentence is worded without the name.
+
+<frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
+
+## Intent
+
+**Problem:** FR-J15 exists only as data. `projects.credit_enabled` (default true) has been in the schema since Story 1.2,
+and the catalog holds the three locked `credit.*` strings, but:
+- nothing reads the column — not the compile, not a page;
+- no theme carries a credit: README has none, `default.hbs` has no footer line, and the compiler writes no `{{t}}` of its own;
+- Theme settings leaves the Credits row out on purpose (`theme-settings.tsx:62`, R-118: absent until this story);
+- the plan never reaches the compile, so "Free deploys and exports always retain credits" cannot hold;
+- the database lets a Free account write `credit_enabled = false` (the column grant allows it; by design no trigger reads
+  `entitlements`).
+
+Story 7.26 put the builder's name in README once more (`README_MARK`), exempted from the fingerprint scans as a named mark,
+and left this story to decide its form with the credit off.
+
+**Approach:** One rule decides whether a theme carries the credit: **shown = the account is Free, or the project's switch
+is on** (`creditShown`, `lib/plan.ts`). It is read once, in `editsRead`, beside the project row — the plan with it, a failed
+read thrown like every compile read — and it is part of the project's fingerprint. `CompileInput.credit` carries it to the
+compiler, which emits three things only while it is true:
+- a one-line footer before `{{ghost_foot}}` when the site doc places no visible footer;
+- README's last line, `credit.readme`;
+- the locale files' `credit.*` keys.
+
+With it false, README's builder sentence takes a plain twin with no name, and the fingerprint scans exempt nothing beyond
+`package.json`'s three marks. Theme settings gains D6a's Credits row: a working switch on Pro; on Free, D6b's greyed-on
+switch with its reason and the Go Pro link. A new `setCredits` action refuses a Free "off" with the same sentence.
+
+The three questions below are planned at their recommended options. The ruled values live in one table, Design Notes
+§ Ruled values. **Dev waits for all three rulings.**
+
+## Boundaries & Constraints
+
+**Always:**
+- **One rule:** `creditShown(plan, enabled)` is the only place the decision is made. The compile, the export, the
+  fingerprint and the page all read it, and a stored `false` on a Free account never removes a credit.
+- **The plan is read where the compile reads.** It is read inside `editsRead` from the account's own `entitlements` row, with
+  `planFor` turning the state into a plan (`pro_past_due` counts as Pro). A failed read **throws as infra** through `must`, so
+  the run retries once (AD-20). It never degrades to Free inside a compile: a blip must not put a credit on a paying
+  customer's live site. AD-28's Free-on-failure stays the rule for display.
+- **The credit is part of the fingerprint.** `edits.credit` goes into `editsHash` and, through `reads`, into `inputsHash`. A
+  change of switch or plan therefore:
+  - makes a stored artefact stale at Ship it, so it is re-made;
+  - makes a compatibility redeploy an ordinary one (`compat_changed`).
+- **The words stay in the catalog.** The footer's words are `{{t "credit.built_with"}}`, never a literal (V1
+  `checkChromeText`). README's line is the catalog's `credit.readme` English. The app's label derives from
+  `credit.built_with` too, as `Show "{credit.built_with}"` (R-170). `credit.*` stays locked on both plans: S7 and V7 are
+  unchanged.
+- **One list of credit marks.** The marks are exported from `compile.ts` beside `THEME_MARKS` and read by both fingerprint
+  scans (`compile.test.ts`' and `tools/pilot-theme.mjs`'):
+  - README's credit line;
+  - `README_MARK`;
+  - the footer's link line;
+  - a locale file's `credit.*`.
+  Both scans take the theme's `credit`. With it false they exempt nothing but `package.json`'s three marks, so a stray
+  credit fails the scan.
+- **The surface follows the established patterns.** The Kit `Toggle` (P0-0's greyed state, the `greyedProps`/`reason` slot)
+  draws the switch. The save follows `PostsPerPage`: `useActionState` + `useOptimistic`, then `role="status"` "Saving…"
+  while it posts. R-98 applies: the switch is `aria-busy` and `aria-disabled` while saving, never `disabled`. R-192 applies:
+  the whole page's `ReadOnly` disables the switch when another session holds the lock.
+- No migration and no Schema phase: the column and its grants exist.
+
+**Ask First:**
+- Anything that changes what Free shows or refuses beyond this spec.
+- Emitting the credit anywhere else.
+- Changing the theme's name, author or marker. Question 1, option 2, is the only route to that.
+
+**Never:**
+- A database trigger or check that reads `entitlements` (the spine's rule; `20261125120000_pin_version.sql:4-6`).
+- Drawing the credit on the canvas. The canvas paints sections only, and the line is the compiler's chrome.
+- Building A3's in-context switch here (Question 3).
+- A Pro badge on the row: D6a and D6b draw none, and `ProBadge` is never a button.
+- Touching `tools/stress/` beyond running it.
+
+## I/O & Edge-Case Matrix
+
+| Scenario | Input / State | Expected Output / Behavior | Error Handling |
+|----------|--------------|---------------------------|----------------|
+| Free, switch on | `free`, `credit_enabled` true, no footer placed; deploy or export | `default.hbs`: the credit footer is the last band before `{{ghost_foot}}`. README's last line is `credit.readme`. `README_MARK` is kept. Each locale file carries `credit.*`. Scans (credit true) are clean. | N/A |
+| Pro, switch on | `pro_active`, true | identical to the row above | N/A |
+| Pro, switch off | `pro_active`, false | No credit footer, so `default.hbs` ends `</main>…{{ghost_foot}}` as before. No README credit line. `README_PLAIN` replaces `README_MARK`. No `credit.*` keys in either locale file, which keeps the key sets equal. Scans (credit false) are clean: `/inflozo/i` matches only package.json's marks. | N/A |
+| Lapsed Pro | `free`, stored false | Same as Free with the switch on. The stored false is kept, so the switch is off again on re-upgrade. Theme settings shows D6b greyed **on**. | N/A |
+| Past due | `pro_past_due`, false | Pro: no credit | N/A |
+| Visible footer placed | the site doc holds a visible `a3/…` instance (a test's stand-in library) | No appended line, because the footer draws the credit (Story 9.9, Question 3) | N/A |
+| Entitlement read fails in the compile | `entitlements` read errors | Throws `{ infra: true }`, the run retries once, and on a second failure the deploy or export fails as infra | AD-20's retry; nothing shipped |
+| Plan or switch changes after Run checks | `inputsHash` moved at Ship it | The stale artefact is re-made with the new credit | existing stale path |
+| Compat redeploy after a credit change | `editsHash` ≠ baseline | Ordinary gated redeploy (`compat_changed`, nothing uploaded) | existing 7.27c path |
+| Free posts "off" by hand | `setCredits`, `credits=off`, Free | `{ error: 'Credits stay on with the Free plan.' }`, row unchanged | refused before `.update(` |
+| Bad value | `credits=maybe` or missing, or no project id | `{ error: COULD_NOT.credits }` ("We couldn't change that just now. Try again in a moment."), nothing written | refused before `.update(` |
+| Pro toggles | `setCredits`, `credits=off/on`, Pro | Row updated, `revalidateProject`, switch shows the new state at once (optimistic) | a write error or 0 rows → `COULD_NOT.credits` in a `role="alert"`, the switch back to the stored state |
+| Reading along | another session holds the lock | The switch is disabled with the page (`ReadOnly`) and its value is readable | N/A |
+| Duplicate | a project with stored false is duplicated | The copy keeps false (`projects/actions.ts:196`, unchanged); Free still ships the credit | N/A |
+
+</frozen-after-approval>
+
+## Code Map
+
+- `packages/theme-compiler/src/compile.ts` — what the compiler changes:
+  - `CompileInput` (:115-181): add a required `credit: boolean`, so TypeScript finds every caller.
+  - README is assembled inline (:1297-1320): Scripts · Styles · `INSTALL` (:318) · `packSection` (:321) · `changingSection` (:333) · Routes.
+  - `README_MARK` (:328-332).
+  - `THEME_MARKS`, `THEME_MARKER`, `AUTHOR` (:337-346), which stay.
+  - default.hbs `bands` (:1173-1181): headers, then `<main>`, then `isSiteFooter` footers, then `'{{ghost_foot}}'`.
+  - `checkGhostMarkup` (:547-554): `{{ghost_foot}}` must stay the last line before `</body>`.
+  - V1 `checkChromeText` (:622-628).
+  - `localeFiles` (:770-799), which writes every non-canvas key, `credit.*` verbatim, and refuses an override (:785).
+  - screen.css `global` (:1243): Tokens, then `BASE_CSS`; the credit rule goes after it.
+  - The final checks run at :1324-1340.
+- `packages/theme-compiler/src/compile.test.ts` — the tests that touch the credit:
+  - `input()`/`build` (:189-193).
+  - `unmarked` (:473-488) and the every-file scan (:515-534; `data-inflozo-` :531, `generated by|built with` :534).
+  - The default.hbs tail asserts (:320, :810).
+  - README text asserts (:1254 `MIDDLE()`, :2131 heading list, :2173 six headings).
+  - 7.12's locale tests (:1909-1962).
+  - Tests hand `library` as a function (:426, :711), so a stand-in `a3/` entry is possible.
+- `packages/theme-compiler/gate/locales.test.ts:61`, `gate/custom-settings.test.ts:206` — other `compileTheme` callers, which need `credit`.
+- `tools/pilot-theme.mjs` — the pilot theme's compile and its scans:
+  - `compileTheme` call (:234).
+  - `unmarked`/`unreadme`/`uncredited` (:267-291).
+  - `textFailures` (:297-317), whose callers are `tools/check-snapshots.mjs` :686, :701, :804-810, :1046.
+- `packages/section-runtime/src/tokens.ts` — read-only here:
+  - `BASE_CSS` (:514) is shared with the canvas, so it is not touched.
+  - The tokens `--text-muted`, `--bg-page`, `--font-body` and `--site-margin`.
+  - `AA_PAIRS` holds muted-on-background at 4.5:1 per pack (`hardToRead`, quality gate :870).
+- `packages/library/strings/catalog.json:152-154` — the three locked `credit.*` keys (read only).
+- `packages/library/src/placement.ts:149` — `isSiteFooter` (`a3/` prefix). `placed` holds visible instances only (FR-D5).
+- `apps/web/server/deploy/project-input.ts` — where the compile reads the project:
+  - `ProjectRow` (:111) and `Edits` (:113-125).
+  - `editsRead` (:133-170): the projects select at :138, and `edits` built at :155-165.
+  - `editsNow` (:172).
+  - `compileInputOf` (:176-281): the input at :242-261.
+  - `must` (:105).
+- `apps/web/lib/deploy.ts:214,222` — `inputsHash`, `editsHash`. `editsNow`'s readers are `read.ts:388`, `deploy/route.ts:104` and `dashboard/page.tsx:107`.
+- `apps/web/lib/plan.ts` — `planFor` (:42), `readEntitlement` (:55), `goProLabel` (:100). Only `plan.ts` compares entitlement
+  states (`server-wiring.test.ts:919`).
+- `apps/web/lib/entitlement.ts:34` — `resolveEntitlement` (cached per request, AD-28 Free on failure).
+- `apps/web/app/(app)/app/(authed)/projects/[id]/settings/actions.ts` — the save actions:
+  - `setProjectMode` (:52-69) is the boolean precedent.
+  - `setPostsPerPage` (:150-165) has the writer shape: `idOf` → validate → `signedIn` → `.update(` → `revalidateProject`.
+- `…/settings/theme-settings.tsx` — the page:
+  - Header comment :62 ("STILL ABSENT … Credits … Story 7.28").
+  - Layout :112-127: the left column is `PostsPerPage`, then the rule, `SiteBasicsGroup`, `ModeBlock`; the Credits row goes after `ModeBlock`.
+  - `PostsPerPage` (:136-172).
+  - `ModeBlock` comment :707-709 ("D6a is labelled Pro for the Credits row").
+  - `ModeBlock` (:740-760): a `border-t border-line-faint pt-[14px]` block.
+- `…/settings/(theme)/page.tsx:82` — passes `project.*` to the page. It already calls `editorData(id)`, whose `plan` it ignores (`read.ts:315-317`).
+- `…/projects/[id]/(editor)/read.ts:90-99` — `projectOf`'s select, which lacks `credit_enabled`.
+- `apps/web/lib/theme-settings.ts:414` — `THEME_WORDS` (D6a's sentences, one list, R-170).
+- `apps/web/components/kit/toggle.tsx` — the Kit switch:
+  - `role="switch"`, `type="button"`, `onToggle`.
+  - A `greyed` prop that shows the state in force, with its reason under the row.
+  - No helper slot and no busy state.
+- `apps/web/components/kit/greyed.ts` — `Greyed { reason }`, `greyedProps`, `reason()`, `ReadOnly`.
+- `apps/web/app/(app)/app/(authed)/new-project-sheet.tsx:126-133` — `GoPro`, a marigold button. D6b draws a text link instead, so it is not reused.
+- `apps/web/settings.test.ts:197, :245-260` — R-192 read-only and every writer's shape.
+- `apps/web/deploy-input.test.ts:341-370` — the `edits` table.
+- `apps/web/deploy.test.ts:751` — the export route asks for no plan. This stays true, because the plan is read in `editsRead`, not the route.
+- `apps/web/server/snapshot.ts:122` — reads the `"inflozo": true` marker to skip Inflozo's own themes when capturing an
+  original. This is why the marker stays (Question 1).
+- `tools/probe/run-verify-editor.cjs` — the deployed walk:
+  - Steps end at 129 (:19154).
+  - Plants: `STEP129_PLANT` (:32, :544-550), and the end-of-run plant list (:673).
+  - Pro by `PATCH /rest/v1/entitlements` with the service key, restored after (:1324, :1328).
+- `supabase/migrations/20260904120000_complete_schema.sql:228` — the column. The `authenticated` update grant is at :1210. Nothing to migrate.
+
+## Tasks & Acceptance
+
+**Execution:**
+- [ ] `apps/web/lib/plan.ts` — add `creditShown(plan: PlanId, enabled: boolean): boolean` (`plan === 'free' || enabled`) with its doc comment
+  (FR-J15: Free always keeps the credit) — the one decision every reader calls.
+- [ ] `packages/theme-compiler/src/compile.ts` — make `CompileInput.credit` required, then:
+  - **Footer:** while `credit` is true and `site` places no `isSiteFooter` instance, push Design Notes' footer block into
+    `bands` after the footers, before `'{{ghost_foot}}'`.
+  - **Stylesheet:** append the `.site-credit` rule to screen.css's `global` after `BASE_CSS`, only when that block is emitted.
+  - **README:** add `credit.readme`'s English as README's last line when `credit` is true. `changingSection` takes
+    `README_MARK` when the credit shows and the exported `README_PLAIN` when it does not (Ruled values: Question 1).
+  - **Locales:** `localeFiles` leaves out `credit.*` when `credit` is false (Question 1).
+  - **Marks:** export `CREDIT_MARKS` (README line, footer link line) beside `README_MARK`/`THEME_MARKS`, with a comment on
+    why one list.
+  - Rationale: FR-J15's three emissions, one input, one list of marks.
+- [ ] `packages/theme-compiler/src/compile.test.ts` — tests:
+  - Pass `credit: true` in `input()`.
+  - Re-expect the tail asserts (:320, :810) for a credit-on compile.
+  - Re-expect the README asserts (:1254, :2131, :2173).
+  - Make `unmarked` take `credit`.
+  - Add one test per Matrix compile row:
+    - Free/on, with the block exact and before `{{ghost_foot}}`;
+    - off, with no `inflozo` anywhere outside `package.json`'s marks: the every-file scan with no credit exemption;
+    - a stand-in `a3/` footer suppressing the block;
+    - `README_PLAIN`;
+    - key-set equality of `en.json` and the language file with credit off.
+  - Each new assertion must be seen red under a planted reversion.
+- [ ] `packages/theme-compiler/gate/locales.test.ts`, `gate/custom-settings.test.ts` — pass `credit`. Add one gscan run, both
+  pins, over a credit-on theme: 0 errors / 0 warnings with `{{t "credit.built_with"}}` read from `locales/`.
+- [ ] `tools/pilot-theme.mjs` (+ `tools/check-snapshots.mjs` callers) — `compileTheme` gets `credit: true`:
+  - `textFailures(path, raw, instanceIds, { credit })`.
+  - `unreadme`/`uncredited` and the footer-line exemption run only when `credit` is true and read `CREDIT_MARKS`.
+  - Regenerate whatever pilot snapshot the default.hbs/README change moves, and say which.
+- [ ] `apps/web/server/deploy/project-input.ts` — in `editsRead`:
+  - Select `credit_enabled`.
+  - Read `entitlements.state` for `userId` through `must` (it throws as infra, never degrades).
+  - Set `edits.credit = creditShown(planFor(state), p.credit_enabled !== false)`, with `credit_enabled` kept out of
+    `edits.project` so the decision is hashed once.
+  - In `compileInputOf`, set `input.credit = edits.credit`.
+  - Comment: why a compile never degrades to Free.
+- [ ] `apps/web/deploy-input.test.ts` — tests:
+  - Extend the `edits` table: credit true/false by plan × switch, `pro_past_due`.
+  - The entitlement read error throws `infra`.
+  - `editsHash` moves with the switch and with the plan.
+  - Each must be seen red.
+- [ ] `apps/web/components/kit/toggle.tsx` — add the two props, each documented:
+  - `helper?: ReactNode`, drawn under the label in the left column with the switch top-aligned (`mt-[2px]`), as D6a :125-130
+    draws it. Story 10.82's Sharing switches are extrapolated from the same row.
+  - `busy?: boolean`: `aria-busy` + `aria-disabled` and `onToggle` ignored while true (R-98).
+  - Existing callers are unchanged.
+- [ ] `apps/web/lib/theme-settings.ts` — add to `THEME_WORDS`, all from Design Notes § Words:
+  - `credits`;
+  - `creditsLabel`, derived from `CATALOG.keys['credit.built_with'].en`;
+  - `creditsCaption`;
+  - `creditsFree`.
+- [ ] `apps/web/app/(app)/app/(authed)/projects/[id]/settings/actions.ts` — add `setCredits(previous, formData)` in the
+  writers' shape:
+  1. `idOf`.
+  2. Validate `credits` ∈ {`on`,`off`}, else `COULD_NOT.credits` (a new key beside `COULD_NOT.mode`, same sentence).
+  3. `signedIn`.
+  4. `resolveEntitlement(user.id)`.
+  5. A Free account posting `off` gets `{ error: THEME_WORDS.creditsFree }` and nothing is written.
+  6. `.update({ credit_enabled })`, scoped like `setPostsPerPage`.
+  7. `revalidateProject`.
+- [ ] `…/projects/[id]/(editor)/read.ts` + `…/settings/(theme)/page.tsx` — `projectOf` selects `credit_enabled`. The page
+  passes `credit={{ enabled: project.credit_enabled, plan: data.plan }}` (`editorData`'s plan, already read).
+- [ ] `…/settings/theme-settings.tsx` — the Credits row (D6a :123-132, D6b :249-260; Design Notes § The row):
+  - `Credits`, after `ModeBlock` in the left column.
+  - On Pro, a live `Toggle`.
+  - On Free, a `greyed` `Toggle` checked (in force), with its reason and D6b's "Go Pro — $15/mo" text link to `/billing`
+    (`goProLabel()`).
+  - Rewrite the :62 and :707-709 comments to say what is built.
+- [ ] `apps/web/settings.test.ts` + `apps/web/greyed.test.ts` — tests:
+  - `setCredits` in the writer-shape table, refusal before `.update(`.
+  - The row's words come from `THEME_WORDS`.
+  - The Free branch passes `greyed` with `creditsFree` and the link.
+  - Toggle's `busy` sets `aria-busy`/`aria-disabled` and swallows `onToggle`.
+  - Each seen red.
+- [ ] `tools/probe/run-verify-editor.cjs` — write step 130 (Verification lists its rows) and `STEP130_PLANT` (two
+  addresses: Pro linked to T1, Free with stored false). Add it to :673's list and the header's usage lines. It is written
+  at Dev and run in the main session on the owner's go.
+- [ ] Propagation (standing rule 3), each a dated note, never a rewrite:
+  - PRD FR-J15: what was built.
+  - PRD FR-Q6: `credit.*` ships while the credit shows.
+  - `appendix-h1` S7: the same, if INDEX marks it live.
+  - EXPERIENCE.md's Theme Settings row: built.
+  - `epic-7-context.md`: a Dev sub-bullet.
+  - On Question 3's ruling, Story 9.9's ACs and Epic 9's preamble (R-195), word for word. The Record commit does this, not Dev.
+  - End with `git grep -n "README_MARK\|uncredited\|credit_enabled"` to catch a missed reader (standing rule 7).
+
+**Acceptance Criteria:**
+- Given Theme settings on a Pro account at 1440, when it loads, then the Credits row **matches the frame**
+  `D6 Theme Settings Completed.dc.html` D6a (:123-132):
+  - the last block of the left column, with a hairline above and 14px under it;
+  - "Credits" in the display face at 16/700;
+  - `Show "Built with Inflozo"` 12.5/500, with the helper sentence 11px soft under it;
+  - the Kit's 36×20 coral switch on the right, top-aligned;
+  - no Pro badge.
+- Given Free, when it loads, then the row **matches the frame** D6b (:249-260) in D6a's flat shape (Story 7.9's Question 4):
+  - label and helper in `ink-faint`;
+  - the Kit's greyed switch, on, `aria-disabled`, focusable;
+  - "Credits stay on with the Free plan." in the reason slot;
+  - "Go Pro — $15/mo" as an 11.5/500 link to `/billing`.
+- Given Pro presses the switch, when the save is in flight, then `role="status"` says "Saving…" and the switch is
+  `aria-busy` + `aria-disabled` (R-98). The new state shows at once and survives a reload.
+- Given a credit-on theme on T1, when its home page is read, then the bottom of the page carries the footer block, its link
+  text "Built with Inflozo" from `locales/en.json`, and gscan is 0 / 0 on both pins.
+- Given every compile in the repo's tests and the pilot theme, when scanned, then each is clean under the scan matching its
+  own `credit` value.
+
+## Spec Change Log
+
+## Design Notes
+
+### Ruled values (planned at each question's recommended option)
+
+| Value | Planned | If ruled otherwise |
+|---|---|---|
+| Q1 — what "credits off" takes out | **Removed:** the footer line; README's credit line; README's builder sentence, which becomes `README_PLAIN`; the locale files' three `credit.*` keys. **Kept:** `package.json`'s `name` (`inflozo-{slug}`, frozen per site, FR-J10), `author` (Story 7.2's Question 3) and the hidden marker (FR-J13, `snapshot.ts:122`), plus the zip's file name, which is the theme's name. Ghost serves none of these to visitors (executed on T1 today: `/package.json/`, `/readme.md`, `/locales/en.json/`, `/default.hbs/` all 404; only `/assets/` is served). | **2:** a new name rule and an author for credits-off projects. That reopens FR-J10 and Story 7.2's ruling and needs its own story. **3:** `README_MARK` and `credit.*` stay, and the scans keep exempting them. |
+| Q2 — the footer link's `rel` | `rel="nofollow"` | **2:** no `rel`; the line in § Words loses the attribute |
+| Q3 — A3's in-context switch | Moved word for word to Story 9.9's ACs and Epic 9's preamble (R-195) by the Record commit | **2:** this spec gains a task building `showAttribution`'s panel control against a stand-in design, its hand test waiting for 9.9 |
+
+### Words
+
+| Where | Text |
+|---|---|
+| Row heading | `Credits` |
+| Switch label | `Show "Built with Inflozo"`, built as `Show "${credit.built_with}"` |
+| Helper | `It appears twice: in your theme's footer, and in the README inside your exported zip.` |
+| Free reason (also `setCredits`' refusal) | `Credits stay on with the Free plan.` |
+| Free link | `goProLabel()` → `Go Pro — $15/mo`, href `/billing` |
+| README last line | `credit.readme` → `Built with Inflozo — https://inflozo.com` |
+| `README_PLAIN` | `This theme was built from the project “` + name + `”. To change it, edit that project and download its theme again, or ship it from there. The theme is built from the project, so edits made to these files by hand are not read back.` |
+
+**The footer block** goes in `default.hbs`, between the footers and `{{ghost_foot}}`; the formatter decides the indent:
+
+```hbs
+<footer class="site-credit">
+  <a href="https://inflozo.com" rel="nofollow">{{t "credit.built_with"}}</a>
+</footer>
+```
+
+**Its rule** goes in screen.css, after Base:
+
+```css
+.site-credit { padding: 24px var(--site-margin); font-family: var(--font-body); font-size: 13px; line-height: 1.6; color: var(--text-muted); text-align: center; }
+.site-credit a { color: inherit; }
+```
+
+**No frame draws it** (R-74). It is extrapolated from the nearest drawn line, A3's legal line (`A3 Footers - Spec.md` :62:
+"13 px muted"; the credit "linking to inflozo.com"):
+- 13px, muted, the credit alone, centred.
+- A direct-child `<footer>` is the page's `contentinfo` landmark, and a page with no footer section has no other.
+- The class name carries no builder's name. The scans' `/inflozo/i` exempts the link line by `CREDIT_MARKS` only while the
+  credit shows.
+- Muted-on-page is an `AA_PAIRS` pair, so every pack is already held to 4.5:1 for it, dark included.
+
+### Why the plan is read in `editsRead`
+
+`editsRead` is the one read that every fingerprint goes through: Story 7.27c's `editsNow` at the editor, at the route and on
+Projects, and the compile's own `edits`. Putting `credit` there means the stored `edits_sha256` and the door's value cannot
+disagree.
+
+**One side effect, accepted:** every deploy stored before this story hashed no `credit`, so its fingerprint now reads
+"changed". `compatOn` therefore answers the ordinary path for those projects until their next deploy. No compatibility fix
+exists before Story 9.1 (R-304), so no customer loses anything; nothing else reads `edits_sha256`.
+
+### The row
+
+D6b's 720 detail draws the row in a white card. On the page it takes D6a's flat shape, as Story 7.9's Question 4 ruled for
+the mode block (owner, 2026-10-10).
+
+D6b's switch track is `#F2EFEA` with a `#EAE5DD` border; P0-0's greyed toggle, which the Kit implements, is `grey-track`. The
+Kit's is used: one greyed vocabulary (R-74), and the frames disagree with each other.
+
+The switch shows the state in force — on, for Free — never the stored value. That is the Kit's rule (P0-0, `toggle.tsx`'s comment) and the mode
+block's ("a statement about what is in force, never about what is stored").
+
+### Canvas
+
+The canvas paints section stacks only. Ghost's own chrome (`{{ghost_foot}}`, the skip link to come) is not drawn there, and
+neither is this line. Once Story 9.9 lands Minimal Line, the footer draws the credit on the canvas and in the theme alike.
+
+## Questions for the owner
+
+### Question 1 — When a Pro customer turns credits off, where must the name "Inflozo" disappear from?
+
+The story says a Pro project with credits off "must carry no builder's name anywhere". Two of your earlier rulings put the
+name inside every theme on purpose:
+- the theme's name, `inflozo-{project}`, which is frozen per site so Ghost Admin never gathers orphaned copies (FR-J10);
+- the theme file's author line, "Inflozo, hello@inflozo.com" (Story 7.2's Question 3: no customer's details go in the file).
+
+Inflozo also needs a hidden mark in that file to tell its own themes from the customer's original when it backs one up.
+
+**Example:** an agency turns credits off on "Field Notes" and hands the site to its client.
+- The client's visitors see no "Built with Inflozo": Ghost never serves the theme's files to visitors (checked on our test
+  site today).
+- If the client opens the zip, the README says "This theme was built from the project “Field Notes”. To change it, edit that
+  project and download its theme again…", and Inflozo appears nowhere in it.
+- Ghost Admin's theme list still shows the theme as `inflozo-field-notes`.
+
+1. **Everything a person reads loses the name: the footer line, the README's credit, and the README's "built in Inflozo"
+   sentence (reworded as above), plus the theme's translation files. The theme's name, its author line and the hidden mark
+   stay as they are. (RECOMMENDED)**
+2. Also rename the theme and its author for credits-off projects. This undoes both rulings above:
+   - an already-shipped site gets a second theme in Ghost Admin;
+   - the author line needs some email address, because Ghost's checker refuses a theme without one;
+   - it is its own story.
+3. Only the two places the Theme settings screen names: the footer line and the README's credit. The README's
+   "built in Inflozo" sentence stays.
+
+**Ruled:** _(awaiting the owner)_
+
+### Question 2 — Should the footer's "Built with Inflozo" link tell Google not to count it?
+
+Every Free site will carry this link at the bottom of every page.
+
+Google's spam policy lists "Widely distributed links in the footers or templates of various sites" as link spam. It says such
+links are fine "as long as they are qualified with a rel="nofollow" or rel="sponsored" attribute value"
+(developers.google.com/search/docs/essentials/spam-policies, read today). Ghost's own Casper theme uses a plain link
+("Powered by Ghost", checked on our test site today).
+
+**Example:** 500 Free sites, each with "Built with Inflozo" at the bottom. Visitors see and click the same link either way.
+The only difference is whether Google counts those 500 links towards inflozo.com's ranking.
+
+1. **Mark the link `nofollow`: Google does not count it and cannot treat it as link spam. (RECOMMENDED)**
+2. A plain link, as Casper does. It may help inflozo.com rank, with the risk Google's policy names.
+
+**Ruled:** _(awaiting the owner)_
+
+### Question 3 — The footer section's own Credits switch: build it with the first footer, Story 9.9?
+
+The story also asks for the same switch inside the footer section's panel ("surfaced in context"). No footer design exists
+yet, so there is nothing to put it on or test it with. The first footer arrives with Story 9.9 (Minimal Line).
+
+**Example:** when you place Minimal Line in Story 9.9, its panel shows the switch, greyed on Free with the same sentence, and
+turning it off there turns off this project's credit everywhere.
+
+1. **Move that sentence word for word into Story 9.9 and Epic 9's list of moved items, so it is not lost (R-195). One note
+   goes with it: the footer frames call the switch "Attribution" while Theme settings calls it "Credits", and 9.9 picks one
+   name (R-170). (RECOMMENDED)**
+2. Build it here against a stand-in footer. Its real test would still wait for 9.9.
+
+**Ruled:** _(awaiting the owner)_
+
+## Owner's manual test
+
+**Before you start:** on your go, Deploy plants two new test accounts and gives their project links here.
+- **`umngkmr+credits728@gmail.com`** is on **Pro**. Its project **"Credits test"** is linked to our test site
+  `ghost6.inflozo.com`, with credits on.
+- **`umngkmr+free728@gmail.com`** is on **Free**. Its project **"Free credits"** has its credits switch stored **off**, as if it
+  had been turned off while the account was Pro.
+
+You sign in only as these two.
+
+1. **URL:** `https://app.inflozo.com/sign-in`. **Screen:** Sign in. **Do:** sign in and open the link that arrives. **Type:**
+   `umngkmr+credits728@gmail.com`. **See:** Projects, with "Credits test".
+2. **URL:** `https://app.inflozo.com/projects/<credits-test-id>/settings` (Deploy fills it). **Screen:** Theme settings.
+   **See:** at the bottom of the left column, under a thin line, **Credits** and `Show "Built with Inflozo"` with "It appears
+   twice: in your theme's footer, and in the README inside your exported zip." under it. Beside it is an orange switch, on.
+   There is no Pro badge.
+3. **URL:** `https://app.inflozo.com/projects/<credits-test-id>`. **Screen:** the editor. **Do:** press **Ship it** and follow
+   the window to its **Ship it** (Deploy lists the window's steps for this plant). **Then:** open `https://ghost6.inflozo.com`
+   and scroll to the very bottom. **See:** a small grey line, centred, **Built with Inflozo**. Click it: inflozo.com opens.
+4. **URL:** step 2's. **Do:** press the Credits switch. **See:** "Saving…" for a moment and the switch off. Reload the page:
+   it is still off.
+5. **URL:** step 3's. **Do:** open **Ship it ▾** (the small arrow) → **Download theme**, then open the zip's `README.md`.
+   **See:** its last section is "Changing this theme": "This theme was built from the project “Credits test”. To change it,
+   edit that project and download its theme again…". There is no "Built with Inflozo" line, and the word Inflozo appears
+   nowhere in the file.
+6. **Do:** press **Ship it** again and follow the window to its **Ship it**. Then reload `https://ghost6.inflozo.com` and
+   scroll to the bottom. **See:** no "Built with Inflozo".
+7. **Do:** sign out. Sign in as **`umngkmr+free728@gmail.com`** (step 1's way). Open
+   `https://app.inflozo.com/projects/<free-credits-id>/settings`. **See:** the same Credits row in pale grey. Its switch is
+   pale and **on** (even though this project's switch was stored off). Under it: **Credits stay on with the Free plan.** and a
+   **Go Pro — $15/mo** link. Press the switch: nothing changes.
+8. **URL:** `https://app.inflozo.com/projects/<free-credits-id>`. **Do:** **Ship it ▾ → Download theme**, then open
+   `README.md`. **See:** "This theme was built in Inflozo from the project “Free credits”…", and its last line is **Built with
+   Inflozo — https://inflozo.com**.
+
+**When you are done,** say so: the test site is still showing "Credits test", and Claude puts Casper back on it with your go.
+
+## Verification
+
+**Commands:**
+- `pnpm check` — expected: green, every new test included, and each seen red under its planted reversion.
+- `pnpm keyboard` — expected: green. The Kit `Toggle` changed, and its existing callers must hold. A Chrome crash is
+  another session's load; re-run alone.
+- `cd tools/stress && npm install && node build.js && node gate.js theme` (Node 24) — expected: 0 errors / 0 warnings on both
+  majors.
+- `node tools/check-snapshots.mjs` — expected: green, with any regenerated pilot snapshot named in the Dev commit.
+- `python3 tools/doc-audit.py --check` (twice) — expected: pass.
+- After the Dev push: CI `check`, `rls`, `deploy` green and the deployment READY (`GITHUB_TOKEN`, `VERCEL_*` from
+  `tools/probe/.env`).
+- `T1_WRITES=1 node tools/probe/run-verify-editor.cjs --grep 130`, from a clean worktree at the deployed sha, on the owner's
+  in-session go. Expected: step 130 all PASS against production Supabase, Vercel and T1.
+  - **130 control:** before any ship, GET `https://ghost6.inflozo.com/` holds Casper's "Powered by Ghost", which proves
+    the read is the live site.
+  - **130a (Pro, plant's entitlement `pro_active`, restored after):**
+    - Theme settings draws the row's words and an `aria-checked="true"` live switch.
+    - The press shows "Saving…".
+    - `projects.credit_enabled` becomes false, and stays off on reload.
+  - **130b:** Download theme. In the zip:
+    - README matches no `/inflozo/i` and its Changing this theme section is the `README_PLAIN` sentence;
+    - `locales/en.json` has no `credit.` key;
+    - `default.hbs` has no `site-credit`;
+    - `textFailures(…, { credit: false })` is empty for every file.
+  - **130c:** ship with credits off. T1's home has no `site-credit`. Switch on and ship again: T1's home holds
+    `<footer class="site-credit">` with `<a href="https://inflozo.com" rel="nofollow">Built with Inflozo</a>`, after
+    `</main>`, before Ghost's foot scripts.
+  - **130d (Free, stored false):**
+    - The switch is `aria-disabled` and `aria-checked="true"`, with the reason and `/billing` link.
+    - A crafted `setCredits` `off` answers "Credits stay on with the Free plan." and the row is unchanged.
+    - Download theme: README has `README_MARK` and ends with `credit.readme`; `locales/en.json` has the three `credit.*`
+      keys; `default.hbs` has the footer block.
+  - **After:** T1's active theme is casper again (staff token), and the entitlement rows are as planted.
