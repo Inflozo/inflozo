@@ -2,10 +2,10 @@
 title: 'Story 7.28 — Credits and white-label'
 type: 'feature'
 created: '2026-12-01'
-status: 'in-progress'
+status: 'in-review'
 baseline_commit: '20b54c34a25a777edc6dd236fca58ebfccb0c33a'
 owner_test: pending
-review_loop_iteration: 0
+review_loop_iteration: 1
 context: ['{project-root}/_bmad-output/implementation-artifacts/epic-7-context.md', '{project-root}/_bmad-output/implementation-artifacts/spec-7-26-theme-zip-export.md', '{project-root}/_bmad-output/implementation-artifacts/spec-7-27c-the-compatibility-redeploy.md']
 ---
 
@@ -316,6 +316,32 @@ in one table, Design Notes § Ruled values.
     and so does `STEP130_PLANT`, so the owner's first Ship it is Destination → Run checks → Ship it. **Step 52 is re-expected:**
     Credits was R-118's absence there and is drawn now — on the seeded Free project, D6b's greyed switch on.
 
+- **2026-12-01, Review — five layers, patches applied, none of them a frozen decision moved:**
+  - **With the credit off, no template may read `credit.*`** (`compile.ts`' final checks): `localeFiles` leaves the keys out, so a
+    template that still read one would print the key itself on the live page. Nothing can today; a placed footer drawing the
+    credit (Story 9.9, R-308) now fails the build with the switch off instead. Seen red with the check removed.
+  - **The build's refusal of a `credit.*` override no longer says it "ships verbatim on every plan"** (false with credits off): it
+    says the key "is never overridden, on any plan (S7, V7)"; both tests' patterns follow.
+  - **R-297 reaches D6a's sentences:** the Credits helper says "…the README inside your downloaded zip." (the frame: "exported
+    zip"), and Theme settings' freeze line "Keys freeze once you deploy or download your theme…" (the frame: "deploy or export"),
+    a pre-existing miss of R-297's list, which now names both.
+  - **Walk step 130 tightened before its first run:** 130a reads the switch off once the save has answered, not only mid-save and
+    after a reload; 130d's replayed post must be answered as an action (`text/x-component`), since F's own page prints the same
+    sentence as its reason; the capture takes only the post whose body names the switch's field.
+  - **The Kit `Toggle`'s `helper` row draws no `aside` and keeps the fine-pointer size**, now said on the prop (no caller passes both,
+    and no helper row is drawn in the editor yet).
+  - **Walk step 130's first ship meets B12b, and the plant's with it.** Dev wrote that answering the Safety net Not now and
+    confirming the Backup makes the first Ship it Destination → Run checks → Ship it. It does not: the site's first upload archives
+    its live theme (FR-J13, `run.ts`' capture), which needs a Staff Access Token, so the job rests at B12b ("snapshot_needs_token")
+    and ships on **Deploy without a snapshot** (Review run 2, below). The walk now presses it on the first ship, as step 117 does; the
+    plant's note, the walk's header and the owner's test step 3 say it.
+  - **A Run checks press that sends nothing in 10 s is pressed once more, with a note** (Review run 1, below: no POST reached Vercel
+    in three minutes and no refusal was drawn; the next run's press worked).
+  - **Deferred:** DW-419 (a Pro project shipped credits-off keeps its live site credit-less after a fall to Free, and Roll back or
+    Re-activate of such a version puts a credit-less theme live on a Free account) to Story 12.4, whose card now carries it;
+    DW-420 (the switch and its save are pressed only by the deployed walk, never in CI) to Story 15.1. Story 7.34's card notes the
+    credit line is compiler chrome the canvas never draws, so its comparison excludes that band or compiles credit-off.
+
 ## Design Notes
 
 ### Ruled values (R-306, R-307, R-308 — owner, 2026-12-01)
@@ -332,7 +358,7 @@ in one table, Design Notes § Ruled values.
 |---|---|
 | Row heading | `Credits` |
 | Switch label | `Show "Built with Inflozo"`, built as `Show "${credit.built_with}"` |
-| Helper | `It appears twice: in your theme's footer, and in the README inside your exported zip.` |
+| Helper | `It appears twice: in your theme's footer, and in the README inside your downloaded zip.` — D6a draws "exported zip"; R-297's one name for the action (Review, 2026-12-01) |
 | Free reason (also `setCredits`' refusal) | `Credits stay on with the Free plan.` |
 | Free link | `goProLabel()` → `Go Pro — $15/mo`, href `/billing` |
 | README last line | `credit.readme` → `Built with Inflozo — https://inflozo.com` |
@@ -466,10 +492,11 @@ You sign in only as these two.
    `umngkmr+credits728@gmail.com`. **See:** Projects, with "Credits test".
 2. **URL:** `https://app.inflozo.com/projects/<credits-test-id>/settings` (Deploy fills it). **Screen:** Theme settings.
    **See:** at the bottom of the left column, under a thin line, **Credits** and `Show "Built with Inflozo"` with "It appears
-   twice: in your theme's footer, and in the README inside your exported zip." under it. Beside it is an orange switch, on.
+   twice: in your theme's footer, and in the README inside your downloaded zip." under it. Beside it is an orange switch, on.
    There is no Pro badge.
 3. **URL:** `https://app.inflozo.com/projects/<credits-test-id>`. **Screen:** the editor. **Do:** press **Ship it** and follow
-   the window to its **Ship it** (Deploy lists the window's steps for this plant). **Then:** open `https://ghost6.inflozo.com`
+   the window to its **Ship it** (Deploy lists the window's steps for this plant). This first time, the window then says it could
+   not back up the site's live theme because no Staff Access Token is stored: press **Deploy without a snapshot**. **Then:** open `https://ghost6.inflozo.com`
    and scroll to the very bottom. **See:** a small grey line, centred, **Built with Inflozo**. Click it: inflozo.com opens.
 4. **URL:** step 2's. **Do:** press the Credits switch. **See:** "Saving…" for a moment and the switch off. Reload the page:
    it is still off.
@@ -550,7 +577,9 @@ You sign in only as these two.
 - The stress harness under Node 24, `node build.js && node gate.js theme` (re-run in the main session): Ghost 5.x via gscan
   4.49.7 and Ghost 6.x via gscan 6.4.2, each 0 errors / 0 warnings.
   - `npm install` was skipped because `tools/stress/node_modules` is root-owned and already installed.
-  - The harness calls `compileTheme` without `credit`, so it compiles white-labelled. `tools/stress/` is untouched (Never).
+  - The harness renders its own fixture theme through `@inflozo/section-runtime` and never calls `compileTheme`, so no credit is
+    in it; gscan over a credited theme is `gate/locales.test.ts`' run on both pins. `tools/stress/` is untouched (Never).
+    *(Corrected at Review: Dev's line said the harness compiles without `credit`.)*
 - `node tools/check-snapshots.mjs`: PASS. **No pilot snapshot moved**: the snapshots are per-design partials, and the credit
   lives in `default.hbs`, README and `locales/`.
 - `python3 tools/doc-audit.py --check`: PASS on two consecutive runs.
@@ -571,3 +600,81 @@ You sign in only as these two.
 | Pro toggles | `settings.test.ts` 7.28 Free/Pro row: optimistic, `busy`, "Saving…", `alert`. Executed for real at walk 130a |
 | Reading along | `settings.test.ts` 7.28: `<Credits>` inside the page's `ReadOnly` |
 | Duplicate | `projects.test.ts` "duplicateProject carries every column the insert grant allows" (`credit_enabled` included), plus `creditShown('free', false)` |
+
+### Review results (2026-12-01)
+
+**The five layers.** Blind Hunter, Edge Case Hunter, Verification Gap, Acceptance Auditor and the real-infra verifier ran over
+`20b54c34..2b898b00`. The Acceptance Auditor found no acceptance criterion, frozen constraint or Never rule broken. Patched: the
+credit-off guard on `credit.*` readers, the refusal sentence, R-297's two D6a sentences, the walk's 130a, 130d and capture, the
+Run checks re-press, B12b on the first ship, the stress-harness line and a count in a test comment (Spec Change Log, Review).
+Deferred: DW-419 to Story 12.4 and DW-420 to Story 15.1. Story 7.34's card carries the credit line as a band the canvas never
+draws. Dismissed, each read at its call site:
+- a visible footer's credit (Story 9.9's card owns it, R-308; no `a3/` design exists);
+- a runtime check on `credit` (both callers pass it: `deploy-io.ts`, typed, and `pilot-theme.mjs`);
+- the scans' credit-on default (recorded at Dev) and their exemption by line rather than by file (each file's own test pins
+  place and count);
+- `editsNow` throwing on a plan-read blip (`updatesOnBaseline` catches it, as for its seven other reads);
+- `setCredits` not asking the lock (no settings writer does; R-192 is the page's);
+- AD-28's Free-on-failure for display;
+- a raw `credit_enabled` in `reads` (a harmless re-make);
+- the plan lapsing with the page open (unreachable until 12.2);
+- D6b's 9 px gaps (the Kit's 5/8 px, one greyed vocabulary);
+- the sprint-status value (the Review convention: `in-progress` until Done);
+- and wording nits.
+
+**Real services, read only (the real-infra verifier, its keys read in-process, none printed):**
+- **CI on the Dev head `2b898b00`:** `rls`, `check` (keyboard included) and `deploy` succeeded, and so did the Render matrix.
+  Vercel `dpl_5wPkMJqCQmb5quXJpnpZAieR3nkm` is READY on it, aliased to `app.inflozo.com`. `GET /sign-in` answered 200; signed
+  out, `/projects/<zero uuid>/settings` answered 307 (the control).
+- **T1:** `/` is Casper's (Ghost 6.58, "Powered by Ghost" once, no `site-credit`). `/package.json/`, `/locales/en.json/`,
+  `/readme.md` and `/default.hbs/` all answered 404. The controls: the live `/assets/built/screen.css` answered 200, and a
+  missing asset 404.
+- **Ghost 6.58.0's source (npm tarball, read only):** `{{t}}` looks up `"credit.built_with"` as one flat key from the active
+  theme's `locales/en.json`, and prints the key itself when it is missing. That is why the new credit-off guard exists.
+- **Production schema (R-99), through the pooler in a read-only transaction:**
+  - `projects.credit_enabled` is boolean, not null, default true. `entitlements.state` holds the three values `planFor` reads.
+  - `authenticated` has SELECT and UPDATE on `credit_enabled` and SELECT on `state`. RLS owner policies cover both tables, and
+    no `projects` trigger reads `entitlements`.
+  - The controls: no `credit_shown` column; `anon` has no UPDATE; `authenticated` has no UPDATE on `state`.
+  - No deploy stores an `edits_sha256` yet, so hashing `credit` stales nothing today.
+
+**Walk step 130 on production and T1** (on the owner's in-session go at each run; from a clean worktree at the deployed
+`2b898b00`, a cut of steps 1–5 and 130; the walk's own patches from this Review applied to step 130 only):
+- **Run 1: 1 FAIL, 50 PASS.**
+  - The control, the fixture, 130a and 130b passed.
+  - The first ship's Run checks press sent nothing. Vercel's request rows hold no `POST /projects/<id>/deploy` in the three
+    minutes after it, while the editor's lock beats every 15 s.
+  - T1 was put back, both accounts were deleted, and the counts came back.
+- **Diagnostic run: 0 FAIL, 50 PASS.** The same steps, stopped right after Run checks, with nothing uploaded. The press posted
+  `/deploy` and the job reached `awaiting_ship` within 15 s, at 0 errors and 1 warning (`page_switch_unused`).
+- **Run 2: 1 FAIL, 50 PASS.** Run checks posted at once. The first Ship it then rested at B12b (`snapshot_needs_token`, 403 on
+  `GET /ghost/api/admin/themes/`): the site's first upload archives its theme, and the fixture holds no token. This was the walk's
+  own error. Nothing was uploaded.
+- **Run 3: 0 FAIL, 55 PASS** (one retried editor load, a `stall` note; no re-press of Run checks was needed):
+  - **130a:** D6a's row in the frame's words. With its post held, "Saving…" showed while the switch was `aria-busy` and
+    `aria-disabled` (never `disabled`) and already off. Once the save answered it was off with the status empty; the row was false;
+    a reload kept it off.
+  - **130b:** Download theme with credits off. README has no `/inflozo/i` and its sentence is `README_PLAIN`; `en.json` has no
+    `credit.` key; `default.hbs` has no `site-credit`; `textFailures(…, { credit: false })` is empty for every file.
+  - **130c, shipped off (through Deploy without a snapshot):** live on T1 as `inflozo-credits-test`, the Inflozo theme serving,
+    no `site-credit`.
+  - **130c, switched on and shipped again:** T1's home holds `<footer class="site-credit">` with
+    `<a href="https://inflozo.com" rel="nofollow">Built with Inflozo</a>`. The words are Ghost's `{{t}}` over `locales/en.json`.
+    It sits after `</main>` with only Ghost's foot scripts after it, once.
+  - **130d (Free, stored off):** the greyed switch is on (`aria-disabled`, `aria-checked="true"`, focusable), with "Credits stay
+    on with the Free plan." and "Go Pro — $15/mo" linking `/billing`. A press posts nothing.
+  - **130d, the replayed post:** 130a's post replayed for F answered the sentence as the action's own `text/x-component` reply,
+    and the row stayed false.
+  - **130d, Free's Download theme:** README's `README_MARK` sentence, ending with `Built with Inflozo — https://inflozo.com`; the
+    three `credit.*` keys in the catalog's words; the footer block in `default.hbs`; the scan with the credit on clean.
+  - **Finally:** the entitlement rows were as planted; T1 was put back with the staff token (Casper active, every uploaded
+    `inflozo-` theme deleted, `routes.yaml` byte for byte, read back); no object was left; T1 was disconnected; both accounts were
+    deleted; users 31 → 31, projects 24 → 24; zero CSP violations.
+- **Step 52's re-expected Credits row is not run here.** Its reading, D6b's greyed row on a Free project, is the one 130d ran on F.
+  The full walk runs it next.
+- The Review head's own changes are R-297's two sentences, which the walk reads from the module, and the credit-off guard,
+  which no shipped project reaches. So run 3 at the Dev head stands for them. Ghost 5's half is postponed to DW-326 (R-238).
+
+**Local gates over the Review's patches:**
+- `pnpm check` (Node 24.18.1): exit 0, with 0 failures in every package. check-snapshots passed.
+- The new credit-off guard test was seen red with the guard planted out, and restored byte for byte.

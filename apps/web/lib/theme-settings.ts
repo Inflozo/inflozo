@@ -434,7 +434,8 @@ export const THEME_WORDS = {
   sites: 'Sites',
   custom: 'Custom settings',
   customLead: "Promote one of your controls and it becomes a Ghost theme setting — editable in Ghost's own Design panel, without opening Inflozo.",
-  freeze: 'Keys freeze once you deploy or export — pick them like you mean it.',
+  // R-297's one name for the action (Story 7.28's Review): D6a draws "deploy or export"
+  freeze: 'Keys freeze once you deploy or download your theme — pick them like you mean it.',
   empty: 'Nothing promoted yet.',
   promote: 'Promote a control',
   which: 'Which control',
@@ -536,7 +537,8 @@ export const THEME_WORDS = {
   credits: 'Credits',
   /** the switch's label, built from the catalog's locked words so the app and the theme say one thing (R-170) */
   creditsLabel: `Show "${CATALOG.keys['credit.built_with']?.en}"`,
-  creditsCaption: "It appears twice: in your theme's footer, and in the README inside your exported zip.",
+  /** D6a's helper, with R-297's one name for the action: the frame's "exported zip" is the zip Download theme saves */
+  creditsCaption: "It appears twice: in your theme's footer, and in the README inside your downloaded zip.",
   /** D6b's reason under the greyed switch, and `setCredits`' refusal of a Free "off" — one sentence */
   creditsFree: 'Credits stay on with the Free plan.',
 } as const

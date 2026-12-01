@@ -820,7 +820,7 @@ function localeFiles(language: string, strings: Readonly<Record<string, string>>
         const refused = overrideRefusal(key, value)
         if (refused !== null) throw refuse('translation', `${path}: "${key}" — ${refused}`, { key, sentence: refused })
       } else if (value !== english[key]) {
-        throw new Error(`${path}: "${key}" carries an override, and ${key.startsWith('credit.') ? 'credit.* ships verbatim on every plan (S7, V7)' : 'no surface lists it'} — the build fails rather than ship it.`)
+        throw new Error(`${path}: "${key}" carries an override, and ${key.startsWith('credit.') ? 'credit.* is never overridden, on any plan (S7, V7)' : 'no surface lists it'} — the build fails rather than ship it.`)
       }
       if (shipped.includes(key)) out[key] = value
     }
@@ -1384,6 +1384,13 @@ export function compileTheme(doc: RuntimeDocument, input: CompileInput): Compile
   // still markers, so a typed label and a customer's text are told apart
   const markup = [...checkGhostMarkup(text), ...checkChromeText(doc, tree)]
   if (markup.length > 0) throw new Error(`the theme's markup: ${markup.join(' · ')}`)
+  // Story 7.28 (R-306): with the credit off `localeFiles` leaves `credit.*` out, so no template may read one — Ghost would print
+  // the key itself on the live page. Today nothing can (only the credit's own line reads it); a placed footer that draws the
+  // credit (Story 9.9, R-308) must leave it out with the switch off, and this makes that a failed build, never a raw key
+  if (!input.credit) {
+    const credited = Object.keys(text).filter((p) => p.endsWith('.hbs') && /\{\{t "credit\./.test(text[p] as string)).sort(byCode)
+    if (credited.length > 0) throw new Error(`${credited.join(', ')}: reads credit.* with the credit off, whose keys the locale files leave out — the build fails rather than print a key (R-306).`)
+  }
   // Story 7.10 — GS100 and GS090 by construction: every declared key has a reader and every reader a declared key
   const declared = Object.keys(custom.entries)
   const read = readers(text)

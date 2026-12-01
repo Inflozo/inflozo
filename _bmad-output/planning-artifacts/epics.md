@@ -5184,6 +5184,10 @@ are Ghost's own roots, `#announcement-bar-root` (the body's first child) and `#g
 body, followed by `#sodo-search-root`), as MEASUREMENTS §55 recorded — **roots that float** with whatever a theme
 renders, so the regions are found by those anchors and never by a theme's markup around them, VERIFY-AT-BUILD item
 51), **Ghost's native comments and search overlay**, and **any region the site's own code injection touches**
+**And** *(Story 7.28's Review, 2026-12-01)* **the credit line is the compiler's chrome, not a section**: while a theme carries the
+credit and no visible footer is placed, `default.hbs` ends its page with `<footer class="site-credit">` before `{{ghost_foot}}`
+(FR-J15), which the canvas never draws (the spec's Never) — so a compared page either compiles with the credit off or excludes
+that band, found by its class
 **And** an **intentional change is approved in one click rather than re-baselined by hand**
 **And** the cadence is set here: nightly over a **risk-weighted rotating batch sized to the serialization
 budget**, such that **every design has been compared within 30 days**, front-loading the designs most likely to
@@ -9694,6 +9698,12 @@ cap — so on a downgraded account it would prune past Free's 3 today. This stor
 the cap (no prune at all while over it, or every version kept and the newest replacing nothing) and changes the one rule in
 `lib/retention.ts`' `prunable`, with its own test; the database's `pin_version` cap stays the plan's N−1
 
+**And** *(DW-419, Story 7.28's Review, 2026-12-01)* **FR-J15's credit on a downgraded account**: a Pro project shipped with credits
+off keeps its live site credit-less after the fall ("existing deployed themes are never touched"), and Roll back or Re-activate of a
+version shipped that way puts a credit-less theme live on a Free account, because the credit is decided at compile (`creditShown`)
+and a put-back compiles nothing. This story's Create asks the owner (R-83) whether those safety operations stay exempt for the
+credit as they are for Pro sections (FR-J9), or refuse a credits-off version (which records the credit on the deploy row)
+
 **And** *(given an owner by Story 7.26's Create, 2026-11-27)* D4e's **Export theme zip** (reading **Download theme**, R-297) reaches Story 7.26's export, whose route answers 423 unless the session holds a fresh edit lock (D8g's take-over from a session reading along). A read-only project over the cap must still export, so this story's Create settles which holds: its session still takes the edit lock (editing greyed by the plan, not by the lock), or the export door accepts a plan-locked project without one.
 
 **FRs:** FR-L3 (the downgrade rules). · **Frame:** `D4 Dashboard Sheets and Blocks.dc.html` D4c · D4d · D4e. ·
@@ -10181,6 +10191,9 @@ action was held (once in CI, 3 of 110 locally), is read from a kept trace and ho
 **And** *(given an owner by Story 7.27b's Review, 2026-11-30)* a browser's kept copy naming a design the app does not hold no longer
 sets aside the whole record and its unsent edits: the hydrate resolves those docs through the server's `fallbacks` first, so only
 that section changes and the journal survives (DW-417)
+**And** *(given an owner by Story 7.28's Review, 2026-12-01)* Theme settings' Credits switch is pressed in CI, not only by the deployed
+walk: as Free, `#credits` reads `aria-checked="true"`, `aria-disabled="true"` and its reason, and Space changes nothing; as Pro, Space
+saves — "Saving…", then the stored value flipped and read back (DW-420)
 
 **Owner test:** none (automated). · **Verification:** production stack, T1–T3 (R-82).
 

@@ -35,7 +35,8 @@
 //                   NOTHING is uploaded to T1
 //   STEP130_PLANT=<pro email>,<free email> T1_WRITES=1 …   # Story 7.28: step 130 as Deploy's plant, in a cut copy (steps 1–5 and
 //                   130): two NEW addresses — the Pro one with "Credits test" linked to T1, credits on, its Safety net answered Not now
-//                   and its Backup confirmed (so its Ship it is Destination → Run checks → Ship it); the Free one with "Free credits"
+//                   and its Backup confirmed (so its first Ship it is Destination → Run checks → Ship it → Deploy without a snapshot,
+//                   B12b, as no token is stored); the Free one with "Free credits"
 //                   stored OFF. NOTHING is uploaded to T1
 //   STEP124_PLANT=<a email>,<b email> T1_WRITES=1 …   # Story 7.24: step 124 as Deploy's plant, in a cut copy (steps 1–5 and 124):
 //                   two NEW addresses — A's "Name test" shipped Deploy only (`inflozo-name-test` on T1, unused); B's "Name test" linked
@@ -19621,7 +19622,7 @@ async function main() {
        `inflozo-credits-test*` theme or any binding of that name. `STEP130_PLANT=<pro email>,<free email>` (with `T1_WRITES=1`, in a
        cut copy of steps 1–5 and this one) is Deploy's plant for the owner's test instead, and UPLOADS NOTHING: the Pro address with
        "Credits test" linked to T1, credits on, its Safety net answered Not now and its Backup confirmed (so its first Ship it is
-       Destination → Run checks → Ship it); the Free address with "Free credits" stored off. Keys are read in-process by NAME and
+       Destination → Run checks → Ship it → B12b's Deploy without a snapshot, as no token is stored); the Free address with "Free credits" stored off. Keys are read in-process by NAME and
        scrubbed; never printed. SELF-CONTAINED. */
     if (process.env.T1_WRITES !== '1') {
       note('step 130 — NOT RUN', 'it writes to T1 (two ships through the product and the put-back) and to production (two throwaway accounts, one made Pro, a switch pressed twice, one crafted post, two exports): set T1_WRITES=1 on the owner\'s in-session go')
@@ -19795,20 +19796,37 @@ async function main() {
         await pg.keyboard.press('Escape').catch(() => {})
         await pg.waitForFunction(() => !document.querySelector('dialog[data-deploy-wizard]'), null, { timeout: 15000 }).catch(() => {})
       }
-      /** a ship through the product: Ship it → Destination → Run checks → Ship it, to its end (the Safety net and Backup answered) */
+      /** a ship through the product: Ship it → Destination → Run checks → Ship it, to its end (the Safety net and Backup answered) —
+       *  the site's first, with no token, through B12b's Deploy without a snapshot */
       const ship130 = async () => {
         const pg = R.pg
         await editor130(R)
         await pg.locator('#editor-ship').click()
         await until130(() => wiz130(pg), (w) => w?.at === 'destination', 20000)
         const was = (await shipJob130())?.id ?? null
+        // Review run 1 (2026-12-01): one press of Run checks sent nothing — no POST reached Vercel in three minutes, no refusal drawn —
+        // and the same press worked on the next run. A press that sends nothing in 10 s is pressed once more, and said
+        const sent = () => pg.waitForRequest((r) => r.method() === 'POST' && new URL(r.url()).pathname.endsWith(`/projects/${R.project}/deploy`), { timeout: 10000 }).then(() => true, () => false)
+        const first = sent()
         await pg.locator('#deploy-run').click()
+        if (!(await first)) {
+          note('step 130 — Run checks sent nothing in 10 s, pressed once more', JSON.stringify(await wiz130(pg)))
+          await pg.locator('#deploy-run').click()
+        }
         const pre = await until130(shipJob130, (j) => j !== null && j.id !== was && ['awaiting_ship', 'failed', 'cancelled'].includes(j.stage), 180000)
         if (pre?.stage !== 'awaiting_ship') throw new Error(`step 130: the checks ended ${pre?.stage ?? 'unread'} (${JSON.stringify(pre?.error ?? null)})`)
         await until130(() => wiz130(pg), (w) => w?.at === 'check' && !w.reading && w.passes > 0, 60000)
         await until130(() => pg.locator('#deploy-ship').getAttribute('aria-disabled').catch(() => 'true'), (v) => v !== 'true', 60000)
         await pg.locator('#deploy-ship').click()
-        const end = await until130(shipJob130, (j) => j?.id === pre.id && (j.stage === 'done' || j.stage === 'failed'), 300000)
+        const ended = (j) => j?.id === pre.id && (j.stage === 'done' || j.stage === 'failed')
+        let end = await until130(shipJob130, (j) => ended(j) || (j?.id === pre.id && j.stage === 'awaiting_ship' && j.error?.code === 'snapshot_needs_token'), 300000)
+        // Review run 2 (2026-12-01): the site's FIRST upload archives its live theme (FR-J13), which needs a Staff Access Token, and the
+        // fixture answered the Safety net Not now — so it rests at B12b, and its Deploy without a snapshot ships (step 117 walks B12b)
+        if (end?.stage === 'awaiting_ship' && end.error?.code === 'snapshot_needs_token') {
+          await pg.locator('#deploy-without').waitFor({ state: 'visible', timeout: 30000 })
+          await pg.locator('#deploy-without').click()
+          end = await until130(shipJob130, ended, 300000)
+        }
         if (end?.stage !== 'done') throw new Error(`step 130: the ship ended ${end?.stage ?? 'unread'} (${JSON.stringify(end?.error ?? null)})`)
         await closed130(pg)
         await handBack130(R)
@@ -19888,7 +19906,7 @@ async function main() {
           if (!planted130) throw new Error('step 130: the plant\'s fixture did not hold, so it is removed')
           plantKept.users += 2
           plantKept.projects += 2
-          note('step 130 — PLANT for the owner\'s test', `Pro ${R.email} · "Credits test" <credits-test-id> = ${R.project} · settings ${at(`/projects/${R.project}/settings`)} · editor ${at(`/projects/${R.project}`)} · linked to ${ORIGIN130}, credits on, Safety net answered Not now and Backup confirmed, so Ship it is Destination → Run checks → Ship it; theme ${theme130}. Free ${F.email} · "Free credits" <free-credits-id> = ${F.project} · settings ${at(`/projects/${F.project}/settings`)} · editor ${at(`/projects/${F.project}`)} · credits stored OFF. Nothing uploaded to T1`)
+          note('step 130 — PLANT for the owner\'s test', `Pro ${R.email} · "Credits test" <credits-test-id> = ${R.project} · settings ${at(`/projects/${R.project}/settings`)} · editor ${at(`/projects/${R.project}`)} · linked to ${ORIGIN130}, credits on, Safety net answered Not now and Backup confirmed, so its first Ship it is Destination → Run checks → Ship it → Deploy without a snapshot (B12b: no token stored); theme ${theme130}. Free ${F.email} · "Free credits" <free-credits-id> = ${F.project} · settings ${at(`/projects/${F.project}/settings`)} · editor ${at(`/projects/${F.project}`)} · credits stored OFF. Nothing uploaded to T1`)
           throw STOP130
         }
 
@@ -19899,7 +19917,8 @@ async function main() {
           r0?.heading === TW130.credits && r0.label === TW130.creditsLabel && r0.helper === TW130.creditsCaption && r0.checked === 'true' && r0.disabled === null && r0.native === false && r0.reason === null && r0.link === null && r0.last === true && r0.rule === '1px',
           JSON.stringify(r0))
         let caught130 = null
-        R.pg.on('request', (r) => { if (caught130 === null && isAction130(r) && onSettings130(R)(new URL(r.url()))) caught130 = { url: r.url(), headers: r.headers(), body: r.postDataBuffer() } })
+        // setCredits' own post: an action on R's settings page whose body names the switch's field (never another action's)
+        R.pg.on('request', (r) => { if (caught130 === null && isAction130(r) && onSettings130(R)(new URL(r.url())) && (r.postDataBuffer()?.includes('credits') ?? false)) caught130 = { url: r.url(), headers: r.headers(), body: r.postDataBuffer() } })
         let release130
         const held130 = new Promise((r) => { release130 = r })
         const hold130 = async (route) => { if (isAction130(route.request())) await held130; await route.continue() }
@@ -19917,8 +19936,8 @@ async function main() {
         await settings130(R)
         const reloaded = await row130(R.pg)
         check(`step 130a — the press, its post held: "${TW130.saving}" while the switch is aria-busy and aria-disabled (never disabled) and already off; answered, the status empties, projects.credit_enabled is false, and a reload keeps the switch off`,
-          saying && during?.busy === 'true' && during.disabled === 'true' && during.native === false && during.checked === 'false' && after?.status === '' && after.busy === null && after.alert === null && storedOff === false && reloaded?.checked === 'false' && caught130 !== null,
-          JSON.stringify({ saying, during, after: after && { status: after.status, busy: after.busy, alert: after.alert }, stored: storedOff, reloaded: reloaded?.checked, caught: caught130 !== null }))
+          saying && during?.busy === 'true' && during.disabled === 'true' && during.native === false && during.checked === 'false' && after?.status === '' && after.busy === null && after.alert === null && after.checked === 'false' && storedOff === false && reloaded?.checked === 'false' && caught130 !== null,
+          JSON.stringify({ saying, during, after: after && { status: after.status, busy: after.busy, alert: after.alert, checked: after.checked }, stored: storedOff, reloaded: reloaded?.checked, caught: caught130 !== null }))
         await handBack130(R)
 
         // ── 130b — Pro, Download theme with credits off: no builder's name anywhere a person reads (R-306) ──
@@ -19967,9 +19986,12 @@ async function main() {
         const headers = Object.fromEntries(Object.entries(caught130.headers).filter(([k]) => !/^(cookie|content-length|host)$/i.test(k)).map(([k, v]) => [k, v.split(R.project).join(F.project)]))
         const body = Buffer.from(caught130.body.toString('latin1').split(R.project).join(F.project), 'latin1')
         const url = caught130.url.split(R.project).join(F.project)
-        const crafted = await F.pg.context().request.post(url, { headers: { ...headers, origin: new URL(url).origin }, data: body, maxRedirects: 0 }).then(async (r) => (await r.body()).toString('utf8')).catch((e) => `threw ${e?.message ?? e}`)
-        check(`step 130d — a crafted setCredits "off" (130a's post replayed under F's session for F's project) answers "${TW130.creditsFree}" and the row stays false (refused before the write)`,
-          crafted.includes(TW130.creditsFree) && (await stored130(F)) === false && body.toString('latin1').includes(F.project), scrub130(crafted.slice(0, 160)))
+        // the answer must be the ACTION's (a flight answer, `text/x-component`), never a page render — F's own page prints the same
+        // sentence as its greyed switch's reason, so a replay that missed the action and got HTML back must not pass
+        const crafted = await F.pg.context().request.post(url, { headers: { ...headers, origin: new URL(url).origin }, data: body, maxRedirects: 0 })
+          .then(async (r) => ({ type: r.headers()['content-type'] ?? '', text: (await r.body()).toString('utf8') })).catch((e) => ({ type: '', text: `threw ${e?.message ?? e}` }))
+        check(`step 130d — a crafted setCredits "off" (130a's post replayed under F's session for F's project) answers "${TW130.creditsFree}" as the action's own answer (text/x-component) and the row stays false (refused before the write)`,
+          crafted.type.startsWith('text/x-component') && crafted.text.includes(TW130.creditsFree) && (await stored130(F)) === false && body.toString('latin1').includes(F.project), scrub130(`${crafted.type} ${crafted.text.slice(0, 160)}`))
         await handBack130(F)
         const zipFree = await export130(F)
         const readmeFree = zipFree.files?.['README.md'] ?? ''

@@ -1974,7 +1974,7 @@ test('(7.12) a stored override the judge refuses fails the build, naming the fil
 
 test('(7.12, V7) credit.* ships verbatim: an override reaching the compile fails it — and resolveStrings refuses one first', () => {
   assert.throws(() => resolveStrings({ 'credit.built_with': 'Made by me' }), /locked/)
-  assert.throws(() => build({}, { strings: { ...englishStrings(), 'credit.built_with': 'Made by me' } }), /"credit\.built_with" carries an override, and credit\.\* ships verbatim/)
+  assert.throws(() => build({}, { strings: { ...englishStrings(), 'credit.built_with': 'Made by me' } }), /"credit\.built_with" carries an override, and credit\.\* is never overridden/)
   // a retired key, which no surface lists, likewise
   const retired = Object.keys(CATALOG.keys).find((k) => CATALOG.keys[k]?.retired !== undefined) as string
   assert.throws(() => build({}, { strings: { ...englishStrings(), [retired]: 'x' } }), /no surface lists it/)
@@ -2306,7 +2306,7 @@ test('(7.28, R-306) credit off (Pro with the switch off): no footer line and no 
   assert.equal(pkg['name'], THEME.name)
   assert.equal(pkg[THEME_MARKER], true)
   assert.deepEqual(pkg['author'], JSON.parse(on.files['package.json'] as string).author)
-  // exactly the credit's four files differ (a font is bytes, the same pool either way)
+  // exactly the files the credit is written to differ (a font is bytes, the same pool either way)
   const a = textOf(on.files)
   const b = textOf(off.files)
   assert.deepEqual(Object.keys(b), Object.keys(a))
@@ -2325,7 +2325,16 @@ test('(7.28) a VISIBLE footer placed (a stand-in a3/ design) draws no appended l
   assert.ok((build(hidden, { pageTwo: projectTwo() }).files['default.hbs'] as string).includes(`\n${CREDIT_BLOCK}\n\n    {{ghost_foot}}\n`))
 })
 
+test('(7.28, R-306) with the credit off no template may read credit.*: a footer drawing {{t "credit.built_with"}} fails the build rather than print the key, and builds with the credit on', () => {
+  const reading = (id: string): SectionRegistryEntry | undefined =>
+    id === 'a3/1' ? { ...(LIB[id] as SectionRegistryEntry), html: '<footer class="a3-1">\n  <a class="a3-1__credit" href="https://inflozo.com" data-t="credit.built_with">Built</a>\n</footer>' } : LIB[id]
+  assert.throws(() => build(project(), { pageTwo: projectTwo(), library: reading, credit: false }), /reads credit\.\* with the credit off/)
+  // the control: the same footer with the credit on reads a key its locale files carry
+  const on = build(project(), { pageTwo: projectTwo(), library: reading })
+  assert.ok(Object.values(textOf(on.files)).some((b) => b.includes('{{t "credit.built_with"}}') && !b.includes('site-credit')), 'the footer reads the key')
+})
+
 test('(7.28, V7) with the credit off, credit.* is still judged: an override reaching the compile fails it as with the credit on', () => {
-  assert.throws(() => build({}, { credit: false, strings: { ...englishStrings(), 'credit.built_with': 'Made by me' } }), /"credit\.built_with" carries an override, and credit\.\* ships verbatim/)
+  assert.throws(() => build({}, { credit: false, strings: { ...englishStrings(), 'credit.built_with': 'Made by me' } }), /"credit\.built_with" carries an override, and credit\.\* is never overridden/)
   assert.doesNotThrow(() => build({}, { credit: false, strings: englishStrings() }), 'the control')
 })

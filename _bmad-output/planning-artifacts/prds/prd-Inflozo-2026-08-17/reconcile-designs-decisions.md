@@ -6400,6 +6400,10 @@ whenever you want.' (RECOMMENDED)"*
   - ✅ the code — `lib/lock.ts`, `lib/deploy.ts`, `lib/probe-rule.ts`, `sites/site-notices.tsx`, `packages/theme-compiler/src/compile.ts`'s
     `README_MARK`, with `deploy.test.ts`, `probe-rule.test.ts`, `b15-export.test.ts` and `compile.test.ts` (Story 7.26's Review);
     walk 126 run 3 on production read B15's button, D8g and the budget's sentence in these words (2026-11-29).
+  - ✅ two of D6a's sentences on Theme settings the list above missed, found at Story 7.28's Review (2026-12-01): `THEME_WORDS.freeze`
+    ("Keys freeze once you deploy or download your theme…", the frame's "deploy or export") and the new Credits helper
+    (`THEME_WORDS.creditsCaption`, "…the README inside your downloaded zip.", the frame's "exported zip"), in `lib/theme-settings.ts`
+    with `settings.test.ts`.
 
 **R-298 — B15's Download theme is not drawn on a phone.** Story 7.26's Review, Question 2, ruled **option 1** (owner, 2026-11-29):
 *"1"*, which is *"Hide Export theme zip on phones, as the editor's Download theme already is. The box's sentence and Re-check plan

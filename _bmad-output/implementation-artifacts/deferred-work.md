@@ -11243,3 +11243,41 @@ owner: Story 9.1 (the first real compatibility fix, whose end-to-end Review on p
   the reader alike), with its own sentence for the wizard.
 location: `apps/web/server/deploy/run.ts` (`activate`, `activateHeld`, `goLive`), `apps/web/app/(app)/app/(authed)/projects/[id]/deploy/route.ts` (the `row.kind` door)
 reason: the root is pre-existing and needs a new refusal with words of its own; the 7.27c path cannot be reached until Story 9.1.
+
+## Deferred from: code review of spec-7-28-credits-and-white-label (2026-12-01)
+
+### DW-419: an account that falls from Pro to Free keeps a site with no credit, and Roll back can put a credit-less version live
+
+plain: When a Pro customer who turned credits off later drops to Free, their live site keeps no "Built with Inflozo" until they ship
+  again, and pressing Roll back (or Re-activate) on a version they shipped while Pro puts a theme with no credit live on a Free
+  account. The plan says Free sites always carry the credit. No account can fall to Free today.
+status: open
+severity: medium
+origin: Story 7.28's Review (2026-12-01), the Edge Case Hunter and the Blind Hunter. The credit is decided at compile time
+  (`creditShown` in `editsRead`) and baked into the stored zip; a put-back (`server/deploy/put-back.ts`) and Re-activate
+  (`run.ts`' `activateHeld`) re-activate a stored theme without compiling, so `creditShown` is never asked for them. Story 12.4's
+  card already rules "existing deployed themes are never touched" and keeps rollback available throughout a downgrade, as FR-J9
+  exempts it from FR-L3's Pro-section rule.
+owner: Story 12.4 (downgrade, and block-until-resolved), built before Story 12.2 ships the first `pro_* → free` edge: its Create
+  asks the owner whether a Free account's Roll back and Re-activate stay exempt for the credit too (they re-ship what already ran,
+  as for Pro sections) or are refused for a version shipped with the credit off (which needs the credit recorded on the deploy
+  row). Both cards carry it.
+location: `apps/web/server/deploy/put-back.ts`, `apps/web/server/deploy/run.ts` (`activateHeld`), `apps/web/lib/plan.ts` (`creditShown`)
+reason: unreachable until Story 12.2 lets an account fall to Free, and the answer is a downgrade rule, which is 12.4's to settle.
+
+### DW-420: the Credits switch and its save are executed only by the deployed walk, never in CI
+
+plain: The automatic checks that run on every push read the Credits switch's code as text; only the long production walk
+  actually presses it. A change that broke the switch's save would be caught by that walk, not by CI.
+status: open
+severity: low
+origin: Story 7.28's Review (2026-12-01), the Verification Gap reviewer. `settings.test.ts`' and `greyed.test.ts`' 7.28 rows match
+  `actions.ts`, `theme-settings.tsx` and `toggle.tsx` as source (`node --test` cannot load `.tsx`), and no keyboard journey or floor
+  row reaches `#credits`. Walk step 130 (run at this Review on production) presses it, holds its save and replays a Free "off".
+owner: Story 15.1 (the E2E suite, including the keyboard-only journey) — one journey row on Theme settings: as Free, Tab to
+  `#credits` and read `aria-checked="true"`, `aria-disabled="true"` and its reason, Space changing nothing; as Pro, Space saves
+  (the status says "Saving…", the stored value flips), with the row read back.
+location: `tools/keyboard/journey.spec.mjs` (Theme settings, `promoteAddress`), `apps/web/components/kit/toggle.tsx`,
+  `apps/web/app/(app)/app/(authed)/projects/[id]/settings/{actions.ts,theme-settings.tsx}`
+reason: the project's harness for a rendered switch is the keyboard journey (33 minutes a run); this story's real-infra proof is
+  walk step 130, and the journey's pass over Theme settings belongs with the suite.

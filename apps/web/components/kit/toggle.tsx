@@ -36,7 +36,8 @@ export function Toggle({
   checked?: boolean
   greyed?: Greyed
   aside?: ReactNode
-  /** Story 7.28 — D6a's sentence under the label; the row becomes two columns, the switch top-aligned */
+  /** Story 7.28 — D6a's sentence under the label; the row becomes two columns, the switch top-aligned. That row draws no `aside`
+   *  and takes the settings page's fine-pointer size: no caller passes both, and no helper row is drawn in the editor yet */
   helper?: ReactNode
   /** Story 7.28 (R-98) — its save is in flight: `aria-busy` + `aria-disabled`, and `onToggle` is not called */
   busy?: boolean

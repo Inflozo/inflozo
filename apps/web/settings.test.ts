@@ -301,7 +301,7 @@ test('7.28: setCredits is a writer of the same shape — the project id, then on
 test('7.28: the Credits row\'s words are THEME_WORDS\' — the label built from the catalog\'s locked credit (R-170) — and the row draws them, never a literal', () => {
   assert.equal(THEME_WORDS.credits, 'Credits')
   assert.equal(THEME_WORDS.creditsLabel, 'Show "Built with Inflozo"')
-  assert.equal(THEME_WORDS.creditsCaption, "It appears twice: in your theme's footer, and in the README inside your exported zip.")
+  assert.equal(THEME_WORDS.creditsCaption, "It appears twice: in your theme's footer, and in the README inside your downloaded zip.")
   assert.equal(THEME_WORDS.creditsFree, 'Credits stay on with the Free plan.')
   const row = page.slice(page.indexOf('function Credits('), page.indexOf('\n}\n', page.indexOf('function Credits(')))
   for (const w of ['THEME_WORDS.credits}', 'label={THEME_WORDS.creditsLabel}', 'helper={THEME_WORDS.creditsCaption}']) assert.ok(row.includes(w), w)
