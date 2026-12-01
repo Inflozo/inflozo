@@ -523,7 +523,9 @@ Tell Claude when you are done, and it deletes the account.
   `deploy_jobs` row exists, and the project is unchanged since the plant (`updated_at` 02:02:31). Not now, the take-over window
   and Wait write nothing, so they leave no row.
 
-The plant's account and project are left in place; deleting them is owed on the owner's go. Nothing on T1 to put back.
+**The plant deleted on the owner's go** (2026-12-01, "1. Delete it now (RECOMMENDED)"; `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, read
+in process): the id checked against the address first, then Auth Admin `DELETE` 200; users 30 → 29, projects 23 → 22; the
+project, its site record, its `deploys` row and its binding all read back as gone. Nothing on T1 to put back.
 
 ## Verification
 
