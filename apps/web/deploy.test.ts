@@ -916,12 +916,12 @@ test('7.29 budgetFinding: the zip, one file and unpacked sentences; the detail n
   const { budgetFinding, checkRows, themeSize, DEPLOY_WORDS: W } = await import('./lib/deploy.ts')
   const { THEME_BUDGET } = await import('@inflozo/theme-compiler/budget')
   const MIB = 1024 * 1024
-  const zip = budgetFinding({ over: 'zip', size: 46.3 * MIB, limit: THEME_BUDGET.zip, top: [{ kind: 'image', bytes: 46 * MIB, name: 'Huge logo', file: 'partials/sections/default/header.hbs' }] })
+  const zip = budgetFinding({ over: 'zip', size: 46.3 * MIB, limit: THEME_BUDGET.zip, top: [{ kind: 'image', bytes: 46 * MIB, name: 'Huge logo', file: 'default.hbs' }] })
   assert.deepEqual(zip, {
     code: 'theme-too-big',
     message: 'Your theme is 46.3 MB, and a theme can be at most 45.0 MB.',
     detail: 'These take the most room: Huge logo — 46.0 MB. Use smaller or fewer images, then run the checks again.',
-    level: 'error', fatal: false, refs: ['partials/sections/default/header.hbs'],
+    level: 'error', fatal: false, refs: ['default.hbs'],
   })
   // the frame's row through the check rows' own path: an error, placed on "Every page", whose Fix in editor opens Home
   const rows = checkRows({ gscan: null, quality: { blocked: true, errors: [zip], warnings: [] } }, 6, [])
@@ -945,15 +945,19 @@ test('7.29 budgetFinding: the zip, one file and unpacked sentences; the detail n
 
 // AD-12 (Story 7.29): the compile never decodes an image — read here, since the compiler's own tests may not read files (AD-1)
 test('7.29 AD-12: packages/theme-compiler imports no image codec — its dependencies and its sources name none', () => {
-  const root = '../../packages/theme-compiler'
-  const pkg = JSON.parse(readFileSync(`${root}/package.json`, 'utf8')) as Record<string, Record<string, string> | undefined>
+  const root = new URL('../../packages/theme-compiler/', import.meta.url)
+  const pkg = JSON.parse(readFileSync(new URL('package.json', root), 'utf8')) as Record<string, Record<string, string> | undefined>
   const deps = [...Object.keys(pkg['dependencies'] ?? {}), ...Object.keys(pkg['devDependencies'] ?? {})]
-  const CODECS = /^(sharp|jimp|canvas|@napi-rs\/canvas|skia-canvas|pngjs|jpeg-js|gifwrap|omggif|image-js|@squoosh\/.*|wasm-vips|imagescript|upng-js)$/
-  assert.deepEqual(deps.filter((d) => CODECS.test(d)), [])
+  // one list for both reads (the Review): a codec's package name, as a dependency and as any import's specifier
+  const CODEC = String.raw`sharp|jimp|canvas|@napi-rs/canvas|skia-canvas|pngjs|jpeg-js|gifwrap|omggif|image-js|@squoosh/[^'"]+|wasm-vips|imagescript|upng-js`
+  assert.deepEqual(deps.filter((d) => new RegExp(`^(${CODEC})$`).test(d)), [])
   assert.ok(deps.includes('gscan6'), 'the control: the dependency list was read')
-  for (const dir of ['src', 'gate']) {
-    for (const f of readdirSync(`${root}/${dir}`).filter((n) => n.endsWith('.ts') && !n.endsWith('.test.ts'))) {
-      assert.doesNotMatch(readFileSync(`${root}/${dir}/${f}`, 'utf8'), /from '(sharp|jimp|canvas|pngjs|jpeg-js|@napi-rs\/canvas)'/, f)
-    }
-  }
+  // every source below src/ and gate/, however deep, and every way a module is loaded — `from`, `import()`, `require()`
+  const imports = new RegExp(String.raw`(?:from\s*|import\s*\(\s*|require\s*\(\s*)['"](?:${CODEC})['"]`)
+  const sources = ['src', 'gate'].flatMap((dir) => (readdirSync(new URL(`${dir}/`, root), { recursive: true }) as string[])
+    .filter((n) => /\.(ts|mjs|js)$/.test(n) && !/\.test\.ts$/.test(n)).map((n) => `${dir}/${n}`))
+  assert.ok(sources.includes('src/compile.ts') && sources.includes('src/budget.ts'), `the control: the sources were read (${sources.length})`)
+  for (const f of sources) assert.doesNotMatch(readFileSync(new URL(f, root), 'utf8'), imports, f)
+  // …and the matcher finds a codec where one is loaded (its own control)
+  for (const planted of [`import sharp from 'sharp'`, `await import('wasm-vips')`, `require("@squoosh/lib")`]) assert.match(planted, imports, planted)
 })

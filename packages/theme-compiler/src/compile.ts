@@ -564,19 +564,24 @@ const ghostSrcset = (set: string): boolean => {
   }
 }
 
-/** STORY 7.29 — rule 4's second shape: a bundled picture's candidates, `{{asset "images/…"}} Nw` each, ascending — each path one
- *  `BUNDLED_PICTURE_RE` admits and a file the theme carries (`assets/images/…`), a rendition's width its key and the original's a
- *  whole number past them (Story 8.1's contract: no rendition is wider than the original) */
+/** STORY 7.29 — rule 4's second shape: ONE bundled picture's candidates, `{{asset "images/…"}} Nw` each, ascending — each path one
+ *  `BUNDLED_PICTURE_RE` admits and a file the theme carries (`assets/images/…`), every path the same picture's (one hash, one
+ *  extension), a rendition's width its key and the original last, a whole number past them (Story 8.1's contract: no rendition is
+ *  wider than the original) */
 const bundledSrcset = (set: string, files: Readonly<Record<string, unknown>>): boolean => {
+  const candidates = set.split(', ')
   let last = 0
-  return set.split(', ').every((candidate) => {
+  let picture: string | undefined
+  return candidates.every((candidate, i) => {
     const m = /^\{\{asset "([^"]+)"\}\} ([1-9][0-9]*)w$/.exec(candidate)
     const path = m?.[1] ?? ''
     const w = Number(m?.[2])
     if (m === null || !BUNDLED_PICTURE_RE.test(path) || !Object.hasOwn(files, `assets/${path}`) || w <= last) return false
-    const key = /-(\d+)\.[a-z]+$/.exec(path)?.[1]
+    const [, hash, key, ext] = /^images\/([0-9a-f]{16})(?:-(\d+))?\.([a-z]+)$/.exec(path) as RegExpExecArray
+    // the Review: one picture's set — never two pictures' candidates in one list — and its original the last candidate
+    if ((picture ??= `${hash}.${ext}`) !== `${hash}.${ext}`) return false
     last = w
-    return key === undefined || Number(key) === w
+    return key === undefined ? i === candidates.length - 1 : Number(key) === w
   })
 }
 
@@ -694,7 +699,8 @@ export function checkGhostMarkup(files: Readonly<Record<string, string | Uint8Ar
         const pair = /^\{\{#if ([^\s}]+)\}\}([^]*?)(?:\{\{else\}\}([^]*))?\{\{\/if\}\}$/.exec(set)
         const own = pair === null
           ? ghostSrcset(set) || bundledSrcset(set, files)
-          : ghostSrcset(pair[2] as string) && srcsetExpr(pair[1] as string) === pair[2] && (pair[3] === undefined || bundledSrcset(pair[3], files))
+          // the `{{#if}}`'s path is the path Ghost's list names (compared, never handed to `srcsetExpr`, which throws — the Review)
+          : ghostSrcset(pair[2] as string) && /^\{\{img_url\s+([^\s}]+)/.exec(pair[2] as string)?.[1] === pair[1] && (pair[3] === undefined || bundledSrcset(pair[3], files))
         if (!own) out.push(`${path}: <${tag.name}> srcset="${set}" is not the theme's own — a srcset is srcsetExpr's (one {{img_url}} per image_sizes key, each asking for WebP), a bundled picture's ({{asset "images/…"}} at its fixed widths, each file in the theme), or the two in a promoted picture's {{#if}}.`)
         if (!tag.attrs.has('sizes')) out.push(`${path}: <${tag.name}> carries a srcset and no sizes — without sizes the browser assumes the full viewport width and fetches the largest file (NFR-2 (1)).`)
       }

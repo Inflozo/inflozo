@@ -2,10 +2,10 @@
 title: 'Story 7.29 — Deploy-time asset bundling'
 type: 'feature'
 created: '2026-12-01'
-status: 'in-progress'
+status: 'in-review'
 baseline_commit: '5b5203f15cd360329860466723670295e615c073'
 owner_test: none
-review_loop_iteration: 0
+review_loop_iteration: 1
 context: ['{project-root}/_bmad-output/implementation-artifacts/epic-7-context.md', '{project-root}/_bmad-output/implementation-artifacts/spec-7-28-credits-and-white-label.md', '{project-root}/_bmad-output/implementation-artifacts/spec-7-26-theme-zip-export.md']
 ---
 
@@ -382,6 +382,26 @@ live in one table (Design Notes § Ruled values).
     catalogues every `.mjs` under `tools/`. Its zero-filled entry is the zip's FIRST entry, since Ghost cleans up only an
     extraction that passed (`storage.js:149-157`) and a refusal leaves the entries before it in T1's tmp. gscan pins
     `@tryghost/zip` 3.5.0 (Ghost's direct dependency is 3.5.1; the two `extract.js` are byte-identical).
+- **2026-12-01, Review — patched, none of them a frozen decision moved** (Question 3 is the one that would be):
+  - **The pictures download only when a compile follows.** `readPictures` hands `download`, and `ProjectRead.loadPictures` fills
+    `pictureBytes`. `run.ts` calls it through `twice` just before `io.compile`, in Pre-flight and the export. A non-stale Ship
+    it, Re-activate, the guard and a run refused before its compile download nothing. A picture gone from Storage fails only
+    the compile that needs it, not Re-activate on a theme already uploaded.
+  - **The export weighs its zip before the checkers.** It fails on `theme-too-big` even when gscan would also refuse, so the
+    one row it draws is the budget's (I/O row "Export over"). Pre-flight keeps both verdicts, as built.
+  - **Only an `image` prop is written as a picture.** A text prop whose stored value has a picture's shape takes the text path.
+  - **`BUNDLED_PICTURE_RE` is built from `RENDITION_KEYS` and `PICTURE_EXT`.** Its source is byte-identical to Design Notes'
+    pattern, and `assetExpr`'s error quotes it.
+  - **Rule 4's bundled list is one picture's.** It holds one hash and one extension, with the original last, as the comment
+    already claimed. The promoted pair compares its `{{#if}}` path with the path Ghost's list names, so a malformed condition is
+    a finding, never a throw out of `checkGhostMarkup`.
+  - **`ownImages` matches how the compile reads a row.** It keeps only the keys that name an object, and drops a row with no
+    original. The canvas never draws a candidate, or a picture, that the theme would not ship.
+  - **The moved owner test's step 3 reads "Your theme is 46.0 MB".** A planted 46 MB image is stopped by the guard, which
+    weighs the rows' stored bytes alone, so it cannot print 46.3. Both copies changed together: this spec and Story 9.1's card
+    (R-195). Question 1's example keeps the words the owner ruled on.
+  - **`zip.ts`'s header comment** names `THEME_BUDGET` where it named "Story 7.29's". This is the Never rule's "`zip.ts` is not
+    changed" read as behaviour: every entry is still deflated. The Code Map flagged that comment for standing rule 7.
 
 ## Design Notes
 
@@ -498,6 +518,33 @@ because their images live in Ghost, not in the theme.
 **Ruled: option 1 (owner, 2026-12-01) — R-310.** In his words: *"1, 1"*. `THEME_BUDGET.zip` is 45 MiB, shown "45.0 MB", and the
 store's 50 MiB ceiling stays; Design Notes § Ruled values holds the three numbers.
 
+### Question 3 — Should the early size check count all four sizes of a picture, when the theme may carry only one?
+
+*(Asked at the Review, 2026-12-01. It changes a rule fixed in this story's plan, the matrix row "Too big before download", so it
+is yours.)*
+
+Before Inflozo downloads your pictures to build a theme, it adds up their sizes. A theme that is clearly too big then stops at
+once, without a wasted download. Every picture is kept in four sizes, and today the check counts all four. But a picture placed
+where the design offers no choice of size, such as a small logo, sends only its largest size. The check can therefore stop a
+theme that would fit, and the red row then states a size bigger than the real theme. Nothing is wrong on the live site today:
+no section can hold a picture of yours until Story 9.1.
+
+**Example:** your site uses 15 pictures of about 2 MB each, all in logo-like spots. Each is kept in four sizes, about 3.2 MB
+together. The real theme weighs about 30 MB, which is under the 45 MB limit. The early check counts 48 MB, so Pre-flight stops
+it: "Your theme is 48.0 MB, and a theme can be at most 45.0 MB."
+
+1. **Count only the size every picture always sends.** The early check adds up each picture's largest size, the one file
+   every placed picture sends, so it never stops a theme that would fit. The exact check after the theme is built still stops
+   a theme that really is too big, with its real size. In the example, the 30 MB theme passes. Before the exact check, Inflozo
+   may download up to about four times the limit, which our servers handle. Story 8.1 records each picture's largest size,
+   which its upload already keeps. **(RECOMMENDED)**
+2. **Keep it as built.** The early check counts all four sizes. This is the simplest, but in the example Pre-flight stops a
+   30 MB theme and calls it 48 MB.
+3. **Keep counting all four sizes, but word it differently.** The early check's red row says "Your pictures take 48.0 MB, and
+   a theme can be at most 45.0 MB." It still stops the 30 MB theme, but no longer calls it a 48 MB theme.
+
+**Ruled:** _(awaiting the owner)_
+
 ## Owner's manual test
 
 None in this story (R-309, owner, 2026-12-01): nothing on the live site can make a theme too big, or put an image of yours in
@@ -509,7 +556,7 @@ a project whose header logo is a planted 46 MB image.
 |---|-----|--------|------------|------------|---------------------|
 | 1 | `https://app.inflozo.com/projects/<your project's id>` | Editor | Click a header from Story 9.1 that shows its own logo, and choose one of your uploaded images as its **Logo**. | any image you uploaded | The canvas shows your image at once. |
 | 2 | the same page | Deploy | Press **Deploy**, choose the test site `ghost6.inflozo.com`, press **Run checks**, then **Ship it**. Open the live site, right-click the logo and choose **Open image in new tab**. | — | Pre-flight passes, and **Theme compiled** shows a size under 45.0 MB. The new tab's address is on `ghost6.inflozo.com` and contains `/assets/images/`: the image travels inside your theme, not from Inflozo. |
-| 3 | `https://app.inflozo.com/projects/<Too big's id>` | Deploy | Open the planted project **Too big**, press **Deploy**, choose `ghost6.inflozo.com`, press **Run checks**. | — | Pre-flight stops on a red row: "Your theme is 46.3 MB, and a theme can be at most 45.0 MB." Under it: "These take the most room: Huge logo — 46.0 MB. Use smaller or fewer images, then run the checks again." **Fix in editor** sits on the row, and **Ship it** is greyed. |
+| 3 | `https://app.inflozo.com/projects/<Too big's id>` | Deploy | Open the planted project **Too big**, press **Deploy**, choose `ghost6.inflozo.com`, press **Run checks**. | — | Pre-flight stops on a red row: "Your theme is 46.0 MB, and a theme can be at most 45.0 MB." Under it: "These take the most room: Huge logo — 46.0 MB. Use smaller or fewer images, then run the checks again." **Fix in editor** sits on the row, and **Ship it** is greyed. |
 | 4 | the same | Editor | Press **Fix in editor**, remove the header's logo, then **Deploy** → **Run checks** again. | — | The editor opens on the page with that header. After the logo is gone, Pre-flight passes. |
 
 ## Verification
@@ -611,6 +658,107 @@ run and to production; "1. Set it back for good" to T1's sign-up). Keys read ins
   sentinel green. `pnpm check` green again after it.
 - **The main session's own runs on the final tree:** `pnpm check` (Node 24.18.1) exit 0, `check-snapshots` PASS; `pnpm keyboard`
   whole: 433 passed (24.8 min), the 7.29 journey among them; `python3 tools/doc-audit.py --check` PASS twice.
+
+### Review results (2026-12-01)
+
+**The five layers** ran over `5b5203f1..b3f80b6d`: Blind Hunter, Edge Case Hunter, Verification Gap, Acceptance Auditor and the
+real-infra verifier. The Acceptance Auditor found no acceptance criterion broken outright.
+
+**Patched** (Spec Change Log, Review):
+- The pictures download only when a compile follows (`loadPictures`).
+- The export weighs its zip before the checkers.
+- Only an `image` prop is written as a picture.
+- `BUNDLED_PICTURE_RE` is derived from its two lists.
+- Rule 4's bundled list is one picture's, and its promoted pair never throws.
+- `ownImages` matches how the compile reads a row.
+- The moved owner test's guard sentence reads 46.0 MB.
+- Propagation: VERIFY-AT-BUILD item 3 marked closed, DW-108's resolution made consistent, and a Review sub-bullet in
+  `epic-7-context.md`.
+
+**New tests**, each seen red under its planted reversion and restored byte for byte:
+- `frame-guard`: the canvas's own addresses (`ownImages` → `canvasAssets`) each reach the route's signed object of their own
+  width. Red under `&width=`.
+- `frame-guard`: the route's failure answers. A failed read is a 502, `NoSuchKey` a 404, another signing failure a 502, each
+  `no-store`. The control is the 302.
+- `compile`: rule 4 refuses two pictures in one list and an original before a rendition, and the one-picture list is the
+  control. Red under the old check. A malformed pair condition is a finding.
+- `ad36`: a text prop holding a picture's shape never reaches `{{asset}}`. Red under the old condition.
+- `deploy-run`: the download happens once before Pre-flight's and the export's compile, and never on a non-stale Ship it,
+  Re-activate or the guard. A failed download is retried once, then fails as infrastructure with nothing compiled or stored.
+  The export says the budget's finding beside a gscan error.
+- `deploy-input`: the read downloads nothing until `download` is asked.
+- `deploy`: the codec check reads every source, however deep, and every way a module is loaded, with controls for the files
+  read and for its matcher. Its refs are the producers' own (`default.hbs`).
+
+**Deferred:**
+- **DW-422 to Story 9.1:** the shell's picture wiring end to end, which needs a library design with an `image` prop. Its
+  criterion is pasted into 9.1's card and Epic 7's preamble list.
+- **Four facts on DW-345 for Story 8.1's Create:**
+  - `stored_bytes` is trusted, while the Storage policy lets an owner overwrite their objects;
+  - one hash must mean one set of bytes;
+  - an SVG must be sanitised before its row exists;
+  - the editor reads the owner's images once.
+
+**Asked:** Question 3. The early size check counts all four sizes of a picture, so it can stop a theme that fits. Three layers
+raised this, and it moves a frozen matrix row (standing rule 6).
+
+**Dismissed**, each read at its call site:
+- The words, each as ruled (Design Notes § Words, one finding for both doors):
+  - `themeSize`'s one decimal can print "45.0 MB … at most 45.0 MB" within 50 KiB over;
+  - "Use smaller or fewer images" when no image is named, an empty `top`, a non-image file over the per-file limit, and its
+    ref, are all unreachable, because a theme without pictures is about 2 MB;
+  - "Unpacked";
+  - the export's "run the checks again".
+- A picture gone from Storage fails the compile as ours and unnamed. That is Story 8.4's (FR-K4, a Never rule).
+- A contract break is `compile_failed`. That is the frozen Contract-break row.
+- An empty `display_name` cannot happen: the column is not null, and FR-K2 keeps the file's name.
+- `ASSET_IMAGE` matches wider than `BUNDLED_PICTURE_RE`. A template naming a picture the compile was not handed should refuse,
+  and none does.
+- The canvas route's error answers are `no-store`. Its 302 is kept for 300 s, and a picture replaced under its id is Epic 8's.
+- `NoSuchKey` is no guess. In storage-js 2.115.0, `StorageApiError.code` is the body's `code` (`dist/index.mjs:104-111`,
+  `:327`), and Story 2.5 executed that body on the wire. A test now holds the branch.
+- `pictureIdsIn` passes page-2 keys through `fileOfKey`, which maps them (`lib/editor.ts:203-205`).
+- These are logged routine calls:
+  - `editorData`'s UUID scan, which RLS bounds;
+  - the shell's contract check, kept separate so the shell loads no compiler.
+- An unsized tag ships the full-size original. That is the frozen "No `sizes`" row, and `section-authoring.md` asks for
+  `sizes`.
+- `check-snapshots.mjs` drops bytes before rule 4, but the pilots are never handed pictures.
+- `budget.ts` names the store's limit, and the recorder names `LIVE_COPY_MAX_BYTES`. They are the same 50 MiB
+  (`lib/drift.ts:247-253`).
+- §94's one-file row names Ghost's 512 MiB beside 230 MiB. That is the ruled table's own row: "230 MiB, bounded by the
+  unpacked total".
+- `Promise.all` over the downloads is bounded by the guard.
+
+**Real services, read only** (the real-infra verifier, keys read inside each process, none printed, no refusal; scripts in the
+session's scratchpad):
+- **CI and Vercel:**
+  - The Dev head `7d81aab4` passed `check`, `rls` and `deploy` (run 46620239384), and both Render matrix runs passed.
+  - `dpl_EgppgtRtjwCfn6mEihERQkF2Mm9x` is READY on it, and `app.inflozo.com` and `inflozo.com` are aliased to it.
+  - The control: a zero sha has no runs.
+- **The canvas, signed out:** `GET https://app.inflozo.com/canvas?image=<uuid>&w=800` answers 303 to `/sign-in` with 0 bytes,
+  and so does the same address without `w`. The control: `/sign-in` answers 200.
+- **Production schema (R-99), through the pooler in a read-only transaction:**
+  - Every `assets` column the code reads exists at the type it expects, and `authenticated` may SELECT each.
+  - RLS is on, with the `assets_owner` table policy and the Storage policy (folder 1 = `auth.uid()`).
+  - The `assets` and `deploy-artifacts` buckets are private.
+  - No migration is in the diff.
+  - The controls: an absent column, no INSERT on the table, and no UPDATE on `stored_bytes`.
+- **Our store:** `fileSizeLimit` is 52428800, so `THEME_BUDGET.zip` sits below it. The control: another ref answers 404.
+- **No leftovers:**
+  - no object under `probe-7-29/` or `probe-theme-budget/`;
+  - neither planted user;
+  - no `assets` rows;
+  - 29 users, as the Dev read back.
+- **T1:**
+  - Casper is active, and no §94 theme is installed.
+  - `members_signup_access` is `all`.
+  - `/assets/images/cc6545e3d8175f6e.webp` and `-400.webp` answer 404.
+  - The control: `/assets/built/screen.css` answers 200, and an unauthenticated themes read answers 403.
+- **Ghost 6.58.0's limits, re-read in source** (npm tarballs): every number and line §94 cites held, and `THEME_BUDGET` sits
+  below the lowest in each dimension. nginx's 413 was not re-probed, because that is a write; it rests on §94's run.
+
+**Local gates (after the patches):** `pnpm check` (Node 24.18.1) exit 0, 0 failures in every package, `check-snapshots` PASS (the pilot theme, with no pictures, unchanged); `python3 tools/doc-audit.py --check` PASS twice. No surface changed, so `pnpm keyboard` was not re-run (the 7.29 journey drives `budgetFinding` and the wizard, neither touched).
 
 **The I/O matrix, row → the check that ran and passed** (step-03's audit):
 | Row | Check |

@@ -3480,9 +3480,9 @@ resolution: the BUDGET half is done — Story 7.29's Dev (2026-12-01): `compileT
   a theme is over the budget (`budget.ts`, `budget.test.ts`; `compile.test.ts` (7.29) counts them, none on a theme that draws none).
   The LICENCE half is done — Story 7.4 (2026-10-08): `compileTheme` records each icon its lookup draws, and a
   theme whose placed sections draw one ships `LICENSE-tabler.txt` at its root, byte for byte `TABLER_LICENSE`; with no
-  icon drawn there is no file (`compile.test.ts`, its control). The BUDGET half stays open: the theme-size budget moved
-  word for word to Story 7.29 (Story 7.4's Question 1, owner, 2026-10-08), and with it "the inline icons' bytes count in
-  the theme-size budget".
+  icon drawn there is no file (`compile.test.ts`, its control). The BUDGET half had stayed open until then: the theme-size
+  budget moved word for word to Story 7.29 (Story 7.4's Question 1, owner, 2026-10-08), and with it "the inline icons' bytes
+  count in the theme-size budget".
 severity: medium
 origin: Story 4.5 Dev (2026-09-13) — vendoring the whole set under R-104.
 owner: Story 7.29 (Deploy-time asset bundling), whose criteria carry the budget half word for word with its id (R-195).
@@ -9604,6 +9604,20 @@ note: Story 7.29's Dev (2026-12-01) — the contract the compile now reads, appe
   `image/svg+xml`, `image/png`, `image/jpeg`, `image/gif`); `w` the original's width; `stored_bytes` the sum of every object; no
   rendition wider than the original. A row that breaks it fails the deploy as Inflozo's own fault. Still open: Story 8.1 makes
   the set.
+note: Story 7.29's Review (2026-12-01) — four things the deploy now relies on that only the upload can make true, for Story 8.1's
+  Create to carry into its criteria:
+  - **`stored_bytes` is trusted.** The deploy's size check reads it before any download (`readPictures`' guard). The
+    `assets_owner` Storage policy lets a signed-in owner overwrite any object in their own folder, so a row's objects must stay
+    as written, or a changed object gets a new row, with `stored_bytes` taken from the objects actually stored. Each object is
+    still capped by the store's 50 MiB `fileSizeLimit`.
+  - **One hash, one set of bytes.** Two rows that share a hash, such as a re-upload at a new `renditions_version`, must hold
+    identical bytes in every bundled file. Otherwise a project placing both is refused at compile ("two pictures with one name
+    hold different bytes"). A hash of the stored original's own bytes gives a re-encoded picture a new hash.
+  - **An SVG is clean before its row exists.** Its bytes are copied unread into the theme as `assets/images/{hash}.svg`, which
+    is served from the customer's Ghost address, the same address as Ghost Admin. FR-K2's sanitising (script and
+    `foreignObject` stripped) must happen at upload; the compile does not check it again.
+  - **The editor reads the owner's images once, when it opens** (`editorData`'s `images`). A picture chosen or uploaded in the
+    session must reach the canvas's map (`canvasAssets`), or it shows unset until a reload.
 
 ## Deferred from: spec-7-5-js-bundling-two-files-two-origins (2026-10-08)
 
@@ -11315,3 +11329,26 @@ location: `packages/theme-compiler/src/budget.ts` (`THEME_BUDGET`) · `apps/web/
   VERIFY-AT-BUILD item 3 · MEASUREMENTS §94
 reason: the ruled rule is "below the lowest limit observed"; a host Inflozo cannot observe cannot enter it. A refusal from such a
   host is still caught and said (`theme_too_large`, Story 7.18a), so nothing ships broken — the customer only learns later.
+
+## Deferred from: spec-7-29-deploy-time-asset-bundling's Review (2026-12-01)
+
+### DW-422: the deploy's reading of a project's pictures is tested piece by piece, never as one run
+
+plain: When you deploy, Inflozo finds the pictures your sections use, checks their size, downloads them and notes them, so that
+  a replaced picture forces a fresh theme. Each of those steps has its own test. No test runs them together on a real project,
+  because no section in the library can hold a picture of yours yet.
+status: open
+severity: medium
+origin: Story 7.29's Review (2026-12-01), the Verification Gap layer: in `compileInputOf` (`server/deploy/project-input.ts`), the
+  docs handed to `pictureIdsIn` (`shipped`), the rows joining `reads` (`pictures`), the guard's `tooBig` and `loadPictures` are
+  each untested as wired. Removing any one of them leaves every test green: `deploy-input.test.ts` drives `pictureIdsIn` and
+  `readPictures` directly, and its `compileInputOf` tests place only designs with no `image` prop. `compileInputOf` reads the
+  library from disk (`libraryReader`, `pilot`), so a test can place a picture only once a library design declares one.
+owner: Story 9.1 (the first headers, A1's authored logo, DW-150), whose card carries this entry word for word with its id
+  (R-195).
+location: `apps/web/server/deploy/project-input.ts` (`compileInputOf`, `readPictures`) · `apps/web/deploy-input.test.ts`
+reason: a picture replaced under its id must make the artefact stale, and the guard must stop a project before any download.
+  Neither is held end to end until a design with an `image` prop exists. The criterion: a `compileInputOf` test places Story
+  9.1's logo header with an owner's asset id over a fake `assets` table and bucket. It asserts that `reads.pictures` carries
+  the row and moves `inputsHash`, that `tooBig` is the guard's verdict over the budget, and that after `loadPictures` the
+  compile ships the `assets/images/…` files. Each assertion is red under its planted reversion.

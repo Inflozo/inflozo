@@ -483,18 +483,23 @@ const row = (over: Partial<AssetRow> = {}): AssetRow => ({
 const bytesOf = (name: string) => new TextEncoder().encode(`bytes of ${name}`)
 const ALL_OBJECTS: Record<string, Uint8Array | null> = Object.fromEntries(['h-400.webp', 'h-800.webp', 'h-1600.webp', 'h.webp', 'h2.webp', 'extra.webp', 't.webp'].map((f) => [`${OWNER}/${f}`, bytesOf(`${OWNER}/${f}`)]))
 
-test('7.29 readPictures: the owner\'s rows only — a stranger\'s id is never read nor downloaded; the fixed set\'s objects come down byte for byte, an extra key ignored; no id, no query', async () => {
+test('7.29 readPictures: the owner\'s rows only — a stranger\'s id is never read nor downloaded; the fixed set\'s objects come down byte for byte, an extra key ignored, and only when `download` is asked (the Review); no id, no query', async () => {
   const log: string[] = []
   const theirs = row({ id: THEIRS, user_id: STRANGER, renditions: { original: `${STRANGER}/t.webp` } })
   const read = await readPictures(assetsDb([row(), theirs], ALL_OBJECTS, log), { userId: OWNER, ids: new Map([[PIC, 'home.hbs'], [THEIRS, 'home.hbs']]) })
   assert.deepEqual(log.filter((l) => l.startsWith('assets:')), [`assets: user_id=${OWNER} ids=${PIC},${THEIRS}`], 'one read, scoped to the owner')
   assert.deepEqual(Object.keys(read.pictures), [PIC], 'the stranger\'s id is no row, so it is unset')
   assert.deepEqual(read.pictures[PIC], { name: 'Harbour', mime: 'image/webp', w: 2400, hash: '0123456789abcdef0123', renditions: { 400: `${OWNER}/h-400.webp`, 800: `${OWNER}/h-800.webp`, 1600: `${OWNER}/h-1600.webp`, original: `${OWNER}/h.webp` } })
-  assert.deepEqual(log.filter((l) => l.startsWith('download:')).sort(), ['h-1600.webp', 'h-400.webp', 'h-800.webp', 'h.webp'].map((f) => `download: assets/${OWNER}/${f}`).sort())
-  for (const [name, bytes] of read.bytes) assert.deepEqual(bytes, bytesOf(name), name)
   assert.equal(read.tooBig, null)
+  assert.ok(!log.some((l) => l.startsWith('download:')), 'the read alone downloads nothing — a read that compiles nothing moves no picture')
+  const bytes = await read.download()
+  assert.deepEqual(log.filter((l) => l.startsWith('download:')).sort(), ['h-1600.webp', 'h-400.webp', 'h-800.webp', 'h.webp'].map((f) => `download: assets/${OWNER}/${f}`).sort())
+  assert.equal(bytes.size, 4)
+  for (const [name, b] of bytes) assert.deepEqual(b, bytesOf(name), name)
   const none: string[] = []
-  assert.deepEqual(await readPictures(assetsDb([], {}, none), { userId: OWNER, ids: new Map() }), { pictures: {}, bytes: new Map(), reads: [], tooBig: null })
+  const empty = await readPictures(assetsDb([], {}, none), { userId: OWNER, ids: new Map() })
+  assert.deepEqual({ ...empty, download: undefined }, { pictures: {}, reads: [], tooBig: null, download: undefined })
+  assert.equal((await empty.download()).size, 0)
   assert.deepEqual(none, [], 'no id, no query')
 })
 
@@ -503,14 +508,16 @@ test('7.29 the guard: stored bytes over the zip\'s budget → tooBig, naming the
   const big = row({ display_name: 'Huge logo', stored_bytes: THEME_BUDGET.zip + 1 })
   const read = await readPictures(assetsDb([big], ALL_OBJECTS, log), { userId: OWNER, ids: new Map([[PIC, 'default.hbs']]) })
   assert.deepEqual(read.tooBig, { over: 'zip', size: THEME_BUDGET.zip + 1, limit: THEME_BUDGET.zip, top: [{ kind: 'image', bytes: THEME_BUDGET.zip + 1, name: 'Huge logo', file: 'default.hbs' }] })
+  assert.equal((await read.download()).size, 0, 'over the budget, even an asked download moves nothing')
   assert.ok(!log.some((l) => l.startsWith('download:')), 'nothing downloaded')
   assert.deepEqual(Object.keys(read.pictures), [PIC], 'the rows are still read, for reads')
   const at = await readPictures(assetsDb([row({ stored_bytes: THEME_BUDGET.zip })], ALL_OBJECTS, log), { userId: OWNER, ids: new Map([[PIC, 'default.hbs']]) })
   assert.equal(at.tooBig, null)
+  await at.download()
   assert.ok(log.some((l) => l.startsWith('download:')))
 })
 
-test('7.29 a contract break is ours (thrown plain, never retried); a missing object is infrastructure (retried with the read), logged with the asset id', async () => {
+test('7.29 a contract break is ours (thrown plain, never retried); a missing object is infrastructure (retried by the run\'s `twice`), logged with the asset id', async () => {
   const read = (r: AssetRow, objects = ALL_OBJECTS) => readPictures(assetsDb([r], objects, []), { userId: OWNER, ids: new Map([[PIC, 'home.hbs']]) })
   for (const [what, r] of [
     ['an uppercase hash', row({ hash: '0123456789ABCDEF' })],
@@ -526,7 +533,8 @@ test('7.29 a contract break is ours (thrown plain, never retried); a missing obj
   const was = console.error
   console.error = (...a: unknown[]) => void errors.push(a)
   try {
-    await assert.rejects(read(row(), { ...ALL_OBJECTS, [`${OWNER}/h-800.webp`]: null }), (e: Error & { infra?: boolean }) => e.infra === true)
+    const missing = await read(row(), { ...ALL_OBJECTS, [`${OWNER}/h-800.webp`]: null })
+    await assert.rejects(missing.download(), (e: Error & { infra?: boolean }) => e.infra === true)
   } finally {
     console.error = was
   }

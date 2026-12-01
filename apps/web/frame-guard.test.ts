@@ -17,6 +17,9 @@ export const currentUser = async () => user
  *  (the signed-in user's alone), and Storage signing an object (each sign recorded with its life) */
 const ASSETS: Record<string, { user_id: string; renditions: Record<string, string> }> = {}
 const signed: { object: string; ttl: number }[] = []
+/** (the Review) the failures the route answers: the row's read failing, and the signing failing with Storage's code (`NoSuchKey` is
+ *  storage-js 2.115.0's `StorageApiError.code`, the body's `code`, as executed on the wire at Story 2.5) */
+const fails: { read?: { code: string }; sign?: { code?: string; message: string } } = {}
 export const supabaseServer = async () => ({
   from: (table: string) => {
     assert.equal(table, 'assets')
@@ -24,6 +27,7 @@ export const supabaseServer = async () => ({
       select: () => q,
       eq: (_col: string, id: string) => ({
         maybeSingle: async () => {
+          if (fails.read) return { data: null, error: fails.read }
           const row = ASSETS[id]
           return { data: row !== undefined && row.user_id === user?.id ? { renditions: row.renditions } : null, error: null }
         },
@@ -34,6 +38,7 @@ export const supabaseServer = async () => ({
   storage: {
     from: (bucket: string) => ({
       createSignedUrl: async (object: string, ttl: number) => {
+        if (fails.sign) return { data: null, error: fails.sign }
         signed.push({ object, ttl })
         return { data: { signedUrl: `https://storage.example/${bucket}/${object}?token=t` }, error: null }
       },
@@ -189,4 +194,63 @@ test('the canvas route answers an owner\'s image with a 302 to a signed URL of i
     assert.equal(pool.status, 200)
     assert.equal(pool.headers.get('content-type'), 'image/svg+xml')
   })
+})
+
+// STORY 7.29 (the Review) — THE EDITOR'S OWN ADDRESSES THROUGH THE ROUTE: `ownImages` over the rows `editorData` reads, `canvasAssets`'
+// `Picture` built from them, and each address it writes answered by the route with the object of that very width — so the canvas's
+// `srcset` never asks for a width the route cannot tell apart (a misspelt `w` would be the original at every width)
+test('the canvas\'s own-image addresses (`ownImages` → `canvasAssets`) each reach the route\'s signed object of their own width; a key naming no object, or a row with no original, draws nothing', async () => {
+  const { canvasAssets, ownImages } = await import('./lib/canvas.ts')
+  const ID = '6f1c2b0a-0000-4000-8000-0000000c4a7a'
+  const renditions = { 400: 'owner/c-400.webp', 800: 'owner/c-800.webp', 1600: 'owner/c-1600.webp', original: 'owner/c.webp' }
+  ASSETS[ID] = { user_id: 'owner', renditions }
+  const images = ownImages([
+    { id: ID, renditions: { ...renditions, 2400: null }, w: 2400 },
+    { id: '6f1c2b0a-0000-4000-8000-0000000c4a7b', renditions: { 400: 'owner/x-400.webp' }, w: 800 },
+    { id: 7, renditions, w: 1 },
+  ])
+  assert.deepEqual(images, [{ id: ID, renditions: ['400', '800', '1600', 'original'], w: 2400 }], 'a key naming no object is no candidate; no original, no image')
+  const picture = canvasAssets([{ id: 'feature-01' }], images)[ID]
+  assert.ok(typeof picture === 'object' && picture !== null)
+  assert.deepEqual(picture.set.map((c) => c.w), [400, 800, 1600, 2400], 'the theme\'s widths, ascending, the original at its own')
+  const want: Record<number, string> = { 400: renditions[400], 800: renditions[800], 1600: renditions[1600], 2400: renditions.original }
+  signed.length = 0
+  await as({ id: 'owner' }, async () => {
+    assert.equal((await get(`/app/${picture.src}`)).headers.get('location'), `https://storage.example/assets/${renditions.original}?token=t`, 'src is the original')
+    for (const c of picture.set) {
+      const answer = await get(`/app/${c.url}`)
+      assert.equal(answer.status, 302, c.url)
+      assert.equal(answer.headers.get('location'), `https://storage.example/assets/${want[c.w]}?token=t`, `${c.w}w`)
+    }
+  })
+  // the control: the pool's picture keeps its own address
+  assert.equal(canvasAssets([{ id: 'feature-01' }], images)['feature-01'], 'canvas?image=feature-01')
+})
+
+test('the canvas route\'s own-image failures: the row\'s read failing is a 502, a rendition gone from Storage a 404 (never a 502 that invites retries), any other signing failure a 502 — each kept by nobody', async () => {
+  const ID = '6f1c2b0a-0000-4000-8000-0000000fa11e'
+  ASSETS[ID] = { user_id: 'owner', renditions: { original: 'owner/f.webp' } }
+  try {
+    await as({ id: 'owner' }, async () => {
+      fails.read = { code: 'XX000' }
+      const read = await get(`/app/canvas?image=${ID}`)
+      assert.equal(read.status, 502)
+      assert.equal(read.headers.get('cache-control'), 'no-store')
+      delete fails.read
+      fails.sign = { code: 'NoSuchKey', message: 'Object not found' }
+      const gone = await get(`/app/canvas?image=${ID}`)
+      assert.equal(gone.status, 404)
+      assert.equal(gone.headers.get('cache-control'), 'no-store')
+      fails.sign = { message: 'fetch failed' }
+      const down = await get(`/app/canvas?image=${ID}`)
+      assert.equal(down.status, 502)
+      assert.equal(down.headers.get('location'), null)
+      delete fails.sign
+      // the control: the same image, signed, is the 302
+      assert.equal((await get(`/app/canvas?image=${ID}`)).status, 302)
+    })
+  } finally {
+    delete fails.read
+    delete fails.sign
+  }
 })

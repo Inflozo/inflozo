@@ -3003,6 +3003,10 @@ overwritten, routes uploaded automatically, and every theme setting and translat
 >
 > 1. Ghost(Pro)'s theme-size limit, measured on a Ghost(Pro) site that uploads themes — **Story 15.7** (DW-421).
 >
+> **Given owners by Story 7.29's Review (2026-12-01), so none is missed (R-195).**
+>
+> 1. The deploy's reading of a project's pictures held end to end, once a library design holds one — **Story 9.1** (DW-422).
+>
 > **Given owners by Story 7.11's Create (2026-10-14; Question 2 ruled option 1 by the owner), so none is missed (R-195).**
 >
 > 1. Ghost's comments box following a light/dark change made after it loads — **Story 10.93** (DW-356): no design carries
@@ -5569,8 +5573,13 @@ story's Deploy, on a laptop at full width; the walk plants **Too big**, a projec
 |---|-----|--------|------------|------------|---------------------|
 | 1 | `https://app.inflozo.com/projects/<your project's id>` | Editor | Click a header from Story 9.1 that shows its own logo, and choose one of your uploaded images as its **Logo**. | any image you uploaded | The canvas shows your image at once. |
 | 2 | the same page | Deploy | Press **Deploy**, choose the test site `ghost6.inflozo.com`, press **Run checks**, then **Ship it**. Open the live site, right-click the logo and choose **Open image in new tab**. | — | Pre-flight passes, and **Theme compiled** shows a size under 45.0 MB. The new tab's address is on `ghost6.inflozo.com` and contains `/assets/images/`: the image travels inside your theme, not from Inflozo. |
-| 3 | `https://app.inflozo.com/projects/<Too big's id>` | Deploy | Open the planted project **Too big**, press **Deploy**, choose `ghost6.inflozo.com`, press **Run checks**. | — | Pre-flight stops on a red row: "Your theme is 46.3 MB, and a theme can be at most 45.0 MB." Under it: "These take the most room: Huge logo — 46.0 MB. Use smaller or fewer images, then run the checks again." **Fix in editor** sits on the row, and **Ship it** is greyed. |
+| 3 | `https://app.inflozo.com/projects/<Too big's id>` | Deploy | Open the planted project **Too big**, press **Deploy**, choose `ghost6.inflozo.com`, press **Run checks**. | — | Pre-flight stops on a red row: "Your theme is 46.0 MB, and a theme can be at most 45.0 MB." Under it: "These take the most room: Huge logo — 46.0 MB. Use smaller or fewer images, then run the checks again." **Fix in editor** sits on the row, and **Ship it** is greyed. |
 | 4 | the same | Editor | Press **Fix in editor**, remove the header's logo, then **Deploy** → **Run checks** again. | — | The editor opens on the page with that header. After the logo is gone, Pre-flight passes. |
+
+**And** *(given an owner by Story 7.29's Review, 2026-12-01 — DW-422, word for word)* a `compileInputOf` test places Story 9.1's
+logo header with an owner's asset id over a fake `assets` table and bucket. It asserts that `reads.pictures` carries the row and
+moves `inputsHash`, that `tooBig` is the guard's verdict over the budget, and that after `loadPictures` the compile ships the
+`assets/images/…` files. Each assertion is red under its planted reversion.
 
 **FRs:** FR-G1, FR-G4, FR-G5, FR-G6 (for A1); FR-C5 (the compatibility watch), FR-P2's compatibility carve-out (the one email that watch may send), FR-B7 (the `ghost_compat` rows); FR-F1 (button icons and the Icon Picker's canvas entry, R-121). · **Frame:** `A1-<n> <Name>.dc.html` · `A1-0 Category Proof.dc.html` · `P0-2 Icon Slot and Picker.dc.html` (the icon slot and button icons, as R-104 reshapes the picker). The compatibility notice is a transactional send and an in-app row, not a drawn surface; `S3 Dashboard.dc.html` S3e + `B Missing Surfaces.dc.html` B21 are Story 13.4's reader over it. · **Owner test:** yes. · **Verification:** deployed and rendered on T1 and T3 (R-82), plus a real Resend send for the broadcast.
 

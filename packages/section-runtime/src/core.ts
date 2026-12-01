@@ -271,13 +271,14 @@ export const isPicture = (v: unknown): v is Picture =>
 /** FR-J3's fixed rendition set, never `image_sizes` (AD-12): each key is its candidate's width */
 export const RENDITION_KEYS = ['400', '800', '1600'] as const
 
-/** AD-36 — the ONLY bundled path the theme writes into `{{asset}}`: rebuilt by the compile from the row's hash, the key and the
- *  mime allowlist's extension, never a row's text */
-export const BUNDLED_PICTURE_RE = /^images\/[0-9a-f]{16}(-(400|800|1600))?\.(webp|svg|png|jpg|gif)$/
-
 /** Story 8.1's mime allowlist and the extension each bundled file takes (AD-12) — the compile's names and the shell's contract
  *  check read this one list, and `BUNDLED_PICTURE_RE`'s extensions are its values */
 export const PICTURE_EXT: Readonly<Record<string, string>> = { 'image/webp': 'webp', 'image/svg+xml': 'svg', 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif' }
+
+/** AD-36 — the ONLY bundled path the theme writes into `{{asset}}`: rebuilt by the compile from the row's hash, the key and the
+ *  mime allowlist's extension, never a row's text. Built from `RENDITION_KEYS` and `PICTURE_EXT` (the Review), so the three never
+ *  disagree: `^images/[0-9a-f]{16}(-(400|800|1600))?\.(webp|svg|png|jpg|gif)$` */
+export const BUNDLED_PICTURE_RE = new RegExp(`^images/[0-9a-f]{16}(-(${RENDITION_KEYS.join('|')}))?\\.(${[...new Set(Object.values(PICTURE_EXT))].join('|')})$`)
 
 /** THE ONE RULE both sides build a `Picture` by (the compile's bundled paths, the canvas's addresses): each fixed key the
  *  renditions hold, then the original at its own width `w` when that is a positive whole number no key already gives. A
@@ -292,7 +293,7 @@ export function pictureOf(renditions: readonly string[], w: unknown, at: (key: s
 
 /** `{{asset "images/…"}}` for a bundled path, which `BUNDLED_PICTURE_RE` must admit — anything else throws (AD-36) */
 function assetExpr(path: string): string {
-  if (!BUNDLED_PICTURE_RE.test(path)) throw new Error(`AD-36: ${JSON.stringify(path)} is not a bundled picture's path — the theme writes only images/{hash}[-{400|800|1600}].{webp|svg|png|jpg|gif}.`)
+  if (!BUNDLED_PICTURE_RE.test(path)) throw new Error(`AD-36: ${JSON.stringify(path)} is not a bundled picture's path — the theme writes only ${BUNDLED_PICTURE_RE.source}.`)
   return `{{asset "${path}"}}`
 }
 
@@ -1480,7 +1481,8 @@ function applyProps(
       // STORY 7.29 — an owner's picture, ONE writer for both emitters (§7.3): its `src` into the attribute — the theme's through
       // `{{asset}}` behind `BUNDLED_PICTURE_RE`, the canvas's through `safeUrl` — and, on `src` of a tag that carries the design's
       // own `sizes`, a `srcset` of its candidates ascending, never `image_sizes` (FR-J3, AD-12)
-      if (isPicture(raw)) {
+      // (the Review: an image prop's alone — a text prop holding a picture's shape is not one)
+      if (def?.type === 'image' && isPicture(raw)) {
         el.setAttribute(attr, users !== null ? tokens.put(assetExpr(raw.src)) : safeUrl(oneLine(raw.src)))
         if (attr === 'src' && el.getAttribute('sizes') !== null && raw.set.length > 0) {
           el.setAttribute('srcset', users !== null

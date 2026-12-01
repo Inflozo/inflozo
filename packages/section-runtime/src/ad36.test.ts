@@ -855,4 +855,11 @@ test('AD-36 (7.29) · a bundled picture\'s path is a sink: it reaches {{asset}} 
   assert.ok(ok.includes('srcset="{{asset "images/0123456789abcdef-400.webp"}} 400w, {{asset "images/0123456789abcdef-800.webp"}} 800w"'), ok)
   // the spec's own pair: a rendition's path is a picture's path too
   assert.ok(at('images/0123456789abcdef-400.webp').includes('src="{{asset "images/0123456789abcdef-400.webp"}}"'))
+  // (the Review) only an IMAGE prop is written as a picture: a text prop whose stored value has a picture's shape never reaches
+  // {{asset}} — the control is the image prop above, which does
+  const text = renderTheme(doc(), '<section class="s"><a class="s__a" data-prop-attr="title:label" href="/">x</a></section>', {
+    schema: { label: { type: 'text', label: 'Label' } } as RenderInput['schema'],
+    content: { label: { src: 'images/0123456789abcdef.webp', set: [] } as unknown as string },
+  }).template
+  assert.doesNotMatch(text, /\{\{asset/, text)
 })

@@ -222,13 +222,16 @@ export const withImages = (html: string) =>
 
 /** STORY 7.29 — one of the owner's own images as the editor reads it: its id, the rendition keys its row holds, the original's width */
 export type OwnImage = { id: string; renditions: readonly string[]; w: number | null }
-/** `assets` rows (`id, renditions, w`) as `OwnImage`s — a row of another shape is left out */
+/** `assets` rows (`id, renditions, w`) as `OwnImage`s — a row of another shape is left out. As the compile reads a row (`pictureNames`):
+ *  only the keys that name an object count, and a row naming no original is no image (the Review: the canvas never draws a
+ *  candidate, or a picture, the theme would not ship) */
 export const ownImages = (rows: readonly { id: unknown; renditions: unknown; w: unknown }[]): OwnImage[] =>
-  rows.flatMap((r) => (typeof r.id !== 'string' ? [] : [{
-    id: r.id,
-    renditions: typeof r.renditions === 'object' && r.renditions !== null ? Object.keys(r.renditions) : [],
-    w: typeof r.w === 'number' ? r.w : null,
-  }]))
+  rows.flatMap((r) => {
+    const named = typeof r.renditions === 'object' && r.renditions !== null
+      ? Object.entries(r.renditions).filter(([, object]) => typeof object === 'string').map(([key]) => key)
+      : []
+    return typeof r.id !== 'string' || !named.includes('original') ? [] : [{ id: r.id, renditions: named, w: typeof r.w === 'number' ? r.w : null }]
+  })
 
 /** An asset id resolves only through this map (AD-27(b)), relative to the canvas document: a pool picture by its name, and since
  *  Story 7.29 an owner's image as a `Picture` — `canvas?image=<id>` for the original and `&w=<key>` for each rendition, by the

@@ -514,6 +514,8 @@ async function compileAndCheck(io: DeployIo, job: SiteJob, c: Clock, existing: D
   const hash = await io.hash(read.reads)
   // Story 7.27c — FR-C5's fingerprint of what the customer edits, over the very rows this compile reads
   const edits = await editsHash(read.edits)
+  // Story 7.29 (the Review) — the pictures' objects, downloaded now that a compile follows and never by a read that compiles nothing
+  await twice(io, 'pictures read', () => read.loadPictures())
 
   let theme: CompiledTheme
   try {
@@ -1172,6 +1174,7 @@ export async function exportTheme(a: { jobId: string; userId: string }, io: Depl
     if (refused !== null) return void (await fail(c, refused))
     // Story 7.29 — the guard, as Pre-flight's: over the budget before any picture is downloaded, nothing compiles or is stored
     if (read.tooBig !== null) return void (await fail(c, budgetFinding(read.tooBig)))
+    await twice(io, 'pictures read', () => read.loadPictures())
     let theme: CompiledTheme
     try {
       theme = io.compile(read.input)
@@ -1182,12 +1185,15 @@ export async function exportTheme(a: { jobId: string; userId: string }, io: Depl
     }
     const zip = io.zip(theme.files)
     c.note('compiling', { bytes: zip.length })
+    // Story 7.29 — the zip it would store, weighed: over the budget, the export fails on the same finding and nothing is stored —
+    // before the checkers, so a checker's error beside it never takes its place (the Review: the export says one finding)
+    const over = themeBudget(theme.files, zip.length, theme)
+    if (over !== null) return void (await fail(c, budgetFinding(over)))
 
     await c.enter('checking')
     const five = await io.gscan(theme.files, 5)
     const six = await io.gscan(theme.files, 6)
-    // Story 7.29 — the zip it would store, weighed: over the budget, the export fails on the same finding and nothing is stored
-    const quality = weighed(io.quality(theme.files, read.input), themeBudget(theme.files, zip.length, theme))
+    const quality = io.quality(theme.files, read.input)
     c.note('checking', { warnings: new Set([...six.warnings, ...five.warnings, ...quality.warnings].map((f) => f.code)).size })
     if (five.blocked || six.blocked || quality.blocked) {
       const first = six.errors[0] ?? five.errors[0] ?? quality.errors[0] ?? { code: 'theme_check_failed', message: DEPLOY_WORDS.fixErrors(1), level: 'error', fatal: false, refs: [] }

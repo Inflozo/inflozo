@@ -128,6 +128,8 @@ function world(over: {
     names: {},
     preset: 'paper',
     tooBig: null,
+    // Story 7.29 (the Review) — the pictures' download, recorded: a run calls it just before its compile, never otherwise
+    loadPictures: async () => void events.push('pictures'),
   })
   const io: DeployIo = {
     read: async ({ siteId }) => {
@@ -2353,13 +2355,47 @@ test('7.29 the export: the guard and the zip weighed each fail the export on the
   assert.equal(a.stage, 'failed')
   assert.deepEqual(a.error, budgetFinding(OVER))
   assert.ok(!guarded.events.includes('compile'))
-  const weighed = world({ files: HUGE, pictures: HUGE_RECORD, settings: STORED() })
+  // (the Review) beside a gscan error the export still says the budget's finding — it is weighed before the checkers run
+  const weighed = world({ files: HUGE, pictures: HUGE_RECORD, settings: STORED(), gscanBy: { 5: verdict([finding('error', 'GS005-TPL-ERR')], []), 6: verdict([finding('error', 'GS005-TPL-ERR')], []) } })
   const b = await exporting(weighed)
   assert.equal(b.stage, 'failed')
   assert.equal(b.error?.code, 'theme-too-big')
+  assert.ok(!weighed.events.some((e) => e.startsWith('gscan:')), 'no checker ran on a theme over the budget')
   for (const w of [guarded, weighed]) {
     assert.equal(w.bucket.size, 0, 'no export.zip')
     assert.deepEqual(w.exported, [], 'no exports row')
     assert.ok(!w.events.some((e) => e.startsWith('freeze:')), 'nothing frozen')
   }
+})
+
+test('7.29 (the Review) the pictures are downloaded only when a compile follows: once, just before Pre-flight\'s compile; never by a non-stale Ship it, by Re-activate or by the guard; once before the export\'s compile', async () => {
+  const w = world({})
+  const job = await begin(w)
+  assert.deepEqual(w.events.filter((e) => e === 'pictures' || e === 'compile'), ['pictures', 'compile'], 'downloaded, then compiled')
+  const before = w.events.length
+  await ship({ jobId: job.id, userId: U, mode: 'upload' }, w.io)
+  assert.equal(w.deploys.get(job.deploy_id as string)?.status, 'uploaded')
+  await activate({ jobId: job.id, userId: U }, w.io)
+  assert.equal(w.deploys.get(job.deploy_id as string)?.status, 'live')
+  assert.ok(w.events.slice(before).includes('compile') === false && !w.events.slice(before).includes('pictures'), 'a non-stale Ship it and Re-activate read the project and download nothing')
+  // the guard: over the budget, nothing is downloaded and nothing compiles
+  const guarded = world({ read: () => ({ ...guarded.baseRead(), tooBig: OVER }) })
+  await begin(guarded)
+  assert.ok(!guarded.events.includes('pictures') && !guarded.events.includes('compile'))
+  // the export: downloaded once, before its compile
+  const exported = world({ files: EMITTED, settings: STORED() })
+  assert.equal((await exporting(exported)).stage, 'done')
+  assert.deepEqual(exported.events.filter((e) => e === 'pictures' || e === 'compile'), ['pictures', 'compile'])
+})
+
+test('7.29 (the Review) a picture that cannot be downloaded fails the run as infrastructure after one retry, before any compile — nothing stored', async () => {
+  let tries = 0
+  const w = world({ read: () => ({ ...w.baseRead(), loadPictures: async () => { tries++; throw Object.assign(new Error('deploy: picture p could not be read'), { infra: true }) } }) })
+  const job = await begin(w)
+  assert.equal(job.stage, 'failed')
+  assert.equal(tries, 2, 'retried once (AD-20)')
+  assert.ok(!w.events.includes('compile'), 'nothing compiled')
+  assert.equal(w.bucket.size, 0, 'nothing stored')
+  // the control: the same project whose pictures download compiles
+  assert.equal((await begin(world({}))).stage, 'awaiting_ship')
 })

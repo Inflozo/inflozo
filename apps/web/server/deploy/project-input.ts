@@ -50,6 +50,9 @@ import { heldNamesIn } from './held-names.ts'
  * held to Story 8.1's contract, and THE GUARD before any byte moves (`themeBudget` over the rows' `stored_bytes`: over the budget,
  * `tooBig` and nothing downloaded); else every object of the fixed set from the `assets` bucket, kept inside this function and
  * handed to the compile as `pictureBytes`. The rows join `reads`, so a picture replaced under its id makes the artefact stale.
+ * THE DOWNLOAD WAITS FOR A COMPILE (the Review): the read hands `loadPictures`, which `run.ts` calls just before `io.compile` — so
+ * Ship it's staleness read, Re-activate's read and a run refused before its compile move no picture, and a picture gone from
+ * Storage fails only the compile that needs it.
  */
 
 /** What the compile was handed, and what decides whether a stored artefact is stale (`inputsHash`): every row read. */
@@ -76,6 +79,9 @@ export type ProjectRead = {
   /** STORY 7.29 — the guard's verdict: the pictures' stored bytes are over the theme-size budget, so nothing was downloaded and the
    *  run blocks before the compile (`budgetFinding`); null otherwise */
   tooBig: BudgetVerdict | null
+  /** STORY 7.29 (the Review) — downloads the pictures' objects into `input.pictureBytes`, called by a run just before its compile and
+   *  never by a read that compiles nothing; a failed download is infrastructure, logged with the asset's id */
+  loadPictures: () => Promise<void>
 }
 
 /** STORY 7.29 — the image props' asset ids in the VISIBLE sections of `docs`, each with the template file that first places it, in
@@ -108,16 +114,18 @@ export const ASSET_BUCKET = 'assets'
 
 type AssetRow = { id: string; display_name: string; mime: string; w: number | null; hash: string; renditions: unknown; renditions_version: number; stored_bytes: number | string }
 
-/** STORY 7.29 — what the compile is handed of the owner's pictures, what `reads` keeps of them, and the guard's verdict */
-export type PictureRead = { pictures: Record<string, CompilePicture>; bytes: ReadonlyMap<string, Uint8Array>; reads: unknown[]; tooBig: BudgetVerdict | null }
+/** STORY 7.29 — what the compile is handed of the owner's pictures, what `reads` keeps of them, the guard's verdict, and the download
+ *  of every object, run only when a compile follows (the Review) */
+export type PictureRead = { pictures: Record<string, CompilePicture>; reads: unknown[]; tooBig: BudgetVerdict | null; download: () => Promise<ReadonlyMap<string, Uint8Array>> }
 
 /** STORY 7.29 — THE OWNER'S PICTURES, read on the service role, so `user_id` is the project's owner: an id of another account's is
  *  no row. Each row is held to Story 8.1's contract (a broken one is thrown plain — Inflozo's own fault, never retried); then the
  *  guard over the rows' `stored_bytes` (every object ships, so their sum over the zip's budget means the zip would be over) before
- *  any download; then each object of the fixed set (`400`, `800`, `1600`, `original` — any other key is ignored), whose failed read
- *  is infrastructure, logged with the asset's id, and retried with the whole read (AD-20). The bytes never leave the function (AD-13) */
+ *  any download; then, through `download` and only when a compile follows, each object of the fixed set (`400`, `800`, `1600`,
+ *  `original` — any other key is ignored), whose failed read is infrastructure, logged with the asset's id, and retried once (AD-20,
+ *  `run.ts`' `twice`). The bytes never leave the function (AD-13) */
 export async function readPictures(db: SupabaseClient, a: { userId: string; ids: ReadonlyMap<string, string> }): Promise<PictureRead> {
-  if (a.ids.size === 0) return { pictures: {}, bytes: new Map(), reads: [], tooBig: null }
+  if (a.ids.size === 0) return { pictures: {}, reads: [], tooBig: null, download: async () => new Map() }
   const rows = (must(
     await db.from('assets').select('id, display_name, mime, w, hash, renditions, renditions_version, stored_bytes').eq('user_id', a.userId).in('id', [...a.ids.keys()]).order('id'),
     'the pictures',
@@ -145,18 +153,19 @@ export async function readPictures(db: SupabaseClient, a: { userId: string; ids:
     pictures: Object.fromEntries(rows.map((r) => [r.id, { name: r.display_name, files: [], bytes: Number(r.stored_bytes), templates: [a.ids.get(r.id) as string] }])),
     iconBytes: 0,
   })
-  if (tooBig !== null) return { pictures, bytes: new Map(), reads, tooBig }
+  // over the budget nothing is downloaded, whoever asks
+  if (tooBig !== null) return { pictures, reads, tooBig, download: async () => new Map() }
   const objects = [...new Set(Object.values(pictures).flatMap((p) => Object.values(p.renditions)))]
   const owner = new Map(Object.entries(pictures).flatMap(([id, p]) => Object.values(p.renditions).map((o) => [o, id] as const)))
-  const read = await Promise.all(objects.map(async (object) => {
+  const download = async (): Promise<ReadonlyMap<string, Uint8Array>> => new Map(await Promise.all(objects.map(async (object) => {
     const got = await db.storage.from(ASSET_BUCKET).download(object)
     if (got.error || !got.data) {
       console.error('deploy: a picture could not be read from storage', { asset: owner.get(object), code: (got.error as { name?: string } | null)?.name })
       throw Object.assign(new Error(`deploy: picture ${owner.get(object)} could not be read`), { infra: true })
     }
     return [object, new Uint8Array(await got.data.arrayBuffer())] as const
-  }))
-  return { pictures, bytes: new Map(read), reads, tooBig: null }
+  })))
+  return { pictures, reads, tooBig: null, download }
 }
 
 const MODULES = () => join(PACKAGES(), 'library', 'modules')
@@ -340,6 +349,8 @@ export async function compileInputOf(a: { projectId: string; siteId: string | nu
   const library = libraryReader()
   // Story 7.29 — the owner's pictures those docs place, and the guard (the export's read too: `siteId` null changes nothing here)
   const pictures = await readPictures(db, { userId, ids: pictureIdsIn(shipped, library) })
+  // the objects' bytes, filled by `loadPictures` when a compile follows (the Review)
+  const loaded = new Map<string, Uint8Array>()
 
   const { pack, pairing, name: packName } = enginePackOf(p.style_pack)
   const activated = uploads
@@ -361,8 +372,8 @@ export async function compileInputOf(a: { projectId: string; siteId: string | nu
     packName,
     pictures: pictures.pictures,
     pictureBytes: (object) => {
-      const bytes = pictures.bytes.get(object)
-      if (bytes === undefined) throw new Error(`deploy: ${object} was not read before the compile`)
+      const bytes = loaded.get(object)
+      if (bytes === undefined) throw new Error(`deploy: ${object} was not read before the compile — a run calls loadPictures first`)
       return bytes
     },
     strings: resolveStrings(Object.fromEntries(overrideRows.map((r) => [r.catalog_key, r.value]))),
@@ -393,6 +404,9 @@ export async function compileInputOf(a: { projectId: string; siteId: string | nu
     rtlAckAt: typeof p.rtl_ack_at === 'string' ? p.rtl_ack_at : null,
     preset: presetIdIn(p.style_pack),
     tooBig: pictures.tooBig,
+    loadPictures: async () => {
+      for (const [object, bytes] of await pictures.download()) loaded.set(object, bytes)
+    },
     names: Object.fromEntries(routeTemplates.flatMap((t) => {
       const canvas = routeCanvasOf(t.file)
       return canvas === null ? [] : [[canvas, t.name]]

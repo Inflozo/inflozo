@@ -2455,6 +2455,16 @@ test('(7.29) rule 4 refuses a bundled srcset it did not write: a candidate outsi
   assert.match(own(`{{#if @custom.x}}${srcsetExpr('@custom.x')}{{else}}${c('-500', 500)}{{/if}}`), /is not the theme's own/)
   assert.equal(own(`{{#if @custom.x}}${srcsetExpr('@custom.x')}{{else}}${c('-400', 400)}{{/if}}`), '', 'the pair passes')
   assert.equal(own(`{{#if @custom.x}}${srcsetExpr('@custom.x')}{{/if}}`), '', 'the pair with no candidate of its own passes')
+  // (the Review) one picture's list: two pictures' candidates in one srcset, or the original anywhere but last, are refused — each
+  // file present, so the one-picture rule is what refuses them; the control is the same files in one picture's order
+  const other = 'bbbbbbbbbbbbbbbb'
+  const both = { ...files, [`assets/images/${other}.webp`]: new Uint8Array([1]) }
+  const ownIn = (set: string) => checkGhostMarkup({ ...both, [file]: good.replace(/srcset="[^\n]*"/, `srcset="${set}"`) }).join('\n')
+  assert.match(ownIn(`${c('-400', 400)}, {{asset "images/${other}.webp"}} 2400w`), /is not the theme's own/, 'two pictures in one list')
+  assert.match(ownIn(`${c('-400', 400)}, ${c('', 600)}, ${c('-800', 800)}`), /is not the theme's own/, 'the original before a rendition')
+  assert.equal(ownIn(`${c('-400', 400)}, ${c('-800', 800)}, ${c('', 2400)}`), '', 'the control: one picture, its original last')
+  // a promoted pair whose condition `srcsetExpr` would refuse is a finding, never a throw out of the check
+  assert.match(own(`{{#if @custom.x!}}${srcsetExpr('@custom.x')}{{/if}}`), /is not the theme's own/)
   // no sizes: still refused, as Story 7.6's rule
   assert.match(checkGhostMarkup({ ...files, [file]: good.replace(/\n\s*sizes="[^"]*"/, '') }).join('\n'), /carries a srcset and no sizes/)
 })
