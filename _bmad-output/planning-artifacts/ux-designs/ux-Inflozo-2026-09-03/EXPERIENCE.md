@@ -1358,6 +1358,11 @@ sees it** — which is every starter's first deploy, so the confetti stays clean
 **One nudge, once.** If the flow is still unopened a day after such a deploy, Notifications raises it
 **once, and never again**.
 
+*(Story 7.30's Create, owner, 2026-12-01.)* **One row per emitted `custom-*.hbs` that no route shows:** a template a route names is
+already served at its route, so it is not listed, though the facsimile still shows it in Ghost's dropdown (**R-312**). **Ticks
+carry from ship to ship** by site and filename, because Ghost keeps the choice on the page row; Deploy Live draws the card only
+while a row is unticked, and the Template Switcher and site card hold it whenever the live deploy has a row (**R-313**).
+
 **And the warning that belongs beside it.** Removing every section from a designed custom template
 returns it to untouched and its file stops being emitted; a Ghost page still pointing at that
 filename **falls back to `page.hbs` rather than erroring**. That fallback is silent on Ghost's side,

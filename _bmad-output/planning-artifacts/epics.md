@@ -5086,6 +5086,11 @@ this" is the honest version**
 first deploy, so the confetti stays clean
 **And** one notification is raised when the flow is unopened a day after such a deploy — **once, never again**
 **And** the card matches B19 as corrected.
+**And** *(Story 7.30's Create, owner, 2026-12-01)* "each emitted template" is each emitted `custom-*.hbs` **that no route
+shows** — one a route names is already served at its route and is not listed, though the card's sketch of Ghost's dropdown still
+shows it (**R-312**); and a tick **carries from ship to ship** by site and filename, because Ghost keeps a page's choice across
+theme swaps, so the success state draws the card **only while a row is unticked**, and the template switcher and the site card
+hold it whenever the live deploy has a row (**R-313**).
 
 **FRs:** FR-I6. · **Frame:** `B Missing Surfaces.dc.html` B19. · **Owner test:** yes.
 

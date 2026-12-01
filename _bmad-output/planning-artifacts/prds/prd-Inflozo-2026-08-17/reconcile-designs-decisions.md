@@ -6732,6 +6732,48 @@ theme that really is too big, with its real size. (RECOMMENDED)"*
   - ✅ `epics.md`: Story 7.29's card, Story 8.1's card (the contract, appended and dated);
   - ✅ `deferred-work.md` DW-345's note; `epic-7-context.md`.
 
+**R-312 — The template checklist lists only the templates no route shows.** Story 7.30's Create, Question 1, ruled **option 1**
+(owner, 2026-12-01): *"Only the templates no route shows. The checklist lists "Landing". "Archive" already works at /archive/, so
+you are not asked to put it on a page. Ghost's sketch on the card still shows both, because Ghost's own dropdown does.
+(RECOMMENDED)"*
+
+- **Why it was a question.** FR-I6 and Story 7.30's card say the card names "each emitted template". FR-I6's own reason is a
+  template that "emits no route", which only a page's Template dropdown can reach. A Routes Manager template that a route names
+  also compiles to `custom-{name}.hbs` and ships even when empty (`compile.ts:811-818`, `routedOf`). It is already served at its
+  route, so listing it would ask the customer for a step it does not need. Narrowing an approved criterion is the owner's call
+  (standing rule 6).
+- **The rule.** A deploy's checklist rows are the `custom-*.hbs` files it ships minus the compile's `routed` set. The deploy's
+  `emitted_custom_templates` still records every one, and the card's sketch of Ghost's dropdown lists every one, as Ghost's real
+  dropdown does. A deploy whose only custom templates are routed shows no card, no switcher row and no site-card disclosure.
+- **Declined.** Option 2, listing every emitted template, routed ones included.
+- Targets:
+  - ✅ this entry;
+  - ✅ Story 7.30's spec (Question 1's Ruled line, the Intent, Design Notes § What the two questions decide);
+  - ✅ `epics.md`: Story 7.30's card (a dated note);
+  - ✅ `prd.md` FR-I6's dated note; `EXPERIENCE.md` F6's dated note;
+  - ✅ `epic-7-context.md`.
+
+**R-313 — Ticks carry over, and the success screen shows the checklist only while something is unticked.** Story 7.30's Create,
+Question 2, ruled **option 1** (owner, 2026-12-01): *"Plain success screen with confetti, and no checklist. It comes back only when
+a ship brings a template you have not ticked yet, for example a new "Gallery". Then it lists all three, with your two old ticks
+kept. You can always open it from the Template switcher and from your site's card. (RECOMMENDED)"*
+
+- **Why it was a question.** Ghost stores a page's template choice on the page row, by filename, and keeps it across theme swaps
+  (EXPERIENCE F6), so a tick truthfully carries from one ship to the next. With every row carried ticked, FR-I6's "ends on a 'one
+  step left' card" would draw a card with no step left. Whether the success screen shows it then changes what the customer sees
+  after every ship.
+- **The rule.** Each checklist row carries the newest tick the customer gave that file on the same site, and a tick writes that
+  file's rows on every deploy to the site. The Live ending draws the card while at least one row is unticked. The Template
+  switcher row and the site card's disclosure stay whenever the live deploy has rows (closed and without a count when all are
+  ticked). The one-day reminder fires only for a checklist with an unticked row.
+- **Declined.** Option 2, the card on every ship that carries checklist rows, even when everything is ticked.
+- Targets:
+  - ✅ this entry;
+  - ✅ Story 7.30's spec (Question 2's Ruled line, the Intent, Design Notes § What the two questions decide);
+  - ✅ `epics.md`: Story 7.30's card (a dated note);
+  - ✅ `prd.md` FR-I6's dated note; `EXPERIENCE.md` F6's dated note;
+  - ✅ `epic-7-context.md`.
+
 ## B · Approved decisions superseded by this session
 
 Standing rule: D1–D39 were settled on 2026-08-24 and are not reopened — **except** where step 4a

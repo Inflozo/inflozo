@@ -50,10 +50,10 @@ A tick updates that file's rows on every deploy to that site. Mounting the card 
 checklist is unopened and unticked a day after it went live, claimed once through `binding_nudged_at`. The two new columns are
 this story's migration, which is pushed first as `Schema` (R-99).
 
-**Two questions are open (Dev gate: both must be ruled before Dev starts).** This spec plans option 1 of each. Every value the
+**No question is open.** The owner ruled both option 1 on 2026-12-01 ("1, 1"), which is what this spec planned. Every value the
 rulings decide sits in one table, Design Notes § What the two questions decide:
-- **Question 1:** only the templates no route shows go on the checklist.
-- **Question 2:** the Live ending shows the card only while something is unticked.
+- **R-312 (Question 1):** only the templates no route shows go on the checklist.
+- **R-313 (Question 2):** ticks carry over, and the Live ending shows the card only while something is unticked.
 
 ## Boundaries & Constraints
 
@@ -306,9 +306,9 @@ rulings decide sits in one table, Design Notes § What the two questions decide:
 
 ## Design Notes
 
-### What the two questions decide (one table: a different ruling changes only these rows)
+### What the two questions decide (R-312, R-313 — owner, 2026-12-01; one table, so a later change touches only these rows)
 
-| Value | Planned (option 1 of each) | Option 2 |
+| Value | Ruled (option 1 of each) | Declined (option 2) |
 | --- | --- | --- |
 | Checklist files (Q1) | `custom-*.hbs` shipped, minus `read.input.routed` | every `custom-*.hbs` shipped |
 | Live ending shows the card (Q2) | `showOnLive` = some row is unticked | some row exists |
@@ -379,7 +379,7 @@ lists both kinds in that dropdown.
 2. **Every template you made, as the story card words it ("each emitted template").** The checklist lists both, and asks you to
    pick "Archive" on a page, which it does not need.
 
-**Ruled:** _(awaiting the owner)_
+**Ruled: option 1 (owner, 2026-12-01).** R-312.
 
 ### Question 2 — After you have ticked everything, does the checklist come back when you ship again?
 
@@ -394,7 +394,7 @@ when every template is already ticked.
    Template switcher and from your site's card. **(RECOMMENDED)**
 2. **Show the checklist on every ship that has your own templates,** even when everything on it is ticked.
 
-**Ruled:** _(awaiting the owner)_
+**Ruled: option 1 (owner, 2026-12-01).** R-313.
 
 ## Owner's manual test
 
