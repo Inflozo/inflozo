@@ -70,7 +70,8 @@ rulings decide sits in one table, Design Notes § What the two questions decide:
 
   Two departures from the frame's fixture:
   - **The words come from the deploy.** R-129 makes the first membership row `custom-signup.hbs` "Signup", not the frame's
-    `custom-membership.hbs` "Membership". Steps 1 and 2 name the first checklist row.
+    `custom-membership.hbs` "Membership". Steps 1 and 2 name the first checklist row. *(R-315, owner, 2026-12-01, at Review: the
+    first row still unticked, else the first — and the sketch's choice with them.)*
   - **The layout follows the card's width.** At a card width of 640px or more, the sketch sits right of the steps, as the
     frame draws it. Narrower, for example in the 520px wizard or on a phone, the sketch drops below the steps. This is a
     container query, extrapolated from the frame (R-74).
@@ -364,6 +365,20 @@ rulings decide sits in one table, Design Notes § What the two questions decide:
   - **Deferred:** the Sites read reads the user's whole live history (every activation stays `live`), marked `ponytail:` with its
     upgrade; deploys before this story wrote no names and are not backfilled before launch (DW-423's note).
 
+- **2026-12-01, Review — Questions 3 and 4 ruled option 1 by the owner ("1, 1"), built:**
+  - **R-314 — a shipped template's delete says so and has no Undo** (`routes-manager.tsx`, `ROUTES_WORDS.shippedGoes`): for a file
+    in `deployed_template_names` the confirm always opens — even for a template neither routed nor designed — and reads "Long Read
+    has shipped. Deleting it can't be undone, and its name can't be used again." with what else it removes after it; the delete
+    then sets no Undo. A template that never shipped keeps its Undo. `restoreTemplate`'s server refusal stands as the floor.
+    `routes.test.ts` holds the four sentences and the page's wiring; the owner's test gains step 10.
+  - **R-315 — the card's example is the first row still unticked, else the first** (`binding-checklist.tsx`): step 1's chip, step
+    2's label and the sketch's choice. The journeys check both halves (the `one` fixture names Landing, the `done` fixture Long
+    Read); the owner's test step 7 says it. The frozen "Steps 1 and 2 name the first checklist row" carries the dated note.
+  - **Gates:** `pnpm check` exit 0 (apps/web 1329/1329); `run-keyboard-gate.sh --grep "7\.30 ·|7\.16"` 11/11. **Control:** with the
+    example put back to `rows[0]`, the switcher journey failed ("Expected substring: custom-landing.hbs", received Long Read's chip);
+    restored, green. Both rulings deploy with this push; walk 131 checks neither, so the owner's steps 7 and 10 are their run on
+    production.
+
 ## Design Notes
 
 ### What the two questions decide (R-312, R-313 — owner, 2026-12-01; one table, so a later change touches only these rows)
@@ -373,6 +388,8 @@ rulings decide sits in one table, Design Notes § What the two questions decide:
 | Checklist files (Q1) | `custom-*.hbs` shipped, minus `read.input.routed` | every `custom-*.hbs` shipped |
 | Live ending shows the card (Q2) | `showOnLive` = some row is unticked | some row exists |
 | Switcher row / disclosure | whenever the live deploy has rows (both options) | same |
+| Steps 1–2 and the sketch's choice (Review Q4, **R-315**) | the first row still unticked, else the first | always the first row |
+| A shipped template's delete (Review Q3, **R-314**, Routes Manager) | says it can't be undone and the name can't come back; no Undo | Undo restores it (a Schema change) |
 
 ### Words (`BINDING_WORDS`, one list — R-170)
 
@@ -481,7 +498,7 @@ pages using it." The design is gone for good.
    the name".
 3. **Leave it as it is:** the warning promises Undo, and Undo then refuses.
 
-**Ruled:** _(awaiting the owner)_
+**Ruled: option 1 (owner, 2026-12-01).** R-314.
 
 ### Question 4 — Which template should the card use as its example in steps 1 and 2? *(Review, 2026-12-01)*
 
@@ -496,7 +513,7 @@ Its step 2 still says "pick Landing", the one you already did, and never names G
    first one on the list. **(RECOMMENDED)**
 2. **Always the first one on the list,** as the spec says now.
 
-**Ruled:** _(awaiting the owner)_
+**Ruled: option 1 (owner, 2026-12-01).** R-315.
 
 ## Owner's manual test
 
@@ -541,14 +558,20 @@ Use a laptop at full width. You also need to sign in to Ghost Admin on `ghost6.i
 6. **Back in the Inflozo tab. Do:** tick **Long Read**, then press **Done**. **See:** the box fills dark with a white tick and the
    row's words go grey, at once. The window closes.
 7. **URL:** `https://app.inflozo.com/projects/<project id>`. **Do:** open the Template switcher. **See:** a last row **Template
-   checklist** with **1** beside it. Press it. **See:** the same card in a window, with Long Read ticked and Landing not. Close
-   it, reload the page, and open it again: still ticked.
+   checklist** with **1** beside it. Press it. **See:** the same card in a window, with Long Read ticked and Landing not, and
+   step 2 now says "…and pick Landing from the Template dropdown." (the one left, R-315). Close it, reload the page, and open it
+   again: still ticked.
 8. **URL:** `https://app.inflozo.com/sites`. **Screen:** Sites. **See:** on the `ghost6.inflozo.com` card, at the bottom, an
    open **Template checklist** with "1 of 2 done" and the same card. **Do:** tick **Landing**, then reload. **See:** the line
    reads "2 of 2 done" and is closed. Open it: both are ticked.
 9. **URL:** `https://app.inflozo.com/projects/<project id>`. **Do:** ship again: **Ship it**, then **Run checks**, then **Ship
    it**. **See:** confetti and "Live!…" with **no** checklist card (Question 2, option 1). The switcher's "Template checklist"
    row is still there, with no number.
+10. **URL:** `https://app.inflozo.com/projects/<project id>/routes`. **Screen:** Routes & Templates. **Do:** on Long Read's row,
+    press its **⋯** menu, then **Delete**. **See:** "Delete Long Read?" and "Long Read has shipped. Deleting it can't be undone, and
+    its name can't be used again. Its design goes with it." (R-314). **Do:** press **Delete**. **See:** Long Read leaves the list,
+    and no Undo appears. **Do:** press **+ New template** and type `Long Read`. **See:** it is refused: "custom-long-read.hbs was
+    already published by this project, so Ghost may still have pages using it."
 
 **When you are done,** say so. On your go, Claude:
 - deletes "Binding test page" in Ghost;

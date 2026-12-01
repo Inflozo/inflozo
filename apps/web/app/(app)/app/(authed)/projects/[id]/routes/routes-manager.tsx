@@ -209,6 +209,8 @@ export function RoutesManager(props: Props) {
     if ('error' in result) setFailed(result.error)
     else {
       setFailed(null)
+      // R-314: a shipped template's delete has no Undo — its confirm said so — because the name stays this project's for good
+      if (deployed.includes(t.file)) return
       setUndo({
         words: W.deleted(t.name),
         // the config only when the delete took routes with it — one that took none wrote none, so its Undo writes none —
@@ -286,7 +288,7 @@ export function RoutesManager(props: Props) {
                   config={config}
                   templates={templates}
                   onNew={() => setOpen({ kind: 'template' })}
-                  onDelete={(t) => (pathsUsing(config, t.file).length > 0 || designed.includes(t.file) ? setConfirm(t) : start(() => dropTemplate(t)))}
+                  onDelete={(t) => (pathsUsing(config, t.file).length > 0 || designed.includes(t.file) || deployed.includes(t.file) ? setConfirm(t) : start(() => dropTemplate(t)))}
                 />
                 <Taxonomies key={`${config.taxonomies.tag}/${config.taxonomies.author}`} projectId={projectId} config={config} known={known} onSaved={() => { setUndo(null); setFailed(null) }} />
               </>
@@ -324,6 +326,7 @@ export function RoutesManager(props: Props) {
           template={confirm}
           paths={pathsUsing(config, confirm.file)}
           designed={designed.includes(confirm.file)}
+          shipped={deployed.includes(confirm.file)}
           onCancel={() => setConfirm(null)}
           onDelete={() => dropTemplate(confirm)}
         />
@@ -1275,8 +1278,9 @@ function ValueOf({ id, c, where, suggestions, onChange }: { id: string; c: Cond;
 
 /** S12c's confirm (`dialog.ts`'s `sheet`), extrapolated (R-247): it lists every route the delete removes and opens on Cancel
  *  (EXPERIENCE § Destructive confirms). Story 7.16b — and it says the design goes too, where the canvas holds one; Undo
- *  brings all of it back. */
-function DeleteTemplate({ template, paths, designed, onCancel, onDelete }: { template: Template; paths: readonly string[]; designed: boolean; onCancel: () => void; onDelete: () => Promise<void> }) {
+ *  brings all of it back. Story 7.30's Review, R-314 — except for a template that has SHIPPED: it says the delete can't be undone
+ *  and the name can't be used again, and no Undo follows. */
+function DeleteTemplate({ template, paths, designed, shipped, onCancel, onDelete }: { template: Template; paths: readonly string[]; designed: boolean; shipped: boolean; onCancel: () => void; onDelete: () => Promise<void> }) {
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     if (dialog.current && !dialog.current.open) openOnCancel(dialog.current)
@@ -1292,7 +1296,7 @@ function DeleteTemplate({ template, paths, designed, onCancel, onDelete }: { tem
       >
         <h2 id="routes-delete-title" className={confirmTitle}>{W.deleteTitle(template.name)}</h2>
         <p className="mt-2 text-ui-dense leading-[1.5] text-ink-soft">
-          {designed ? (paths.length > 0 ? W.alsoRemovesDesign(paths) : W.designGoes) : W.alsoRemoves(paths)}
+          {shipped ? W.shippedGoes(template.name, paths, designed) : designed ? (paths.length > 0 ? W.alsoRemovesDesign(paths) : W.designGoes) : W.alsoRemoves(paths)}
         </p>
         <div className="mt-6 flex justify-end gap-[10px]">
           <Button variant="secondary" data-cancel onClick={() => dialog.current?.close()}>{W.cancel}</Button>

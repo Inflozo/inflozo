@@ -13560,6 +13560,11 @@ test('7.30 · the switcher: "Template checklist" is the last row with the amber 
   expect(await dialog.evaluate((d) => getComputedStyle(d).width)).toBe('700px')
   await expect(bindingBox(dialog, BINDING_FILES[0])).toBeChecked()
   await expect(bindingBox(dialog, BINDING_FILES[1])).not.toBeChecked()
+  // R-315 (owner, 2026-12-01): steps 1 and 2 and the sketch's choice name the first row NOT yet ticked — Landing, Long Read being done
+  await expect(dialog.locator('ol li').nth(0)).toContainText(BINDING_FILES[1])
+  await expect(dialog.locator('ol li').nth(0)).toContainText(`${BIW.shownAs} Landing`)
+  await expect(dialog.locator('ol li').nth(1)).toHaveText(`2${BIW.step2('Landing')}`)
+  await expect(dialog.locator('[data-binding-checklist] [role="img"]')).toHaveAttribute('aria-label', /with Landing chosen\.$/)
   expect(await layoutOf(dialog.locator('[data-binding-checklist]')), 'at the 700px dialog the sketch sits right of the steps').toMatchObject({ right: true })
   if (process.env.B19_SHOTS) await dialog.screenshot({ path: `${process.env.B19_SHOTS}/b19-dialog.png` })
   await page.keyboard.press('Escape')
@@ -13584,6 +13589,10 @@ test('7.30 · the switcher\'s CONTROLS: no row without a checklist, and no count
   const row = await openSwitcher(page)
   await expect(row).toBeVisible()
   await expect(row.locator('[data-count]')).toHaveCount(0)
+  // R-315's other half: with every row ticked, the steps name the first row
+  await row.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('dialog#editor-checklist ol li').nth(1)).toHaveText(`2${BIW.step2('Long Read')}`)
 })
 
 test('7.30 · a tick on the Live ending reaches the switcher: the page re-read after the ship holds both rows unticked, Done closes the wizard, and the count is 1 (the owner\'s steps 6 → 7)', async ({ page }) => {

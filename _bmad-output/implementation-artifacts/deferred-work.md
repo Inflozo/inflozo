@@ -11368,7 +11368,8 @@ resolution: Story 7.30's Dev — `run.ts`' `shipHeld` upserts the deploy's `emit
   walk 131 (the spec's Verification). Story 7.30's Review (2026-12-01): an upload Ghost accepted BEFORE Story 7.30 wrote no names and recorded no
   `emitted_custom_templates`, so FR-I3's refusal covers only what ships from Story 7.30 on; with no customers before launch, nothing is
   backfilled (a backfill from `content_manifest`'s `custom-*.hbs` keys is the way, should one be needed). And the refusal now reaches
-  the Routes Manager's Undo of a SHIPPED template's delete — Story 7.30's Question 3.
+  the Routes Manager's Undo of a SHIPPED template's delete — Story 7.30's Question 3, ruled **R-314**: such a delete says it
+  can't be undone and offers no Undo.
 severity: medium
 origin: Story 7.30's Create (2026-12-01), read in the code: `deployed_template_names` (`complete_schema.sql:292-300`, append-only,
   `filename` frozen) feeds `guard_custom_template_name` (`:1316-1348`) on `custom_templates` insert and rename, and FR-I3 (§7.4

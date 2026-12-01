@@ -391,8 +391,8 @@ export async function deleteTemplate(_previous: RoutesResult | null, formData: F
  * CLIENT, so it is judged as the sync route judges one before it is written (AD-36): `docSchema`, then `docRefusal`. The row is judged by the naming step before it is written, as every other insert is: its name must
  * still make its file (review, 2026-10-17 — a request is not trusted to carry only what the page sent). A name this
  * project has since DEPLOYED cannot come back (the database's guard, `:1319-1347`). Since Story 7.30 (DW-423) a deploy Ghost
- * accepted writes its names, so this is a PATH: the Undo of a shipped template's delete is refused with `nameDeployed`, and the
- * delete's toast still offers it — what that Undo should do is Story 7.30's Question 3 (the review, 2026-12-01).
+ * accepted writes its names, so this is a PATH — and since R-314 (owner, 2026-12-01) the page offers no Undo for a shipped
+ * template's delete and says so in its confirm; this refusal (`nameDeployed`) is the floor under that.
  */
 export async function restoreTemplate(_previous: RoutesResult | null, formData: FormData): Promise<RoutesResult> {
   const id = idOf(formData)

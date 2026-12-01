@@ -106,8 +106,23 @@ test('Story 7.16b: the delete window says what goes — the design, the paths, o
   assert.deepEqual(Object.keys(ROUTES_WORDS).filter((k) => /design/i.test(k)).sort(), ['alsoRemovesDesign', 'designGoes'])
   // the page picks the line by the two facts, and opens the confirm for either
   const manager = readFileSync(join('app', '(app)', 'app', '(authed)', 'projects', '[id]', 'routes', 'routes-manager.tsx'), 'utf8')
-  assert.match(manager, /\{designed \? \(paths\.length > 0 \? W\.alsoRemovesDesign\(paths\) : W\.designGoes\) : W\.alsoRemoves\(paths\)\}/)
-  assert.match(manager, /pathsUsing\(config, t\.file\)\.length > 0 \|\| designed\.includes\(t\.file\) \? setConfirm\(t\)/)
+  assert.match(manager, /: designed \? \(paths\.length > 0 \? W\.alsoRemovesDesign\(paths\) : W\.designGoes\) : W\.alsoRemoves\(paths\)\}/)
+  assert.match(manager, /pathsUsing\(config, t\.file\)\.length > 0 \|\| designed\.includes\(t\.file\) \|\| deployed\.includes\(t\.file\) \? setConfirm\(t\)/)
+})
+
+test('Story 7.30\'s Review, R-314: a SHIPPED template\'s delete always asks, says it can\'t be undone and the name can\'t come back, and offers no Undo', () => {
+  assert.equal(ROUTES_WORDS.shippedGoes('Long Read', [], false), "Long Read has shipped. Deleting it can't be undone, and its name can't be used again.")
+  assert.equal(ROUTES_WORDS.shippedGoes('Long Read', [], true), "Long Read has shipped. Deleting it can't be undone, and its name can't be used again. Its design goes with it.")
+  assert.equal(ROUTES_WORDS.shippedGoes('Long Read', ['/reads/'], true), "Long Read has shipped. Deleting it can't be undone, and its name can't be used again. It also removes /reads/ and its design.")
+  assert.equal(ROUTES_WORDS.shippedGoes('Long Read', ['/reads/'], false), "Long Read has shipped. Deleting it can't be undone, and its name can't be used again. It also removes /reads/.")
+  assert.doesNotMatch(ROUTES_WORDS.shippedGoes('Long Read', ['/reads/'], true), /Undo/)
+  const manager = readFileSync(join('app', '(app)', 'app', '(authed)', 'projects', '[id]', 'routes', 'routes-manager.tsx'), 'utf8')
+  // the shipped line wins over the three Undo lines, the confirm opens for a shipped template even unrouted and undesigned, and
+  // a shipped delete sets no Undo (the return comes before `setUndo({`)
+  assert.match(manager, /\{shipped \? W\.shippedGoes\(template\.name, paths, designed\) : designed \?/)
+  assert.match(manager, /shipped=\{deployed\.includes\(confirm\.file\)\}/)
+  const drop = manager.slice(manager.indexOf('const dropTemplate = async'), manager.indexOf('const closeReset'))
+  assert.ok(drop.indexOf('if (deployed.includes(t.file)) return') > -1 && drop.indexOf('if (deployed.includes(t.file)) return') < drop.indexOf('setUndo({'))
 })
 
 test('Story 7.16b: every in-between state is valid — the delete runs config, doc, row; its Undo row, doc, config', () => {

@@ -143,6 +143,10 @@ export const ROUTES_WORDS = {
   /** Story 7.16b — a designed template's delete: its canvas's design goes with it, and Undo brings it back */
   designGoes: 'Its design goes with it. Undo brings it back.',
   alsoRemovesDesign: (paths: readonly string[]) => `Also removes ${paths.join(', ')} and its design. Undo brings them back.`,
+  /** Story 7.30's Review, R-314 (owner, 2026-12-01) — a SHIPPED template's delete, said before it, with no Undo after it: the file it
+   *  shipped as is this project's for good (FR-I3, `deployed_template_names`, DW-423), so an Undo could only be refused */
+  shippedGoes: (name: string, paths: readonly string[], designed: boolean) =>
+    `${name} has shipped. Deleting it can't be undone, and its name can't be used again.${paths.length > 0 ? ` It also removes ${paths.join(', ')}${designed ? ' and its design' : ''}.` : designed ? ' Its design goes with it.' : ''}`,
   deleted: (name: string) => `Deleted ${name}`,
   undo: 'Undo',
   orAdd: 'or add a',

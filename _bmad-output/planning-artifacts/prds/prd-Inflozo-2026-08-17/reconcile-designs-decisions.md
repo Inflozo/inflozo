@@ -6774,6 +6774,43 @@ kept. You can always open it from the Template switcher and from your site's car
   - ✅ `prd.md` FR-I6's dated note; `EXPERIENCE.md` F6's dated note;
   - ✅ `epic-7-context.md`.
 
+**R-314 — A shipped template's delete says it can't be undone, and offers no Undo.** Story 7.30's Review, Question 3, ruled
+**option 1** (owner, 2026-12-01): *"Say so before the delete, and offer no Undo. For a shipped template only, the warning reads:
+"Long Read has shipped. Deleting it can't be undone, and its name can't be used again." No Undo button afterwards. A template that
+never shipped keeps its Undo. No database change. (RECOMMENDED)"*
+
+- **Why it was a question.** Story 7.30 gave `deployed_template_names` its first writer (DW-423), so FR-I3's "a name this project
+  has already deployed can never be reused" now fires — and Undo of a template's delete re-inserts the same file, which the
+  database's guard refuses. The confirm promised "Undo brings it back" and the Undo then refused, with the design gone.
+- **The rule.** A Routes Manager template whose file is in `deployed_template_names` always gets the delete confirm, which says it
+  has shipped, that the delete can't be undone and that its name can't be used again (then what else it removes); the delete sets
+  no Undo. A template that never shipped is unchanged. `restoreTemplate`'s refusal stays as the floor.
+- **Declined.** Option 2, Undo restoring a shipped template (a Schema change to tell the same template from a new one); option 3,
+  leaving the promise and its refusal.
+- Targets:
+  - ✅ this entry;
+  - ✅ Story 7.30's spec (Question 3's Ruled line, Design Notes § What the two questions decide, Spec Change Log, the owner's step 10);
+  - ✅ `prd.md` FR-I3's dated note; `EXPERIENCE.md`'s Routes Manager row;
+  - ✅ `epics.md`: Story 7.30's card (a dated note); `deferred-work.md` DW-423's note;
+  - ✅ `epic-7-context.md`.
+
+**R-315 — The checklist's example is the first template still unticked.** Story 7.30's Review, Question 4, ruled **option 1**
+(owner, 2026-12-01): *"The first one you have not ticked yet — here "Gallery". When every row is ticked (in the Template switcher
+or on Sites), the first one on the list. (RECOMMENDED)"*
+
+- **Why it was a question.** The frozen spec said B19's steps 1 and 2 name the first checklist row. Under R-313 a re-ship that
+  brings a new template draws the card again with the old rows ticked, so step 2 named a template already done and never the one
+  left.
+- **The rule.** Step 1's chip, step 2's label and the sketch's chosen option name the first row not yet ticked, and the first row
+  once every one is ticked.
+- **Declined.** Option 2, always the first row.
+- Targets:
+  - ✅ this entry;
+  - ✅ Story 7.30's spec (Question 4's Ruled line, the frozen line's dated note, Design Notes, Spec Change Log, the owner's step 7);
+  - ✅ `prd.md` FR-I6's dated note; `EXPERIENCE.md` F6's dated note;
+  - ✅ `epics.md`: Story 7.30's card (a dated note);
+  - ✅ `epic-7-context.md`.
+
 ## B · Approved decisions superseded by this session
 
 Standing rule: D1–D39 were settled on 2026-08-24 and are not reopened — **except** where step 4a

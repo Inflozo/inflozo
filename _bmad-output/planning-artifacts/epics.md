@@ -5091,6 +5091,9 @@ shows** — one a route names is already served at its route and is not listed, 
 shows it (**R-312**); and a tick **carries from ship to ship** by site and filename, because Ghost keeps a page's choice across
 theme swaps, so the success state draws the card **only while a row is unticked**, and the template switcher and the site card
 hold it whenever the live deploy has a row (**R-313**).
+**And** *(Story 7.30's Review, owner, 2026-12-01)* the card's example in steps 1 and 2 and the sketch is the first row still
+unticked, else the first (**R-315**); and now that shipped names are recorded (DW-423), a shipped template's delete in the Routes
+Manager says it can't be undone and its name can't be used again, and offers no Undo (**R-314**).
 
 **FRs:** FR-I6. · **Frame:** `B Missing Surfaces.dc.html` B19. · **Owner test:** yes.
 

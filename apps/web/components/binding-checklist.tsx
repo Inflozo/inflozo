@@ -16,7 +16,7 @@ import { BINDING_WORDS as W, type Binding } from '@/lib/template-binding'
    with **Open Ghost pages** — in the frame's tokens through the Kit's (`globals.css`; the frame's darkest body grey is `ink`, as B16 reads it).
 
    TWO DEPARTURES FROM THE FIXTURE, BOTH THE SPEC'S. The words are the deploy's: each row's label is Ghost's own (`ghostLabel`), so
-   R-129's first membership row reads "Signup", and steps 1 and 2 name the first row. And the layout follows the card's WIDTH, a
+   R-129's first membership row reads "Signup", and steps 1 and 2 name the first row still unticked, else the first (R-315). And the layout follows the card's WIDTH, a
    container query extrapolated from the frame: at 640px or more the sketch sits right of the steps as drawn; narrower — the 520px
    wizard, a phone — it drops below them.
 
@@ -79,7 +79,9 @@ export function BindingChecklist({ binding, siteUrl, heading: Heading = 'h3', on
     say(W.saveFailed)
   }
 
-  const first = rows[0]
+  /** R-315 (owner, 2026-12-01): steps 1 and 2 and the sketch's choice name the first row not yet ticked — the step that is left —
+   *  and the first row once every one is */
+  const first = rows.find((r) => !r.done) ?? rows[0]
   const labels = rows.map((r) => r.label)
   const step = 'mt-px inline-flex size-[19px] shrink-0 items-center justify-center rounded-full bg-ink text-[10px] font-semibold text-surface'
   return (

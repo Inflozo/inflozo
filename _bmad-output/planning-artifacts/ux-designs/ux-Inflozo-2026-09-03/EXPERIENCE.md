@@ -358,7 +358,7 @@ whose Loading cell is "—": a surface with nothing to shimmer still has control
 | **Control Sidebar** | "Nothing selected. Click any section on the canvas — its controls appear here." | — | — | greyed control + reason |
 | **Section Picker** | search with no matches: the category rail stays, the grid says what was searched for | lazy previews, skeletons | — | a design whose `bindingContext` does not match this template is **never shown** (FR-D12) |
 | **Layers** | a template with no sections shows only the Site-wide group, its page count at 0 | — | — | second Post Content refused at placement, with the reason (R-37) |
-| **Routes Manager** | S9d: "Your site uses Ghost's default routing. Nice and simple." | — | S9b: line-numbered YAML error, deploy blocked with the reason on the Ship button | a filename that collides, or a rename of a deployed template — refused at the naming step, with why (FR-I3) |
+| **Routes Manager** | S9d: "Your site uses Ghost's default routing. Nice and simple." | — | S9b: line-numbered YAML error, deploy blocked with the reason on the Ship button | a filename that collides, or a rename of a deployed template — refused at the naming step, with why (FR-I3); a SHIPPED template's delete says it can't be undone and its name can't come back, and offers no Undo (**R-314**, 2026-12-01) |
 | **Assets** | drop zone with the accepted types | per-file progress with a real byte count | over quota → read-only, existing files stay | delete-in-use → S10c, serious |
 | **Deploy History** | first deploy: "Nothing shipped yet" and the limit stated anyway | — | — | pin refusal at N−1, with the reason (F8) |
 | **Notifications** | "Nothing yet. Deploy outcomes land here even if you closed the tab." | — | — | — |
@@ -1362,6 +1362,8 @@ sees it** — which is every starter's first deploy, so the confetti stays clean
 already served at its route, so it is not listed, though the facsimile still shows it in Ghost's dropdown (**R-312**). **Ticks
 carry from ship to ship** by site and filename, because Ghost keeps the choice on the page row; Deploy Live draws the card only
 while a row is unticked, and the Template Switcher and site card hold it whenever the live deploy has a row (**R-313**).
+*(Story 7.30's Review, owner, 2026-12-01.)* The card's worked example — step 1's file, step 2's label and the facsimile's chosen
+option — is the first row still unticked, else the first (**R-315**).
 
 **And the warning that belongs beside it.** Removing every section from a designed custom template
 returns it to untouched and its file stops being emitted; a Ghost page still pointing at that
