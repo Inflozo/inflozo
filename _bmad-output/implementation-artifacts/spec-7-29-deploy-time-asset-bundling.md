@@ -42,12 +42,13 @@ named from the row's content hash. The runtime writes `src` and `srcset` as `{{a
 1600 + original set, never `image_sizes`, and the promoted picture asks on both branches.
 
 One pure measure checks the three limits after the zip, and a guard checks the rows' stored sizes before any bytes are
-downloaded. Over a limit, Pre-flight blocks on a check row naming what takes the most room, for both deploy and export.
+downloaded *(R-311, owner, 2026-12-01, Question 3: each picture's original, `bytes`, once per file)*. Over a limit, Pre-flight blocks on a check row naming what takes the most room, for both deploy and export.
 
 The canvas route serves a real asset id from Storage through a short-lived signed URL. The T1 recorder proves Ghost serving
 the bundled files and records Ghost's real limits; the limits live in one table (Design Notes § Ruled values).
 
-**No question is open.** The owner ruled both option 1 on 2026-12-01 ("1, 1"), which is what this spec planned:
+**No question is open.** The owner ruled both option 1 on 2026-12-01 ("1, 1"), which is what this spec planned *(and the
+Review's Question 3, option 1 — R-311 — moved the guard's measure, dated where it lands)*:
 - **R-309** — the over-budget message's hand test moves word for word to Story 9.1, with the test of the logo packed into the
   theme; this story is `owner_test: none`, Done on its Deploy commit;
 - **R-310** — a theme may be at most 45 MB (45 MiB), under today's 50 MiB storage ceiling.
@@ -71,7 +72,8 @@ the bundled files and records Ghost's real limits; the limits live in one table 
   - No text from an `assets` row reaches a theme file. `display_name` appears only in Pre-flight's words.
 - **One table and one measure.** The limits are `THEME_BUDGET`, and `themeBudget` is the only judge.
   - Deploy and export both run it on the zip they would store.
-  - The guard runs before the download, over the rows' `stored_bytes`.
+  - The guard runs before the download, over the rows' `stored_bytes`. *(R-311, owner, 2026-12-01: over each picture's original,
+    `bytes`, once per bundled name — the one file every placed picture sends.)*
   - Both produce the same `Finding` (code `theme-too-big`), stored in the `quality` verdict.
   - When it fires, nothing is stored, nothing is uploaded, and Ship it is greyed by `fixErrors` through the existing check-row
     path.
@@ -117,7 +119,7 @@ the bundled files and records Ghost's real limits; the limits live in one table 
 | Zip over budget | Zip > `THEME_BUDGET.zip` | Pre-flight blocks on a red row (message and detail as in Design Notes § Words) linking to the template of the largest image. Status `failed`, nothing stored, nothing uploaded | `theme-too-big` Finding |
 | One file over | An entry, unpacked, > `THEME_BUDGET.entry` | The same row with the per-file sentence naming the file, or its image's name | same |
 | Unpacked over | The sum of entries > `THEME_BUDGET.unpacked` | The same row with the unpacked sentence | same |
-| Too big before download | Σ `stored_bytes` of the rows to read > `THEME_BUDGET.zip` | The same row and words before any download or compile. The deploy row is `failed` with `quality: { blocked: true, errors: [finding] }` | same |
+| Too big before download | Σ `stored_bytes` of the rows to read > `THEME_BUDGET.zip` *(R-311, owner, 2026-12-01: Σ each picture's original, `bytes`, once per bundled name)* | The same row and words before any download or compile. The deploy row is `failed` with `quality: { blocked: true, errors: [finding] }` | same |
 | Export over | Export of an over-budget project | The export fails with the same Finding; no `export.zip` is stored | same |
 | Missing object | A row's object is absent or unreadable in Storage | Our fault: `twice()` retries once, then the deploy fails as an infrastructure error and nothing is stored | logged with the asset id |
 | Contract break | `hash` not lowercase hex ≥ 16, mime outside the allowlist, an object outside the owner's folder, or two rows whose same file name holds different bytes | Our fault: the read or compile throws, and the job fails as ours | logged (`compile_failed`-class) |
@@ -261,7 +263,7 @@ live in one table (Design Notes § Ruled values).
     props are images, and only UUID-shaped ids count;
   - read those rows with `user_id` = the owner through `must`, and check the contract;
   - **the guard:** if Σ `stored_bytes` > `THEME_BUDGET.zip`, set `read.tooBig` (the same structured verdict, with names) and
-    download nothing;
+    download nothing; *(R-311, the Review: Σ each original, `bytes`, once per bundled name)*
   - otherwise download each object from the `assets` bucket and hand `pictures` and `pictureBytes` to the compile;
   - add the rows to `reads`;
   - the export reads the same way (`siteId: null`).
@@ -354,9 +356,10 @@ real-infra verifier, which was read only (CI, Vercel, production's schema and St
 Review results). One question for the owner. Two deferrals, each with a named owner. Each patch is in Spec Change Log "Review",
 and the dismissed findings, with the reason for each, are in Review results.*
 
-- [ ] [Review][Decision] **The early size check counts all four sizes of a picture, so it can stop a theme that fits**
+- [x] [Review][Decision] **The early size check counts all four sizes of a picture, so it can stop a theme that fits**
   (Verification Gap, Edge, Blind, Acceptance). The frozen row "Too big before download" weighs `stored_bytes`, but a picture on
-  a tag without `sizes` ships its original alone, and two rows of one hash ship one file. → Question 3.
+  a tag without `sizes` ships its original alone, and two rows of one hash ship one file. → Question 3, **ruled option 1
+  (R-311)**: the guard now weighs each original (`bytes`) once per file [`server/deploy/project-input.ts`]
 - [x] [Review][Patch] **Ship it, Re-activate and a refused run downloaded every picture** (Edge, Blind, Acceptance). A picture
   gone from Storage would fail Re-activate on a theme already uploaded. Downloads now run only before a compile, through
   `loadPictures` [`server/deploy/project-input.ts`, `server/deploy/run.ts`]
@@ -440,8 +443,12 @@ and the dismissed findings, with the reason for each, are in Review results.*
   - **`ownImages` matches how the compile reads a row.** It keeps only the keys that name an object, and drops a row with no
     original. The canvas never draws a candidate, or a picture, that the theme would not ship.
   - **The moved owner test's step 3 reads "Your theme is 46.0 MB".** A planted 46 MB image is stopped by the guard, which
-    weighs the rows' stored bytes alone, so it cannot print 46.3. Both copies changed together: this spec and Story 9.1's card
+    weighs the pictures alone (since R-311 each original once per file), so it cannot print 46.3. Both copies changed together: this spec and Story 9.1's card
     (R-195). Question 1's example keeps the words the owner ruled on.
+  - **R-311 (owner, 2026-12-01, Question 3, option 1) — the guard weighs each picture's original once per file.** `readPictures`
+    selects `bytes` (the `original` object's size) in place of `stored_bytes`, and sums it once per bundled name
+    (`{hash16}.{ext}`, the first row by id carrying it). This is a frozen decision moved by the owner: the Intent, the Always rule,
+    the matrix row and Design Notes carry the dated change.
   - **`zip.ts`'s header comment** names `THEME_BUDGET` where it named "Story 7.29's". This is the Never rule's "`zip.ts` is not
     changed" read as behaviour: every entry is still deflated. The Code Map flagged that comment for standing rule 7.
 
@@ -470,6 +477,7 @@ and the dismissed findings, with the reason for each, are in Review results.*
   - `mime` is one of the allowlist below.
   - `w` is the original's width.
   - `stored_bytes` is the sum of every object.
+  - `bytes` is the `original` object's size *(R-311, appended at the Review, 2026-12-01)*.
   - Epic 8 makes no rendition wider than the original.
 - **Names.** The original is `images/{hash16}.{ext}`, and a rendition is `images/{hash16}-{key}.{ext}`.
 - **The mime allowlist:** `image/webp` → `webp`, `image/svg+xml` → `svg`, `image/png` → `png`, `image/jpeg` → `jpg`,
@@ -492,6 +500,10 @@ and the dismissed findings, with the reason for each, are in Review results.*
   function (AD-11) before it was weighed.
 - `stored_bytes` counts every object, and every object ships. So "the rows' sum > the zip budget" already means "the zip would be
   over", and the customer sees the same row either way.
+- *(R-311, owner, 2026-12-01 — Question 3.)* Not every object ships: a picture on a tag without `sizes` ships its original
+  alone, and two rows of one hash ship one file. So the guard weighs each picture's original (`bytes`), once per bundled name — the
+  one file every placed picture sends. Over the budget, the zip would certainly be over; under it, at most about four times the
+  budget is downloaded, and the zip is weighed exactly. A theme that fits is never stopped.
 
 ### Why the canvas has a `srcset` too
 
@@ -585,7 +597,9 @@ it: "Your theme is 48.0 MB, and a theme can be at most 45.0 MB."
 3. **Keep counting all four sizes, but word it differently.** The early check's red row says "Your pictures take 48.0 MB, and
    a theme can be at most 45.0 MB." It still stops the 30 MB theme, but no longer calls it a 48 MB theme.
 
-**Ruled:** _(awaiting the owner)_
+**Ruled: option 1 (owner, 2026-12-01) — R-311.** In his words: *"1"*. The guard weighs each picture's original (`assets.bytes`)
+once per bundled name. The Intent, the Always rule, the matrix row "Too big before download" and Design Notes § Files and § Why a
+guard carry the dated change, and Story 8.1's contract gains "`bytes` is the `original` object's size".
 
 ## Owner's manual test
 
@@ -741,8 +755,13 @@ real-infra verifier. The Acceptance Auditor found no acceptance criterion broken
   - an SVG must be sanitised before its row exists;
   - the editor reads the owner's images once.
 
-**Asked:** Question 3. The early size check counts all four sizes of a picture, so it can stop a theme that fits. Three layers
-raised this, and it moves a frozen matrix row (standing rule 6).
+**Asked, then ruled:** Question 3. The early size check counted all four sizes of a picture, so it could stop a theme that fits.
+Three layers raised this, and it moved a frozen matrix row (standing rule 6). The owner ruled **option 1** in the session (R-311):
+`readPictures` now weighs each original (`assets.bytes`) once per bundled name. New test `deploy-input` "7.29 the guard weighs
+only what every placed picture sends (R-311)". It holds Question 3's example in small (four sizes over the budget with
+originals under it pass), one hash on two rows weighed once, and the control (two hashes over it stop). It is red when a
+duplicate is counted twice. **R-99, read only through the pooler:** production's `public.assets.bytes` is `bigint not null`, and
+the control column `original_bytes` is absent.
 
 **Dismissed**, each read at its call site:
 - The words, each as ruled (Design Notes § Words, one finding for both doors):

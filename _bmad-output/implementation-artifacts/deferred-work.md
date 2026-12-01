@@ -9606,10 +9606,11 @@ note: Story 7.29's Dev (2026-12-01) — the contract the compile now reads, appe
   the set.
 note: Story 7.29's Review (2026-12-01) — four things the deploy now relies on that only the upload can make true, for Story 8.1's
   Create to carry into its criteria:
-  - **`stored_bytes` is trusted.** The deploy's size check reads it before any download (`readPictures`' guard). The
-    `assets_owner` Storage policy lets a signed-in owner overwrite any object in their own folder, so a row's objects must stay
-    as written, or a changed object gets a new row, with `stored_bytes` taken from the objects actually stored. Each object is
-    still capped by the store's 50 MiB `fileSizeLimit`.
+  - **`bytes` is trusted.** The deploy's size check reads it before any download (`readPictures`' guard): each picture's
+    `original` object's size, once per file (R-311, owner, 2026-12-01, Story 7.29's Question 3). The `assets_owner` Storage
+    policy lets a signed-in owner overwrite any object in their own folder, so a row's objects must stay as written, or a changed
+    object gets a new row, with `bytes` and `stored_bytes` taken from the objects actually stored. Each object is still capped by
+    the store's 50 MiB `fileSizeLimit`.
   - **One hash, one set of bytes.** Two rows that share a hash, such as a re-upload at a new `renditions_version`, must hold
     identical bytes in every bundled file. Otherwise a project placing both is refused at compile ("two pictures with one name
     hold different bytes"). A hash of the stored original's own bytes gives a re-encoded picture a new hash.

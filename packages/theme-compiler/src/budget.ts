@@ -6,7 +6,7 @@
 // change touches only this table (the spec's Design Notes § Ruled values; MEASUREMENTS §94 records what was probed).
 //
 // `themeBudget` is the ONLY judge, and both doors ask it: the deploy and the export over the zip they would store, and the
-// shell's guard before any picture is downloaded (the rows' `stored_bytes` as the zip's size, no file). The app says the verdict
+// shell's guard before any picture is downloaded (each picture's original once per file as the zip's size, no file — R-311). The app says the verdict
 // in its own words (`lib/deploy.ts`' `budgetFinding`).
 
 import type { CompiledTheme } from './compile.ts'

@@ -5047,8 +5047,8 @@ same extract refusing a name of 254 bytes or more, and a symlink; each error car
 (MEASUREMENTS §15h). Ghost(Pro)'s "5 MB" is its **media** limit (`ghost.org/help/media-file-size-limits`, read
 2026-10-08: Starter 5 MB, Publisher 100 MB, Business 250 MB, Custom 1 GB), and it names no theme limit.
 **And** *(as landed, Story 7.29's Dev, 2026-12-01)* the shell reads the owner's `assets` rows its visible sections' image props name
-(`user_id` the owner's; another account's id is unset) and downloads the fixed set's objects only under the budget's guard (the rows'
-`stored_bytes`); the compile names each file `images/{hash16}[-{400|800|1600}].{ext}` from the row and copies only those an emitted
+(`user_id` the owner's; another account's id is unset) and downloads the fixed set's objects only under the budget's guard (each picture's original,
+`bytes`, once per file — R-311, Story 7.29's Question 3), and only when a compile follows; the compile names each file `images/{hash16}[-{400|800|1600}].{ext}` from the row and copies only those an emitted
 template writes in `{{asset}}`; `srcset` is the fixed widths and the original's, ascending, on a tag carrying `sizes`, and the
 promoted picture asks on both branches (DW-354, done); `THEME_BUDGET` (45 / 230 / 230 MiB, R-310) is judged by `themeBudget` over the
 zip Pre-flight and the export would store, its finding `theme-too-big` in the quality verdict naming the images, Icons (DW-108,
@@ -5322,6 +5322,8 @@ FR-J3 bundles; no Epic 8 story's criteria said so.
 `1600` and `original`, each an object name in the `assets` bucket whose first folder is the owner's id; `hash` is lowercase hex,
 at least 16 characters, of the original's bytes; `mime` is one of `image/webp`, `image/svg+xml`, `image/png`, `image/jpeg`,
 `image/gif`; `w` is the original's width; `stored_bytes` is the sum of every object; and no rendition is wider than the original.
+*(Appended at Story 7.29's Review, 2026-12-01, by R-311 — the owner ruled that the deploy's early size check weighs only what every
+placed picture sends:)* `bytes` is the `original` object's size.
 
 **FRs:** FR-K2. · **Frame:** `S10 Assets.dc.html` S10a–d · `D8 Editor Below 1440.dc.html` D8d. · **Owner test:**
 yes.

@@ -6707,6 +6707,31 @@ just under today's storage ceiling. Nothing to change and nothing extra to pay. 
   - ✅ `prd.md` FR-J3's dated note, `packages/theme-compiler/src/budget.ts` and `deferred-work.md` DW-421 — Story 7.29's Dev
     (2026-12-01), with Story 15.7's card carrying DW-421 word for word.
 
+**R-311 — The early size check weighs only what every placed picture sends.** Story 7.29's Review, Question 3, ruled **option 1**
+(owner, 2026-12-01): *"Count only the size every picture always sends. The early check adds up each picture's largest size, the one
+file every placed picture sends, so it never stops a theme that would fit. The exact check after the theme is built still stops a
+theme that really is too big, with its real size. (RECOMMENDED)"*
+
+- **Why it was a question.** Story 7.29's plan fixed the guard before any download as "Σ `stored_bytes` > `THEME_BUDGET.zip`"
+  (a frozen matrix row), because "every object ships". The same plan ships a picture on a tag without `sizes` as its original
+  alone, and two rows of one hash as one file. So the guard could stop a theme that fits, and print a size bigger than the real
+  theme. Three of the Review's layers found it, and changing a frozen row is the owner's (standing rule 6).
+- **The rule.** The guard weighs each picture's original (`assets.bytes`, the `original` object's size) once per bundled name. Over
+  the budget it stops Pre-flight and the export before any download, as before. Under it, the objects are downloaded (at most
+  about four times the budget) and the zip is weighed exactly. Story 8.1's contract gains "`bytes` is the `original` object's
+  size".
+- **Declined.** Option 2, keeping `stored_bytes` (a 30 MB theme stopped as 48 MB). Option 3, keeping it with the words "Your
+  pictures take …" (still stopped).
+- Targets:
+  - ✅ this entry;
+  - ✅ Story 7.29's spec (Question 3's Ruled line; the Intent, the Always rule, the matrix row "Too big before download", Design
+    Notes § Files and § Why a guard, each dated);
+  - ✅ `apps/web/server/deploy/project-input.ts` (`readPictures`), `deploy-input.test.ts`, `packages/theme-compiler/src/budget.ts`'
+    header;
+  - ✅ `prd.md` FR-J3's dated note; `ARCHITECTURE-SPINE.md` AD-12's contract;
+  - ✅ `epics.md`: Story 7.29's card, Story 8.1's card (the contract, appended and dated);
+  - ✅ `deferred-work.md` DW-345's note; `epic-7-context.md`.
+
 ## B · Approved decisions superseded by this session
 
 Standing rule: D1–D39 were settled on 2026-08-24 and are not reopened — **except** where step 4a

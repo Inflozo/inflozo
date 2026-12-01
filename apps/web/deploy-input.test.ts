@@ -446,7 +446,7 @@ test('7.29 pictureIdsIn: the image props\' ids of the VISIBLE sections, each wit
 })
 
 /** the `assets` table as Postgres answers the service role scoped by `user_id`: only that owner's rows, of the ids asked */
-type AssetRow = { id: string; user_id: string; display_name: string; mime: string; w: number | null; hash: string; renditions: Record<string, unknown>; renditions_version: number; stored_bytes: number }
+type AssetRow = { id: string; user_id: string; display_name: string; mime: string; w: number | null; hash: string; renditions: Record<string, unknown>; renditions_version: number; bytes: number; stored_bytes: number }
 function assetsDb(rows: AssetRow[], objects: Record<string, Uint8Array | null>, log: string[]): SupabaseClient {
   return {
     from: (table: string) => {
@@ -476,7 +476,7 @@ function assetsDb(rows: AssetRow[], objects: Record<string, Uint8Array | null>, 
   } as unknown as SupabaseClient
 }
 const row = (over: Partial<AssetRow> = {}): AssetRow => ({
-  id: PIC, user_id: OWNER, display_name: 'Harbour', mime: 'image/webp', w: 2400, hash: '0123456789abcdef0123', stored_bytes: 900_000, renditions_version: 1,
+  id: PIC, user_id: OWNER, display_name: 'Harbour', mime: 'image/webp', w: 2400, hash: '0123456789abcdef0123', bytes: 500_000, stored_bytes: 900_000, renditions_version: 1,
   renditions: { 400: `${OWNER}/h-400.webp`, 800: `${OWNER}/h-800.webp`, 1600: `${OWNER}/h-1600.webp`, original: `${OWNER}/h.webp`, 2400: `${OWNER}/extra.webp` },
   ...over,
 })
@@ -503,15 +503,15 @@ test('7.29 readPictures: the owner\'s rows only — a stranger\'s id is never re
   assert.deepEqual(none, [], 'no id, no query')
 })
 
-test('7.29 the guard: stored bytes over the zip\'s budget → tooBig, naming the image and the file that places it, and NOTHING downloaded; the control one byte under downloads', async () => {
+test('7.29 the guard (R-311): the originals over the zip\'s budget → tooBig, naming the image and the file that places it, and NOTHING downloaded; the control one byte under downloads', async () => {
   const log: string[] = []
-  const big = row({ display_name: 'Huge logo', stored_bytes: THEME_BUDGET.zip + 1 })
+  const big = row({ display_name: 'Huge logo', bytes: THEME_BUDGET.zip + 1, stored_bytes: THEME_BUDGET.zip * 2 })
   const read = await readPictures(assetsDb([big], ALL_OBJECTS, log), { userId: OWNER, ids: new Map([[PIC, 'default.hbs']]) })
   assert.deepEqual(read.tooBig, { over: 'zip', size: THEME_BUDGET.zip + 1, limit: THEME_BUDGET.zip, top: [{ kind: 'image', bytes: THEME_BUDGET.zip + 1, name: 'Huge logo', file: 'default.hbs' }] })
   assert.equal((await read.download()).size, 0, 'over the budget, even an asked download moves nothing')
   assert.ok(!log.some((l) => l.startsWith('download:')), 'nothing downloaded')
   assert.deepEqual(Object.keys(read.pictures), [PIC], 'the rows are still read, for reads')
-  const at = await readPictures(assetsDb([row({ stored_bytes: THEME_BUDGET.zip })], ALL_OBJECTS, log), { userId: OWNER, ids: new Map([[PIC, 'default.hbs']]) })
+  const at = await readPictures(assetsDb([row({ bytes: THEME_BUDGET.zip })], ALL_OBJECTS, log), { userId: OWNER, ids: new Map([[PIC, 'default.hbs']]) })
   assert.equal(at.tooBig, null)
   await at.download()
   assert.ok(log.some((l) => l.startsWith('download:')))
@@ -552,4 +552,21 @@ test('7.29 a picture replaced under its id makes the artefact stale: the rows re
   assert.notEqual(await hash(row({ hash: 'fedcba98765432100123' })), first)
   assert.notEqual(await hash(row({ renditions: { ...row().renditions, original: `${OWNER}/h2.webp` } })), first)
   assert.notEqual(await hash(row({ renditions_version: 2 })), first)
+})
+
+test('7.29 the guard weighs only what every placed picture sends (R-311, owner, 2026-12-01): four sizes stored over the budget with their originals under it pass on; two rows of one hash weigh their one file once; two pictures\' originals over it stop', async () => {
+  const ids = (...pairs: string[]) => new Map(pairs.map((id) => [id, 'home.hbs']))
+  // Question 3's example in small: the four sizes together are over the budget, the originals are not — the exact weigh decides
+  const half = Math.floor(THEME_BUDGET.zip / 2)
+  const fits = await readPictures(assetsDb([row({ bytes: half, stored_bytes: THEME_BUDGET.zip })], ALL_OBJECTS, []), { userId: OWNER, ids: ids(PIC) })
+  assert.equal(fits.tooBig, null, 'stored_bytes is never the measure')
+  // one hash on two rows (a re-upload at a new renditions_version): one file ships, so its original is weighed once
+  const twin = row({ id: OTHER, bytes: half + 1, renditions_version: 2, renditions: { original: `${OWNER}/h2.webp` } })
+  const once = await readPictures(assetsDb([row({ bytes: half + 1 }), twin], ALL_OBJECTS, []), { userId: OWNER, ids: ids(PIC, OTHER) })
+  assert.equal(once.tooBig, null, 'one name, weighed once')
+  // the control: the same two originals under two hashes are two files, over the budget together
+  const two = await readPictures(assetsDb([row({ bytes: half + 1 }), { ...twin, hash: 'fedcba98765432100123' }], ALL_OBJECTS, []), { userId: OWNER, ids: ids(PIC, OTHER) })
+  assert.equal(two.tooBig?.over, 'zip')
+  assert.equal(two.tooBig?.size, 2 * (half + 1))
+  assert.deepEqual(two.tooBig?.top.map((p) => p.bytes), [half + 1, half + 1])
 })

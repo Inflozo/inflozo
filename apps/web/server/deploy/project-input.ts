@@ -47,8 +47,9 @@ import { heldNamesIn } from './held-names.ts'
  * STORY 7.29 — THE OWNER'S PICTURES (FR-J3, FR-K5, AD-12, AD-13): the ids the visible sections' image props hold (`pictureIdsIn`,
  * each design's content schema saying which props are images; a pool picture's name is no id), then `readPictures`: those
  * `assets` rows with `user_id` the OWNER's — another account's id is no row, so its image is unset as an unknown one is — each
- * held to Story 8.1's contract, and THE GUARD before any byte moves (`themeBudget` over the rows' `stored_bytes`: over the budget,
- * `tooBig` and nothing downloaded); else every object of the fixed set from the `assets` bucket, kept inside this function and
+ * held to Story 8.1's contract, and THE GUARD before any byte moves (`themeBudget` over each picture's original, `bytes`, once per
+ * file — R-311: the one file every placed picture sends, so it never stops a theme that fits; over the budget, `tooBig` and nothing
+ * downloaded); else every object of the fixed set from the `assets` bucket, kept inside this function and
  * handed to the compile as `pictureBytes`. The rows join `reads`, so a picture replaced under its id makes the artefact stale.
  * THE DOWNLOAD WAITS FOR A COMPILE (the Review): the read hands `loadPictures`, which `run.ts` calls just before `io.compile` — so
  * Ship it's staleness read, Re-activate's read and a run refused before its compile move no picture, and a picture gone from
@@ -112,7 +113,7 @@ export function pictureIdsIn(docs: readonly { key: string; doc: ProjectDoc }[], 
 /** The bucket an owner's pictures live in, `{ownerId}/…` (AD-29; the `assets_owner` Storage policy) */
 export const ASSET_BUCKET = 'assets'
 
-type AssetRow = { id: string; display_name: string; mime: string; w: number | null; hash: string; renditions: unknown; renditions_version: number; stored_bytes: number | string }
+type AssetRow = { id: string; display_name: string; mime: string; w: number | null; hash: string; renditions: unknown; renditions_version: number; bytes: number | string }
 
 /** STORY 7.29 — what the compile is handed of the owner's pictures, what `reads` keeps of them, the guard's verdict, and the download
  *  of every object, run only when a compile follows (the Review) */
@@ -120,14 +121,16 @@ export type PictureRead = { pictures: Record<string, CompilePicture>; reads: unk
 
 /** STORY 7.29 — THE OWNER'S PICTURES, read on the service role, so `user_id` is the project's owner: an id of another account's is
  *  no row. Each row is held to Story 8.1's contract (a broken one is thrown plain — Inflozo's own fault, never retried); then the
- *  guard over the rows' `stored_bytes` (every object ships, so their sum over the zip's budget means the zip would be over) before
- *  any download; then, through `download` and only when a compile follows, each object of the fixed set (`400`, `800`, `1600`,
+ *  guard before any download — R-311 (owner, 2026-12-01, Story 7.29's Question 3): it weighs each picture's ORIGINAL (`bytes`, the
+ *  `original` object's size), the one file every placed picture sends, once per bundled name, so their sum over the zip's budget
+ *  means the zip WOULD be over and a theme that fits is never stopped (a picture on a tag without `sizes` ships its original alone,
+ *  and two rows of one hash ship one file); the exact weigh after the zip judges the rest; then, through `download` and only when a compile follows, each object of the fixed set (`400`, `800`, `1600`,
  *  `original` — any other key is ignored), whose failed read is infrastructure, logged with the asset's id, and retried once (AD-20,
  *  `run.ts`' `twice`). The bytes never leave the function (AD-13) */
 export async function readPictures(db: SupabaseClient, a: { userId: string; ids: ReadonlyMap<string, string> }): Promise<PictureRead> {
   if (a.ids.size === 0) return { pictures: {}, reads: [], tooBig: null, download: async () => new Map() }
   const rows = (must(
-    await db.from('assets').select('id, display_name, mime, w, hash, renditions, renditions_version, stored_bytes').eq('user_id', a.userId).in('id', [...a.ids.keys()]).order('id'),
+    await db.from('assets').select('id, display_name, mime, w, hash, renditions, renditions_version, bytes').eq('user_id', a.userId).in('id', [...a.ids.keys()]).order('id'),
     'the pictures',
   ) ?? []) as AssetRow[]
   const pictures: Record<string, CompilePicture> = {}
@@ -149,8 +152,16 @@ export async function readPictures(db: SupabaseClient, a: { userId: string; ids:
   }
   // what a replaced picture moves: `inputsHash` reads these
   const reads = rows.map((r) => ({ id: r.id, hash: r.hash, renditions_version: r.renditions_version, renditions: r.renditions, mime: r.mime, w: r.w }))
-  const tooBig = themeBudget({}, rows.reduce((n, r) => n + Number(r.stored_bytes), 0), {
-    pictures: Object.fromEntries(rows.map((r) => [r.id, { name: r.display_name, files: [], bytes: Number(r.stored_bytes), templates: [a.ids.get(r.id) as string] }])),
+  // R-311 — each original once per bundled name (`images/{hash16}.{ext}`): the first row by id that names it carries its bytes
+  const named = new Set<string>()
+  const originals = rows.map((r) => {
+    const name = `${r.hash.slice(0, 16)}.${PICTURE_EXT[r.mime] as string}`
+    const fresh = !named.has(name)
+    named.add(name)
+    return { r, bytes: fresh ? Number(r.bytes) : 0 }
+  })
+  const tooBig = themeBudget({}, originals.reduce((n, o) => n + o.bytes, 0), {
+    pictures: Object.fromEntries(originals.map(({ r, bytes }) => [r.id, { name: r.display_name, files: [], bytes, templates: [a.ids.get(r.id) as string] }])),
     iconBytes: 0,
   })
   // over the budget nothing is downloaded, whoever asks
