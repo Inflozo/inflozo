@@ -2,7 +2,7 @@
 title: 'Story 7.29 — Deploy-time asset bundling'
 type: 'feature'
 created: '2026-12-01'
-status: 'in-review'
+status: 'done'
 baseline_commit: '5b5203f15cd360329860466723670295e615c073'
 owner_test: none
 review_loop_iteration: 1
@@ -847,3 +847,19 @@ session's scratchpad):
 | Picture replaced | deploy-input `7.29 a picture replaced under its id makes the artefact stale…` |
 | Canvas, own id / Canvas, stranger | frame-guard `the canvas route answers an owner's image with a 302…`; production after the Dev deploy (12 PASS, above) |
 | Host lower than ours | deploy `uploadAnswer…` (413, `ENTRY_TOO_LARGE`) and `deployError` `theme_too_large`, unchanged |
+
+### Deploy results (2026-12-01)
+
+On the real infrastructure (R-82). Keys read only into each command's environment, by name (`GITHUB_TOKEN`; `VERCEL_TOKEN`,
+`VERCEL_TEAM_ID`, `VERCEL_PROJECT`); no value printed; no write to any service. The story carries no migration
+(`git diff 5b5203f1 HEAD --name-only -- supabase/` — none), so there is nothing to apply and no RLS-TEST.sql run beyond CI's own
+`rls` job.
+- `Deployment: dpl_FojZxP9tLWXyZrr5qVmmyTNnYw7A` (`inflozo-q317vus5y-umangkagathara.vercel.app`), `READY`, target production,
+  built from the last Review head `7dc6c4da` — R-311's change to `readPictures` (each original weighed once per bundled name) is
+  in it.
+- **GitHub Actions on `7dc6c4da`** (`actions/runs?head_sha=…`): CI run `46640124685` — `check`, `rls` and `deploy` success; the
+  render matrix run `46640124714` success. Control: an all-zero sha returns `total_count` 0.
+- **Aliases** (`/v4/aliases/app.inflozo.com`, `/v4/aliases/inflozo.com`): both point at `dpl_FojZxP9tLWXyZrr5qVmmyTNnYw7A`.
+  Live: `app.inflozo.com/sign-in` 200, `inflozo.com/` 200; this story's own route, signed out,
+  `GET https://app.inflozo.com/canvas?image=<uuid>&w=800` → 303 to `/sign-in` with 0 bytes.
+- `owner_test: none` (R-309) — the hand test moved word for word to Story 9.1, so the story is Done at Deploy.
