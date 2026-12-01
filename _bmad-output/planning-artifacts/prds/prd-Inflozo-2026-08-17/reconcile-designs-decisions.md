@@ -6595,6 +6595,70 @@ inside this story. (RECOMMENDED)"*
   - ✅ `epic-7-context.md`;
   - ☐ `tools/check-library-release.mjs` and `docs/section-authoring.md` §6 — Story 7.27c's Dev.
 
+**R-306 — "Credits off" removes the builder's name from every word a person reads; the theme's name, its author and Inflozo's
+marker stay.** Story 7.28's Create, Question 1, ruled **option 1** (owner, 2026-12-01): *"Everything a person reads loses the
+name: the footer line, the README's credit and its "built in Inflozo" sentence (reworded), plus the theme's translation files. The
+theme's name, its author line and the hidden mark stay as they are. (RECOMMENDED)"*
+
+- **Why it was a question.** Story 7.26's Review gave Story 7.28 "a Pro project with credits off must carry no builder's name
+  anywhere", while two approved rulings put the name in every theme on purpose — FR-J10's frozen `inflozo-{slug}` and Story 7.2's
+  Question 3's `author` (owner, 2026-10-06) — and FR-J13's `"inflozo": true` marker is how Story 7.20a's capture skips Inflozo's own
+  themes (`apps/web/server/snapshot.ts:122`). Standing rule 6.
+- **The rule.** With the credit off (a Pro project with its switch off — `creditShown`):
+  - no footer credit line;
+  - no README credit line;
+  - README's "Changing this theme" sentence is `README_PLAIN`, worded without the name;
+  - the locale files carry no `credit.*` key;
+  - both fingerprint scans exempt nothing but `package.json`'s three marks.
+- **Kept, and why that is enough.** The theme's name, `author` and the marker stay, and so does the zip's file name, which is
+  the theme's name. Ghost serves no theme file to visitors but `/assets/`: executed on T1 on 2026-12-01, `/package.json/`,
+  `/readme.md`, `/locales/en.json/` and `/default.hbs/` each answered 404.
+- **Declined.** Option 2, renaming the theme and its author for such projects: it reopens FR-J10 and Story 7.2's ruling, and a
+  shipped site would gain a second theme in Ghost Admin. Option 3, only the footer and README credit lines.
+- Targets:
+  - ✅ this entry;
+  - ✅ Story 7.28's spec (Question 1's Ruled line; Design Notes § Ruled values);
+  - ✅ `epics.md`: Story 7.28's card;
+  - ✅ `epic-7-context.md`;
+  - ☐ `prd.md` FR-J15's and FR-Q6's dated notes, and `packages/theme-compiler/src/compile.ts` — Story 7.28's Dev.
+
+**R-307 — The footer's "Built with Inflozo" link is `rel="nofollow"`.** Story 7.28's Create, Question 2, ruled **option 1**
+(owner, 2026-12-01): *"Mark the link `nofollow`: Google does not count it and cannot treat it as link spam. (RECOMMENDED)"*
+
+- **Why it was a question.** Every Free site carries the link on every page. Google's spam policy lists "Widely distributed links
+  in the footers or templates of various sites" as link spam. It says such links are fine "as long as they are qualified with a
+  rel="nofollow" or rel="sponsored" attribute value" (developers.google.com/search/docs/essentials/spam-policies, read
+  2026-12-01). Ghost's own Casper theme links "Powered by Ghost" plainly (`rel="noopener"`, read on T1 the same day). Whether
+  inflozo.com takes that risk is a marketing decision, so it was the owner's.
+- **The rule.** Story 7.28's footer block is `<a href="https://inflozo.com" rel="nofollow">{{t "credit.built_with"}}</a>`, and
+  Story 9.9's footer designs draw their credit the same way.
+- **Declined.** Option 2, a plain followed link.
+- Targets:
+  - ✅ this entry;
+  - ✅ Story 7.28's spec (Question 2's Ruled line);
+  - ✅ `epics.md`: Story 7.28's card, Story 9.9's card;
+  - ✅ `epic-7-context.md`;
+  - ☐ `packages/theme-compiler/src/compile.ts` and `prd.md` FR-J15's dated note — Story 7.28's Dev.
+
+**R-308 — A3's in-context credit switch moves, word for word, to Story 9.9.** Story 7.28's Create, Question 3, ruled **option
+1** (owner, 2026-12-01): *"Move that sentence word for word into Story 9.9 and Epic 9's list of moved items, so it is not lost
+(R-195). One note goes with it: the footer frames call the switch "Attribution" while Theme settings calls it "Credits", and 9.9
+picks one name (R-170). (RECOMMENDED)"*
+
+- **Why it was a question.** FR-J15's "the A3 footer sections' credit toggle is this same per-project setting surfaced in context"
+  needs a footer design. None exists before Story 9.9's A3 #1 Minimal Line, so there is nothing to build it on or test it with.
+- **The rule.**
+  - **Story 7.28** builds the per-project setting, its Theme settings row and the compiler's appended credit line, which steps
+    aside for a visible footer.
+  - **Story 9.9** carries the in-context switch word for word, with the note that the A3 frames' "Attribution" and D6a's
+    "Credits" must become one name.
+- **Declined.** Option 2, building it here against a stand-in footer.
+- Targets:
+  - ✅ this entry;
+  - ✅ Story 7.28's spec (Question 3's Ruled line);
+  - ✅ `epics.md`: Epic 9's preamble, Story 9.9's card, Story 7.28's card;
+  - ✅ `epic-7-context.md`.
+
 ## B · Approved decisions superseded by this session
 
 Standing rule: D1–D39 were settled on 2026-08-24 and are not reopened — **except** where step 4a

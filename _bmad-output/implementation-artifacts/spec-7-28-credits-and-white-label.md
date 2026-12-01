@@ -45,8 +45,9 @@ With it false, README's builder sentence takes a plain twin with no name, and th
 `package.json`'s three marks. Theme settings gains D6a's Credits row: a working switch on Pro; on Free, D6b's greyed-on
 switch with its reason and the Go Pro link. A new `setCredits` action refuses a Free "off" with the same sentence.
 
-The three questions below are planned at their recommended options. The ruled values live in one table, Design Notes
-§ Ruled values. **Dev waits for all three rulings.**
+**No question is open.** The owner ruled all three option 1 on 2026-12-01, which is what this spec planned: **R-306** (what
+credits off removes), **R-307** (the link is `nofollow`), **R-308** (A3's in-context switch is Story 9.9's). The ruled values live
+in one table, Design Notes § Ruled values.
 
 ## Boundaries & Constraints
 
@@ -82,12 +83,12 @@ The three questions below are planned at their recommended options. The ruled va
 **Ask First:**
 - Anything that changes what Free shows or refuses beyond this spec.
 - Emitting the credit anywhere else.
-- Changing the theme's name, author or marker. Question 1, option 2, is the only route to that.
+- Changing the theme's name, author or marker: R-306 keeps them.
 
 **Never:**
 - A database trigger or check that reads `entitlements` (the spine's rule; `20261125120000_pin_version.sql:4-6`).
 - Drawing the credit on the canvas. The canvas paints sections only, and the line is the compiler's chrome.
-- Building A3's in-context switch here (Question 3).
+- Building A3's in-context switch here (R-308: Story 9.9).
 - A Pro badge on the row: D6a and D6b draw none, and `ProBadge` is never a button.
 - Touching `tools/stress/` beyond running it.
 
@@ -100,7 +101,7 @@ The three questions below are planned at their recommended options. The ruled va
 | Pro, switch off | `pro_active`, false | No credit footer, so `default.hbs` ends `</main>…{{ghost_foot}}` as before. No README credit line. `README_PLAIN` replaces `README_MARK`. No `credit.*` keys in either locale file, which keeps the key sets equal. Scans (credit false) are clean: `/inflozo/i` matches only package.json's marks. | N/A |
 | Lapsed Pro | `free`, stored false | Same as Free with the switch on. The stored false is kept, so the switch is off again on re-upgrade. Theme settings shows D6b greyed **on**. | N/A |
 | Past due | `pro_past_due`, false | Pro: no credit | N/A |
-| Visible footer placed | the site doc holds a visible `a3/…` instance (a test's stand-in library) | No appended line, because the footer draws the credit (Story 9.9, Question 3) | N/A |
+| Visible footer placed | the site doc holds a visible `a3/…` instance (a test's stand-in library) | No appended line, because the footer draws the credit (Story 9.9, R-308) | N/A |
 | Entitlement read fails in the compile | `entitlements` read errors | Throws `{ infra: true }`, the run retries once, and on a second failure the deploy or export fails as infra | AD-20's retry; nothing shipped |
 | Plan or switch changes after Run checks | `inputsHash` moved at Ship it | The stale artefact is re-made with the new credit | existing stale path |
 | Compat redeploy after a credit change | `editsHash` ≠ baseline | Ordinary gated redeploy (`compat_changed`, nothing uploaded) | existing 7.27c path |
@@ -175,7 +176,7 @@ The three questions below are planned at their recommended options. The ruled va
 - `apps/web/deploy-input.test.ts:341-370` — the `edits` table.
 - `apps/web/deploy.test.ts:751` — the export route asks for no plan. This stays true, because the plan is read in `editsRead`, not the route.
 - `apps/web/server/snapshot.ts:122` — reads the `"inflozo": true` marker to skip Inflozo's own themes when capturing an
-  original. This is why the marker stays (Question 1).
+  original. This is why the marker stays (R-306).
 - `tools/probe/run-verify-editor.cjs` — the deployed walk:
   - Steps end at 129 (:19154).
   - Plants: `STEP129_PLANT` (:32, :544-550), and the end-of-run plant list (:673).
@@ -192,8 +193,8 @@ The three questions below are planned at their recommended options. The ruled va
     `bands` after the footers, before `'{{ghost_foot}}'`.
   - **Stylesheet:** append the `.site-credit` rule to screen.css's `global` after `BASE_CSS`, only when that block is emitted.
   - **README:** add `credit.readme`'s English as README's last line when `credit` is true. `changingSection` takes
-    `README_MARK` when the credit shows and the exported `README_PLAIN` when it does not (Ruled values: Question 1).
-  - **Locales:** `localeFiles` leaves out `credit.*` when `credit` is false (Question 1).
+    `README_MARK` when the credit shows and the exported `README_PLAIN` when it does not (R-306).
+  - **Locales:** `localeFiles` leaves out `credit.*` when `credit` is false (R-306).
   - **Marks:** export `CREDIT_MARKS` (README line, footer link line) beside `README_MARK`/`THEME_MARKS`, with a comment on
     why one list.
   - Rationale: FR-J15's three emissions, one input, one list of marks.
@@ -263,13 +264,14 @@ The three questions below are planned at their recommended options. The ruled va
 - [ ] `tools/probe/run-verify-editor.cjs` — write step 130 (Verification lists its rows) and `STEP130_PLANT` (two
   addresses: Pro linked to T1, Free with stored false). Add it to :673's list and the header's usage lines. It is written
   at Dev and run in the main session on the owner's go.
+- [x] Story cards (R-308, R-195): Story 9.9's ACs and Epic 9's preamble carry the in-context switch word for word, with the
+  Attribution/Credits naming note (R-170). Done by the ruling's commit, with Story 7.28's card annotated (R-306, R-307, R-308).
 - [ ] Propagation (standing rule 3), each a dated note, never a rewrite:
   - PRD FR-J15: what was built.
   - PRD FR-Q6: `credit.*` ships while the credit shows.
   - `appendix-h1` S7: the same, if INDEX marks it live.
   - EXPERIENCE.md's Theme Settings row: built.
   - `epic-7-context.md`: a Dev sub-bullet.
-  - On Question 3's ruling, Story 9.9's ACs and Epic 9's preamble (R-195), word for word. The Record commit does this, not Dev.
   - End with `git grep -n "README_MARK\|uncredited\|credit_enabled"` to catch a missed reader (standing rule 7).
 
 **Acceptance Criteria:**
@@ -296,13 +298,13 @@ The three questions below are planned at their recommended options. The ruled va
 
 ## Design Notes
 
-### Ruled values (planned at each question's recommended option)
+### Ruled values (R-306, R-307, R-308 — owner, 2026-12-01)
 
-| Value | Planned | If ruled otherwise |
-|---|---|---|
-| Q1 — what "credits off" takes out | **Removed:** the footer line; README's credit line; README's builder sentence, which becomes `README_PLAIN`; the locale files' three `credit.*` keys. **Kept:** `package.json`'s `name` (`inflozo-{slug}`, frozen per site, FR-J10), `author` (Story 7.2's Question 3) and the hidden marker (FR-J13, `snapshot.ts:122`), plus the zip's file name, which is the theme's name. Ghost serves none of these to visitors (executed on T1 today: `/package.json/`, `/readme.md`, `/locales/en.json/`, `/default.hbs/` all 404; only `/assets/` is served). | **2:** a new name rule and an author for credits-off projects. That reopens FR-J10 and Story 7.2's ruling and needs its own story. **3:** `README_MARK` and `credit.*` stay, and the scans keep exempting them. |
-| Q2 — the footer link's `rel` | `rel="nofollow"` | **2:** no `rel`; the line in § Words loses the attribute |
-| Q3 — A3's in-context switch | Moved word for word to Story 9.9's ACs and Epic 9's preamble (R-195) by the Record commit | **2:** this spec gains a task building `showAttribution`'s panel control against a stand-in design, its hand test waiting for 9.9 |
+| Value | Ruled |
+|---|---|
+| Q1 — what "credits off" takes out (**R-306**) | **Removed:** the footer line; README's credit line; README's builder sentence, which becomes `README_PLAIN`; the locale files' three `credit.*` keys. **Kept:** `package.json`'s `name` (`inflozo-{slug}`, frozen per site, FR-J10), `author` (Story 7.2's Question 3) and the hidden marker (FR-J13, `snapshot.ts:122`), plus the zip's file name, which is the theme's name. Ghost serves none of these to visitors (executed on T1 today: `/package.json/`, `/readme.md`, `/locales/en.json/`, `/default.hbs/` all 404; only `/assets/` is served). |
+| Q2 — the footer link's `rel` (**R-307**) | `rel="nofollow"` |
+| Q3 — A3's in-context switch (**R-308**) | Moved word for word to Story 9.9's ACs and Epic 9's preamble (R-195), done by the ruling's commit |
 
 ### Words
 
@@ -393,7 +395,9 @@ Inflozo also needs a hidden mark in that file to tell its own themes from the cu
 3. Only the two places the Theme settings screen names: the footer line and the README's credit. The README's
    "built in Inflozo" sentence stays.
 
-**Ruled:** _(awaiting the owner)_
+**Ruled: option 1 (owner, 2026-12-01) — R-306.** In his words: *"1, 1, 1"* — with credits off, every word a person reads loses the name (the
+footer line, README's credit and its sentence as `README_PLAIN`, the locale files' `credit.*`); the theme's name, `author` and the
+marker stay.
 
 ### Question 2 — Should the footer's "Built with Inflozo" link tell Google not to count it?
 
@@ -410,7 +414,7 @@ The only difference is whether Google counts those 500 links towards inflozo.com
 1. **Mark the link `nofollow`: Google does not count it and cannot treat it as link spam. (RECOMMENDED)**
 2. A plain link, as Casper does. It may help inflozo.com rank, with the risk Google's policy names.
 
-**Ruled:** _(awaiting the owner)_
+**Ruled: option 1 (owner, 2026-12-01) — R-307.** In his words: *"1, 1, 1"* — the footer's link is `rel="nofollow"`.
 
 ### Question 3 — The footer section's own Credits switch: build it with the first footer, Story 9.9?
 
@@ -425,7 +429,8 @@ turning it off there turns off this project's credit everywhere.
    name (R-170). (RECOMMENDED)**
 2. Build it here against a stand-in footer. Its real test would still wait for 9.9.
 
-**Ruled:** _(awaiting the owner)_
+**Ruled: option 1 (owner, 2026-12-01) — R-308.** In his words: *"1, 1, 1"* — Story 9.9's card and Epic 9's preamble carry the in-context switch
+word for word, with the note that 9.9 picks one name for "Attribution" and "Credits" (R-170).
 
 ## Owner's manual test
 

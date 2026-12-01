@@ -4974,10 +4974,12 @@ So that the theme is mine.
 
 **Given** a generated theme
 **When** it is emitted
-**Then** it includes a "Built with Inflozo" credit in **both README.md and the theme footer** by default
+**Then** it includes a "Built with Inflozo" credit in **both README.md and the theme footer** by default *(R-307, owner,
+2026-12-01: the footer's link to inflozo.com is `rel="nofollow"`)*
 **And** **Pro accounts can disable both per project; Free deploys and exports always retain credits**
 **And** the A3 footer sections' credit toggle **is this same per-project setting surfaced in context** —
-Pro-gated, **locked on for Free with the reason shown**, "Credits stay on with the Free plan."
+Pro-gated, **locked on for Free with the reason shown**, "Credits stay on with the Free plan." *(→ Story 9.9, word for
+word, R-308: no footer design exists before it)*
 **And** **if a Free design has no visible footer section, the compiler appends a minimal credit line to
 `default.hbs`'s footer region**
 **And** what the credit *says* is not a question: `credit.*` is a locked catalog namespace on both plans
@@ -4986,7 +4988,10 @@ Pro-gated, **locked on for Free with the reason shown**, "Credits stay on with t
 "Changing this theme" ("This theme was built in Inflozo from the project “…” …", `README_MARK` in
 `packages/theme-compiler/src/compile.ts`, exempted from the fingerprint scans as a named mark). A Pro project with credits off
 must carry no builder's name anywhere, so this story decides that sentence's form with the credit off (worded without the name,
-or the section dropped) and takes `README_MARK`'s exemption out of the scans for such a project.
+or the section dropped) and takes `README_MARK`'s exemption out of the scans for such a project *(R-306, owner, 2026-12-01:
+"anywhere" is every word a person reads — the footer line, README's credit, README's sentence worded without the name, and the
+locale files' `credit.*`; the theme's name (FR-J10), `package.json`'s `author` (Story 7.2's Question 3) and FR-J13's marker stay,
+and Ghost serves none of them to visitors)*.
 
 **FRs:** FR-J15. · **Frame:** `D6 Theme Settings Completed.dc.html` D6a · D6b. · **Owner test:** yes.
 
@@ -5446,6 +5451,11 @@ button, link column, social row, inline newsletter form.
 > real compatibility fix exists, and this story's watch is what finds the first. **Story 9.1** carries the owner's first test of
 > **Redeploy the fix**, and the compatibility redeploy end to end on production (R-82), on the first real compatibility fix.
 >
+> **Moved in from Story 7.28 by its Question 3 (owner, 2026-12-01, R-308), word for word, so none is missed (R-195).**
+> Story 7.28 builds FR-J15's per-project credit setting, its Theme settings row and the compiler's credit line, but the footer
+> section's own switch needs a footer, and the first is A3 #1 Minimal Line: **Story 9.9** carries *"the A3 footer sections'
+> credit toggle is this same per-project setting surfaced in context — Pro-gated, locked on for Free with the reason shown"*.
+>
 > **Each category's Layers picture — DW-281 (Story 5.24e's Dev, 2026-10-02).** A category's first story adds its Layers picture,
 > extrapolated from S4 and D8's five (R-74); A1, A3, A4, A17 and A22 have theirs (Story 5.24e), and A2's nearest is
 > B7's announcement glyph. Until a category's first story lands, its rows and rail tiles draw Hero's.
@@ -5747,6 +5757,14 @@ So that I can start using Footers on my own site.
 **And** each renders in the NFR-6(a) matrix, compiles into a sample theme passing gscan, holds a screenshot baseline, and passes the FR-G8 Baseline checks in **both CSS and JS**
 **And** each design **matches its frame** — `A3-<n> <Name>.dc.html` — and the category's `A3-0 Category Proof.dc.html` tokenisation proof, stress frame and roster
 **And** *(moved from Story 7.3 by its Question 4, owner, 2026-10-06, word for word — DW-342)* `sections-inventory.md` §2's synthesized header and footer: *"If the project has no header/footer singleton at all (nothing designed anywhere), synthesize **A1 #1 Rail** and **A3 #1 Minimal Line** with auto content (`@site.logo`/title, `@site.navigation`; CTA off, search off, member links on)."* — built here, where Minimal Line is made, **in the editor and the theme together**, header and footer at once, because the editor shows what the theme ships (FR-D6: nothing ships that the user could not have looked at first). Until this story, a theme ships exactly the header and footer the project placed.
+
+**And** *(moved from Story 7.28 by its Question 3, owner, 2026-12-01, word for word — **R-308**)* the A3 footer sections' credit
+toggle **is this same per-project setting surfaced in context** — Pro-gated, **locked on for Free with the reason shown**, "Credits
+stay on with the Free plan." *(Story 7.28's Create: the setting is `projects.credit_enabled`, decided by `creditShown` in
+`lib/plan.ts` and handed to the compiler as `CompileInput.credit`; a visible footer draws the credit itself — "Built with Inflozo",
+linking to inflozo.com with `rel="nofollow"` (R-307) — and Story 7.28's appended `site-credit` line then steps aside. The A3 frames
+name the switch "Attribution" with a "FREE · ON" chip while Theme settings' D6a names it Credits — `Show "Built with Inflozo"`; this
+story's Create picks one name for both (R-170).)*
 
 **FRs:** FR-G1, FR-G4, FR-G5, FR-G6 (for A3). · **Frame:** `A3-<n> <Name>.dc.html` · `A3-0 Category Proof.dc.html`. · **Owner test:** yes. · **Verification:** deployed and rendered on T1 and T3 (R-82).
 
