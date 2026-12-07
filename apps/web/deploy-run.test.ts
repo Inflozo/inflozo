@@ -12,6 +12,8 @@ import { LIBRARY_VERSION, type Changelog } from '@inflozo/library'
 import type { Finding, QualityVerdict, Verdict } from '@inflozo/theme-compiler/gate'
 import { ACCOUNT_COMPILES_PER_HOUR, budgetFinding, DEPLOY_WORDS, editsHash, endingOf, EXPORT_WORDS, exportPath, SITE_DEPLOYS_PER_HOUR, SNAPSHOT_WORDS, stepOf } from './lib/deploy.ts'
 import type { RoutesOutcome } from './lib/routes-upload.ts'
+import { putBack, type PutBackIo } from './server/deploy/put-back.ts'
+import { actionOf, newestAccepted } from './lib/retention.ts'
 import { abandon, activate, cancel, compileBudget, exportTheme, exportView, preflight, preflightFacts, settleStalled, ship, siteLimit, start, startExport, STALLED_MS, uploadOnlyRefused, view, type DeployIo, type DeployRow, type JobRow } from './server/deploy/run.ts'
 import type { ProjectRead } from './server/deploy/project-input.ts'
 import { DEPLOY_MAIL, deployOutcomeData, type DeployNotice } from './lib/deploy-email.ts'
@@ -89,6 +91,8 @@ function world(over: {
   /** Story 7.31 — each telling's answer in turn (an Error throws, which `tell-io.ts` never does) */
   notify?: Array<Error | null>
   mail?: Array<Error | null>
+  /** Story 7.32 — the read of the versions made, in turn (an Error throws) */
+  made?: Array<Error | null>
 } = {}) {
   let tick = Date.parse('2026-10-18T10:00:00Z')
   const jobs = new Map<string, JobRow>()
@@ -132,6 +136,9 @@ function world(over: {
   const notifyAnswers = [...(over.notify ?? [])]
   const mailAnswers = [...(over.mail ?? [])]
   const logged: string[] = []
+  /** Story 7.32 — the row each read of the versions made excepted */
+  const madeAsked: (string | undefined)[] = []
+  const madeAnswers = [...(over.made ?? [])]
   const baseRead = (): ProjectRead & { site: NonNullable<ProjectRead['site']> } => ({
     input: { theme: { name: 'inflozo-notes', version: '1.0.0', description: 'Notes' }, language: 'en' } as ProjectRead['input'],
     reads: { project: 'p' },
@@ -218,6 +225,13 @@ function world(over: {
         const accepted = [...deploys.values()].filter((d) => d.id !== except && (d.status === 'uploaded' || d.status === 'live'))
         const row = accepted.map((d, i) => ({ d, i })).sort((a, b) => (b.d.accepted_at ?? '').localeCompare(a.d.accepted_at ?? '') || b.i - a.i)[0]?.d
         return row === undefined ? null : { version: row.version, content_manifest: row.content_manifest ?? null, library_version: row.library_version ?? null, variant_manifest: row.variant_manifest ?? null, edits_sha256: row.edits_sha256 ?? null }
+      },
+      // Story 7.32, as `deploy-io.ts` reads it: the versions made whose manifest is stored, newest first, never `except`
+      made: async ({ except }) => {
+        madeAsked.push(except)
+        const e = madeAnswers.shift()
+        if (e) throw e
+        return [...deploys.values()].reverse().flatMap((d) => (d.id !== except && ['failed', 'uploaded', 'live'].includes(d.status) && d.content_manifest ? [{ version: d.version, content_manifest: d.content_manifest }] : []))
       },
       // as `deploy-io.ts` reads it: this project's latest activated deploy other than `except` — only while the latest activated one
       // is still `live` (Story 7.23b's review: a restore demotes it)
@@ -365,7 +379,7 @@ function world(over: {
     log: (message) => void logged.push(message),
     ...(over.changelog === undefined ? {} : { changelog: over.changelog }),
   }
-  return { io, jobs, deploys, bucket, events, calls, capability, bound, captured, liveReads, putOpts, baseRead, locking, settings, exported, readSites, checklists, names, notices, mails, logged, advance: (ms: number) => (tick += ms) }
+  return { io, jobs, deploys, bucket, events, calls, capability, bound, captured, liveReads, putOpts, baseRead, locking, settings, exported, readSites, checklists, names, notices, mails, logged, madeAsked, advance: (ms: number) => (tick += ms) }
 }
 
 const begin = async (w: ReturnType<typeof world>) => {
@@ -1308,9 +1322,10 @@ test('7.21 (R-287): the baseline is the NEWEST upload Ghost accepted — a newer
   w.io.liveTheme = async ({ name }) => (w.liveReads.push(name), liveOf(live))
   const job = await begin(w)
   assert.deepEqual(driftOf(job), { kind: 'clean', since: 2 }, 'compared with v2, the newest accepted upload')
-  // the control: had the baseline been v1 (the newest LIVE deploy), v2's own change reads as drift
+  // the control: had the baseline been v1 (the newest LIVE deploy), v2's own change reads as drift. RE-EXPECTED by Story 7.32: a `failed`
+  // v2 the site holds exactly is Inflozo's own files (DW-397), so its manifest goes too
   const v1 = [...w.deploys.values()].find((d) => d.version === '1.0.0') as DeployRow
-  for (const [k, d] of w.deploys) if (d.version !== '1.0.0') w.deploys.set(k, { ...d, status: 'failed' })
+  for (const [k, d] of w.deploys) if (d.version !== '1.0.0') w.deploys.set(k, { ...d, status: 'failed', content_manifest: null })
   const control = await begin(w)
   assert.equal(driftOf(control)?.kind, 'found')
   assert.equal((driftOf(control) as { since: number }).since, Number(v1.version.split('.')[0]))
@@ -1584,7 +1599,9 @@ test('7.23a: the baseline follows a Roll back — v2 put back (its own row, `acc
   const job = await begin(w)
   assert.deepEqual(driftOf(job), { kind: 'clean', since: 2 }, 'compared with v2, the newest accepted')
   assert.equal((job.deploy_id === null ? null : w.deploys.get(job.deploy_id))?.version, '4.0.0', 'the number goes on: v4 (`nextVersion`)')
-  // the control: v2 accepted before v3, as it was before the Roll back — the check compares with v3, and v2's files differ
+  // the control: v2 accepted before v3, as it was before the Roll back — the check compares with v3, and v2's files differ. RE-EXPECTED
+  // by Story 7.32: a Roll back History never recorded reads clean all the same (DW-397), so the versions made are set aside here
+  w.io.deploys.made = async () => []
   w.deploys.set(id, { ...(w.deploys.get(id) as DeployRow), accepted_at: '2026-01-01T00:00:00.000Z' })
   const control = await begin(w)
   assert.equal(driftOf(control)?.kind, 'found')
@@ -2975,18 +2992,21 @@ test('7.31 (the Review) a Cancel tells nobody, however the work it stopped then 
 })
 
 test('7.31 not live yet — Deploy only (D2f), an activation Ghost did not take (D2e), one it refused: NO email, one row `uploaded` with the refusal\'s sentence or "not live"', async () => {
-  const cases: [string, ReturnType<typeof world>, 'upload' | 'activate', string][] = [
-    ['D2f', world({}), 'upload', DEPLOY_WORDS.notLiveTitle],
-    ['D2e', world({ activate: [bad(422, { errors: [{ type: 'ValidationError', message: 'no such theme' }] })] }), 'activate', DEPLOY_WORDS.notLiveTitle],
-    ['D2e, the call threw', world({ activate: [adminError('ghost_unreachable')] }), 'activate', DEPLOY_WORDS.notLiveTitle],
-    ['refused', world({ activate: [bad(401)] }), 'activate', DEPLOY_WORDS.keyRefused],
-    ['ours', world({ activate: [adminError('write_not_allowed')] }), 'activate', LOST],
+  // RE-EXPECTED by Story 7.32 (R-320): an activation that threw is one whose answer was lost, and ours once it began may have landed
+  const NOT_YET = `v1 is on ${HOST} but isn't live yet`
+  const MAYBE = `v1 is on ${HOST} and may already be live`
+  const cases: [string, ReturnType<typeof world>, 'upload' | 'activate', string, string][] = [
+    ['D2f', world({}), 'upload', NOT_YET, DEPLOY_WORDS.notLiveTitle],
+    ['D2e', world({ activate: [bad(422, { errors: [{ type: 'ValidationError', message: 'no such theme' }] })] }), 'activate', NOT_YET, DEPLOY_WORDS.notLiveTitle],
+    ['D2e, the call threw', world({ activate: [adminError('ghost_unreachable')] }), 'activate', MAYBE, DEPLOY_WORDS.maybeLiveTitle],
+    ['refused', world({ activate: [bad(401)] }), 'activate', NOT_YET, DEPLOY_WORDS.keyRefused],
+    ['ours', world({ activate: [adminError('write_not_allowed')] }), 'activate', MAYBE, LOST],
   ]
-  for (const [name, w, mode, body] of cases) {
+  for (const [name, w, mode, title, body] of cases) {
     const job = await shipped(w, mode)
     assert.equal(statusOf(w, job), 'uploaded', name)
     assert.deepEqual(toldOf(w), PARTIAL, name)
-    assert.equal(w.notices[0]!.title, `v1 is on ${HOST} but isn't live yet`, name)
+    assert.equal(w.notices[0]!.title, title, name)
     assert.equal(w.notices[0]!.body, body, name)
   }
 })
@@ -3129,4 +3149,209 @@ test('7.31 telling never changes the deploy: the row or the email failing does n
   // the site's record gone: "your site", and the customer is told all the same
   const gone = await end({}, (w) => (w.io.limits.site = async () => null))
   assert.deepEqual(toldOf(gone), { rows: ['failed'], mails: ['Deploy failed on your site'] })
+})
+
+// ── Story 7.32 — the partial success, whole; the switch whose answer was lost; drift never blamed on Inflozo's own files ──
+
+/** History's own io over the same world: the rows and Ghost the deploy just wrote to (`put-back.ts`) */
+const historyOf = (w: ReturnType<typeof world>): PutBackIo => ({
+  ...w.io,
+  row: async ({ deployId }) => {
+    const d = w.deploys.get(deployId)
+    return d === undefined ? null : { id: d.id, project_id: P, site_id: S, version: d.version, theme_name: d.theme_name, status: d.status, artifact_path: d.artifact_path }
+  },
+  newest: async () => newestOf(w),
+  baseline: (a) => w.io.deploys.baseline(a),
+  linked: async () => ({ siteId: S, url: `https://${HOST}`, disconnected: false, declined: false }),
+  moving: async () => false,
+  original: async () => null,
+  snapshots: { get: async () => null },
+})
+const newestOf = (w: ReturnType<typeof world>) => newestAccepted([...w.deploys.values()].map((d) => ({ ...d, created_at: d.accepted_at ?? '1970-01-01T00:00:00Z' })))
+const activations = (w: ReturnType<typeof world>) => w.calls.filter((c) => c.item === 'theme_activate').length
+const uploads = (w: ReturnType<typeof world>) => w.calls.filter((c) => c.item === 'theme_upload').length
+const NOT_YET = `v1 is on ${HOST} but isn't live yet`
+const MAYBE = `v1 is on ${HOST} and may already be live`
+
+test('7.32 partial success, whole (FR-J8): the upload taken and the activation refused — `uploaded`, not activated, its zip kept, its name frozen, the drift baseline, no email, one "isn\'t live yet" row; History\'s Re-activate is one `PUT`, with no upload, no compile and no job; the control: an upload refused has none of it', async () => {
+  const { w, state } = project({ activate: [bad(422, { errors: [{ type: 'ValidationError', message: 'no such theme' }] })], live: [liveOf(SHIPPED)] })
+  const job = await shipOnce(w)
+  assert.equal(job.stage, 'done', 'nothing is called failed')
+  assert.equal(job.error, null)
+  const id = job.deploy_id as string
+  const d = () => w.deploys.get(id) as DeployRow
+  assert.deepEqual([d().status, d().activated], ['uploaded', false])
+  assert.equal(endingOf(job.stage, d(), job.stage_timings), 'notLive', 'D2e, as before')
+  // (2) the name is frozen, (6) nobody is emailed
+  assert.deepEqual(w.bound, ['inflozo-notes'])
+  assert.deepEqual(toldOf(w), PARTIAL)
+  assert.deepEqual([w.notices[0]!.title, w.notices[0]!.body], [NOT_YET, DEPLOY_WORDS.notLiveTitle])
+  // (1) its zip is kept, and it is D2d's row: no Live badge, Re-activate
+  assert.ok(w.bucket.has(d().artifact_path as string))
+  assert.equal(actionOf({ id, status: d().status, artifact_path: d().artifact_path, site_id: S }, { linkedSiteId: S, newest: newestOf(w) }), 'reactivate')
+  // (3) the drift baseline
+  state.bound = 'inflozo-notes'
+  state.n = 2
+  const next = await begin(w)
+  assert.deepEqual(driftOf(next), { kind: 'clean', since: 1 })
+  assert.deepEqual(w.madeAsked, [], 'matched the baseline itself')
+  // History's Re-activate: one request to Ghost
+  const was = { jobs: w.jobs.size, compiles: w.events.filter((e) => e === 'compile').length, calls: w.calls.length }
+  assert.equal(await putBack(historyOf(w), { userId: U, projectId: P, deployId: id, now: new Date() }), 'live')
+  assert.deepEqual(w.calls.slice(was.calls).map((c) => `${c.method} ${c.path}`), ['PUT themes/inflozo-notes/activate/'])
+  assert.deepEqual([w.jobs.size, w.events.filter((e) => e === 'compile').length], [was.jobs, was.compiles])
+  assert.deepEqual([d().status, d().activated], ['live', true])
+  // the control
+  const refused = world({ upload: [bad(401)] })
+  const rj = await shipped(refused)
+  assert.equal(statusOf(refused, rj), 'failed')
+  assert.deepEqual(refused.bound, [])
+  assert.equal(await refused.io.deploys.baseline({ projectId: P, siteId: S, userId: U }), null)
+  assert.deepEqual(toldOf(refused), FAILED)
+})
+
+test('7.32 (DW-425, R-320) the switch\'s answer lost — no answer, ours twice, or Ghost\'s 5xx; from Ship it and from Re-activate: `done`, `uploaded`, the fourth ending, and a row that says it may already be live; no email. The controls: an answer Ghost gave (422, 404, 429, a redirect) keeps D2e\'s words', async () => {
+  const roads: [string, Array<Answer | Error>, boolean][] = [
+    ['no answer', [adminError('ghost_unreachable')], true],
+    ['ours, twice', [adminError('audit_unavailable'), adminError('audit_unavailable')], true],
+    ['500', [bad(500, {}, 'Internal Server Error')], true],
+    ['503', [bad(503)], true],
+    ['504, no JSON', [bad(504, null, '<html>')], true],
+    ['422', [bad(422, { errors: [{ type: 'ThemeValidationError' }] })], false],
+    ['404', [bad(404)], false],
+    ['429', [bad(429)], false],
+    ['302', [bad(302)], false],
+  ]
+  for (const [name, answers, lost] of roads) {
+    for (const from of ['Ship it', 'Re-activate'] as const) {
+      const w = world({ activate: answers })
+      const started = await shipped(w, from === 'Ship it' ? 'activate' : 'upload')
+      if (from === 'Re-activate') {
+        w.notices.length = 0
+        await activate({ jobId: started.id, userId: U }, w.io)
+      }
+      const what = `${name}, ${from}`
+      const seen = await view({ jobId: started.id, userId: U }, w.io)
+      assert.equal(seen?.job.stage, 'done', what)
+      assert.deepEqual([seen?.deploy?.status, seen?.deploy?.activated], ['uploaded', false], what)
+      assert.equal(endingOf('done', seen!.deploy, seen!.job.timings), lost ? 'maybeLive' : 'notLive', what)
+      assert.equal(seen?.job.timings.activating?.lost, lost ? true : undefined, what)
+      assert.ok((seen?.job.timings.activating?.ms ?? -1) >= 0, `${what}: the stage is closed`)
+      assert.deepEqual(toldOf(w), PARTIAL, what)
+      assert.deepEqual([w.notices[0]!.title, w.notices[0]!.body], lost ? [MAYBE, DEPLOY_WORDS.maybeLiveTitle] : [NOT_YET, DEPLOY_WORDS.notLiveTitle], what)
+      // Re-activate stays one press, and nothing was sent twice on its own (a retry is `callTwice`'s)
+      assert.equal(activations(w), answers.length, what)
+    }
+  }
+})
+
+test('7.32 the switch lost, then Re-activate: 200 is live; 422 is D2e\'s ordinary words; lost again says it again; a refused key is S8d′ and "isn\'t live yet" — each activation starts its stage afresh', async () => {
+  const run = async (...second: Array<Answer | Error>) => {
+    const w = world({ activate: [bad(503), ...second] })
+    const job = await shipped(w)
+    assert.equal(endingOf(job.stage, w.deploys.get(job.deploy_id as string)!, job.stage_timings), 'maybeLive')
+    w.notices.length = 0
+    await activate({ jobId: job.id, userId: U }, w.io)
+    const after = w.jobs.get(job.id) as JobRow
+    return { ending: endingOf(after.stage, w.deploys.get(job.deploy_id as string)!, after.stage_timings), code: codeOf(w, job.id), told: [w.notices[0]!.title, w.notices[0]!.body], mails: w.mails.length }
+  }
+  assert.deepEqual(await run(okAnswer()), { ending: 'live', code: undefined, told: [`${HOST} is live`, 'Deploy v1 finished clean — 0 errors, 0 warnings.'], mails: 0 })
+  assert.deepEqual(await run(bad(422)), { ending: 'notLive', code: undefined, told: [NOT_YET, DEPLOY_WORDS.notLiveTitle], mails: 0 })
+  assert.deepEqual(await run(adminError('ghost_unreachable')), { ending: 'maybeLive', code: undefined, told: [MAYBE, DEPLOY_WORDS.maybeLiveTitle], mails: 0 })
+  assert.deepEqual(await run(bad(401)), { ending: null, code: 'ghost_key_refused', told: [NOT_YET, DEPLOY_WORDS.keyRefused], mails: 0 })
+})
+
+test('7.32 killed while activating: S8d′\'s `deploy_lost` as before, and the row says it may already be live over R-316\'s sentence, no email; the control: ours after the upload, before any switch (Deploy only), is still "isn\'t live yet"', async () => {
+  const w = world({})
+  const job = await killed(w, 'activating', 'uploaded')
+  // the stage and its timing are one write (`clock`'s `enter`)
+  w.jobs.set(job.id, { ...job, stage_timings: { ...job.stage_timings, uploading: { at: job.updated_at, ms: 1 }, activating: { at: job.updated_at } } })
+  assert.equal(await settleStalled(w.io, w.jobs.get(job.id) as JobRow), true)
+  assert.deepEqual(w.jobs.get(job.id)?.error, { code: 'deploy_lost', message: LOST })
+  assert.equal(statusOf(w, job), 'uploaded')
+  assert.deepEqual(toldOf(w), PARTIAL)
+  assert.deepEqual([w.notices[0]!.title, w.notices[0]!.body], [MAYBE, LOST])
+  const only = world({})
+  const write = only.io.jobs.update
+  only.io.jobs.update = async (id, u, patch) => {
+    if (patch.stage === 'done') throw dbDown()
+    await write(id, u, patch)
+  }
+  const oj = await shipped(only, 'upload')
+  assert.equal(codeOf(only, oj.id), 'deploy_lost')
+  assert.equal(statusOf(only, oj), 'uploaded')
+  assert.deepEqual([only.notices[0]!.title, only.notices[0]!.body], [NOT_YET, LOST])
+})
+
+test('7.32 (DW-397) drift, our own lost upload: Ghost kept v2 and Inflozo recorded it `failed` — the next check, v2\'s number again, reads D3c since v2: no live copy, Ship it not stopped, and the row is never rewritten. The control: one byte off every version is D3a since the baseline', async () => {
+  const V2 = { ...SHIPPED, 'index.hbs': '{{!< default}}\n<p>v2</p>\n' }
+  const lostUpload = async (live: Record<string, string>) => {
+    const { w, state } = project({ upload: [okAnswer(), adminError('ghost_unreachable')], live: [liveOf(SHIPPED), liveOf(live)] })
+    await shipOnce(w)
+    state.bound = 'inflozo-notes'
+    state.n = 2
+    state.files = { ...V2 }
+    const lost = await shipOnce(w)
+    assert.equal(lost.stage, 'failed')
+    assert.equal(statusOf(w, lost), 'failed')
+    // the customer goes on editing: what they ship next is neither
+    state.files = { ...SHIPPED, 'index.hbs': '{{!< default}}\n<p>v2, edited</p>\n' }
+    return { w, lost, job: await begin(w) }
+  }
+  const { w, lost, job } = await lostUpload(V2)
+  assert.deepEqual(driftOf(job), { kind: 'clean', since: 2 })
+  assert.deepEqual(w.madeAsked, [job.deploy_id], 'asked once, the job\'s own excepted')
+  assert.ok(!w.bucket.has(liveCopyPath(P, S)), 'no live copy kept')
+  const before = uploads(w)
+  await ship({ jobId: job.id, userId: U, mode: 'activate' }, w.io)
+  assert.equal((w.jobs.get(job.id) as JobRow).stage, 'done', 'Ship it is not stopped')
+  assert.equal(uploads(w), before + 1)
+  assert.equal(statusOf(w, lost), 'failed', 'never rewritten, however exact the match')
+  const edited = await lostUpload({ ...V2, 'README.md': '# Notez\n' })
+  const found = driftOf(edited.job)
+  assert.equal(found?.kind, 'found')
+  assert.equal((found as { since: number }).since, 1, 'since the baseline, as before')
+  assert.ok(edited.w.bucket.has(liveCopyPath(P, S)))
+})
+
+test('7.32 (DW-397) drift, an unrecorded Roll back: the site holds an OLDER accepted version exactly — D3c since that version. Asked only once a difference is found, and never the job\'s own files', async () => {
+  const { w, state } = project({ live: [liveOf(SHIPPED), liveOf(SHIPPED)] })
+  await shipOnce(w)
+  state.bound = 'inflozo-notes'
+  state.n = 2
+  state.files = { ...SHIPPED, 'index.hbs': '{{!< default}}\n<p>v2</p>\n' }
+  await shipOnce(w)
+  assert.deepEqual(w.madeAsked, [], 'the first check matched its baseline: nothing more is asked')
+  state.n = 3
+  assert.deepEqual(driftOf(await begin(w)), { kind: 'clean', since: 1 }, 'the baseline is v2; the site holds v1')
+  assert.equal(w.madeAsked.length, 1)
+  // the job's own deploy — the very files a hand edit on the site happens to equal — is never what proves them Inflozo's
+  const own = { ...SHIPPED, 'index.hbs': '{{!< default}}\n<p>v3</p>\n' }
+  state.files = own
+  w.io.liveTheme = async () => liveOf(own)
+  const job = await begin(w)
+  assert.equal(driftOf(job)?.kind, 'found')
+  assert.equal(w.madeAsked.at(-1), job.deploy_id)
+})
+
+test('7.32 (DW-397) the versions made cannot be read: never a failed check — the drift is reported as before and logged; once is retried', async () => {
+  const run = async (made: Array<Error | null>) => {
+    const V2 = { ...SHIPPED, 'index.hbs': '{{!< default}}\n<p>v2</p>\n' }
+    const { w, state } = project({ upload: [okAnswer(), adminError('ghost_unreachable')], live: [liveOf(SHIPPED), liveOf(V2)], made })
+    await shipOnce(w)
+    state.bound = 'inflozo-notes'
+    state.n = 2
+    state.files = { ...V2 }
+    await shipOnce(w)
+    const job = await begin(w)
+    return { w, job }
+  }
+  const { w, job } = await run([dbDown(), dbDown()])
+  assert.equal(job.stage, 'awaiting_ship')
+  assert.equal(driftOf(job)?.kind, 'found')
+  assert.equal((driftOf(job) as { since: number }).since, 1)
+  assert.ok(w.logged.includes('deploy: the versions made for the site were not read'))
+  const once = await run([dbDown()])
+  assert.deepEqual(driftOf(once.job), { kind: 'clean', since: 2 })
+  assert.ok(!once.w.logged.includes('deploy: the versions made for the site were not read'))
 })

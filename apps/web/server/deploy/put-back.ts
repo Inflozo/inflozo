@@ -1,6 +1,6 @@
 import { snapshotObjectKey } from '../../app/(app)/app/(authed)/account/deletion-rule.ts'
 import { hostOf } from '../../lib/connect-rule.ts'
-import { activateAnswer, deployError, themeNotHeld, uploadAnswer, versionNumber, type DeployCode, type DeployError, type Locked } from '../../lib/deploy.ts'
+import { activateAnswer, activationLost, deployError, themeNotHeld, uploadAnswer, versionNumber, type DeployCode, type DeployError, type Locked } from '../../lib/deploy.ts'
 import { causeShown, historyCopyPath, type ContentManifest, type DriftRecord } from '../../lib/drift.ts'
 import { actionOf, HISTORY_WORDS, isStoredVersion } from '../../lib/retention.ts'
 import { compareLive, sendActivate, sendUpload, STALLED_MS, twice, type Called, type DeployIo } from './run.ts'
@@ -59,6 +59,12 @@ import { compareLive, sendActivate, sendUpload, STALLED_MS, twice, type Called, 
  * files under the FROZEN name the drift check reads, and a restore activates or uploads under the ORIGINAL's name, never that one
  * (AD-19) — so the drift baseline holds, and a row carrying the snapshot's manifest would compare Inflozo's theme with the old one
  * (a false drift on every ship, which FR-J16 forbids). Ghost refusing, or the theme left not live: nothing is written.
+ *
+ * STORY 7.32 — WHAT NEITHER MAY SAY (DW-424, R-319). Once a write was SENT to Ghost (`sent`, from just before the first), a failure of
+ * ours is `deploy_lost` in `HISTORY_WORDS.lost`' sentence ("may already be live"), never "before anything reached your site"; so is an
+ * activation whose answer was lost (`activationLost`, Ship it's own predicate) — after a Roll back's accepted upload the row is still
+ * D2d's `uploaded`. And "Try again" works: the site's other live versions are demoted BEFORE this one is written live (`goLive`), so a
+ * demote that fails never leaves two Live rows a second press would refuse as `live`.
  */
 
 /** what the put-back reads of the version's row */
@@ -75,7 +81,8 @@ export type PutBackRow = {
 export type PutBackIo = Pick<DeployIo, 'call' | 'log' | 'liveTheme'> & {
   /** `put` is the check's live copy alone (`historyCopyPath`, `replace`) */
   artifacts: Pick<DeployIo['artifacts'], 'get' | 'put'>
-  deploys: Pick<DeployIo['deploys'], 'update' | 'demote'>
+  /** `made` is the check's alone (Story 7.32): the versions Inflozo made for the site, asked once a difference is found */
+  deploys: Pick<DeployIo['deploys'], 'update' | 'demote' | 'made'>
   /** Story 7.23b — the site's saved pre-Inflozo theme (`site_snapshots`, one row per site), the user's own, or null */
   original: (a: { siteId: string; userId: string }) => Promise<OriginalRow | null>
   /** Story 7.23b — the `site-snapshots` bucket: an object by its key (no bucket prefix — `snapshotObjectKey`), or null when the store
@@ -149,7 +156,7 @@ export async function checkBeforePutBack(io: PutBackIo, a: Asked): Promise<Check
     const { row, linked, at } = admitted
     const baseline = await twice(io, 'drift baseline', () => io.baseline(at))
     if (baseline === null || baseline.content_manifest === null || typeof baseline.content_manifest !== 'object') return { drift: null }
-    const answer = await compareLive(io, { siteId: row.site_id, userId: a.userId, theme: row.theme_name, route: ROUTE, since: versionNumber(baseline.version), manifest: baseline.content_manifest, at: { deploy: row.id } })
+    const answer = await compareLive(io, { siteId: row.site_id, userId: a.userId, theme: row.theme_name, route: ROUTE, since: versionNumber(baseline.version), manifest: baseline.content_manifest, at: { deploy: row.id }, made: () => io.deploys.made(at) })
     if ('bytes' in answer) await twice(io, 'history copy', () => io.artifacts.put(historyCopyPath(a.projectId, row.site_id), answer.bytes, { replace: true }))
     const { record } = answer
     return { drift: record.kind === 'unverified' ? { ...record, cause: causeShown(record.cause, linked.declined) } : record }
@@ -177,6 +184,9 @@ async function locked<T>(io: PutBackIo, a: { projectId: string; userId: string }
   }
 }
 
+/** STORY 7.32 (R-319) — History lost track of a put-back or a restore once a write was sent: the theme may already be live */
+const lostTrack = (message: string): { refused: DeployError } => ({ refused: { code: 'deploy_lost' satisfies DeployCode, message } })
+
 export async function putBack(io: PutBackIo, a: Asked): Promise<PutBackOutcome> {
   return locked(io, a, (key) => putBackHeld(io, a, key))
 }
@@ -186,6 +196,8 @@ async function putBackHeld(io: PutBackIo, a: Asked, key: string | null): Promise
   /** the version Ghost has acted on — an upload accepted or an activation made — once it has: a record failing after that is not
    *  "nothing reached your site" (`DEPLOY_WORDS.infrastructure`) but History failing to note what did */
   let acted: number | null = null
+  /** Story 7.32 — the version a write was sent for, from just before the first: ours from then on is `deploy_lost` */
+  let sent: number | null = null
   try {
     // 1–2. the row and the refusals, with nothing sent to Ghost
     const admitted = await admit(io, a)
@@ -195,6 +207,7 @@ async function putBackHeld(io: PutBackIo, a: Asked, key: string | null): Promise
     if (linked.siteId !== key) return 'busy'
     host = hostOf(linked.url)
     const ctx = { host, siteId: row.site_id }
+    const n = versionNumber(row.version)
     const now = a.now.toISOString()
     const action = actionOf(row, { linkedSiteId: linked.siteId, newest: await twice(io, 'newest accepted', () => io.newest(at)) })
     // the I/O matrix's "logged by code": the code alone — never Ghost's detail or the host
@@ -202,27 +215,34 @@ async function putBackHeld(io: PutBackIo, a: Asked, key: string | null): Promise
       io.log('put-back: Ghost refused', { code })
       return { refused: deployError(code, { ...ctx, ...(detail === undefined ? {} : { detail }) }) }
     }
-    /** live: this row live, activated and stamped (and accepted, after an upload); every other row live on the site demoted. Every
-     *  caller `return await`s it: a bare `return goLive()` leaves the `try` before its writes fail, and the catch never hears them */
+    const lost = (): PutBackOutcome => {
+      io.log('put-back: lost track once a write was sent', { code: 'deploy_lost' })
+      return lostTrack(HISTORY_WORDS.lost(n, host))
+    }
+    /** live: every other row live on the site demoted, then this row live, activated and stamped (and accepted, after an upload) — in
+     *  that order, so a record that fails half-way is one a second press mends (Story 7.32). Every caller `return await`s it: a bare
+     *  `return goLive()` leaves the `try` before its writes fail, and the catch never hears them */
     const goLive = async (accepted: boolean): Promise<PutBackOutcome> => {
-      await twice(io, 'put-back live', () => io.deploys.update(row.id, a.userId, { status: 'live', activated: true, activated_at: now, ...(accepted ? { accepted_at: now } : {}) }))
       await twice(io, 'demote', () => io.deploys.demote({ siteId: row.site_id, userId: a.userId, except: row.id }))
+      await twice(io, 'put-back live', () => io.deploys.update(row.id, a.userId, { status: 'live', activated: true, activated_at: now, ...(accepted ? { accepted_at: now } : {}) }))
       return 'live'
     }
     const activation = (): Promise<Called> => sendActivate(io, { siteId: row.site_id, themeName: row.theme_name, route: ROUTE })
 
     // 3. RE-ACTIVATE: Ghost holds the files — the activation alone. Refused, nothing changes (the row stays D2d's)
     if (action === 'reactivate') {
+      sent = n
       const answer = await activation()
+      if (activationLost(answer)) return lost()
       if ('thrown' in answer) return ghostSaid(answer.thrown)
       const activated = activateAnswer(answer)
       if ('failed' in activated) return ghostSaid(activated.failed)
       if ('ok' in activated) {
-        acted = versionNumber(row.version)
+        acted = n
         return await goLive(false)
       }
-      // busy or down, as `uploadAnswer` reads the same statuses
-      if (answer.status === 429 || answer.status >= 500) return ghostSaid('ghost_unavailable')
+      // busy, as `uploadAnswer` reads the same status
+      if (answer.status === 429) return ghostSaid('ghost_unavailable')
       // activation runs Ghost's own theme check too (`activate.js:55-60`): its refusal is said with Ghost's detail, never retried —
       // unless Ghost no longer holds the theme at all (`themeNotHeld`): then the spec's own rule, "otherwise re-upload", and the
       // Roll back below sends the stored zip
@@ -231,26 +251,30 @@ async function putBackHeld(io: PutBackIo, a: Asked, key: string | null): Promise
 
     // 4. ROLL BACK: the stored zip, uploaded again under the frozen name — exactly what Ship it sends
     const bytes = await twice(io, 'artifact get', () => io.artifacts.get(row.artifact_path as string))
+    sent = n
     const posted = await sendUpload(io, { siteId: row.site_id, themeName: row.theme_name, bytes, route: ROUTE })
-    if ('thrown' in posted) return ghostSaid(posted.thrown)
+    // no answer is said as Ghost's; anything else thrown is ours, and the chokepoint's audit write can throw after Ghost took the zip
+    if ('thrown' in posted) return posted.thrown === 'ghost_unreachable' ? ghostSaid(posted.thrown) : lost()
     const upload = uploadAnswer(posted)
     // Ghost said no (its 422 `ThemeValidationError` among them): nothing recorded, the site untouched — never retried (VERIFY 10)
     if ('failed' in upload) return ghostSaid(upload.failed, upload.detail)
-    acted = versionNumber(row.version)
+    acted = n
     // R-264: an upload under the ACTIVE name is live at once — no activation is sent
     if (upload.active) return await goLive(true)
     // accepted, under an inactive name: Ghost holds these files now (DW-400), then the activation
     await twice(io, 'put-back uploaded', () => io.deploys.update(row.id, a.userId, { status: 'uploaded', accepted_at: now }))
     const answer = await activation()
     if (!('thrown' in answer) && 'ok' in activateAnswer(answer)) return await goLive(false)
-    // the theme is on the site whatever the activation answered: D2d's row, Re-activate from there
-    return 'uploaded'
+    // the theme is on the site whatever the activation answered: D2d's row, Re-activate from there — and, where its answer was lost,
+    // it may be live too
+    return activationLost(answer) ? lost() : 'uploaded'
   } catch (e) {
-    // a database or store answer, twice (AD-20's rule): ours, said as such — and once Ghost has acted, said as what it is: the
-    // version reached the site and History could not record it
+    // a database or store answer, twice (AD-20's rule): ours, said as such — once a write was sent, as a version that may be live
+    // (R-319); once Ghost has acted, as what it is: the version reached the site and History could not record it
     io.log('put-back: infrastructure failed', { code: (e as { code?: string } | null)?.code, acted: acted === null ? 'no' : 'yes' })
     const ours = deployError('deploy_infrastructure', { host })
-    return { refused: acted === null ? ours : { ...ours, message: HISTORY_WORDS.unrecorded(acted, host) } }
+    if (acted !== null) return { refused: { ...ours, message: HISTORY_WORDS.unrecorded(acted, host) } }
+    return sent !== null ? lostTrack(HISTORY_WORDS.lost(sent, host)) : { refused: ours }
   }
 }
 
@@ -275,6 +299,8 @@ async function restoreHeld(io: PutBackIo, a: { userId: string; projectId: string
   let host = ''
   /** whether Ghost has acted — an activation made or an upload accepted — so a record failing after it is said as what it is */
   let acted = false
+  /** Story 7.32 — whether a write was sent, from just before the first: ours from then on is `deploy_lost` */
+  let sent = false
   try {
     // 1. the linked site, then its saved original — the one asked, else gone (replaced by a later capture, purged, or another site's).
     // A later capture keeps the row's id (an upsert on `site_id`), so the one History drew is its id AND its `captured_at`
@@ -298,6 +324,10 @@ async function restoreHeld(io: PutBackIo, a: { userId: string; projectId: string
       io.log('restore: Ghost refused', { code })
       return { refused: deployError(code, { ...ctx, ...(detail === undefined ? {} : { detail }) }) }
     }
+    const lost = (): RestoreOutcome => {
+      io.log('restore: lost track once a write was sent', { code: 'deploy_lost' })
+      return lostTrack(HISTORY_WORDS.restoreLost(host))
+    }
     /** live: every `live` row on the site is no longer live; nothing else is written (`return await`, as `putBack`'s `goLive`) */
     const goLive = async (): Promise<RestoreOutcome> => {
       acted = true
@@ -307,12 +337,14 @@ async function restoreHeld(io: PutBackIo, a: { userId: string; projectId: string
     const activation = (): Promise<Called> => sendActivate(io, { siteId: linked.siteId, themeName: name, route: ROUTE })
 
     // 3. ACTIVATE FIRST: Ghost's own copy of the original, as it holds it
+    sent = true
     const answer = await activation()
+    if (activationLost(answer)) return lost()
     if ('thrown' in answer) return ghostSaid(answer.thrown)
     const activated = activateAnswer(answer)
     if ('ok' in activated) return await goLive()
     if ('failed' in activated) return ghostSaid(activated.failed)
-    if (answer.status === 429 || answer.status >= 500) return ghostSaid('ghost_unavailable')
+    if (answer.status === 429) return ghostSaid('ghost_unavailable')
     // Ghost's check (activation runs it too, `activate.js:55-60`) — or a default theme Ghost says it lacks (never seen): Ghost's words
     if (!themeNotHeld(answer) || GHOST_DEFAULTS.has(name)) return ghostSaid('ghost_theme_refused', activated.detail)
 
@@ -321,7 +353,7 @@ async function restoreHeld(io: PutBackIo, a: { userId: string; projectId: string
     // the store no longer has it (purged, or a capture replacing it since the read): gone, as the download's 404 — never "try again"
     if (bytes === null) return 'gone'
     const posted = await sendUpload(io, { siteId: linked.siteId, themeName: name, bytes, route: ROUTE })
-    if ('thrown' in posted) return ghostSaid(posted.thrown)
+    if ('thrown' in posted) return posted.thrown === 'ghost_unreachable' ? ghostSaid(posted.thrown) : lost()
     const upload = uploadAnswer(posted)
     // Ghost said no (its 422 among them): nothing changed — never retried (VERIFY 10)
     if ('failed' in upload) return ghostSaid(upload.failed, upload.detail)
@@ -329,11 +361,12 @@ async function restoreHeld(io: PutBackIo, a: { userId: string; projectId: string
     if (upload.active) return await goLive()
     const again = await activation()
     if (!('thrown' in again) && 'ok' in activateAnswer(again)) return await goLive()
-    // on the site, not live: nothing written
-    return 'uploaded'
+    // on the site, not live — or, its answer lost, perhaps live: nothing written
+    return activationLost(again) ? lost() : 'uploaded'
   } catch (e) {
     io.log('restore: infrastructure failed', { code: (e as { code?: string } | null)?.code, acted: acted ? 'yes' : 'no' })
     const ours = deployError('deploy_infrastructure', { host })
-    return { refused: acted ? { ...ours, message: HISTORY_WORDS.restoreUnrecorded(host) } : ours }
+    if (acted) return { refused: { ...ours, message: HISTORY_WORDS.restoreUnrecorded(host) } }
+    return sent ? lostTrack(HISTORY_WORDS.restoreLost(host)) : { refused: ours }
   }
 }

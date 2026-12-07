@@ -5,7 +5,7 @@ import type { Finding, QualityVerdict, Verdict } from '@inflozo/theme-compiler/g
 import { themeBudget } from '@inflozo/theme-compiler/budget'
 import type { RoutesOutcome } from '../../lib/routes-upload.ts'
 import {
-  ACCOUNT_COMPILES_PER_HOUR, activateAnswer, budgetFinding, CANCELLABLE, deployError, DEPLOY_WORDS, editsHash, EXPORT_WORDS, exportPath, HOUR_MS, isMoving, isSnapshotError, overLimit, refusalWords, ROUTES_REASONS, SITE_DEPLOYS_PER_HOUR, snapshotError, thrownCode, uploadAnswer, versionNumber,
+  ACCOUNT_COMPILES_PER_HOUR, activateAnswer, activationLost, budgetFinding, CANCELLABLE, deployError, DEPLOY_WORDS, editsHash, EXPORT_WORDS, exportPath, HOUR_MS, isMoving, isSnapshotError, overLimit, refusalWords, ROUTES_REASONS, SITE_DEPLOYS_PER_HOUR, snapshotError, thrownCode, uploadAnswer, versionNumber,
   type DeployError, type DeployKind, type DeployStatus, type DeployView, type ExportView, type Locked, type Mode, type PreflightFacts, type RoutesEnding, type SnapshotTiming, type Stage, type Timings,
 } from '../../lib/deploy.ts'
 import { hostOf } from '../../lib/connect-rule.ts'
@@ -79,6 +79,11 @@ import { unzipTheme } from './zip.ts'
  * is `deploy_lost` (R-316), never "before anything reached your site", and wherever a site job ends `failed` its deploy's row is
  * settled (`settleDeploy`, inside `fail`). THE STALL RULE is `settleStalled`: the wizard's poll and the nightly `prune-artifacts` both
  * run it, so a deploy whose invocation died with nobody watching is still recorded and told — once, by the compare-and-set's winner.
+ *
+ * STORY 7.32 — A PARTIAL SUCCESS NEVER SAYS MORE THAN INFLOZO KNOWS (FR-J8). An activation whose answer was lost (`activationLost`)
+ * still ends `done` with its deploy `uploaded`, and `stage_timings.activating.lost` says so: the window and the notification then say
+ * the theme may already be live (R-320, DW-425). And drift is asserted only against files Inflozo did not write (DW-397): a live theme
+ * that differs from the baseline but is exactly a version made for this project × site reads clean since that version (`madeSince`).
  */
 
 export type JobRow = {
@@ -144,6 +149,9 @@ export type DeployCall = (args: {
   route: string
 }) => Promise<{ ok: boolean; status: number; body: unknown; text: string }>
 
+/** Story 7.32 — a version Inflozo made, as the drift check compares it with the site */
+export type MadeVersion = { version: string; content_manifest: ContentManifest }
+
 export type DeployIo = {
   /** the project's compile input and every row it read, owned (`compileInputOf`); null when not the caller's. Story 7.26: `siteId`
    *  null is the export's read — no site, deploys, binding or held names; `site` null */
@@ -188,6 +196,11 @@ export type DeployIo = {
      *  every file under a theme's name on each (`storage.js:95-107`). Its version and manifest, or null when there is none. Story
      *  7.27a — and FR-J14's baseline too: its release and its variant manifest; `except` optional (the route reads it before any row) */
     baseline: (a: { projectId: string; siteId: string; userId: string; except?: string }) => Promise<({ version: string; content_manifest: ContentManifest | null } & NonNullable<Baseline>) | null>
+    /** STORY 7.32 (DW-397) — THE VERSIONS INFLOZO MADE for this project × site, newest first, other than `except` (the job's own):
+     *  `failed` (an upload whose answer was lost keeps its manifest), `uploaded` or `live`, each with the manifest stored with its
+     *  artefact. Asked only once a difference from the baseline is found.
+     *  ponytail: the newest 20; widen it if a match is ever missed */
+    made: (a: { projectId: string; siteId: string; userId: string; except?: string }) => Promise<readonly MadeVersion[]>
   }
   /** Story 7.18b (DW-374) — the project's link as it stands NOW (`projects.linked_site_id` and that site's address, or null when
    *  unlinked), and the job's own site's address — read at Ship it, so a theme only ever goes to the project's current site */
@@ -398,8 +411,9 @@ function clock(io: DeployIo, job: JobRow) {
       if (moved) current = stage
       return moved
     },
-    /** a stage's own detail — the zip's size on compiling; since Story 7.26 the export's distinct warning codes on checking */
-    note(stage: Exclude<Stage, 'snapshotting'>, patch: { bytes?: number; warnings?: number }) {
+    /** a stage's own detail — the zip's size on compiling; since Story 7.26 the export's distinct warning codes on checking; since
+     *  Story 7.32 a lost switch on activating */
+    note(stage: Exclude<Stage, 'snapshotting'>, patch: { bytes?: number; warnings?: number; lost?: true }) {
       const t = timings[stage]
       if (t !== undefined) timings[stage] = { ...t, ...patch }
     },
@@ -748,6 +762,7 @@ async function driftStep(io: DeployIo, job: SiteJob, c: Clock, read: ProjectRead
   const answer = await compareLive(io, {
     siteId: job.site_id, userId: job.user_id, theme: read.bound, route: ROUTE, since: versionNumber(baseline.version), manifest: baseline.content_manifest,
     names: { layers, canvases: read.names }, at: { job: job.id },
+    made: () => io.deploys.made({ projectId: job.project_id, siteId: job.site_id, userId: job.user_id, except: own }),
   })
   if ('bytes' in answer) await twice(io, 'live copy', () => io.artifacts.put(liveCopyPath(job.project_id, job.site_id), answer.bytes, { replace: true }))
   await c.drift(answer.record)
@@ -761,7 +776,8 @@ async function driftStep(io: DeployIo, job: SiteJob, c: Clock, read: ProjectRead
  *   - a throw: the chokepoint's `credential_missing` is `no_token`, anything else `unreachable`;
  *   - Ghost's 401 `token_refused`, 403 `role`, 400 or 404 `missing` (R-288), anything else `unreachable` with its status;
  *   - a zip that will not unzip: `unreadable`;
- *   - nothing different: D3c's `clean` since the baseline's version;
+ *   - nothing different: D3c's `clean` since the baseline's version — and, Story 7.32, different from it but exactly a version Inflozo
+ *     made (`made`, asked only then): `clean` since that one (`madeSince`);
  *   - else D3a's `found`, each file labelled by `labelOf` — a partial by its layer's CURRENT name where `names` holds it (Ship it
  *     compiled the docs), else by the name the manifest kept (the History check reads no working document).
  * A FOUND drift within `LIVE_COPY_MAX_BYTES` hands back the bytes it read, for the caller to keep under ITS key before it records,
@@ -773,6 +789,7 @@ export async function compareLive(
   a: {
     siteId: string; userId: string; theme: string; route: string; since: number; manifest: ContentManifest
     names?: Parameters<typeof labelOf>[2]; at: Record<string, string>
+    made: () => Promise<readonly MadeVersion[]>
   },
 ): Promise<{ record: Exclude<DriftRecord, { kind: 'reading' }> } | { record: Extract<DriftRecord, { kind: 'found' }>; bytes: Uint8Array }> {
   const { theme, since, manifest } = a
@@ -802,7 +819,9 @@ export async function compareLive(
     return unverified('unreadable')
   }
   const diff = compareManifests(manifest, live)
-  if (diff.changed.length + diff.added.length + diff.removed.length === 0) return { record: { kind: 'clean', since } }
+  if (sameFiles(diff)) return { record: { kind: 'clean', since } }
+  const ours = await madeSince(io, a, live)
+  if (ours !== null) return { record: { kind: 'clean', since: ours } }
   const names = a.names ?? {}
   const kept = (path: string, kind: 'changed' | 'removed'): DriftFile => {
     const entry = manifest[path] as ManifestEntry | undefined
@@ -821,6 +840,22 @@ export async function compareLive(
     return { record: { ...record, kept: false } }
   }
   return { record, bytes: answer.bytes }
+}
+
+const sameFiles = (d: ReturnType<typeof compareManifests>): boolean => d.changed.length + d.added.length + d.removed.length === 0
+
+/** STORY 7.32 (DW-397) — DRIFT IS ASSERTED ONLY AGAINST FILES INFLOZO DID NOT WRITE: the newest version made for the site that the live
+ *  files match exactly, or null. An upload Ghost kept and Inflozo recorded `failed`, or a Roll back History could not record, leaves the
+ *  site holding a version that is not the baseline; an exact match is the proof whatever its row says, and such a site holds no edit of
+ *  the customer's. Versions that cannot be read are no match: the drift is reported, and it is logged. */
+async function madeSince(io: Pick<DeployIo, 'log'>, a: Pick<Parameters<typeof compareLive>[1], 'made' | 'at'>, live: Parameters<typeof compareManifests>[1]): Promise<number | null> {
+  try {
+    const match = (await twice(io, 'versions made', a.made)).find((v) => sameFiles(compareManifests(v.content_manifest, live)))
+    return match === undefined ? null : versionNumber(match.version)
+  } catch {
+    io.log('deploy: the versions made for the site were not read', a.at)
+    return null
+  }
 }
 
 // ── the doors ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -1170,22 +1205,25 @@ async function activateSteps(io: DeployIo, job: SiteJob, c: Clock): Promise<void
 }
 
 /** `activating`: `PUT themes/{name}/activate/`, then — only once it is live — the routes step (R-254). A refusal that is not
- *  the key's or the plan's leaves the theme uploaded and not live (D2e), and nothing is called failed. */
+ *  the key's or the plan's leaves the theme uploaded and not live (D2e), and nothing is called failed. Story 7.32: an answer that was
+ *  lost ends the same way, noted on the stage, because Ghost may have switched (R-320).
+ *  ponytail: the deploy's row holds no "maybe", so History still reads "Uploaded, not live" until a Re-activate or the next ship; a
+ *  stored one needs a migration. */
 async function activateStep(io: DeployIo, job: SiteJob, c: Clock, deploy: DeployRow, read: ProjectRead): Promise<void> {
   await c.enter('activating', { error: null })
   const ctx = errorCtx(read, job.site_id)
   const answer = await sendActivate(io, { siteId: job.site_id, themeName: deploy.theme_name, route: ROUTE })
-  if ('thrown' in answer) {
-    // the theme is on the site whatever happened here — D2e, never "nothing reached your site"
-    if (answer.thrown === 'write_not_allowed') return void (await fail(io, job, c, deployError('deploy_lost', ctx)))
-    return void (await c.end('done'))
-  }
-  const activated = activateAnswer(answer)
+  // the theme is on the site whatever happened here — D2e, never "nothing reached your site"
+  if ('thrown' in answer && answer.thrown === 'write_not_allowed') return void (await fail(io, job, c, deployError('deploy_lost', ctx)))
+  const activated = 'thrown' in answer ? { notLive: true } : activateAnswer(answer)
   if ('failed' in activated) {
     if (activated.failed === 'ghost_plan_refused') await twice(io, 'capability', () => io.capability({ siteId: job.site_id, userId: job.user_id, refused: true }))
     return void (await fail(io, job, c, deployError(activated.failed, ctx)))
   }
-  if ('notLive' in activated) return void (await c.end('done'))
+  if ('notLive' in activated) {
+    if (activationLost(answer)) c.note('activating', { lost: true })
+    return void (await c.end('done'))
+  }
   await goLive(io, job, c, deploy)
 }
 

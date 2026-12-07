@@ -78,7 +78,15 @@ export const UNSTOPPABLE: readonly Stage[] = ['uploading', 'activating']
 
 /** What `stage_timings` holds: each stage's start and, once it ends, its duration; compiling records the zip's size, and
  *  Ship it's routes step its outcome (`RoutesEnding`) — NFR-9's structured deploy log, one object per job. */
-export type Timing = { at: string; ms?: number; bytes?: number; warnings?: number }
+export type Timing = {
+  at: string
+  ms?: number
+  bytes?: number
+  warnings?: number
+  /** STORY 7.32 (DW-425, R-320) — on `activating` alone: the switch's answer was lost (`activationLost`), so Ghost may have made it.
+   *  Each activation starts its stage afresh, so a Re-activate clears it */
+  lost?: true
+}
 /** STORY 7.20a — the capture's own record: the live theme's name and version and the zip's size, or `marked` (the live theme
  *  is already Inflozo's, nothing captured), or `skipped` (Deploy without a snapshot — no stage entered, so no `at`) */
 export type SnapshotTiming = { at?: string; ms?: number; bytes?: number; theme?: string; version?: string | null; marked?: true; skipped?: true }
@@ -111,11 +119,13 @@ export function stepOf(stage: Stage, timings: Timings = {}): Step {
 /** The step's number on the rail, from 1, counted in the rail that shows (`stepsFor`). */
 export const stepNumber = (step: Step, steps: readonly RailStep[]): number => steps.findIndex((s) => s.id === step) + 1
 
-/** The job's ending once it is `done`: Live (activated), D2e (activation asked for and not done) or D2f (Deploy only). */
-export function endingOf(stage: Stage, deploy: { activated: boolean } | null, timings: Timings = {}): 'live' | 'notLive' | 'uploadOnly' | null {
+/** The job's ending once it is `done`: Live (activated), D2e (activation asked for and not done), D2e's card in R-320's words
+ *  (activation asked for and its answer lost: it may be live) or D2f (Deploy only). */
+export function endingOf(stage: Stage, deploy: { activated: boolean } | null, timings: Timings = {}): 'live' | 'notLive' | 'maybeLive' | 'uploadOnly' | null {
   if (stage !== 'done' || deploy === null) return null
   if (deploy.activated) return 'live'
-  return timings.activating !== undefined ? 'notLive' : 'uploadOnly'
+  if (timings.activating === undefined) return 'uploadOnly'
+  return timings.activating.lost === true ? 'maybeLive' : 'notLive'
 }
 
 // ── the theme's name and version ────────────────────────────────────────────────────────────────────────────────────
@@ -332,6 +342,13 @@ export function thrownCode(thrown: unknown): 'ghost_unreachable' | 'write_not_al
   return 'deploy_infrastructure'
 }
 
+/** STORY 7.32 (DW-425) — IS AN ACTIVATION LOST: its outcome unknown, so Ghost may have switched. The call threw (no answer, or ours),
+ *  or Ghost answered 5xx — it switches the running site before it writes the setting (`themes.js:62-63`, 6.58.0), so a 500 between
+ *  the two leaves the theme live. An answer Ghost gave (4xx, a 429 among them, or a redirect) is known, and an off-list write was
+ *  never sent. The one predicate: Ship it, Re-activate and History's put-backs. */
+export const activationLost = (answer: GhostAnswer | { thrown: ReturnType<typeof thrownCode> }): boolean =>
+  'thrown' in answer ? answer.thrown !== 'write_not_allowed' : answer.status >= 500
+
 // ── every sentence (the spec's "Words") ─────────────────────────────────────────────────────────────────────────────
 
 const s = (n: number) => (n === 1 ? '' : 's')
@@ -494,8 +511,8 @@ export const DEPLOY_WORDS = {
   overIcons: 'Icons',
   overFonts: 'Fonts',
   overOther: 'Everything else',
-  /** Ship it says it only while no upload began (Story 7.31): from then on it is `lost`. History's put-backs still say it after
-   *  one (DW-424, Story 7.32's) */
+  /** Said only while nothing was sent to Ghost: from Ship it's upload on it is `lost` (Story 7.31), from a History write on it is
+   *  `HISTORY_WORDS.lost` (Story 7.32) */
   infrastructure: 'Something went wrong on our side before anything reached your site. Try again.',
   /** STORY 7.31 (R-316) — Inflozo lost track of a deploy once its upload began */
   lost: (host: string) => `We lost track of this deploy part-way, so your new theme may already be on ${host}. Check your site, and ship again if it isn't there.`,
@@ -511,6 +528,11 @@ export const DEPLOY_WORDS = {
   uploadedRow: (bytes: number, ms: number) => `Uploaded to Ghost · ${themeSize(bytes)} · ${seconds(ms)}s`,
   activatingDidnt: (n: number) => `Activating ${versionLabel(n)} · Didn't complete`,
   liveChip: (prev: number | null) => (prev === null ? null : `live: ${versionLabel(prev)}`),
+  /** STORY 7.32 (R-320) — D2e's card when the switch's answer was lost: Ghost may have made it */
+  maybeLiveTitle: 'Your theme is on your site and may already be live.',
+  maybeLiveBody: (n: number, host: string) =>
+    `${versionLabel(n)} uploaded cleanly, but we lost Ghost's answer when we asked it to switch, so ${host} may already be showing it. Re-activate ${versionLabel(n)} to be sure.`,
+  activatingLost: (n: number) => `Activating ${versionLabel(n)} · No answer`,
   reactivate: (n: number) => `Re-activate ${versionLabel(n)}`,
   activating: 'Activating…',
   leave: 'Leave it for now',

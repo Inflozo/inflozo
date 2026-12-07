@@ -158,6 +158,10 @@ const ROLLBACK = [
  *   - `gone`: `free` with v1 pruned since it was listed — a journey switches to it after the drawer has read `free`, so a pin of
  *     v1 is `gone` and the re-read drops the row; `pin-fails`: `free`, every pin answering as a request that failed;
  *   - `empty`, or no header: nothing shipped yet.
+ * STORY 7.32 — History lost track (R-319; `harnessAct` answers both the same):
+ *   - `lost`: `rollback`, nothing recorded — the put-back's call was lost;
+ *   - `lost-uploaded`: what a Roll back to v4 whose SWITCH was lost leaves — v4 on the site and the newest accepted (D2d's
+ *     Re-activate), v5 still recorded live; a journey switches to it while the confirm is open.
  * STORY 7.23b — D2a's original-theme row (`harnessRestore` answers its press):
  *   - `original`: the linked site's saved `casper 5.9.4`, then v2 live and v1;
  *   - `original-restored`: the same after a restore — v2 demoted to D2d's row with Re-activate, nothing live (a journey switches to
@@ -199,7 +203,9 @@ export async function harnessHistory(projectId: string): Promise<HistoryAnswer |
   }
   if (asked === 'original-empty') return answer([], ORIGINAL('5.9.4'))
   // Story 7.23a's shapes (`harnessAct` answers each one's put-back)
-  if (asked === 'rollback' || asked === 'refused' || asked === 'busy' || asked === 'disconnected') return answer(ROLLBACK)
+  if (asked === 'rollback' || asked === 'refused' || asked === 'busy' || asked === 'disconnected' || asked === 'lost') return answer(ROLLBACK)
+  // Story 7.32
+  if (asked === 'lost-uploaded') return answer(ROLLBACK.map((r) => (r.version === '4.0.0' ? { ...r, action: 'reactivate', acceptedAt: '2026-11-09T09:00:00.000Z' } : r)))
   // `rollback` with v4 pruned since the drawer read it: a journey switches to it while v4's confirm is open
   if (asked === 'rollback-gone') return answer(ROLLBACK.filter((r) => r.version !== '4.0.0'))
   if (asked === 'uploaded') {
@@ -233,7 +239,7 @@ const ORIGINAL = (version: string | null): OriginalTheme => ({
 /** STORY 7.23b — THE HARNESS'S RESTORE ORIGINAL, the editor's `historyRestore` seam (the route's POST `{ snapshot, captured, act: 'restore' }`
  *  everywhere else), answered by `x-inflozo-harness-restore` with no database and no Ghost: `live` (and no header) and `uploaded` its
  *  endings; `refused` Ghost's own check refusing the original (the route's 422, with Ghost's detail); `gone` the route's 404;
- *  `disconnected` and `busy` its 409s; anything else a request that failed. Stateless: a journey switches the history header while
+ *  `disconnected` and `busy` its 409s; `lost` (Story 7.32) R-319's sentence, the route's 502; anything else a request that failed. Stateless: a journey switches the history header while
  *  the press is held, so the re-read draws what the restore left. The real restore is `put-back.test.ts`' and walk step 122's. */
 export async function harnessRestore(projectId: string, snapshot: string, captured: string): Promise<ActOutcome> {
   if (!HARNESS || projectId !== HARNESS_PROJECT.id || typeof snapshot !== 'string') return { kind: 'failed' }
@@ -246,6 +252,7 @@ export async function harnessRestore(projectId: string, snapshot: string, captur
   if (asked === 'refused') return { kind: 'refused', code: 'ghost_theme_refused', detail: 'The theme "casper" is not compatible or contains errors. Missing template post.hbs.' }
   if (asked === 'gone') return { kind: 'gone' }
   if (asked === 'disconnected' || asked === 'busy') return { kind: 'refused', code: asked }
+  if (asked === 'lost') return { kind: 'refused', code: 'deploy_lost', message: HISTORY_WORDS.restoreLost('harness.example') }
   return { kind: 'failed' }
 }
 
@@ -253,7 +260,7 @@ export async function harnessRestore(projectId: string, snapshot: string, captur
  *  answered by `x-inflozo-harness-history`: `rollback`, `uploaded` and `rolled-back` go live; `refused` is Ghost's own check refusing the upload
  *  (the route's 422, with Ghost's detail); `busy` a ship of the site under way, `disconnected` the linked site disconnected and
  *  `elsewhere` another site's row (the route's 409s); `gone` and `rollback-gone` the route's 404 (`rollback-gone`'s read lacks v4,
- *  so the re-read drops it); anything else a request that failed. Stateless, as `harnessPin` is: the drawer's re-read answers the same
+ *  so the re-read drops it); `lost` and `lost-uploaded` (Story 7.32) R-319's sentence, the route's 502; anything else a request that failed. Stateless, as `harnessPin` is: the drawer's re-read answers the same
  *  list. The real put-back is `put-back.test.ts`' and walk step 121's. Only the harness project. */
 export async function harnessAct(projectId: string, deploy: string): Promise<ActOutcome> {
   if (!HARNESS || projectId !== HARNESS_PROJECT.id || typeof deploy !== 'string') return { kind: 'failed' }
@@ -262,6 +269,10 @@ export async function harnessAct(projectId: string, deploy: string): Promise<Act
   if (asked === 'refused') return { kind: 'refused', code: 'ghost_theme_refused', detail: 'The theme "inflozo-pilot-sections" is not compatible or contains errors. Missing template index.hbs.' }
   if (asked === 'busy' || asked === 'elsewhere' || asked === 'disconnected') return { kind: 'refused', code: asked }
   if (asked === 'gone' || asked === 'rollback-gone') return { kind: 'gone' }
+  if (asked === 'lost' || asked === 'lost-uploaded') {
+    const row = (await harnessHistory(projectId))?.rows.find((r) => r.id === deploy)
+    return { kind: 'refused', code: 'deploy_lost', message: HISTORY_WORDS.lost(versionNumber(row?.version ?? ''), 'harness.example') }
+  }
   return { kind: 'failed' }
 }
 

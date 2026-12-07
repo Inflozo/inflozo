@@ -18,8 +18,8 @@ const D = '00000000-0000-4000-8000-0000000000dd'
 const HOST = 'ghost6.inflozo.com'
 const finding: Finding = { code: 'markup_invalid', message: 'Home has a broken tag.', level: 'error', fatal: false, refs: ['home.hbs'] }
 const mailOf = (error: DeployError | Finding) => deployFailedEmail({ host: HOST, error, projectId: P })
-const ended = (over: Partial<EndedDeploy['deploy']> = {}, error: EndedDeploy['job']['error'] = null): EndedDeploy => ({
-  job: { user_id: U, project_id: P, site_id: S, error },
+const ended = (over: Partial<EndedDeploy['deploy']> = {}, error: EndedDeploy['job']['error'] = null, stage_timings: EndedDeploy['job']['stage_timings'] = {}): EndedDeploy => ({
+  job: { user_id: U, project_id: P, site_id: S, error, stage_timings },
   deploy: { id: D, version: '4.0.0', status: 'failed', gscan: null, quality: null, ...over },
   host: HOST,
 })
@@ -111,6 +111,24 @@ test('the notification by the deploy\'s status: live with its warnings (both che
   // an outside link (Ghost's plans) is the email's button, never the feed's: the row opens the project
   assert.equal(said(ended({}, deployError('ghost_plan_refused', { host: HOST }))).link, project)
   assert.equal(said(ended({}, finding)).body, finding.message)
+})
+
+test('7.32 (DW-425, R-320) the notification where Ghost may have switched — the switch\'s answer lost, or the deploy lost once the switch began: "may already be live", over the window\'s heading or R-316\'s sentence. The controls: a switch Ghost refused, a deploy lost before any switch, a refused key, and a deploy Ghost does not hold or made live', () => {
+  const maybe = `v5 is on ${HOST} and may already be live`
+  const notYet = `v5 is on ${HOST} but isn't live yet`
+  const said = (status: 'uploaded' | 'live' | 'failed', error: EndedDeploy['job']['error'], timings: EndedDeploy['job']['stage_timings']) => {
+    const { title, body, data } = deployNotice(ended({ status, version: '5.0.0' }, error, timings))
+    return [title, body, data.outcome]
+  }
+  const lost = deployError('deploy_lost', { host: HOST })
+  const at = { at: '2026-12-07T10:00:00Z' }
+  assert.deepEqual(said('uploaded', null, { activating: { ...at, lost: true } }), [maybe, 'Your theme is on your site and may already be live.', 'uploaded'])
+  assert.deepEqual(said('uploaded', lost, { uploading: at, activating: at }), [maybe, DEPLOY_WORDS.lost(HOST), 'uploaded'])
+  assert.deepEqual(said('uploaded', null, { activating: at }), [notYet, DEPLOY_WORDS.notLiveTitle, 'uploaded'])
+  assert.deepEqual(said('uploaded', lost, { uploading: at }), [notYet, DEPLOY_WORDS.lost(HOST), 'uploaded'])
+  assert.deepEqual(said('uploaded', deployError('ghost_key_refused', { host: HOST, siteId: S }), { activating: at }), [notYet, DEPLOY_WORDS.keyRefused, 'uploaded'])
+  assert.deepEqual(said('failed', lost, { uploading: at, activating: at })[0], `Deploy failed on ${HOST}`)
+  assert.deepEqual(said('live', null, { activating: { ...at, lost: true } })[0], `${HOST} is live`)
 })
 
 test('the payload (AD-25): ids and codes only, parsed on write — a row whose id is not one is refused', () => {

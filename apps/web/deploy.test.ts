@@ -8,7 +8,7 @@ import { CompileRefusal, REFUSAL } from '@inflozo/theme-compiler/refusal'
 import type { Finding } from '@inflozo/theme-compiler/gate'
 import { SETTING_WORDS } from '@inflozo/section-runtime/custom-settings'
 import {
-  activateAnswer, onward, BACKUP_WORDS, backupOwed, CANCELLABLE, canonical, CHECK_FAILED, checkRows, DEPLOY_WORDS, deployError, endingOf, fileLabel, GHOST_PLANS_HELP, inputsHash,
+  activateAnswer, activationLost, onward, BACKUP_WORDS, backupOwed, CANCELLABLE, canonical, CHECK_FAILED, checkRows, DEPLOY_WORDS, deployError, endingOf, fileLabel, GHOST_PLANS_HELP, inputsHash,
   isSnapshotError, movedFrom, MOVING, placeOf, refusalWords, SAFETY_PICTURE, SAFETY_WORDS, safetyOffered, SNAPSHOT_CODES, SNAPSHOT_WORDS, snapshotError, STAGE_NAMES, stepNumber, stepOf, STEPS,
   stepsFor, themeNameFor, themeNameOf, thrownCode, UNSTOPPABLE, updatesOwed, uploadAnswer, versionLabel, versionNumber, versionOf, type ShipState,
   editsHash,
@@ -58,6 +58,10 @@ test('the rail is the steps that show, numbered from them; every stage maps to i
   // the endings: Live, D2e (asked, not done), D2f (Deploy only)
   assert.equal(endingOf('done', { activated: true }), 'live')
   assert.equal(endingOf('done', { activated: false }, { activating: { at: 'x' } }), 'notLive')
+  // Story 7.32 (R-320): asked, and its answer lost — unless it is live after all
+  assert.equal(endingOf('done', { activated: false }, { activating: { at: 'x', lost: true } }), 'maybeLive')
+  assert.equal(endingOf('done', { activated: true }, { activating: { at: 'x', lost: true } }), 'live')
+  assert.equal(endingOf('failed', { activated: false }, { activating: { at: 'x', lost: true } }), null)
   assert.equal(endingOf('done', { activated: false }, {}), 'uploadOnly')
   assert.equal(endingOf('failed', { activated: false }), null)
 })
@@ -148,6 +152,20 @@ test('activateAnswer: live, the key or the plan refused (failed), or anything el
   assert.equal(thrownCode(Object.assign(new Error('x'), { name: 'AdminError', code: 'write_not_allowed' })), 'write_not_allowed')
   assert.equal(thrownCode(Object.assign(new Error('x'), { name: 'AdminError', code: 'credential_store_unavailable' })), 'deploy_infrastructure')
   assert.equal(thrownCode(new Error('plain')), 'deploy_infrastructure')
+})
+
+test('7.32 (DW-425) an activation is LOST when its outcome is unknown: the call threw — no answer, or ours — or Ghost answered 5xx; never an answer Ghost gave (2xx, a redirect, 4xx, a 429), and never an off-list write, which was not sent', () => {
+  for (const thrown of ['ghost_unreachable', 'deploy_infrastructure'] as const) assert.equal(activationLost({ thrown }), true, thrown)
+  assert.equal(activationLost({ thrown: 'write_not_allowed' }), false)
+  for (const status of [500, 502, 503, 504, 599]) assert.equal(activationLost(answer(status)), true, String(status))
+  for (const status of [200, 204, 301, 302, 400, 401, 403, 404, 422, 429, 499]) assert.equal(activationLost(answer(status)), false, String(status))
+})
+
+test('7.32 (R-320) the window\'s words for a lost switch, the owner\'s own — and none of D2e\'s claims that the site did not change', () => {
+  assert.equal(DEPLOY_WORDS.maybeLiveTitle, 'Your theme is on your site and may already be live.')
+  assert.equal(DEPLOY_WORDS.maybeLiveBody(5, 'mayachen.example.com'), "v5 uploaded cleanly, but we lost Ghost's answer when we asked it to switch, so mayachen.example.com may already be showing it. Re-activate v5 to be sure.")
+  assert.equal(DEPLOY_WORDS.activatingLost(5), 'Activating v5 · No answer')
+  for (const words of [DEPLOY_WORDS.maybeLiveTitle, DEPLOY_WORDS.maybeLiveBody(5, 'x')]) assert.doesNotMatch(words, /nothing on your site changed|isn't live yet|still serving/)
 })
 
 test('deployError: each code its sentence and fix (S8d′), the host named; the key\'s fix is Reconnect site at Manage keys', () => {

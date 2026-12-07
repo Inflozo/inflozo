@@ -662,6 +662,12 @@ export function DeployWizard({
   /** the version this job ships, else the next one */
   const n = view?.deploy ? versionNumber(view.deploy.version) || (ship?.n ?? 1) : (ship?.n ?? 1)
   const prev = view === null ? (ship?.prev ?? null) : view.previous
+  /** the theme on the site and not recorded live — one card (D2e's and D2f's) in its ending's words: the switch Ghost did not make
+   *  (D2e), STORY 7.32 the switch whose answer was lost, so it may be live and no version is said to be (R-320), or none asked for (D2f) */
+  const onSite =
+    ending_ === 'notLive' ? { title: W.notLiveTitle, body: W.notLiveBody(n, prev, host), row: W.activatingDidnt(n), live: W.liveChip(prev) }
+    : ending_ === 'maybeLive' ? { title: W.maybeLiveTitle, body: W.maybeLiveBody(n, host), row: W.activatingLost(n), live: null }
+    : { title: W.uploadOnlyTitle, body: W.uploadOnlyBody(n, prev, host), row: W.activatingNotRequested(n), live: W.liveChip(prev) }
   const major = view?.deploy?.gscan?.major ?? (Number(site?.version?.split('.')[0]) || 6)
   const checked = checkRows({ gscan: view?.deploy?.gscan ?? null, quality: view?.deploy?.quality ?? null }, major, ship?.required ?? [], names)
   // the checks FINISHED when their verdicts are stored — a Checking that ended on a failure stored none (the review, 2026-10-19)
@@ -711,7 +717,7 @@ export function DeployWizard({
   const envelope = error !== null && !isFinding(error)
   const ending: string | null =
     stage === 'awaiting_ship' ? (captureFailed ? SNAP.failedTitle : [W.sayChecked(checked.errors, checked.warnings), ...(drift === null || drift.kind === 'reading' ? [] : [driftSaid(drift, { host, declined: site?.declined === true })])].join(' '))
-    : stage === 'done' ? (ending_ === 'live' ? W.liveTitle : ending_ === 'notLive' ? W.notLiveTitle : W.uploadOnlyTitle)
+    : stage === 'done' ? (ending_ === 'live' ? W.liveTitle : onSite.title)
     : stage === 'failed' ? (at === 'ship' ? [W.stageFailed(STAGE_NAMES[failedAt]), ...(envelope ? [error.message] : [])].join('. ') : checksDone && !envelope ? W.sayChecked(checked.errors, checked.warnings) : block?.reason ?? null)
     : null
   const starts = entered(timings)
@@ -1756,8 +1762,7 @@ export function DeployWizard({
 
   /* ── D2e · D2f · on the site, not live ── */
   const [uploadedLabel, uploadedMeta] = apart(W.uploadedRow(bytes ?? 0, timings.uploading?.ms ?? 0))
-  const [activatingLabel, activatingMeta] = apart(ending_ === 'notLive' ? W.activatingDidnt(n) : W.activatingNotRequested(n))
-  const liveChip = W.liveChip(prev)
+  const [activatingLabel, activatingMeta] = apart(onSite.row)
   const notLive = (
     <div className="flex flex-col gap-[18px]">
       <Rail at="live" state="waiting" steps={steps} />
@@ -1767,9 +1772,9 @@ export function DeployWizard({
         </span>
         <div className="flex flex-1 flex-col gap-[7px]">
           <h2 id="deploy-title" className="m-0 font-display text-[22px] font-bold leading-[1.2] tracking-[-0.01em] text-ink [text-wrap:pretty]">
-            {ending_ === 'notLive' ? W.notLiveTitle : W.uploadOnlyTitle}
+            {onSite.title}
           </h2>
-          <p className="text-[13.5px] leading-[1.6] text-ink [text-wrap:pretty]">{ending_ === 'notLive' ? W.notLiveBody(n, prev, host) : W.uploadOnlyBody(n, prev, host)}</p>
+          <p className="text-[13.5px] leading-[1.6] text-ink [text-wrap:pretty]">{onSite.body}</p>
           {movedLine}
         </div>
       </div>
@@ -1783,7 +1788,7 @@ export function DeployWizard({
       </div>
       <div className="flex flex-col gap-[6px]">
         <div className="flex items-center gap-[10px]">
-          {liveChip === null ? null : <VersionChip>{liveChip}</VersionChip>}
+          {onSite.live === null ? null : <VersionChip>{onSite.live}</VersionChip>}
           <Button
             id="deploy-reactivate"
             variant="coral"

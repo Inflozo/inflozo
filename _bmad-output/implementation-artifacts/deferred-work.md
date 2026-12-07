@@ -10850,7 +10850,13 @@ resolution: Story 7.22's Dev (2026-11-25) — `LIVE_COPY_MAX_BYTES` (`apps/web/l
 plain: If Ghost saves a theme upload but its answer never reaches Inflozo (a timeout), Inflozo marks that deploy failed, while
   the theme on the site is the new one. The next check then compares the site with the older version and can show
   Inflozo's own changes as "Something changed on your site". Pressing Overwrite fixes it; nothing is lost.
-status: open
+status: done 2026-12-07 (Story 7.32)
+resolution: Story 7.32's Dev — once a difference from the baseline is found, `run.ts`' `compareLive` asks for the versions Inflozo made
+  for the project × site (`deploys.made`: `failed`, `uploaded` or `live`, a manifest stored, never the job's own, the newest 20), and live
+  files that match one exactly are `clean` since it (`madeSince`); one byte off is D3a, and versions that cannot be read report the drift
+  and log it. Ship it's check and the Roll back's share it. Its put-back half, (1) below: an unrecorded Roll back reads clean by the same
+  rule, and `put-back.ts` demotes the site's other live versions BEFORE it writes this one live, so a failed demote never leaves two Live
+  rows and pressing again records it. No `failed` row is ever rewritten.
 severity: low
 origin: Story 7.21's Review (2026-11-24), the Edge Case Hunter and Blind Hunter layers. R-287's baseline is the newest
   `uploaded` or `live` row; a row whose upload Ghost accepted but whose answer was lost ends `failed`. It is the same class
@@ -11398,7 +11404,10 @@ reason: FR-I3's promise (a deployed name is never reused) holds only once someth
 plain: If our database fails just after Ghost took a Roll back, a Re-activate or a Restore original, History says "Something went wrong
   on our side before anything reached your site. Try again." That may be untrue: the theme may be there. Pressing it again is safe and
   fixes it. Story 7.31 fixed the same sentence for Ship it.
-status: open
+status: done 2026-12-07 (Story 7.32)
+resolution: Story 7.32's Dev, R-319 — from just before the first write (`sent`), a failure of ours in `putBackHeld` or `restoreHeld` is
+  `deploy_lost` in `HISTORY_WORDS.lost` / `restoreLost`, and so is an activation whose answer was lost (`activationLost`); the drawer and
+  the phone's card read the list again before they say it (`mayHaveLanded`). Before any write the old sentence stands.
 severity: low
 origin: Story 7.31's Review (2026-12-07), the Blind Hunter, Acceptance Auditor and Verification Gap layers; the last executed it for all
   three. `put-back.ts` answers `ghostSaid(thrown)` for a `deploy_infrastructure` out of `sendUpload` or `sendActivate`, which the Admin
@@ -11414,7 +11423,11 @@ reason: R-316's sentence says "your new theme" and "ship again", which do not fi
 
 plain: When your theme is uploaded and the switch to it fails, the window says "Ghost didn't switch to it… nothing on your site changed."
   If Ghost did switch and only its answer was lost, that is untrue. The window's Re-activate button, or your site itself, settles it.
-status: open
+status: done 2026-12-07 (Story 7.32)
+resolution: Story 7.32's Dev, R-320 — an activation that threw, or that Ghost answered 5xx, is lost (`lib/deploy.ts`' `activationLost`):
+  `activateStep` notes `stage_timings.activating.lost` and ends `done` as before, `endingOf` answers `maybeLive`, and the window draws
+  D2e's card in `maybeLiveTitle`/`maybeLiveBody` with "No answer" and no "live: v4" chip. `deployNotice` says "may already be live" of the
+  same case, and of a deploy lost once its activation began (killed while activating).
 severity: low
 origin: Story 7.31's Review (2026-12-07), the Acceptance Auditor and Blind Hunter layers. `run.ts`' `activateStep` ends `done` (D2e) for
   a thrown `ghost_unreachable` or `deploy_infrastructure`, where Ghost may have activated. The `deploy` notification for an `uploaded`
@@ -11425,3 +11438,20 @@ location: `apps/web/server/deploy/run.ts` (`activateStep`) · `apps/web/lib/depl
   (`deployNotice`)
 reason: D2e's words are Story 7.18a's and Story 7.31's spec keeps a thrown activation on D2e, where Re-activate is one press; saying "we
   don't know" needs a new sentence, which is the owner's (R-83). Nobody reads the notification before Story 13.4.
+
+## Deferred from: spec-7-32-partial-success-uploaded-not-activated's Dev (2026-12-07)
+
+### DW-426: on a phone, a Roll back left on the site but not live is said to screen readers only, and cannot be pressed again there
+
+plain: You roll back from your phone, Ghost takes the older version but doesn't switch to it (or its answer is lost). The card then shows
+  the version that was live before and offers the one below. The sentence about what happened is spoken by a screen reader, but not
+  shown, and there is no button on the phone to finish the switch. On a computer, History shows both.
+status: open
+severity: low
+origin: Story 7.32's Dev (2026-12-07). `phoneCard`'s undo is History's `emphasis` row, the one BELOW the Live row and only as a Roll back,
+  so a version just uploaded and not live, now the newest, is no row of the card's; `settle` then says its sentence in the card's `sr-only`
+  region. Story 7.23c's `uploaded` ending already did this; Story 7.32's lost switch (R-319, "Try again to be sure") joins it.
+owner: Story 7.32's Review, which fixes it or puts it to the owner.
+location: `apps/web/components/editor/small-screen-notice.tsx` (`settle`) · `apps/web/lib/retention.ts` (`phoneCard`)
+reason: showing the sentence alone would say "Try again" beside no button for that version; giving the phone a Re-activate is a new
+  control on D4f's card, which no frame draws, so it is the owner's (R-83).

@@ -9,7 +9,7 @@ import { nextVersion, shipStateOf } from './lib/deploy.ts'
 import { PLANS, type PlanId } from './lib/plan.ts'
 import {
   actionOf, actOutcomeOf, actSaid, archivedLabel, cardTime, changedLine, checkOutcomeOf, chipTone, EXPANDED, FEWEST_KEPT, heavyIds, historyAnswer, historyCap, historyRows, HISTORY_WORDS, isStoredVersion,
-  newestAccepted, phoneCard, pinOutcomeOf, pinSaid, prunable, restoreSaid, timeLabel, type AcceptedRow, type HeavyRow, type HistoryAnswer, type SavedOriginal, type Stored,
+  mayHaveLanded, newestAccepted, phoneCard, pinOutcomeOf, pinSaid, prunable, restoreSaid, timeLabel, type AcceptedRow, type HeavyRow, type HistoryAnswer, type SavedOriginal, type Stored,
 } from './lib/retention.ts'
 import { droppedKeys } from './lib/preflight.ts'
 import { PREFLIGHT_WORDS } from './lib/preflight.ts'
@@ -477,6 +477,19 @@ test('7.23a: the put-back\'s outcome from the route\'s answer — 200 live/uploa
   assert.equal(actSaid({ kind: 'refused', code: 'busy' }, 1, 'a.com'), 'A deploy to a.com is under way. Try again when it ends.')
   assert.equal(actSaid({ kind: 'refused', code: key.code, message: key.message }, 1, 'a.com'), key.message, 'Ghost\'s other answers: `deployError`\'s words')
   assert.equal(actSaid({ kind: 'failed' }, 1, 'a.com'), HISTORY_WORDS.actFailed(1))
+})
+
+test('7.32 (DW-424, R-319) a put-back or a restore History lost track of: the route\'s 502 `deploy_lost` is said in its own sentence, the owner\'s words, and it MAY HAVE LANDED, so the list is read again first; the controls: ours with nothing sent, and Ghost\'s refusals, changed nothing', () => {
+  assert.equal(HISTORY_WORDS.lost(3, 'a.com'), 'We lost track part-way, so v3 may already be live on a.com. Try again to be sure.')
+  assert.equal(HISTORY_WORDS.restoreLost('a.com'), 'We lost track part-way, so your original theme may already be live on a.com. Try again to be sure.')
+  const back = actOutcomeOf(502, { code: 'deploy_lost', message: HISTORY_WORDS.lost(3, 'a.com') })
+  assert.equal(actSaid(back, 3, 'a.com'), HISTORY_WORDS.lost(3, 'a.com'))
+  const restored = actOutcomeOf(502, { code: 'deploy_lost', message: HISTORY_WORDS.restoreLost('a.com') })
+  assert.equal(restoreSaid(restored, 'a.com'), HISTORY_WORDS.restoreLost('a.com'))
+  assert.deepEqual([back, restored, { kind: 'failed' } as const].map(mayHaveLanded), [true, true, true])
+  const known = [actOutcomeOf(502, deployError('deploy_infrastructure', { host: 'a.com' })), actOutcomeOf(502, deployError('ghost_unreachable', { host: 'a.com' })), actOutcomeOf(409, { code: 'busy' }), actOutcomeOf(422, { code: 'ghost_theme_refused' }), actOutcomeOf(200, { outcome: 'uploaded' }), actOutcomeOf(404, null)]
+  assert.deepEqual(known.map(mayHaveLanded), known.map(() => false))
+  for (const words of [HISTORY_WORDS.lost(3, 'a.com'), HISTORY_WORDS.restoreLost('a.com')]) assert.doesNotMatch(words, /before anything reached your site|nothing on your site changed/)
 })
 
 test('7.23a: the words — S8e\'s tooltip and S4d\'s caption whole, the confirm\'s title and its three bodies (nothing live; the frame\'s; ending at "stays in history." where Ghost will forget a setting), D2d\'s chip and the wizard\'s own line and busy word', () => {

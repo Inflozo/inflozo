@@ -5162,6 +5162,8 @@ asked of the owner (R-83), because R-316's "ship again" does not fit a Roll back
 again to be sure." — "your original theme" for Restore original (**R-319**); and a lost activation says, on D2e's card, "Your theme is on
 your site and may already be live." over "v5 uploaded cleanly, but we lost Ghost's answer when we asked it to switch, so {host} may already be
 showing it. Re-activate v5 to be sure.", its notification "v5 is on {host} and may already be live" (**R-320**)
+**And** *(Story 7.32's Dev, 2026-12-07)* DW-397 is wider than this card's words: the live files are clean against **any** version Inflozo made
+for the project × site (`failed`, `uploaded` or `live`) that they match exactly, so a Roll back History could not record reads clean too
 
 **FRs:** FR-J8 (the partial-success half). · **Frame:** `D2 Deploy History Completed.dc.html` D2d. ·
 **Owner test:** yes. · **Rulings:** R-319, R-320.

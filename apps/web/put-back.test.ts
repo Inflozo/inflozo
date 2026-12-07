@@ -47,6 +47,8 @@ function world(over: {
   /** R-291: the live theme's answers, in order, to the check's read */
   live?: Array<SnapshotAnswer | Error>
   baselineFails?: number
+  /** Story 7.32: the read of the versions made failing */
+  madeFails?: number
   /** Story 7.23b: the linked site's saved original (default: Casper, saved under the user's own prefix), and its reads failing */
   original?: OriginalRow | null
   originalFails?: number
@@ -66,6 +68,7 @@ function world(over: {
   let getFails = over.getFails ?? 0
   let updateFails = over.updateFails ?? 0
   let baselineFails = over.baselineFails ?? 0
+  let madeFails = over.madeFails ?? 0
   const lives = [...(over.live ?? [])]
   /** every live read the check made (the theme's name), and every object it put with its options */
   const liveReads: string[] = []
@@ -124,6 +127,12 @@ function world(over: {
       demote: async ({ siteId, except }) => {
         if (demoteFails-- > 0) throw Object.assign(new Error('database'), { infra: true, code: 'PGRST000' })
         for (const [k, r] of rows) if (k !== except && r.site_id === siteId && r.status === 'live') rows.set(k, { ...r, status: 'uploaded' })
+      },
+      // Story 7.32, as the real io reads it: the versions made for the site whose manifest is stored, newest first
+      made: async ({ projectId, siteId }) => {
+        reads.push('made')
+        if (madeFails-- > 0) throw Object.assign(new Error('database'), { infra: true, code: 'PGRST000' })
+        return [...rows.values()].reverse().flatMap((r) => (r.project_id === projectId && r.site_id === siteId && ['failed', 'uploaded', 'live'].includes(r.status) && r.content_manifest ? [{ version: r.version, content_manifest: r.content_manifest }] : []))
       },
     },
     artifacts: {
@@ -204,10 +213,8 @@ test('Roll back, theme not active: upload, then PUT activate → live; the activ
   assert.equal(refused.rows.get('v3')?.status, 'live', 'nothing demoted: Ghost made nothing live')
   // the drawer's next read: v2 is the newest accepted and `uploaded`, so it is D2d's Re-activate
   assert.equal(actionOf(v2, { linkedSiteId: S, newest: newestAccepted([...refused.rows.values()]) }), 'reactivate')
-  for (const thrown of [adminError('ghost_unreachable'), adminError('write_not_allowed')]) {
-    const w2 = world({ activate: [thrown] })
-    assert.equal(await w2.put('v2'), 'uploaded', `${(thrown as { code: string }).code} at the activation: the theme is on the site`)
-  }
+  // an off-list write is refused before it is sent, so nothing is lost; RE-EXPECTED by Story 7.32: one that got no answer is (its tests)
+  assert.equal(await world({ activate: [adminError('write_not_allowed')] }).put('v2'), 'uploaded', 'the theme is on the site')
 })
 
 test('Re-activate: v3 `uploaded` and the newest accepted — `PUT activate` only, no upload; v3 live, the others demoted, accepted_at unchanged; Ghost refusing again changes nothing and is said with its detail', async () => {
@@ -231,7 +238,7 @@ test('Re-activate: v3 `uploaded` and the newest accepted — `PUT activate` only
   }
 })
 
-test('Re-activate when Ghost no longer holds the theme — its activation refused with a `ValidationError` (`activate.js:46-54`, both majors): the stored zip is uploaded under the frozen name, then activated, and the row goes live with accepted_at stamped; a 429/5xx is Ghost unavailable; the control: a `ThemeValidationError` is still Ghost\'s check refusing, with its detail', async () => {
+test('Re-activate when Ghost no longer holds the theme — its activation refused with a `ValidationError` (`activate.js:46-54`, both majors): the stored zip is uploaded under the frozen name, then activated, and the row goes live with accepted_at stamped; a 429 is Ghost unavailable; the control: a `ThemeValidationError` is still Ghost\'s check refusing, with its detail', async () => {
   const rows = () => [row(1), row(2, { status: 'live', accepted_at: '2026-11-02T09:00:00.000Z' }), row(3, { activated: false, activated_at: null })]
   const missing = bad(422, { errors: [{ type: 'ValidationError', message: 'inflozo-notes cannot be activated because it was not found in the theme directory.' }] })
   const w = world({ rows: rows(), activate: [missing, ok()], upload: [ok(false)] })
@@ -243,14 +250,13 @@ test('Re-activate when Ghost no longer holds the theme — its activation refuse
   assert.deepEqual([v3.status, v3.activated, v3.accepted_at, v3.activated_at], ['live', true, NOW.toISOString(), NOW.toISOString()])
   assert.equal(w.rows.get('v2')?.status, 'uploaded', 'the site\'s other live row demoted')
 
-  for (const answer of [bad(503), bad(429), bad(500, {}, 'Internal Server Error')]) {
-    const busy = world({ rows: rows(), activate: [answer] })
-    const before = snapshotOf(busy)
-    const out = await busy.put('v3')
-    assert.equal(typeof out === 'object' ? out.refused.code : out, 'ghost_unavailable', `${answer.status} on Re-activate`)
-    assert.equal(busy.calls.length, 1, 'nothing uploaded')
-    assert.equal(snapshotOf(busy), before)
-  }
+  // RE-EXPECTED by Story 7.32: a 5xx leaves the switch's outcome unknown, so it is no longer "busy or down" (its tests)
+  const busy = world({ rows: rows(), activate: [bad(429)] })
+  const before = snapshotOf(busy)
+  const out = await busy.put('v3')
+  assert.equal(typeof out === 'object' ? out.refused.code : out, 'ghost_unavailable', '429 on Re-activate')
+  assert.equal(busy.calls.length, 1, 'nothing uploaded')
+  assert.equal(snapshotOf(busy), before)
 
   // the control: Ghost's own check refusing (a `ThemeValidationError`) is never a re-upload
   const check = world({ rows: rows(), activate: [bad(422, { errors: [{ type: 'ThemeValidationError', message: 'Theme is not compatible or contains errors.' }] })] })
@@ -599,12 +605,11 @@ test('7.23b · Ghost\'s check refuses (422 `ThemeValidationError`) at the activa
   assert.deepEqual(atUpload.logs, [['restore: Ghost refused', { code: 'ghost_theme_refused' }]], 'logged by code')
 })
 
-test('7.23b · Ghost\'s other answers — 401, 429/5xx, unreachable — are `deployError`\'s, nothing written; a 429/5xx at the activation is never a re-upload', async () => {
+test('7.23b · Ghost\'s other answers — 401, 429 — are `deployError`\'s, nothing written; a 429 at the activation is never a re-upload', async () => {
+  // RE-EXPECTED by Story 7.32: a 5xx and no answer leave the switch's outcome unknown (its tests)
   const cases: [Answer | Error, string][] = [
     [bad(401), 'ghost_key_refused'],
     [bad(429), 'ghost_unavailable'],
-    [bad(503), 'ghost_unavailable'],
-    [adminError('ghost_unreachable'), 'ghost_unreachable'],
   ]
   for (const [answer, code] of cases) {
     const w = world({ original: theme('edition'), activate: [answer] })
@@ -757,6 +762,10 @@ test('the real io\'s shared members query as `deploy-io.ts`\' own do — the row
   assert.equal(queries.length + (io.match(/supabaseAdmin\(\)\.storage\./g) ?? []).length, (io.match(/supabaseAdmin\(\)/g) ?? []).length, 'every service-role call is checked')
   assert.ok(queries.length > 0)
   for (const q of queries) assert.match(q, /\.eq\('user_id', userId\)/, q.slice(0, 80))
+  // Story 7.32 — the versions made, the same query in both files: every version with a manifest whatever it was recorded as, newest first
+  const made = (text: string) => text.slice(text.indexOf('async made({ projectId, siteId, userId, except }) {'), text.indexOf("'versions made')") + 16)
+  assert.equal(made(io), made(deploy))
+  for (const part of [".eq('project_id', projectId).eq('site_id', siteId).eq('user_id', userId).in('status', ['failed', 'uploaded', 'live']).not('content_manifest', 'is', null)", ".neq('id', except)", ".order('created_at', { ascending: false }).limit(20)"]) assert.ok(made(io).includes(part), part)
   // the newest accepted is the drift baseline's order
   assert.match(io, /\.order\('accepted_at', \{ ascending: false, nullsFirst: false \}\)\.order\('created_at', \{ ascending: false \}\)\.limit\(1\)/)
 })
@@ -889,4 +898,131 @@ test('7.25: two Roll backs at once serialize — the second re-reads inside and 
   }
   assert.deepEqual(await Promise.all([w.put('v2'), w.put('v2')]), ['live', 'live-already'])
   assert.equal(w.calls.filter((c) => c.item === 'theme_upload').length, 1, 'one upload')
+})
+
+// ── Story 7.32 — what History says once it wrote to Ghost (DW-424, R-319), its second press, and drift never blamed on our own files ──
+
+const SITE = 'ghost6.inflozo.com'
+const LOST = (n: number) => ({ refused: { code: 'deploy_lost', message: `We lost track part-way, so v${n} may already be live on ${SITE}. Try again to be sure.` } })
+const RESTORE_LOST = { refused: { code: 'deploy_lost', message: `We lost track part-way, so your original theme may already be live on ${SITE}. Try again to be sure.` } }
+const ours = () => [adminError('audit_unavailable'), adminError('audit_unavailable')]
+/** v3 `uploaded` and the newest accepted: D2d's Re-activate */
+const d2d = () => [row(1), row(2, { status: 'live' }), row(3, { activated: false, activated_at: null })]
+const missing = bad(422, { errors: [{ type: 'ValidationError', message: 'inflozo-notes cannot be activated because it was not found in the theme directory.' }] })
+const liveRows = (w: ReturnType<typeof world>) => [...w.rows.values()].filter((r) => r.status === 'live').map((r) => r.id)
+
+test('7.32 (DW-424, R-319) ours once a write was sent — the upload\'s call or the activation\'s throwing twice, or our next step failing after Ghost\'s refusal was read: `deploy_lost` in its own sentence, nothing recorded, logged by code. The controls: nothing sent is today\'s sentence, which is true; once is retried', async () => {
+  const cases: [string, Parameters<typeof world>[0], string][] = [
+    ['Roll back, the upload', { upload: ours() }, 'v2'],
+    ['Roll back, an off-list upload', { upload: [adminError('write_not_allowed')] }, 'v2'],
+    ['Re-activate, the activation', { rows: d2d(), activate: ours() }, 'v3'],
+    ['Re-activate refused (not held), then the stored zip unread', { rows: d2d(), activate: [missing], getFails: 2 }, 'v3'],
+    ['Re-activate refused (not held), then the upload', { rows: d2d(), activate: [missing], upload: ours() }, 'v3'],
+  ]
+  for (const [name, over, id] of cases) {
+    const w = world(over)
+    const before = snapshotOf(w)
+    assert.deepEqual(await w.put(id), LOST(Number(id.slice(1))), name)
+    assert.equal(snapshotOf(w), before, `${name}: nothing recorded`)
+    // the line that says it carries a code or the retry rule's name — never the host or Ghost's words
+    assert.ok(w.logs.length > 0 && !JSON.stringify(w.logs).includes(SITE), `${name}: logged by code`)
+  }
+  // the controls: nothing was sent
+  const reads = world({ getFails: 2 })
+  const out = await reads.put('v2')
+  assert.equal(typeof out === 'object' ? out.refused.message : out, DEPLOY_WORDS.infrastructure)
+  assert.equal(reads.calls.length, 0)
+  const offList = world({ rows: d2d(), activate: [adminError('write_not_allowed')] })
+  const refused = await offList.put('v3')
+  assert.equal(typeof refused === 'object' ? refused.refused.message : refused, DEPLOY_WORDS.infrastructure, 'refused before it was sent')
+  assert.equal(await world({ upload: [adminError('audit_unavailable'), ok(true)] }).put('v2'), 'live', 'once is retried')
+})
+
+test('7.32 History: the switch\'s answer lost — no answer, ours twice, or Ghost\'s 5xx. After a Roll back\'s accepted upload: the row `uploaded` and accepted now (D2d, Re-activate next) and R-319\'s sentence; at a Re-activate: the sentence, nothing recorded. The controls: an answer Ghost gave', async () => {
+  const roads: [string, Array<Answer | Error>][] = [['no answer', [adminError('ghost_unreachable')]], ['ours, twice', ours()], ['500', [bad(500, {}, 'Internal Server Error')]], ['503', [bad(503)]]]
+  for (const [name, activate] of roads) {
+    const back = world({ activate })
+    assert.deepEqual(await back.put('v2'), LOST(2), name)
+    const v2 = back.rows.get('v2') as Row
+    assert.deepEqual([v2.status, v2.accepted_at], ['uploaded', NOW.toISOString()], name)
+    assert.deepEqual(liveRows(back), ['v3'], `${name}: nothing demoted`)
+    assert.equal(actionOf(v2, { linkedSiteId: S, newest: newestAccepted([...back.rows.values()]) }), 'reactivate', name)
+    assert.deepEqual(back.logs.at(-1), ['put-back: lost track once a write was sent', { code: 'deploy_lost' }], name)
+    const re = world({ rows: d2d(), activate })
+    const before = snapshotOf(re)
+    assert.deepEqual(await re.put('v3'), LOST(3), name)
+    assert.equal(re.calls.filter((c) => c.item === 'theme_upload').length, 0, `${name}: never a re-upload`)
+    assert.equal(snapshotOf(re), before, name)
+    // the one press that settles it
+    const again = world({ rows: d2d(), activate: [...activate, ok()] })
+    await again.put('v3')
+    assert.equal(await again.put('v3'), 'live', name)
+    assert.deepEqual(liveRows(again), ['v3'])
+  }
+  for (const answer of [bad(422), bad(429), bad(302)]) assert.equal(await world({ activate: [answer] }).put('v2'), 'uploaded', `${answer.status}: known`)
+})
+
+test('7.32 Restore original, either: ours once a write was sent, or its switch\'s answer lost — R-319\'s sentence for the original, nothing written; the controls: nothing sent, and an answer Ghost gave after the upload', async () => {
+  const cases: [string, Parameters<typeof world>[0]][] = [
+    ['the activation, ours', { activate: ours() }],
+    ['the activation, no answer', { activate: [adminError('ghost_unreachable')] }],
+    ['the activation, 503', { activate: [bad(503)] }],
+    ['the upload, ours', { original: theme('edition'), activate: [notHeld('edition')], upload: ours() }],
+    ['the upload taken, its switch lost', { original: theme('edition'), activate: [notHeld('edition'), bad(502)], upload: [ok(false)] }],
+    ['the saved zip unread after the refusal', { original: theme('edition'), activate: [notHeld('edition')] }],
+  ]
+  for (const [name, over] of cases) {
+    const w = world(over)
+    if (name.startsWith('the saved zip')) w.io.snapshots.get = async () => {
+      throw Object.assign(new Error('storage'), { infra: true })
+    }
+    const before = snapshotOf(w)
+    assert.deepEqual(await w.restore(), RESTORE_LOST, name)
+    assert.equal(snapshotOf(w), before, `${name}: nothing written`)
+    assert.ok(w.logs.length > 0 && !JSON.stringify(w.logs).includes(SITE), `${name}: logged by code`)
+  }
+  const unsent = await world({ originalFails: 2 }).restore()
+  assert.equal(typeof unsent === 'object' ? unsent.refused.message : unsent, DEPLOY_WORDS.infrastructure)
+  assert.equal(await world({ original: theme('edition'), activate: [notHeld('edition'), bad(422)], upload: [ok(false)] }).restore(), 'uploaded')
+})
+
+test('7.32 History\'s second press works: Ghost acted and the record failed twice — the demote or the row\'s own write — is `unrecorded` as before; pressing again records it, with ONE Live row', async () => {
+  for (const [what, fails] of [['the demote', { demoteFails: 2 }], ['the row', { updateFails: 2 }]] as const) {
+    const back = world({ upload: [ok(true), ok(true)], ...fails })
+    const first = await back.put('v2')
+    assert.equal(typeof first === 'object' ? first.refused.message : first, HISTORY_WORDS.unrecorded(2, SITE), what)
+    assert.ok(liveRows(back).length <= 1, `${what}: never two Live rows`)
+    assert.equal(await back.put('v2'), 'live', `${what}: the second press`)
+    assert.deepEqual(liveRows(back), ['v2'], what)
+    assert.equal(back.rows.get('v2')?.accepted_at, NOW.toISOString(), `${what}: the drift baseline too`)
+    const re = world({ rows: d2d(), ...fails })
+    await re.put('v3')
+    assert.ok(liveRows(re).length <= 1, `${what}: never two Live rows`)
+    assert.equal(await re.put('v3'), 'live', `${what}: Re-activate's second press`)
+    assert.deepEqual(liveRows(re), ['v3'], what)
+  }
+})
+
+test('7.32 (DW-397) the check before a Roll back: the site holds exactly a version Inflozo made — an older accepted one (an unrecorded Roll back) or a `failed` one (a lost upload) — and reads clean since it, nothing kept; the controls: one byte off is D3a, and so are versions that cannot be read, logged', async () => {
+  const V1 = { ...SHIPPED, 'README.md': 'Version 1.\n' }
+  const V4 = { ...SHIPPED, 'README.md': 'Version 4, whose answer was lost.\n' }
+  const rows = async () => [row(1, { content_manifest: await contentManifest(V1, SECTIONS) }), row(2), row(3, { status: 'live', content_manifest: await shipped() }), row(4, { status: 'failed', accepted_at: null, content_manifest: await contentManifest(V4, SECTIONS) })]
+  for (const [live, since] of [[V1, 1], [V4, 4]] as const) {
+    const w = world({ rows: await rows(), live: [liveOf(live)] })
+    assert.deepEqual(await w.check('v2'), { drift: { kind: 'clean', since } })
+    assert.equal(w.puts.length, 0)
+  }
+  // matched the baseline itself: nothing more is asked
+  const baseline = world({ rows: await rows(), live: [liveOf(SHIPPED)] })
+  assert.deepEqual(await baseline.check('v2'), { drift: { kind: 'clean', since: 3 } })
+  assert.ok(!baseline.reads.includes('made'))
+  const found = async (w: ReturnType<typeof world>) => {
+    const out = (await w.check('v2')) as { drift: { kind: string; since: number } }
+    assert.deepEqual([out.drift.kind, out.drift.since], ['found', 3])
+    assert.equal(w.puts.length, 1)
+  }
+  await found(world({ rows: await rows(), live: [liveOf({ ...V1, 'README.md': 'Version 1!\n' })] }))
+  const unread = world({ rows: await rows(), live: [liveOf(V1)], madeFails: 2 })
+  await found(unread)
+  assert.deepEqual(unread.logs.at(-1), ['deploy: the versions made for the site were not read', { deploy: 'v2' }])
 })

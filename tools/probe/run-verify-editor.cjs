@@ -44,6 +44,9 @@
 //   STEP132_PLANT=<email> T1_WRITES=1 …   # Story 7.31: step 132 as Deploy's plant, in a cut copy (steps 1–5 and 132): a NEW
 //                   address — "Email test" linked to T1, its Safety net answered Not now and its Backup confirmed. NOTHING is
 //                   uploaded to T1
+//   STEP133_PLANT=<email> T1_WRITES=1 …   # Story 7.32: step 133 as Deploy's plant, in a cut copy (steps 1–5 and 133): a NEW
+//                   address — "Partial test" shipped to T1 TWICE with Deploy only, the record then saying v2 failed (a lost answer);
+//                   T1 keeps its own theme live
 //   STEP124_PLANT=<a email>,<b email> T1_WRITES=1 …   # Story 7.24: step 124 as Deploy's plant, in a cut copy (steps 1–5 and 124):
 //                   two NEW addresses — A's "Name test" shipped Deploy only (`inflozo-name-test` on T1, unused); B's "Name test" linked
 //                   to T1, nothing shipped, its staff token stored through Manage keys and its Backup confirmed — B's Destination
@@ -586,6 +589,12 @@
 // email; (c) `prune-artifacts` called twice over jobs planted untouched for ten minutes (uploading, activating, checking), one a newer
 // version overtook (R-318, told nothing), a fresh one the control — refused unless the planted ones are the only stalled site jobs on production. `STEP132_PLANT=<address>` is Deploy's plant
 // instead, and uploads nothing.
+// Story 7.32 adds step 133, WRITING TO T1 and to production, so it runs only with `T1_WRITES=1` on the owner's in-session go: PARTIAL
+// SUCCESS (FR-J8; DW-397, DW-425). A Free throwaway on a `+deploy-harness-…` alias with "Partial test" linked to T1: (a) Deploy only —
+// uploaded, its zip, binding and one row; (b) a wrong Admin key and Re-activate — T1's 401, still uploaded, no email — then History's
+// Re-activate, one `theme_activate` in the audit and no job; (c) the second ship's row set as a lost answer leaves it: Run checks reads
+// D3c since v2, and D3a with its manifest set aside; (d) one job planted dead at `activating`: the nightly pass says it may already be
+// live and emails nobody. `STEP133_PLANT=<address>` is Deploy's plant instead.
 // Story 7.12 also RE-EXPECTS STEP 52: the rail's Theme settings and Translations are drawn, and only Credits and the rail's
 // three Ghost links (absent on a project with no site) stay absent. Story 7.28 RE-EXPECTS IT AGAIN: Credits is drawn — on the seeded
 // Free project, D6b's greyed switch ON with its reason and Go Pro — and only the three Ghost links stay absent.
@@ -693,7 +702,7 @@ async function main() {
   // Story 7.18a: `c` is step 113's account, swept too should a run die before its own `finally`
   // Story 7.18b: `d` is step 114's; Story 7.18c: `e` is step 115's; Story 7.19: `f` and `g` are step 116's; Story 7.20a: `h` is 117's;
   // Story 7.20b: `i` is 118's; Story 7.21: `j` is 119's (never the plant's address, which is the owner's); Story 7.22: `k` is 120's;
-  // Story 7.23a: `l` is 121's. Story 7.31: step 132's account is a `+deploy-harness-…` alias of the test inbox, and 114's `d` stands on
+  // Story 7.23a: `l` is 121's. Story 7.31: step 132's account (and Story 7.32's 133's) is a `+deploy-harness-…` alias of the test inbox, and 114's `d` stands on
   // Resend's own sink
   const stale = all.filter((u) => /^editor-harness-[abcdefghijkl]-\d+@inflozo\.com$|^delivered\+editor-harness-d-\d+@resend\.dev$|\+deploy-harness-\d+@/.test(u.email || ''))
   for (const u of stale) await admin(`/admin/users/${u.id}`, { method: 'DELETE', body: '{}' })
@@ -709,7 +718,7 @@ async function main() {
   const ids = []
   let browser = null
   let entitlementBack = null
-  // what a Deploy plant leaves on purpose (STEP120_PLANT, STEP121_PLANT, STEP122_PLANT, STEP123_PLANT, STEP124_PLANT, STEP126_PLANT, STEP127_PLANT, STEP128_PLANT, STEP129_PLANT, STEP130_PLANT, STEP131_PLANT, STEP132_PLANT), so the end-of-run counts expect it
+  // what a Deploy plant leaves on purpose (STEP120_PLANT, STEP121_PLANT, STEP122_PLANT, STEP123_PLANT, STEP124_PLANT, STEP126_PLANT, STEP127_PLANT, STEP128_PLANT, STEP129_PLANT, STEP130_PLANT, STEP131_PLANT, STEP132_PLANT, STEP133_PLANT), so the end-of-run counts expect it
   const plantKept = { users: 0, projects: 0 }
   try {
     // ── step 1 — the fixtures ──
@@ -20968,6 +20977,454 @@ async function main() {
         }
       }
       check('step 132 — the step\'s contexts recorded zero CSP violations', csp132.length === 0, JSON.stringify(csp132.slice(0, 3)))
+    }
+
+    /* ── step 133 — Story 7.32: PARTIAL SUCCESS, UPLOADED AND NOT ACTIVATED (FR-J8; R-319, R-320; DW-397, DW-424, DW-425), WRITING TO T1 ──
+       Runs only with `T1_WRITES=1`, on the owner's in-session go worded for the whole run: two ships to T1 through the product, one
+       activation T1 refuses and one it takes, with the put-back of T1; one throwaway account's stored Admin key replaced and put back
+       and its Staff Access Token stored, by the product's own `store` (the pooler, in a child process, its values on stdin alone);
+       deploy rows set and one job planted on PRODUCTION, and one call of `prune-artifacts`; Resend read with `RESEND_READ_API_KEY`
+       (nothing here sends an email). One throwaway Free account U on a `+deploy-harness-…` alias of `RESEND_TEST_INBOX`, T1 connected
+       through the wizard, "Partial test" linked.
+       (a) UPLOADED: Deploy only. Read back the deploy `uploaded`, not activated, its zip, its binding, one `uploaded` row; T1 holds
+           the theme and still serves its own.
+       (b) A REAL ACTIVATION FAILURE: the stored Admin key replaced by a well-formed wrong one, Re-activate — T1's 401, S8d′; the deploy
+           still `uploaded`, and no email. The right key back: History draws D2d, and its Re-activate is exactly ONE `theme_activate` in
+           the audit with no `theme_upload` and no new job, T1 serving the theme.
+       (c) DW-397: a second ship, its row set as a lost answer leaves it (`failed`, nothing accepted) and the first recorded live
+           again. Run checks: D3c since v2. THE CONTROL: that row's manifest set aside, the same check is D3a.
+       (d) KILLED WHILE ACTIVATING: one job planted untouched for ten minutes, 132c's safety control, then `prune-artifacts`: one row
+           saying it may already be live, and no email.
+       NOT FORCED HERE: a lost answer itself (T1 cannot be made to drop one) — `deploy-run.test.ts`, `put-back.test.ts` and the 7.32
+       journeys hold it. FINALLY: as step 132's. The start refuses a T1 holding an `inflozo-partial-test*` theme or binding.
+       `STEP133_PLANT=<email>` (with `T1_WRITES=1`, in a cut copy of steps 1–5 and this one) is Deploy's plant for the owner's test
+       instead: a Free address with "Partial test" shipped twice with Deploy only, v2's answer then recorded as lost; T1 keeps its own
+       theme live. Keys are read in-process by NAME and scrubbed; never printed, and no address is. */
+    if (process.env.T1_WRITES !== '1') {
+      note('step 133 — NOT RUN', 'it writes to T1 (two ships, two activations and the put-back) and to production (a throwaway account, its stored keys, its deploy rows, one planted job and one call of prune-artifacts): set T1_WRITES=1 on the owner\'s in-session go')
+    } else {
+      const imp133 = (f) => import(require('node:url').pathToFileURL(path.join(REPO, f)).href)
+      const [DEP133, CR133, PR133, AR133, RU133, DE133, SW133, RUN133, RET133, DR133] = await Promise.all([
+        imp133('apps/web/lib/deploy.ts'), imp133('apps/web/lib/connect-rule.ts'), imp133('apps/web/lib/probe-rule.ts'), imp133('apps/web/server/ghost-admin/admin-rule.ts'),
+        imp133('apps/web/lib/routes-upload.ts'), imp133('apps/web/lib/deploy-email.ts'), imp133('apps/web/lib/artifact-sweep.ts'), imp133('apps/web/server/deploy/run.ts'),
+        imp133('apps/web/lib/retention.ts'), imp133('apps/web/lib/drift.ts'),
+      ])
+      const HW133 = RET133.HISTORY_WORDS
+      const W133 = DEP133.DEPLOY_WORDS
+      const until133 = async (read, test, ms) => {
+        const by = Date.now() + ms
+        for (;;) {
+          const v = await read()
+          if (test(v) || Date.now() > by) return v
+          await new Promise((r) => setTimeout(r, 500))
+        }
+      }
+      const wait133 = (ms) => new Promise((r) => setTimeout(r, ms))
+      const ENV133 = {}
+      const NAMES133 = ['GHOST6_URL', 'GHOST6_ADMIN_API_KEY', 'GHOST6_CONTENT_API_KEY', 'GHOST6_STAFF_ACCESS_TOKEN', 'SUPABASE_DB_POOLER_URL', 'CRON_SECRET', 'RESEND_READ_API_KEY', 'RESEND_TEST_INBOX']
+      for (const line of fs.readFileSync(path.join(REPO, 'tools/probe/.env'), 'utf8').split('\n')) {
+        const m = /^([A-Z0-9_]+)=(.*)$/.exec(line)
+        if (m && NAMES133.includes(m[1]) && m[2].trim()) ENV133[m[1]] = m[2].trim()
+      }
+      const missing133 = NAMES133.filter((k) => !ENV133[k])
+      if (missing133.length) throw new Error(`step 133: ${missing133.join(', ')} not in tools/probe/.env`)
+      const [KID133] = ENV133.GHOST6_ADMIN_API_KEY.split(':')
+      /** well formed and wrong: T1's own key id with another secret, so Ghost knows the key and refuses its signature */
+      const WRONG133 = `${KID133}:${require('node:crypto').randomBytes(32).toString('hex')}`
+      const SECRETS133 = [ENV133.GHOST6_ADMIN_API_KEY, ENV133.GHOST6_STAFF_ACCESS_TOKEN, WRONG133].flatMap((k) => [k, k.split(':')[1] ?? ''])
+        .concat([ENV133.GHOST6_CONTENT_API_KEY, ENV133.SUPABASE_DB_POOLER_URL, (() => { try { return decodeURIComponent(new URL(ENV133.SUPABASE_DB_POOLER_URL).password) } catch { return '' } })(), ENV133.CRON_SECRET, ENV133.RESEND_READ_API_KEY, ENV133.RESEND_TEST_INBOX, SECRET ?? '']).filter((x) => x.length >= 8)
+      const URL133 = CR133.normaliseSiteUrl(ENV133.GHOST6_URL)
+      const ORIGIN133 = new URL(ENV133.GHOST6_URL).origin
+      const HOST133 = new URL(ENV133.GHOST6_URL).host
+      const SLUG133 = 'partial-test'
+      const BASE133 = DEP133.themeNameFor({ slug: SLUG133, bound: null, held: [] })
+      const ours133 = (name) => name === BASE133 || name.startsWith(`${BASE133}-`)
+      const PLANT133 = (process.env.STEP133_PLANT ?? '').trim().toLowerCase()
+      const STOP133 = Symbol('step 133 planted')
+      const [LOCAL133, DOMAIN133] = ENV133.RESEND_TEST_INBOX.toLowerCase().split('@')
+      const U133 = { email: PLANT133 || `${LOCAL133}+deploy-harness-${stamp}@${DOMAIN133}`, id: null, site: null, project: null, pg: null }
+      const scrub133 = (x) => SECRETS133.concat(PLANT133 ? [] : [U133.email]).reduce((t, k) => t.split(k).join('<key>'), String(x))
+      const staff133 = async (method, p, body) => {
+        const { url, init } = AR133.adminRequest({ credential: ENV133.GHOST6_STAFF_ACCESS_TOKEN, siteUrl: ENV133.GHOST6_URL, method, path: p, body, major: 6 })
+        const r = await fetch(url, { ...init, signal: AbortSignal.timeout(90_000) })
+        const bytes = Buffer.from(await r.arrayBuffer())
+        let parsed = null
+        try { parsed = JSON.parse(bytes.toString('utf8')) } catch {}
+        return { ok: r.ok, status: r.status, body: parsed, bytes }
+      }
+      const themes133 = async () => {
+        const r = await staff133('GET', 'themes/').catch(() => null)
+        return r?.ok && Array.isArray(r.body?.themes) ? r.body.themes.map((t) => ({ name: t.name, active: t.active === true })) : null
+      }
+      const routesFile133 = async () => {
+        const r = await staff133('GET', RU133.ROUTES_PATH).catch(() => null)
+        return r?.ok ? r.bytes : null
+      }
+      const heldAtT1_133 = async () => {
+        const records = (await call('/rest/v1', `/sites?url=eq.${encodeURIComponent(URL133)}&select=id`)).body
+        if (!Array.isArray(records)) return null
+        if (records.length === 0) return []
+        const held = (await call('/rest/v1', `/project_site_bindings?site_id=in.(${records.map((r) => r.id).join(',')})&select=theme_name`)).body
+        return Array.isArray(held) ? held.map((b) => b.theme_name).filter(ours133).sort() : null
+      }
+      const storage133 = { apikey: SECRET, Authorization: `Bearer ${SECRET}` }
+      const listed133 = (bucket, prefix) => fetch(`${SB}/storage/v1/object/list/${bucket}`, { method: 'POST', headers: { ...storage133, 'Content-Type': 'application/json' }, body: JSON.stringify({ prefix, limit: 100, offset: 0 }) })
+        .then((r) => r.json()).then((l) => (Array.isArray(l) ? l.filter((o) => typeof o?.name === 'string' && o.id !== null) : [])).catch(() => [])
+      const removeObject133 = (bucket, key) => fetch(`${SB}/storage/v1/object/${bucket}/${key}`, { method: 'DELETE', headers: storage133 }).then((r) => r.status).catch(() => 0)
+      /** the pooler, in a child process: every value goes in on stdin — never argv, never an environment — and only its last line comes
+       *  out (132's way). `code` runs with `a` the values, `g` the product's chokepoint and `d` its `sql()`, and hands back `said` */
+      const pooler133 = (code, data) => {
+        const href = (f) => require('node:url').pathToFileURL(path.join(REPO, f)).href
+        const script = `let body = ''; for await (const c of process.stdin) body += c
+          const a = JSON.parse(body); process.env.SUPABASE_DB_POOLER_URL = a.pooler
+          const [g, d] = await Promise.all([import(a.index), import(a.db)])
+          let said = ''
+          ${code}
+          await d.sql().end({ timeout: 5 }).catch(() => {}); console.log(said)`
+        const r = require('node:child_process').spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+          input: JSON.stringify({ pooler: ENV133.SUPABASE_DB_POOLER_URL, index: href('apps/web/server/ghost-admin/index.ts'), db: href('apps/web/server/ghost-admin/db.ts'), siteId: U133.site, userId: U133.id, ...data }),
+          encoding: 'utf8', timeout: 60_000,
+        })
+        return scrub133((r.stdout ?? '').trim().split('\n').at(-1) || `no answer (exit ${r.status})`)
+      }
+      /** U's stored Admin key or Staff Access Token replaced by the PRODUCT's own `store` (Vault, `private.site_credentials`, the audit row) */
+      const storeKey133 = (secret, kind = 'admin') => pooler133("said = await g.store({ siteId: a.siteId, userId: a.userId, kind: a.kind, secret: a.secret, route: 'probe/walk-133' }).then(() => 'stored', (e) => 'refused ' + (e?.code ?? e?.name ?? 'unknown'))", { secret, kind })
+      /** every Ghost write the chokepoint recorded for U's site, in order (`private.credential_audit`); null when it cannot be read */
+      const writes133 = () => {
+        try {
+          const rows = JSON.parse(pooler133("said = JSON.stringify(await d.sql()`select allowlist_item as item, outcome from private.credential_audit where site_id = ${a.siteId} and action = 'admin_write' order by id`)", {}))
+          return Array.isArray(rows) ? rows : null
+        } catch { return null }
+      }
+      /** Resend's API with the READING key; its Cloudflare front refuses a bare client's User-Agent (`run-verify-snapshot-orphans.py`) */
+      const resend133 = (p) => fetch(`https://api.resend.com${p}`, { headers: { Authorization: `Bearer ${ENV133.RESEND_READ_API_KEY}`, 'User-Agent': 'inflozo-probe/1.0' }, signal: AbortSignal.timeout(30_000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+      /** every email Resend holds for U's address, oldest first; null when it cannot be read */
+      const mails133 = async () => {
+        const l = await resend133('/emails?limit=100')
+        return Array.isArray(l?.data) ? l.data.filter((e) => (e.to ?? []).map((t) => String(t).toLowerCase()).includes(U133.email)).reverse() : null
+      }
+      const rows133 = async () => {
+        const r = (await call('/rest/v1', `/notifications?user_id=eq.${U133.id}&kind=eq.deploy&select=title,body,link,data&order=created_at`)).body
+        return Array.isArray(r) ? r : null
+      }
+
+      const usersBefore133 = (await users())?.length ?? null
+      const projectsBefore133 = await projectCount()
+      let prev133 = null
+      let start133 = []
+      let routesBefore133 = null
+      let planted133 = false
+      /** 133d's planted job, put to rest in the end: a step that stopped there would leave it "in flight" for tonight's run */
+      const jobs133 = []
+      const ctxs133 = []
+      const csp133 = []
+
+      const jobById133 = async (id) => (id == null ? null : (await call('/rest/v1', `/deploy_jobs?id=eq.${id}&select=id,stage,error,deploy_id,updated_at,stage_timings`)).body?.[0] ?? null)
+      const lastJob133 = async () => (U133.project === null ? null : (await call('/rest/v1', `/deploy_jobs?project_id=eq.${U133.project}&site_id=not.is.null&select=id,stage,error,deploy_id,stage_timings&order=started_at.desc&limit=1`)).body?.[0] ?? null)
+      const deploy133 = async (id) => (id == null ? null : (await call('/rest/v1', `/deploys?id=eq.${id}&select=id,status,activated,version,theme_name,artifact_path,accepted_at,content_manifest`)).body?.[0] ?? null)
+      const siteRow133 = async () => (U133.site === null ? null : (await call('/rest/v1', `/sites?id=eq.${U133.site}&select=id,disconnected_at`)).body?.[0] ?? null)
+      const atRest133 = (j) => j === null || !DEP133.MOVING.includes(j.stage)
+      const handBack133 = () => (U133.pg === null || U133.project === null ? Promise.resolve() : U133.pg.evaluate(async (url) => {
+        const id = sessionStorage.getItem('inflozo-lock-session')
+        if (!id) return
+        await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ intent: 'release', session: id }) })
+      }, `${PREFIX}/projects/${U133.project}/lock`).catch(() => {}))
+      const wiz133 = () => U133.pg.evaluate(() => {
+        const d = document.querySelector('dialog[data-deploy-wizard]')
+        if (!d) return null
+        const box = d.querySelector('[data-check-rows]')
+        return {
+          at: d.getAttribute('data-deploy-wizard'), reading: d.querySelector('#deploy-drift-reading') !== null, passes: box ? [...box.children].filter((c) => !c.hasAttribute('data-finding')).length : 0,
+          title: d.querySelector('#deploy-title')?.textContent ?? null, text: d.textContent ?? '', said: document.querySelector('[data-deploy-said]')?.textContent ?? null,
+        }
+      }).catch(() => null)
+      /** a press of one of the wizard's buttons that POSTs, once it is live; pressed once more where no POST went (step 131's two runs) */
+      const pressed133 = async (selector) => {
+        const b = U133.pg.locator(selector)
+        await b.waitFor({ state: 'visible', timeout: 30000 })
+        await until133(() => b.getAttribute('aria-disabled').catch(() => 'true'), (v) => v !== 'true', 60000)
+        const sent = () => U133.pg.waitForRequest((r) => r.method() === 'POST' && new URL(r.url()).pathname.endsWith(`/projects/${U133.project}/deploy`), { timeout: 10000 }).then(() => true, () => false)
+        const went = sent()
+        await b.click()
+        if (!(await went)) {
+          note(`step 133 — ${selector} sent nothing in 10 s, pressed once more`, scrub133(JSON.stringify({ ...(await wiz133()), text: undefined })))
+          await b.click()
+        }
+      }
+      /** the editor opened afresh, Ship it's Destination (Deploy only where asked) and Run checks, to where the checks ended */
+      const checks133 = async (mode = 'activate') => {
+        const pg = U133.pg
+        await pg.goto(at(`/projects/${U133.project}`), { waitUntil: 'load' })
+        await pg.waitForFunction(() => document.querySelector('section[aria-label="Canvas"] iframe')?.dataset.painted === 'home', null, { timeout: 30000 }).catch(() => {})
+        await pg.locator('#editor-ship').click()
+        await until133(wiz133, (w) => w?.at === 'destination', 20000)
+        if (mode === 'upload') await pg.locator('dialog[data-deploy-wizard] input[name="deploy-mode"][value="upload"]').click({ force: true })
+        const was = (await lastJob133())?.id ?? null
+        await pressed133('#deploy-run')
+        const pre = await until133(lastJob133, (j) => j !== null && j.id !== was && ['awaiting_ship', 'failed', 'cancelled'].includes(j.stage), 180000)
+        if (pre?.stage === 'awaiting_ship') await until133(wiz133, (w) => w?.at === 'check' && !w.reading && w.passes > 0, 60000)
+        return pre
+      }
+      /** Ship it pressed on resting checks, to the job's end (a token is stored, so the first ship archives T1's theme: no B12b) */
+      const ended133 = async (pre) => {
+        await pressed133('#deploy-ship')
+        return until133(() => jobById133(pre.id), (j) => j?.stage === 'done' || j?.stage === 'failed', 300000)
+      }
+      /** one ship through the wizard: Run checks, Ship it; the deploy's row as it ended */
+      const ship133 = async (mode) => {
+        const pre = await checks133(mode)
+        if (pre?.stage !== 'awaiting_ship') throw new Error(`step 133: the checks ended ${pre?.stage ?? 'unread'} (${JSON.stringify(pre?.error ?? null)})`)
+        const end = await ended133(pre)
+        return { pre, end, row: await deploy133(end?.deploy_id) }
+      }
+      const zip133 = async (key) => (key == null ? null : fetch(`${SB}/storage/v1/object/${DEP133.ARTIFACT_BUCKET}/${key}`, { headers: storage133 }).then((r) => (r.ok ? r.arrayBuffer() : null)).then((b) => b?.byteLength ?? null, () => null))
+      const patch133 = async (id, fields) => {
+        const r = await call('/rest/v1', `/deploys?id=eq.${id}`, { method: 'PATCH', body: JSON.stringify(fields) })
+        if (![200, 204].includes(r.status)) throw new Error(`step 133: a deploy's row was not set (HTTP ${r.status})`)
+      }
+      /** a ship's row as an answer Inflozo LOST leaves it: Ghost has the files, and the record says failed and never accepted */
+      const loseAnswer133 = (id) => patch133(id, { status: 'failed', activated: false, activated_at: null, accepted_at: null })
+      /** History opened from the bar's clock on a fresh editor: each row's version, D2d's chip and line, its Live dot and its action */
+      const history133 = async () => {
+        const pg = U133.pg
+        await pg.goto(at(`/projects/${U133.project}`), { waitUntil: 'load' })
+        await pg.waitForFunction(() => document.querySelector('section[aria-label="Canvas"] iframe')?.dataset.painted === 'home', null, { timeout: 30000 }).catch(() => {})
+        await pg.locator('#deploy-history-open').click()
+        await pg.waitForFunction(() => document.querySelector('dialog[data-deploy-history]') && !document.querySelector('[data-history-loading]'), null, { timeout: 20000 })
+        return pg.evaluate(() => [...document.querySelectorAll('dialog[data-deploy-history] [data-history-row]')].map((r) => ({
+          v: r.getAttribute('data-history-row'), uploaded: r.hasAttribute('data-history-uploaded'), live: r.querySelector('.bg-mint') !== null,
+          chip: r.querySelector('[data-history-uploaded-chip]')?.textContent ?? null, line: r.querySelector('[data-history-line]')?.textContent ?? null,
+          act: r.querySelector('[data-history-act]')?.getAttribute('aria-label') ?? null, border: getComputedStyle(r).borderTopColor,
+        })))
+      }
+      /** D2d (`D2 Deploy History Completed.dc.html:191-209`), as version n's row */
+      const isD2d133 = (r, n) => r?.v === `v${n}` && r.uploaded && !r.live && r.chip === HW133.uploadedChip && r.line === HW133.notLive && r.act === HW133.reactivateName(n) && r.border === 'rgb(212, 224, 250)'
+
+      try {
+        start133 = (await themes133()) ?? []
+        prev133 = start133.find((t) => t.active)?.name ?? null
+        routesBefore133 = await routesFile133()
+        const held0 = await heldAtT1_133()
+        const oursBefore = start133.map((t) => t.name).filter(ours133)
+        check(`step 133 — T1's live theme read with the staff token at the start (${prev133 ?? 'unread'}), not an Inflozo theme, routes.yaml read, and no ${BASE133}* theme on T1 nor any binding of that name at its address`,
+          prev133 !== null && !/^inflozo-/.test(prev133) && routesBefore133 !== null && oursBefore.length === 0 && Array.isArray(held0) && held0.length === 0,
+          JSON.stringify({ themes: start133.map((t) => `${t.name}${t.active ? '*' : ''}`), held: held0 }))
+        if (prev133 === null || /^inflozo-/.test(prev133) || routesBefore133 === null) throw new Error('step 133: T1 is not on its own theme — ask the owner before restoring it')
+        if (oursBefore.length !== 0 || !Array.isArray(held0) || held0.length !== 0) throw new Error('step 133: a partial-test theme is already on T1 or held at its address — ask the owner')
+        if (PLANT133) {
+          const all = await users()
+          if (all === null) throw new Error('step 133: the user list is unreadable, so the plant cannot tell its address is new')
+          if (all.some((u) => (u.email ?? '').toLowerCase() === PLANT133)) throw new Error('step 133: the plant\'s address must be new, and it already has an account')
+        }
+
+        // ── the fixture: U Free, T1 connected through the wizard, "Partial test" linked ──
+        const made = await admin('/admin/users', { method: 'POST', body: JSON.stringify({ email: U133.email, email_confirm: true }) })
+        U133.id = made.status === 200 ? made.body.id ?? null : null
+        if (!UUID.test(U133.id ?? '')) throw new Error('step 133: the account was not made')
+        const ctx = steadyRequests(await browser.newContext({ viewport: { width: 1440, height: 900 } }))
+        ctxs133.push(ctx)
+        await recorder(ctx, csp133)
+        U133.pg = steady(await ctx.newPage())
+        U133.pg.on('pageerror', (e) => note('pageerror 133', scrub133(String(e))))
+        await U133.pg.goto(await magic(U133.email), { waitUntil: 'load' })
+        await U133.pg.goto(at('/sites/connect?step=keys'), { waitUntil: 'load' })
+        await U133.pg.locator('#s2b-api-url').fill(ENV133.GHOST6_URL)
+        await U133.pg.locator('#s2b-admin-key').fill(ENV133.GHOST6_ADMIN_API_KEY)
+        await U133.pg.locator('#s2b-content-key').fill(ENV133.GHOST6_CONTENT_API_KEY)
+        await U133.pg.locator('form:has(#s2b-api-url) button[type="submit"]').click()
+        await U133.pg.waitForURL((u) => !u.pathname.endsWith('/sites/connect'), { timeout: 60000 })
+        const use = U133.pg.getByRole('button', { name: PR133.BRAND_COPY.use, exact: true })
+        if (await use.waitFor({ state: 'visible', timeout: 20000 }).then(() => true, () => false)) await use.click()
+        const linked = await until133(async () => (await call('/rest/v1', `/projects?user_id=eq.${U133.id}&select=id,linked_site_id`)).body ?? [], (ps) => ps.some((p) => p.linked_site_id !== null), 45000)
+        U133.site = linked.find((p) => p.linked_site_id !== null)?.linked_site_id ?? null
+        if (U133.site === null) throw new Error('step 133: T1 did not connect')
+        for (const p of linked) await call('/rest/v1', `/projects?id=eq.${p.id}`, { method: 'DELETE' })
+        const seeded = await seed({ email: U133.email, name: 'Partial test' })
+        if (!seeded?.created) throw new Error('step 133: "Partial test" was not seeded')
+        U133.project = seeded.id
+        await call('/rest/v1', `/projects?id=eq.${U133.project}`, { method: 'PATCH', body: JSON.stringify({ linked_site_id: U133.site }) })
+        const answered = await call('/rest/v1', `/sites?id=eq.${U133.site}`, { method: 'PATCH', body: JSON.stringify({ backup_confirmed_at: new Date().toISOString() }) })
+        const token = storeKey133(ENV133.GHOST6_STAFF_ACCESS_TOKEN, 'staff')
+        const linkedP = (await call('/rest/v1', `/projects?id=eq.${U133.project}&select=slug,linked_site_id`)).body?.[0] ?? null
+        const theme133 = linkedP?.slug === SLUG133 ? await productThemeName(DEP133, { projectId: U133.project, siteId: U133.site, slug: linkedP.slug }) : null
+        const fixture133 = check(`step 133 — the fixture: U Free with T1 connected and "Partial test" linked (theme ${theme133}), the Staff Access Token stored (the product's own store) and Backup confirmed (the service key)`,
+          linkedP?.linked_site_id === U133.site && typeof theme133 === 'string' && [200, 204].includes(answered.status) && token === 'stored', JSON.stringify({ slug: linkedP?.slug ?? null, answered: answered.status, token }))
+        if (!fixture133) throw new Error('step 133: the fixture did not hold')
+
+        if (PLANT133) {
+          // ── the plant: two Deploy only ships, the second's answer then recorded as lost ──
+          const one = await ship133('upload')
+          await U133.pg.keyboard.press('Escape').catch(() => {})
+          const two = await ship133('upload')
+          await U133.pg.keyboard.press('Escape').catch(() => {})
+          if (one.row?.status !== 'uploaded' || two.row?.status !== 'uploaded') throw new Error(`step 133: the plant's two ships ended ${one.row?.status ?? 'unread'} and ${two.row?.status ?? 'unread'}`)
+          await loseAnswer133(two.row.id)
+          const [v1, v2] = [one.row, two.row].map((r) => DEP133.versionNumber(r.version))
+          const drawn = await history133()
+          const tested = await checks133('upload')
+          await handBack133()
+          const t1 = await themes133()
+          const held = check(`step 133 (plant) — "Partial test" shipped twice with Deploy only: the record says v${v1} is uploaded and v${v2} failed, T1 holds v${v2} under ${theme133} and still serves ${prev133}; History draws D2d on v${v1} alone, and Run checks reads D3c "${DR133.DRIFT_WORDS.clean(v2)}"`,
+            v1 === 1 && v2 === 2 && drawn.length === 1 && isD2d133(drawn[0], 1) && tested?.stage === 'awaiting_ship' && tested.stage_timings?.drift?.kind === 'clean' && tested.stage_timings.drift.since === 2 &&
+            t1?.find((x) => x.active)?.name === prev133 && t1.some((x) => x.name === theme133),
+            JSON.stringify({ drawn, stage: tested?.stage ?? null, drift: tested?.stage_timings?.drift ?? null, t1 }))
+          if (!held) throw new Error('step 133: the plant did not hold')
+          planted133 = true
+          plantKept.users += 1
+          plantKept.projects += 1
+          note('step 133 — PLANT for the owner\'s test', `${U133.email} (Free) · "Partial test" <id> = ${U133.project} · editor ${at(`/projects/${U133.project}`)} · linked to ${ORIGIN133}, its Staff Access Token stored and Backup confirmed; theme ${theme133} on T1, not live. The check this plant ran is left resting: the owner's Run checks replaces it`)
+          throw STOP133
+        }
+        const mails0 = await mails133()
+        const rows0 = await rows133()
+        check('step 133 — the control: before anything ships, Resend (read with RESEND_READ_API_KEY) holds no email for the address and the account has no deploy notification',
+          Array.isArray(mails0) && mails0.length === 0 && Array.isArray(rows0) && rows0.length === 0, JSON.stringify({ mails: mails0?.length ?? null, rows: rows0?.length ?? null }))
+        if (!Array.isArray(mails0)) throw new Error('step 133: Resend cannot be read, so no count of emails would be a result')
+
+        // ── 133a — Deploy only: uploaded, its zip kept, its name frozen, one row; T1 holds it and serves its own; D2d ──
+        const a = await ship133('upload')
+        const rowsA = await until133(rows133, (r) => (r ?? []).length > 0, 30000)
+        const boundA = (await call('/rest/v1', `/project_site_bindings?project_id=eq.${U133.project}&site_id=eq.${U133.site}&select=theme_name`)).body ?? []
+        const bytesA = await zip133(a.row?.artifact_path)
+        const dataA = DE133.deployOutcomeData.safeParse(rowsA?.[0]?.data)
+        check(`step 133a — Deploy only: the job done, the deploy uploaded and not activated and accepted, its zip in ${DEP133.ARTIFACT_BUCKET}, its binding ${theme133}, and ONE uploaded notification, "${DE133.DEPLOY_MAIL.uploaded(1, HOST133)}"`,
+          a.end?.stage === 'done' && a.row?.status === 'uploaded' && a.row.activated === false && typeof a.row.accepted_at === 'string' && (bytesA ?? 0) > 0 && boundA.length === 1 && boundA[0].theme_name === theme133 &&
+          rowsA?.length === 1 && rowsA[0].title === DE133.DEPLOY_MAIL.uploaded(1, HOST133) && rowsA[0].body === W133.notLiveTitle && dataA.success && dataA.data.outcome === 'uploaded',
+          scrub133(JSON.stringify({ stage: a.end?.stage ?? null, error: a.end?.error ?? null, row: a.row && { ...a.row, content_manifest: undefined }, zip: bytesA, bound: boundA, rows: rowsA })))
+        const themesA = await themes133()
+        check(`step 133a — T1 holds ${theme133} and still serves ${prev133}`, themesA?.some((x) => x.name === theme133) === true && themesA.find((x) => x.active)?.name === prev133, JSON.stringify(themesA))
+        if (a.row?.status !== 'uploaded') throw new Error('step 133: the Deploy only did not land')
+        const winA = await until133(wiz133, (w) => w?.title === W133.uploadOnlyTitle, 30000)
+
+        // ── 133b — T1 really refuses the switch (401): still uploaded, no email; then History's Re-activate, one request ──
+        const wrong = storeKey133(WRONG133)
+        if (wrong !== 'stored') throw new Error(`step 133: the wrong key was not stored (${wrong})`)
+        await pressed133('#deploy-reactivate')
+        const endB = await until133(() => jobById133(a.end?.id), (j) => j?.stage === 'failed', 120000)
+        const winB = await until133(wiz133, (w) => w?.title === W133.stageFailed(DEP133.STAGE_NAMES.activating), 30000)
+        const depB = await deploy133(a.row.id)
+        const rowsB = await until133(rows133, (r) => (r ?? []).length > 1, 30000)
+        check(`step 133b — Re-activate with a key T1 refuses (401): the job failed ghost_key_refused and the window is S8d′ — "${W133.stageFailed(DEP133.STAGE_NAMES.activating)}", "${W133.keyRefused}" — the deploy STILL uploaded, and one more row saying it isn't live yet`,
+          winA?.title === W133.uploadOnlyTitle && endB?.error?.code === 'ghost_key_refused' && winB?.at === 'ship' && winB.text.includes(W133.keyRefused) && depB?.status === 'uploaded' && depB.activated === false &&
+          rowsB?.length === 2 && rowsB[1].title === DE133.DEPLOY_MAIL.uploaded(1, HOST133) && rowsB[1].body === W133.keyRefused,
+          scrub133(JSON.stringify({ code: endB?.error?.code ?? null, title: winB?.title ?? null, deploy: depB?.status ?? null, rows: rowsB?.slice(1) })))
+        const right = storeKey133(ENV133.GHOST6_ADMIN_API_KEY)
+        if (right !== 'stored') throw new Error(`step 133: the right key was not stored back (${right})`)
+        await U133.pg.keyboard.press('Escape').catch(() => {})
+        const drawnB = await history133()
+        check('step 133b — History draws it as D2d: the sky row and chip, the line, Re-activate, and no Live badge', drawnB.length === 1 && isD2d133(drawnB[0], 1), JSON.stringify(drawnB))
+        const before = { jobs: (await call('/rest/v1', `/deploy_jobs?project_id=eq.${U133.project}&select=id`)).body?.length ?? null, writes: writes133() }
+        if (before.writes === null) throw new Error('step 133: the audit could not be read, so no count of writes would be a result')
+        await U133.pg.locator('dialog[data-deploy-history] [data-history-row="v1"] [data-history-act]').click()
+        const saidB = await until133(() => U133.pg.locator('dialog[data-deploy-history] [data-history-said]').innerText().catch(() => ''), (s) => s !== '', 120000)
+        const after = { jobs: (await call('/rest/v1', `/deploy_jobs?project_id=eq.${U133.project}&select=id`)).body?.length ?? null, writes: writes133() }
+        const sentB = (after.writes ?? []).slice(before.writes.length)
+        const liveB = await deploy133(a.row.id)
+        const themesB = await themes133()
+        check(`step 133b — the right key back, History's Re-activate: "${HW133.said.live(1, HOST133)}"; EXACTLY one theme_activate and no theme_upload in the audit, no new job, the deploy live and T1 serving ${theme133}`,
+          saidB === HW133.said.live(1, HOST133) && sentB.length === 1 && sentB[0].item === 'theme_activate' && sentB[0].outcome === 'ok' && before.jobs !== null && after.jobs === before.jobs &&
+          liveB?.status === 'live' && liveB.activated === true && themesB?.find((x) => x.active)?.name === theme133,
+          scrub133(JSON.stringify({ said: saidB, sent: sentB, jobs: [before.jobs, after.jobs], deploy: liveB?.status ?? null, t1: themesB })))
+        await wait133(20000)
+        const mailsB = await mails133()
+        check('step 133b — and Resend holds NO email for the address: a theme on the site is never a failed deploy', mailsB?.length === 0, JSON.stringify({ mails: mailsB?.length ?? null }))
+
+        // ── 133c — DW-397: the site holds a version Inflozo recorded as failed ──
+        const c = await ship133('activate')
+        if (c.row?.status !== 'live' || c.row.version !== '2.0.0') throw new Error(`step 133: the second ship ended ${c.row?.status ?? 'unread'} ${c.row?.version ?? ''}`)
+        await U133.pg.keyboard.press('Escape').catch(() => {})
+        await loseAnswer133(c.row.id)
+        await patch133(a.row.id, { status: 'live' })
+        const cleanC = await checks133()
+        const winC = await wiz133()
+        check(`step 133c — T1 holds v2, recorded failed and never accepted, with v1 recorded live: Run checks reads D3c "${DR133.DRIFT_WORDS.clean(2)}" and Ship it is not stopped`,
+          cleanC?.stage === 'awaiting_ship' && cleanC.stage_timings?.drift?.kind === 'clean' && cleanC.stage_timings.drift.since === 2 && (winC?.text ?? '').includes(DR133.DRIFT_WORDS.clean(2)) && !winC.text.includes(DR133.DRIFT_WORDS.title) &&
+          (await listed133(DEP133.ARTIFACT_BUCKET, `${U133.project}/live`)).length === 0,
+          JSON.stringify({ stage: cleanC?.stage ?? null, drift: cleanC?.stage_timings?.drift ?? null }))
+        await patch133(c.row.id, { content_manifest: null })
+        const foundC = await checks133()
+        const shownC = await until133(wiz133, (w) => (w?.text ?? '').includes(DR133.DRIFT_WORDS.title), 30000)
+        check(`step 133c — the control: that row's manifest set aside, the same check is D3a "${DR133.DRIFT_WORDS.title}" since v1`,
+          foundC?.stage === 'awaiting_ship' && foundC.stage_timings?.drift?.kind === 'found' && foundC.stage_timings.drift.since === 1 && (shownC?.text ?? '').includes(DR133.DRIFT_WORDS.title),
+          JSON.stringify({ stage: foundC?.stage ?? null, drift: foundC?.stage_timings?.drift?.kind ?? null, since: foundC?.stage_timings?.drift?.since ?? null }))
+        await U133.pg.keyboard.press('Escape').catch(() => {})
+        await handBack133()
+
+        // ── 133d — killed while activating: the nightly pass tells it may already be live, and emails nobody ──
+        // R-318: every upload of the run is moved to an hour ago, so none overtook the one planted dead ten minutes ago
+        await patch133(a.row.id, { accepted_at: new Date(Date.now() - 3_600_000).toISOString() })
+        const ago = new Date(Date.now() - 600_000).toISOString()
+        const d = (await call('/rest/v1', '/deploys', { method: 'POST', body: JSON.stringify({ project_id: U133.project, user_id: U133.id, site_id: U133.site, version: '92.0.0', theme_name: theme133, status: 'uploaded' }) })).body?.[0] ?? null
+        const j = (await call('/rest/v1', '/deploy_jobs', { method: 'POST', body: JSON.stringify({ project_id: U133.project, user_id: U133.id, site_id: U133.site, stage: 'activating', deploy_id: d?.id, started_at: ago, updated_at: ago, stage_timings: { uploading: { at: ago, ms: 900 }, activating: { at: ago } } }) })).body?.[0] ?? null
+        if (j?.id) jobs133.push(j.id)
+        // THE SAFETY CONTROL (132c's): the planted job is the only stalled one on production, or the route is not called
+        const standing = (await call('/rest/v1', `/deploy_jobs?stage=in.(${DEP133.MOVING.join(',')})&site_id=not.is.null&updated_at=lt.${encodeURIComponent(new Date(Date.now() - RUN133.STALLED_MS).toISOString())}&select=id`)).body
+        const readyD = check('step 133d — planted: one job untouched for ten minutes at activating, its deploy uploaded; and no OTHER site job on production stands stalled',
+          UUID.test(j?.id ?? '') && Array.isArray(standing) && standing.length === 1 && standing[0].id === j.id, JSON.stringify({ standing: standing?.length ?? null }))
+        if (!readyD) throw new Error('step 133: the stalled jobs on production are not the planted one, so prune-artifacts was not called — ask the owner')
+        const night = await fetch(`${LOCAL ? APP : 'https://inflozo.com'}${SW133.CRON_PATH}`, { headers: { Authorization: `Bearer ${ENV133.CRON_SECRET}` }, signal: AbortSignal.timeout(300_000) }).then(async (r) => ({ status: r.status, totals: await r.json().catch(() => null) }))
+        await wait133(20000)
+        const [jobD, depD, rowsD, mailsD] = [await jobById133(j.id), await deploy133(d?.id), await rows133(), await mails133()]
+        const toldD = (rowsD ?? []).filter((r) => r.data?.deploy_id === d?.id)
+        check(`step 133d — the nightly pass (CRON_SECRET): the job failed deploy_lost, its deploy still uploaded, ONE notification "${DE133.DEPLOY_MAIL.maybeLive(92, HOST133)}" over R-316's sentence, and no email`,
+          night.status === 200 && night.totals?.settled === 1 && jobD?.stage === 'failed' && jobD.error?.code === 'deploy_lost' && depD?.status === 'uploaded' &&
+          toldD.length === 1 && toldD[0].title === DE133.DEPLOY_MAIL.maybeLive(92, HOST133) && toldD[0].body === W133.lost(HOST133) && toldD[0].data.outcome === 'uploaded' && mailsD?.length === 0,
+          scrub133(JSON.stringify({ night, stage: jobD?.stage ?? null, code: jobD?.error?.code ?? null, deploy: depD?.status ?? null, told: toldD, mails: mailsD?.length ?? null })))
+      } catch (e) {
+        if (e !== STOP133) check('step 133 — the step ran to its end', false, scrub133(String(e?.message ?? e).split('\n')[0]))
+      } finally {
+        await handBack133()
+        for (const ctx of ctxs133) await ctx.close().catch(() => {})
+        for (const id of jobs133) await call('/rest/v1', `/deploy_jobs?id=eq.${id}`, { method: 'PATCH', body: JSON.stringify({ stage: 'cancelled' }) })
+        if (!planted133 && U133.project !== null) await until133(lastJob133, atRest133, 330000).catch(() => {})
+        if (planted133) {
+          note('step 133 — the plant is left in place', `${U133.email} keeps T1's site record and "Partial test"; its theme is on T1, which still serves ${prev133}; the owner's test makes it live, and ends with T1 put back, its theme and the account deleted on his go`)
+        } else {
+          if (prev133 !== null) {
+            try {
+              const now = await themes133()
+              if (now !== null && now.find((t) => t.active)?.name !== prev133) await staff133('PUT', `themes/${encodeURIComponent(prev133)}/activate/`)
+              const startNames = new Set(start133.map((t) => t.name))
+              for (const t of (await themes133()) ?? []) if (ours133(t.name) && !startNames.has(t.name)) await staff133('DELETE', `themes/${encodeURIComponent(t.name)}/`)
+              const routesNow = await routesFile133()
+              if (routesBefore133 !== null && routesNow !== null && Buffer.compare(routesBefore133, routesNow) !== 0) await staff133('POST', RU133.ROUTES_PATH, RU133.routesForm(routesBefore133.toString('utf8')))
+              const afterThemes = await themes133()
+              const routesAfter = await routesFile133()
+              check(`step 133 — finally: T1 put back with the staff token — ${prev133} active, every ${BASE133}* theme the run uploaded deleted, routes.yaml byte for byte as at the start, read back`,
+                afterThemes !== null && afterThemes.find((t) => t.active)?.name === prev133 && afterThemes.every((t) => !ours133(t.name) || startNames.has(t.name)) &&
+                routesAfter !== null && routesBefore133 !== null && Buffer.compare(routesAfter, routesBefore133) === 0,
+                JSON.stringify({ themes: (afterThemes ?? []).map((t) => `${t.name}${t.active ? '*' : ''}`), routes: `${routesBefore133?.length ?? 'unread'} → ${routesAfter?.length ?? 'unread'} bytes` }))
+            } catch (e) {
+              check('step 133 — finally: T1 put back', false, scrub133(String(e?.message ?? e).split('\n')[0]))
+            }
+          }
+          const prefixes = U133.project === null ? [] : [U133.project, `${U133.project}/live`]
+          if (U133.id !== null && U133.site !== null) for (const o of await listed133('site-snapshots', `${U133.id}/${U133.site}`)) await removeObject133('site-snapshots', `${U133.id}/${U133.site}/${o.name}`)
+          for (const prefix of prefixes) for (const o of await listed133('deploy-artifacts', prefix)) await removeObject133('deploy-artifacts', `${prefix}/${o.name}`)
+          const row = await siteRow133().catch(() => null)
+          if (row !== null && row.disconnected_at === null) {
+            const ctx = steadyRequests(await browser.newContext({ viewport: { width: 1440, height: 900 } }))
+            try {
+              const pd = steady(await ctx.newPage())
+              await pd.goto(await magic(U133.email), { waitUntil: 'load' })
+              await pd.goto(at(`/sites/disconnect?site=${U133.site}`), { waitUntil: 'load' })
+              await pd.locator('form').getByRole('button', { name: CR133.DISCONNECT.menu, exact: true }).first().click()
+              await until133(siteRow133, (r) => r?.disconnected_at != null, 30000)
+            } catch {} finally {
+              await ctx.close().catch(() => {})
+            }
+          }
+          const leftObjects = [...(U133.id === null || U133.site === null ? [] : await listed133('site-snapshots', `${U133.id}/${U133.site}`)), ...(await Promise.all(prefixes.map((p) => listed133('deploy-artifacts', p)))).flat()]
+          const disconnected = U133.site === null || (await siteRow133().catch(() => null))?.disconnected_at != null
+          const del = U133.id === null ? 200 : (await admin(`/admin/users/${U133.id}`, { method: 'DELETE', body: '{}' })).status
+          const usersAfter = (await users())?.length ?? null
+          const projectsAfter = await projectCount()
+          check(`step 133 — finally: no object left under the project's prefixes, T1 disconnected, ${PLANT133 ? 'the failed plant\'s account' : 'U'} deleted (its sites, project, jobs, deploys and notifications with it), users and projects counted back`,
+            leftObjects.length === 0 && disconnected && del === 200 && usersBefore133 !== null && usersAfter === usersBefore133 && projectsBefore133 !== null && projectsAfter === projectsBefore133,
+            `objects ${leftObjects.length}, disconnected ${disconnected}, HTTP ${del}, users ${usersBefore133} → ${usersAfter}, projects ${projectsBefore133} → ${projectsAfter}`)
+        }
+      }
+      check('step 133 — the step\'s contexts recorded zero CSP violations', csp133.length === 0, JSON.stringify(csp133.slice(0, 3)))
     }
 
     // ── step 9 — the skeleton streams first ──

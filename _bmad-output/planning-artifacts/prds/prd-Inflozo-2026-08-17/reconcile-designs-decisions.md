@@ -6876,7 +6876,7 @@ email and no notification. If you have not shipped again, the email still comes.
   - ✅ Story 7.32's spec (Question 1's Ruled line, the Intent, Design Notes);
   - ✅ `epics.md`: Story 7.32's card (a dated note); `EXPERIENCE.md`'s Deploy History row;
   - ✅ `deferred-work.md` DW-424's note; `epic-7-context.md`;
-  - ☐ `apps/web/lib/retention.ts` `HISTORY_WORDS.lost`, `restoreLost` — Story 7.32's Dev.
+  - ✅ `apps/web/lib/retention.ts` `HISTORY_WORDS.lost`, `restoreLost`; `server/deploy/put-back.ts` — Story 7.32's Dev; `prd.md` FR-J8's dated note.
 
 **R-320 — A switch whose answer was lost says the theme may already be live.** Story 7.32's Create, Question 2, ruled **option 1** (owner,
 2026-12-07): *"Heading: "Your theme is on your site and may already be live." Then: "v5 uploaded cleanly, but we lost Ghost's answer when
@@ -6896,7 +6896,7 @@ built, says "v5 is on mayachen.example.com and may already be live". (RECOMMENDE
   - ✅ Story 7.32's spec (Question 2's Ruled line, the Intent, Design Notes);
   - ✅ `epics.md`: Story 7.32's card (a dated note); `EXPERIENCE.md`'s Partial Success row;
   - ✅ `deferred-work.md` DW-425's note; `epic-7-context.md`;
-  - ☐ `apps/web/lib/deploy.ts`, `lib/deploy-email.ts` — Story 7.32's Dev.
+  - ✅ `apps/web/lib/deploy.ts`, `lib/deploy-email.ts`, the deploy wizard — Story 7.32's Dev; `prd.md` FR-J8's and AD-20's dated notes.
 
 ## B · Approved decisions superseded by this session
 

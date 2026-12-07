@@ -441,6 +441,8 @@ export const HISTORY_WORDS = {
   /** Ghost took the version (an upload accepted or an activation made) and the record then failed, twice: never "nothing reached
    *  your site" (`DEPLOY_WORDS.infrastructure`) */
   unrecorded: (n: number, host: string) => `${versionLabel(n)} reached ${host}, but History couldn't record it. Try again.`,
+  /** STORY 7.32 (R-319, DW-424) — History lost track of a Roll back or a Re-activate once it sent Ghost a write */
+  lost: (n: number, host: string) => `We lost track part-way, so ${versionLabel(n)} may already be live on ${host}. Try again to be sure.`,
   /** R-291 — the confirm's foot under a found drift, D3a's foot (`DRIFT_WORDS.foot`) said of a Roll back: the same rule for what is
    *  replaced ("it", "both", "all three"…) and the same second sentence. Every other word the check draws is D3's own (R-170) */
   checkFoot: (files: number, n: number) => `Rolling back replaces ${replacedOf(files)} with ${versionLabel(n)}'s. ${KEEP_EDITS}`,
@@ -469,6 +471,8 @@ export const HISTORY_WORDS = {
   restoreFailed: "Your original theme didn't go back on your site. Try again.",
   /** Ghost acted (an activation made or an upload accepted) and the demote then failed, twice */
   restoreUnrecorded: (host: string) => `Your original theme reached ${host}, but History couldn't record it. Try again.`,
+  /** Story 7.32 (R-319) — `lost`, of the original */
+  restoreLost: (host: string) => `We lost track part-way, so your original theme may already be live on ${host}. Try again to be sure.`,
   /** Ghost's own check refused it (its 422): the sentence, Ghost's detail in mono, the zip's Download and Ghost's Design & branding
    *  (R-281's fallback — extrapolated from 7.23a's refusal line, D3a's Download and B12b's linked place line) */
   originalRefused: "Ghost's own theme check refused your original theme, so nothing on your site changed.",
@@ -513,6 +517,10 @@ export function actOutcomeOf(status: number, body: unknown): ActOutcome {
   if (status === 502 && code !== undefined) return { kind: 'refused', code, ...(text(b.message) === undefined ? {} : { message: text(b.message) }) }
   return { kind: 'failed' }
 }
+
+/** whether the theme MAY HAVE LANDED — the request's own answer lost, or History having lost track of it once it wrote to Ghost
+ *  (`deploy_lost`, Story 7.32): the list is read again before the sentence is said */
+export const mayHaveLanded = (outcome: ActOutcome): boolean => outcome.kind === 'failed' || (outcome.kind === 'refused' && outcome.code === 'deploy_lost')
 
 /** WHAT A PUT-BACK'S OUTCOME SAYS (UX-DR12, once): an ending in the drawer's polite region, a refusal under its row */
 export function actSaid(outcome: ActOutcome, n: number, host: string): string {

@@ -2,7 +2,7 @@ import { z } from './zod.ts'
 import type { Finding } from '@inflozo/theme-compiler/gate'
 import { APP } from '../routing.ts'
 import { HEALTH } from './connect-rule.ts'
-import { DEPLOY_WORDS, versionLabel, versionNumber, type DeployError, type DeployStatus } from './deploy.ts'
+import { DEPLOY_WORDS, versionLabel, versionNumber, type DeployError, type DeployStatus, type Timings } from './deploy.ts'
 import { emailShell, escape } from './email-shell.ts'
 
 /**
@@ -31,6 +31,8 @@ export const DEPLOY_MAIL = {
   finished: (n: number, warnings: number) =>
     warnings === 0 ? `Deploy ${versionLabel(n)} finished clean — 0 errors, 0 warnings.` : `Deploy ${versionLabel(n)} finished — 0 errors, ${warnings} warning${warnings === 1 ? '' : 's'}.`,
   uploaded: (n: number, host: string) => `${versionLabel(n)} is on ${host} but isn't live yet`,
+  /** STORY 7.32 (R-320) — the same, where Ghost may have made the switch */
+  maybeLive: (n: number, host: string) => `${versionLabel(n)} is on ${host} and may already be live`,
 } as const
 
 /** Where Inflozo does not know whether the site changed, the email never says it has not */
@@ -55,7 +57,7 @@ export type DeployNotice = { user_id: string; kind: 'deploy'; title: string; bod
 
 /** A deploy as it ended: the job's row and its deploy's, and the site's host */
 export type EndedDeploy = {
-  job: { user_id: string; project_id: string; site_id: string; error: DeployError | Finding | null }
+  job: { user_id: string; project_id: string; site_id: string; error: DeployError | Finding | null; stage_timings: Timings }
   deploy: { id: string; version: string; status: DeployStatus; gscan: { warnings: readonly unknown[] } | null; quality: { warnings: readonly unknown[] } | null }
   host: string
 }
@@ -63,20 +65,26 @@ export type EndedDeploy = {
 const isFinding = (e: DeployError | Finding): e is Finding => 'level' in e
 const projectPath = (id: string) => `/projects/${id}`
 
+/** STORY 7.32 (DW-425, R-320) — Ghost holds the theme, and may have switched to it: the switch's answer was lost, or we lost track of the
+ *  deploy once the switch began (killed while activating) */
+const maybeLive = ({ error, stage_timings: t }: EndedDeploy['job']): boolean =>
+  t.activating?.lost === true || (error?.code === 'deploy_lost' && t.activating !== undefined)
+
 /** THE NOTIFICATION, by the deploy's status. `link` is the failure's in-app fix, else the project. Throws only where AD-25's payload
  *  does not parse */
 export function deployNotice({ job, deploy, host }: EndedDeploy): DeployNotice {
   const outcome = outcomeOf(deploy.status)
   const { error } = job
   const n = versionNumber(deploy.version)
+  const [onSite, onSiteBody] = maybeLive(job) ? [DEPLOY_MAIL.maybeLive, DEPLOY_WORDS.maybeLiveTitle] : [DEPLOY_MAIL.uploaded, DEPLOY_WORDS.notLiveTitle]
   const href = error !== null && !isFinding(error) && error.href?.startsWith('/') ? error.href : projectPath(job.project_id)
   return {
     user_id: job.user_id,
     kind: 'deploy',
-    title: outcome === 'live' ? DEPLOY_MAIL.live(host) : outcome === 'uploaded' ? DEPLOY_MAIL.uploaded(n, host) : DEPLOY_MAIL.failed(host),
+    title: outcome === 'live' ? DEPLOY_MAIL.live(host) : outcome === 'uploaded' ? onSite(n, host) : DEPLOY_MAIL.failed(host),
     body: outcome === 'live'
       ? DEPLOY_MAIL.finished(n, (deploy.gscan?.warnings.length ?? 0) + (deploy.quality?.warnings.length ?? 0))
-      : error?.message ?? (outcome === 'uploaded' ? DEPLOY_WORDS.notLiveTitle : null),
+      : error?.message ?? (outcome === 'uploaded' ? onSiteBody : null),
     link: href,
     data: deployOutcomeData.parse({
       event: 'deploy_outcome', outcome, deploy_id: deploy.id, site_id: job.site_id, project_id: job.project_id,

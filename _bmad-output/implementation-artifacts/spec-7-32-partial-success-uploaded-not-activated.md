@@ -2,7 +2,8 @@
 title: 'Story 7.32 — Partial success: uploaded, not activated'
 type: 'feature'
 created: '2026-12-07'
-status: 'ready-for-dev'
+status: 'in-progress'
+baseline_commit: '3dcd703f188e12d7826ae092bd0b832e6db1d856'
 owner_test: pending
 review_loop_iteration: 0
 context: ['{project-root}/_bmad-output/implementation-artifacts/epic-7-context.md', '{project-root}/_bmad-output/implementation-artifacts/spec-7-31-the-deploy-failure-email.md', '{project-root}/_bmad-output/implementation-artifacts/spec-7-23a-roll-back-and-re-activate-from-history.md']
@@ -149,27 +150,27 @@ is in Design Notes § What the two questions decide:
 
 **Execution:**
 
-- [ ] `apps/web/lib/deploy.ts` -- `Timing.lost`; the lost predicate; `endingOf`'s fourth ending; Question 2's window words; the
+- [x] `apps/web/lib/deploy.ts` -- `Timing.lost`; the lost predicate; `endingOf`'s fourth ending; Question 2's window words; the
   `infrastructure` comment -- one home for "we do not know".
-- [ ] `apps/web/server/deploy/run.ts` -- `activateStep` notes a lost switch before it ends `done`; `compareLive` asks for the versions made
+- [x] `apps/web/server/deploy/run.ts` -- `activateStep` notes a lost switch before it ends `done`; `compareLive` asks for the versions made
   when it finds a difference; `DeployIo.deploys` gains that read.
-- [ ] `apps/web/lib/deploy-email.ts` -- the notification's title and body where the switch may have landed.
-- [ ] `apps/web/components/editor/deploy-wizard.tsx` -- the lost switch on D2e's card, and its announcement.
-- [ ] `apps/web/lib/retention.ts` -- `HISTORY_WORDS.lost` and `restoreLost` (Question 1).
-- [ ] `apps/web/server/deploy/put-back.ts` -- a "sent" mark before the first send; `deploy_lost` for ours after it and for a lost switch;
+- [x] `apps/web/lib/deploy-email.ts` -- the notification's title and body where the switch may have landed.
+- [x] `apps/web/components/editor/deploy-wizard.tsx` -- the lost switch on D2e's card, and its announcement.
+- [x] `apps/web/lib/retention.ts` -- `HISTORY_WORDS.lost` and `restoreLost` (Question 1).
+- [x] `apps/web/server/deploy/put-back.ts` -- a "sent" mark before the first send; `deploy_lost` for ours after it and for a lost switch;
   demote before live; the versions handed to `compareLive`.
-- [ ] `apps/web/server/deploy/deploy-io.ts`, `put-back-io.ts` -- the one query: this project × site's versions with a manifest, newest
+- [x] `apps/web/server/deploy/deploy-io.ts`, `put-back-io.ts` -- the one query: this project × site's versions with a manifest, newest
   first, `user_id` scoped.
-- [ ] `apps/web/components/editor/deploy-history.tsx`, `small-screen-notice.tsx` -- `deploy_lost` reads the list again.
-- [ ] Tests, each matrix row mapped to one:
+- [x] `apps/web/components/editor/deploy-history.tsx`, `small-screen-notice.tsx` -- `deploy_lost` reads the list again.
+- [x] Tests, each matrix row mapped to one:
   - `apps/web/deploy-run.test.ts` -- "7.32 partial success, whole": one 422 activation, then every consequence asserted on it; the lost
     switch by each road and its Re-activates; the drift rows, through the real `compareManifests`;
   - `apps/web/put-back.test.ts` -- History's rows, "nothing sent" as the control, and the second press after a failed demote;
   - `apps/web/deploy.test.ts`, `deploy-email.test.ts`, `retention.test.ts` -- the predicate, the ending, the words, the notice.
-- [ ] `tools/keyboard/journey.spec.mjs`, `app/harness/editor/actions.ts` -- D2e's lost switch shown and announced; History's lost Roll
+- [x] `tools/keyboard/journey.spec.mjs`, `app/harness/editor/actions.ts` -- D2e's lost switch shown and announced; History's lost Roll
   back, on the drawer and on the phone's card.
-- [ ] `tools/probe/run-verify-editor.cjs` -- walk step 133 (Verification), with `STEP133_PLANT` for the owner's test.
-- [ ] Documents -- dated notes in FR-J8 and FR-J16 (`prd.md`), AD-20 (the spine), `EXPERIENCE.md`'s Partial Success and Story 7.32's card;
+- [x] `tools/probe/run-verify-editor.cjs` -- walk step 133 (Verification), with `STEP133_PLANT` for the owner's test.
+- [x] Documents -- dated notes in FR-J8 and FR-J16 (`prd.md`), AD-20 (the spine), `EXPERIENCE.md`'s Partial Success and Story 7.32's card;
   DW-397, DW-424 and DW-425 resolved; R-319's and R-320's Dev ticks in the ledger. *(The rulings themselves are recorded, at Create: the
   ledger, `EXPERIENCE.md`'s Partial Success and Deploy History rows, Story 7.32's card, DW-424 and DW-425.)*
 
@@ -308,3 +309,56 @@ of `RESEND_TEST_INBOX`, connected to T1 with `GHOST6_STAFF_ACCESS_TOKEN`, "Parti
 - **Not forced on real infrastructure:** a lost answer itself (T1 cannot be made to drop one). The unit tests and the journeys hold it.
 - **Put back:** T1's theme deleted, its own theme active, `routes.yaml` byte for byte; the account and its objects deleted; production's
   counts as before. **Vercel and CI:** the Dev and Review heads READY, with check, rls, deploy and the matrix green.
+
+### Dev results (2026-12-07)
+
+**Real services: none was hit in Dev.** The story's real run is walk step 133, which writes to T1 and production and needs this commit
+deployed, so it is the Review's, on the owner's in-session go. What is owed, by service:
+- **T1 `ghost6.inflozo.com`** (`GHOST6_ADMIN_API_KEY`, `GHOST6_STAFF_ACCESS_TOKEN`): the Deploy only, the real 401, History's one `PUT`, and
+  the drift check against files T1 really holds.
+- **Supabase production** (`SUPABASE_URL`, `SUPABASE_SECRET_KEY`): the `deploys`, `deploy_jobs` and `notifications` rows, the audit's rows,
+  and the new `made` query, which no test runs against a real database.
+- **Resend** (`RESEND_READ_API_KEY`): no email for the address. **`CRON_SECRET`:** one call of `prune-artifacts`.
+- **Vercel and GitHub Actions:** the Dev head's CI and deployment.
+- **Dodo:** not the story's; it reads no plan and bills nothing.
+
+Walk step 133 is written and `node --check`ed, never executed.
+
+**Local gates on the final tree, run by the main session:**
+- `pnpm check`: exit 0 (apps/web 1388/1388).
+- `pnpm keyboard`: exit 0, 444 passed (36.1m), the four 7.32 journeys among them. The implementing agent's own full run was red on two: 7.32 (b),
+  a race in that new test, since fixed, and "choosing a Layers row scrolls the canvas", code this story does not touch. Both passed here.
+- **Controls, each put back:** the implementing agent reverted 23 rules one at a time, and each turned a unit test red; its lost-switch
+  journey went red on D2e's words. The main session repeated four: a 5xx not lost, a version made never matching, the sent mark ignored,
+  and live written before the demote. Each turned its own 7.32 test red.
+- `python3 tools/doc-audit.py --check`: green, on its second run.
+
+**Readings and limits, for the Review:**
+- **A bare switch in History is lost too.** R-319 names one whose upload landed; the frozen "one predicate" covers History's Re-activate and
+  Restore original's first switch as well. So a site that is offline at that moment reads "may already be live", not "We couldn't reach".
+- **Tests re-expected beyond the Code Map's list:** `put-back.test.ts`' Re-activate 5xx rows and Restore original's 503 and no-answer rows
+  (the reading above); `deploy-run.test.ts`' control in "the baseline follows a Roll back" (DW-397's unrecorded Roll back itself) and
+  `write_not_allowed`'s title in "7.31 not live yet" (`deploy_lost` with `activating` entered).
+- **On a phone** a Roll back's lost switch is said to screen readers only: DW-426, which Story 7.23c's `uploaded` ending already had.
+- **Left as it is:** `callTwice`'s first try throws ours after Ghost switched, and its second gets a 4xx: read as a refusal. The spec forbids
+  touching `callTwice`.
+
+**The matrix, row by row, mapped to a check that ran (step-03's audit):**
+
+| Row | Covered by |
+|---|---|
+| Switch refused | `deploy-run.test.ts` "7.32 partial success, whole"; D2d's row: journey 7.23a (d) |
+| Switch's answer lost | `deploy-run.test.ts` "(DW-425, R-320) the switch's answer lost", both roads; journey "7.32 · the switch's answer lost" |
+| Switch lost, then Re-activate | `deploy-run.test.ts` "the switch lost, then Re-activate"; the 422 also in that journey |
+| Key or plan refused at the switch | `deploy-run.test.ts` "7.31 not live yet", its refused row, and the 401 of "the switch lost, then Re-activate" |
+| Killed while activating | `deploy-run.test.ts` "killed while activating"; `deploy-email.test.ts` "the notification where Ghost may have switched" |
+| Ours after the upload, before any switch | "killed while activating", its control |
+| History: ours, a write sent | `put-back.test.ts` "ours once a write was sent"; `retention.test.ts`; journeys 7.32 (a) and (c) |
+| History: Roll back's switch lost | `put-back.test.ts` "History: the switch's answer lost"; journey 7.32 (a) |
+| History: Restore original, either | `put-back.test.ts` "Restore original, either"; journey 7.32 (b) |
+| History: nothing sent | `put-back.test.ts` "ours once a write was sent", its controls |
+| History: the record fails | `put-back.test.ts` "History's second press works" |
+| Drift: our own lost upload | `deploy-run.test.ts` "drift, our own lost upload"; `put-back.test.ts` "the check before a Roll back"; D3c drawn: journey 7.21 (e) |
+| Drift: an unrecorded Roll back | `deploy-run.test.ts` "drift, an unrecorded Roll back"; `put-back.test.ts` "the check before a Roll back" |
+| Drift: a real edit | "drift, our own lost upload", its control, and "the check before a Roll back"; D3a drawn: journey 7.21 (a) |
+| Drift: versions unreadable | `deploy-run.test.ts` "the versions made cannot be read"; `put-back.test.ts` "the check before a Roll back" |

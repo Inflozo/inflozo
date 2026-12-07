@@ -12,7 +12,7 @@ import { Avatar } from '@/components/shell/account-menu'
 import { useShellUser } from '@/components/shell/shell'
 import { versionLabel } from '@/lib/deploy'
 import { useSaid } from '@/lib/renders'
-import { actSaid, cardTime, HISTORY_WORDS as HW, phoneCard, timeLabel, type ActOutcome, type HistoryRow, type PhoneCard } from '@/lib/retention'
+import { actSaid, cardTime, HISTORY_WORDS as HW, mayHaveLanded, phoneCard, timeLabel, type ActOutcome, type HistoryRow, type PhoneCard } from '@/lib/retention'
 
 /* ─────────────────────────────────────────── Story 5.22 — D4f, THE SMALL SCREEN NOTICE (`D4 Dashboard Sheets and
    Blocks.dc.html:378-430`), drawn at 390 and captioned with its condition: a phone gets it INSTEAD of the editor.
@@ -158,10 +158,10 @@ function DeployHistoryCard({ history }: { history: HistoryRequests }) {
       return
     }
     const noted = { id: row.id, words, ...(outcome.kind === 'refused' && outcome.detail !== undefined ? { detail: outcome.detail } : {}) }
-    if (outcome.kind === 'failed' || (outcome.kind === 'refused' && (outcome.code === 'live' || outcome.code === 'elsewhere'))) {
+    if (mayHaveLanded(outcome) || (outcome.kind === 'refused' && (outcome.code === 'live' || outcome.code === 'elsewhere'))) {
       const after = await load()
       if (after?.kind !== 'live' || after.undo?.id !== row.id) {
-        say(outcome.kind === 'failed' && after?.kind === 'live' && after.live.id === row.id ? HW.said.live(row.n, row.host) : words)
+        say(mayHaveLanded(outcome) && after?.kind === 'live' && after.live.id === row.id ? HW.said.live(row.n, row.host) : words)
         heading.current?.focus()
         return
       }

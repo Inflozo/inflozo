@@ -17,7 +17,7 @@ import { adminAt } from '@/lib/paywall'
 import { PREFLIGHT_WORDS } from '@/lib/preflight'
 import { useSaid } from '@/lib/renders'
 import {
-  actSaid, archivedLabel, chipTone, HISTORY_WORDS as HW, historyRows, pinSaid, restoreSaid, timeLabel, type ActOutcome, type CheckOutcome, type HistoryAnswer, type HistoryRow,
+  actSaid, archivedLabel, chipTone, HISTORY_WORDS as HW, historyRows, mayHaveLanded, pinSaid, restoreSaid, timeLabel, type ActOutcome, type CheckOutcome, type HistoryAnswer, type HistoryRow,
   type OriginalTheme, type PinOutcome,
 } from '@/lib/retention'
 
@@ -236,15 +236,15 @@ export function DeployHistory({ projectName, read, pin, act, check, liveHref, re
       return
     }
     const noted = { id: row.id, words, ...(outcome.kind === 'refused' && outcome.detail !== undefined ? { detail: outcome.detail } : {}) }
-    // the list is stale (409 `live` or `elsewhere`), or the request's fate is unknown (a timeout may have landed): read it again,
-    // then say the sentence once — under the row while it is still drawn with an action, else in the region with focus on ✕.
+    // the list is stale (409 `live` or `elsewhere`), or the theme may have landed (a timeout, or Story 7.32's `deploy_lost`): read it
+    // again, then say the sentence once — under the row while it is still drawn with an action, else in the region with focus on ✕.
     // Ghost's refusals, `busy`, `disconnected` and ours changed nothing, so they read nothing again
-    if (outcome.kind === 'failed' || (outcome.kind === 'refused' && (outcome.code === 'live' || outcome.code === 'elsewhere'))) {
+    if (mayHaveLanded(outcome) || (outcome.kind === 'refused' && (outcome.code === 'live' || outcome.code === 'elsewhere'))) {
       const rows = await load()
       const now = rows?.find((r) => r.id === row.id)
       if (now?.action == null) {
         // a request whose answer was lost but which landed: the re-read shows it live, and that is what is said
-        say(outcome.kind === 'failed' && now?.live === true && now.elsewhere === null ? HW.said.live(row.n, row.host) : words)
+        say(mayHaveLanded(outcome) && now?.live === true && now.elsewhere === null ? HW.said.live(row.n, row.host) : words)
         document.getElementById('deploy-history-close')?.focus()
         return
       }
@@ -278,10 +278,17 @@ export function DeployHistory({ projectName, read, pin, act, check, liveHref, re
       document.getElementById('deploy-history-close')?.focus()
       return
     }
+    const words = restoreSaid(outcome, host)
+    // Story 7.32: one History lost track of may have landed, so the list is read again first — and said in the region if its row left
+    if (outcome.kind === 'refused' && outcome.code === 'deploy_lost' && (await loaded())?.original?.id !== original.id) {
+      say(words)
+      document.getElementById('deploy-history-close')?.focus()
+      return
+    }
     const refused = outcome.kind === 'refused' && outcome.code === 'ghost_theme_refused'
     setNote({
       id: original.id,
-      words: restoreSaid(outcome, host),
+      words,
       ...(outcome.kind === 'refused' && outcome.detail !== undefined ? { detail: outcome.detail } : {}),
       ...(refused ? { offer: true as const } : {}),
     })

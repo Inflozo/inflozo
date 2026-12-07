@@ -13,7 +13,7 @@ import { captureSnapshot, downloadPath } from '@/server/snapshot'
 import { SNAPSHOT_IO } from '@/server/snapshot-io'
 import { withSiteLock } from '@/server/site-lock'
 import { compileInputOf } from './project-input.ts'
-import { DEPLOY_COLUMNS, JOB_COLUMNS, type DeployIo, type DeployRow, type JobRow } from './run.ts'
+import { DEPLOY_COLUMNS, JOB_COLUMNS, type DeployIo, type DeployRow, type JobRow, type MadeVersion } from './run.ts'
 import { tellIo } from './tell-io.ts'
 import { zipTheme } from './zip.ts'
 
@@ -138,6 +138,12 @@ export const DEPLOY_IO: DeployIo = {
       if (rows?.[0]?.status !== 'live') return null
       const n = Number(/^(\d+)\.0\.0$/.exec(rows.find((r) => r.id !== except)?.version ?? '')?.[1])
       return Number.isFinite(n) && n > 0 ? n : null
+    },
+    // Story 7.32 (DW-397) — every version made for this project × site whose manifest is stored, whatever Ghost's answer was recorded
+    // as; newest by `created_at`, because a `failed` one was never accepted
+    async made({ projectId, siteId, userId, except }) {
+      const q = supabaseAdmin().from('deploys').select('version, content_manifest').eq('project_id', projectId).eq('site_id', siteId).eq('user_id', userId).in('status', ['failed', 'uploaded', 'live']).not('content_manifest', 'is', null)
+      return (ok(await (except === undefined ? q : q.neq('id', except)).order('created_at', { ascending: false }).limit(20), 'versions made') ?? []) as MadeVersion[]
     },
   },
   artifacts: {

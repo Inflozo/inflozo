@@ -9194,6 +9194,59 @@ test('7.18a · an activation that did not complete ends on D2e, "Didn\'t complet
   await expect(wizard(page)).toHaveCount(0)
 })
 
+test('7.32 · the switch\'s answer lost (R-320): D2e\'s card — the same rail, the sky chip, the same two buttons — saying the theme may already be live, announced politely, with no "live: v2" chip and nothing saying the site did not change; Re-activate that Ghost then refuses ends on D2e\'s ordinary words', async ({ page }) => {
+  await page.setExtraHTTPHeaders({ 'x-inflozo-harness-ship': 'shipped' })
+  const ended = (activating) => viewOf('done', { ...CHECKED, uploading: TIMED.uploading, activating }, { deploy: deployOf({ version: '3.0.0', status: 'uploaded' }), previous: 2 })
+  const lost = ended({ ...TIMED.activating, lost: true })
+  const again = new Date(Date.parse(AT) + 60_000).toISOString()
+  const sent = await plantDeploy(page, {
+    preflight: PREFLIGHT, ship: [UPLOADING, lost],
+    activate: [lost, viewOf('activating', { ...CHECKED, uploading: TIMED.uploading, activating: { at: again } }, { deploy: deployOf({ version: '3.0.0', status: 'uploaded' }), previous: 2 }), ended({ at: again, ms: 900 })],
+  })
+  await open(page)
+  await openWizard(page)
+  await runChecks(page)
+  const ship = page.locator('#deploy-ship')
+  await expect(ship).not.toHaveAttribute('aria-disabled', 'true', { timeout: 15_000 })
+  await ship.focus()
+  await page.keyboard.press('Enter')
+  // the words, the owner's own (R-320)
+  await expect(wizard(page).locator('#deploy-title')).toHaveText('Your theme is on your site and may already be live.', { timeout: 15_000 })
+  await expect(wizard(page)).toContainText("v3 uploaded cleanly, but we lost Ghost's answer when we asked it to switch, so harness.example may already be showing it. Re-activate v3 to be sure.")
+  await expect(wizard(page)).toContainText('Activating v3')
+  const chip = wizard(page).getByText('No answer', { exact: true })
+  await expect(chip).toBeVisible()
+  // none of D2e's claims
+  for (const untrue of [DW.liveChip(2), 'nothing on your site changed', "isn't live yet", 'still serving']) await expect(wizard(page), untrue).not.toContainText(untrue)
+  await expect(wizard(page).locator('[data-confetti]')).toHaveCount(0)
+  expect(await deploySaid(page)).toBe(`${DW.sayActivating(3)} ${DW.maybeLiveTitle}`)
+  // D2e's card, read while it says this…
+  const look = () => wizard(page).evaluate((d) => {
+    const style = (e) => { const s = getComputedStyle(e); return [s.color, s.backgroundColor, s.borderTopColor, s.fontSize] }
+    return {
+      rail: d.querySelector('ol').innerText,
+      chip: style([...d.querySelectorAll('.bg-sky-tint')].find((e) => /^(No answer|Didn't complete)$/.test(e.textContent ?? ''))),
+      tile: style(d.querySelector('#deploy-title').closest('div').previousElementSibling),
+      title: style(d.querySelector('#deploy-title')),
+      buttons: [...d.querySelectorAll('button')].filter((b) => /^(deploy-reactivate)$/.test(b.id) || b.textContent.includes('Leave')).map(style),
+    }
+  })
+  const unsure = await look()
+  expect(unsure.chip.slice(0, 3), 'the sky chip').toEqual(['rgb(43, 91, 215)', 'rgb(234, 240, 255)', 'rgb(212, 224, 250)'])
+  expect(unsure.buttons).toHaveLength(2)
+  await expect(page.getByRole('button', { name: DW.leave })).toBeVisible()
+  // …and again once Ghost has refused the switch: the same card, in D2e's ordinary words
+  const button = page.locator('#deploy-reactivate')
+  await expect(button).toHaveAccessibleName(DW.reactivate(3))
+  await button.focus()
+  await page.keyboard.press('Enter')
+  await expect(wizard(page).locator('#deploy-title')).toHaveText(DW.notLiveTitle, { timeout: 15_000 })
+  expect(sent[2]).toMatchObject({ intent: 'activate', job: 'job-718' })
+  await expect(wizard(page)).toContainText(DW.notLiveBody(3, 2, 'harness.example'))
+  await expect(wizard(page)).toContainText(DW.liveChip(2))
+  expect(await look(), 'one card for both').toEqual(unsure)
+})
+
 test('7.18a · no site to ship to: Destination says so and links to Sites, with no Run checks; a Preview-only site shows S8a′ (B15\'s words until Story 7.26), with no Run checks', async ({ page }) => {
   await open(page)
   await openWizard(page)
@@ -12238,6 +12291,68 @@ test('7.23b · (g) the request fails (the network drops it): the row unchanged, 
 })
 
 
+/* ── Story 7.32 — History lost track of what it sent (DW-424, R-319): the sentence under its row, the list read again ── */
+
+/** the history reads answered AFTER the last lost put-back — the harness's reads and presses are server actions, sent one at a time, and
+ *  only a read's answer carries `liveVersion`. Counted from the lost answer, never from a press: opening reads once, or twice under
+ *  `next dev`'s StrictMode, and a count taken between the two failed this gate once */
+function readsSinceLost(page) {
+  const seen = { n: null }
+  page.on('response', async (r) => {
+    if (r.request().method() !== 'POST' || !r.request().headers()['next-action']) return
+    const text = await r.text().catch(() => '')
+    if (text.includes('"deploy_lost"')) seen.n = 0
+    else if (seen.n !== null && text.includes('"liveVersion"')) seen.n++
+  })
+  return seen
+}
+const LOST_ROLLBACK = 'We lost track part-way, so v4 may already be live on harness.example. Try again to be sure.'
+const LOST_RESTORE = 'We lost track part-way, so your original theme may already be live on harness.example. Try again to be sure.'
+
+test('7.32 · (a) a Roll back History lost track of: "may already be live" under its row — never "before anything reached your site" — the list read again, focus on its Roll back; where the SWITCH was lost, the re-read draws the row as D2d\'s, the sentence under it and focus on Re-activate; pressing that, lost again, says it again', async ({ page }) => {
+  const reads = readsSinceLost(page)
+  await openHistory(page, 'lost')
+  await rollBackByKeys(page, 'v4')
+  await expect(historyConfirm(page)).not.toHaveAttribute('open', '', { timeout: 15_000 })
+  const note = historyRow(page, 'v4').locator('[data-history-note]')
+  await expect(note).toHaveText(LOST_ROLLBACK, { timeout: 15_000 })
+  await expect(note).toHaveAttribute('role', 'status')
+  await expect.poll(() => reads.n, 'the list read again, once').toBe(1)
+  await expect(actOf(page, 'v4')).toBeFocused()
+  await expect(actOf(page, 'v4')).toHaveAccessibleName(HW.rollBackName(4))
+  await expect(drawer(page)).not.toContainText('before anything reached your site')
+  expect(await historySaid(page), 'said once — under its row').toBe('')
+  // the switch lost: Ghost took v4, so the re-read draws it as D2d's row
+  await openConfirmByKeys(page, 'v4')
+  await page.setExtraHTTPHeaders({ 'x-inflozo-harness-history': 'lost-uploaded' })
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Enter')
+  await expect(historyRow(page, 'v4')).toHaveAttribute('data-history-uploaded', 'true', { timeout: 15_000 })
+  await expect(historyRow(page, 'v4').locator('[data-history-note]')).toHaveText(LOST_ROLLBACK)
+  await expect(actOf(page, 'v4')).toHaveAccessibleName(HW.reactivateName(4))
+  await expect(actOf(page, 'v4')).toBeFocused()
+  // the one press that settles it — lost again here
+  await expect.poll(() => reads.n, 'the list read again, once').toBe(1)
+  reads.n = null
+  await page.keyboard.press('Enter')
+  await expect.poll(() => reads.n, 'Re-activate lost: the list read again').toBe(1)
+  await expect(historyRow(page, 'v4').locator('[data-history-note]')).toHaveText(LOST_ROLLBACK)
+  await expect(actOf(page, 'v4')).toBeFocused()
+  expect(await historySaid(page)).toBe('')
+})
+
+test('7.32 · (b) a Restore original History lost track of: its sentence under the original\'s row, the list read again, focus back on Restore original, no Download offered', async ({ page }) => {
+  const reads = readsSinceLost(page)
+  await openOriginal(page, 'original', 'lost')
+  await pressRestore(page)
+  await expect(originalRow(page).locator('[data-history-note]')).toHaveText(LOST_RESTORE, { timeout: 15_000 })
+  await expect.poll(() => reads.n, 'the list read again, once').toBe(1)
+  await expect(restoreButton(page)).toBeFocused()
+  await expect(restoreButton(page)).toHaveAccessibleName(HW.restore)
+  await expect(originalRow(page).locator('[data-history-original-fallback]')).toHaveCount(0)
+  expect(await historySaid(page)).toBe('')
+})
+
 /* ── Story 7.23c — the phone's Deploy history card (D4f `D4 Dashboard Sheets and Blocks.dc.html:401-414`, FR-J9, R-118; UX-DR12,
    UX-DR14, R-98) ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
    On Playwright's own iPhone 13 descriptor (its browser default dropped, as `floor.spec.mjs` drops it): the notice, never the editor,
@@ -12483,6 +12598,27 @@ test.describe('7.23c · the phone\'s Deploy history card, on the iPhone 13, by t
     await expect.poll(() => reads, 'a stale answer reads History again, once').toBe(before + 1)
     await expect(cardAct(page)).toBeFocused()
     expect(await cardSaid(page)).toBe('')
+  })
+
+  test('7.32 · (c) a Roll back History lost track of, on the phone: "may already be live" under the row, the card read again, focus back on its Roll back; where the switch was lost v4 is no longer the undo, so it is said in the card\'s region with focus on its heading', async ({ page }) => {
+    const reads = readsSinceLost(page)
+    await openPhone(page, 'lost')
+    await phoneRollBack(page)
+    await expect(historyConfirm(page)).not.toHaveAttribute('open', '', { timeout: 15_000 })
+    await expect(cardNote(page)).toHaveText(LOST_ROLLBACK, { timeout: 15_000 })
+    await expect.poll(() => reads.n, 'read again, once').toBe(1)
+    await expect(cardAct(page)).toBeFocused()
+    await expect(cardAct(page)).toHaveAccessibleName(HW.rollBackName(4))
+    expect(await cardSaid(page)).toBe('')
+    await openPhone(page, 'lost')
+    await phoneConfirm(page)
+    await page.setExtraHTTPHeaders({ 'x-inflozo-harness-history': 'lost-uploaded' })
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Enter')
+    await expect(cardHeading(page)).toBeFocused({ timeout: 15_000 })
+    await expect.poll(() => cardSaid(page)).toBe(LOST_ROLLBACK)
+    await expect(cardAct(page), 'v5 still recorded live: the undo is the row below it').toHaveAccessibleName(HW.rollBackName(3))
+    await expect(card(page)).not.toContainText('before anything reached your site')
   })
 })
 

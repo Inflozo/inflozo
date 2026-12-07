@@ -4,7 +4,7 @@ import { call } from '@/server/ghost-admin'
 import { withSiteLock } from '@/server/site-lock'
 import { SNAPSHOT_BUCKET } from '../../app/(app)/app/(authed)/account/deletion-rule.ts'
 import type { OriginalRow, PutBackIo, PutBackRow } from './put-back.ts'
-import type { DeployRow } from './run.ts'
+import type { DeployRow, MadeVersion } from './run.ts'
 
 /**
  * STORY 7.23a — THE PUT-BACK'S REAL `io` (`put-back.ts` is handed it, so that file imports neither the service role nor the
@@ -88,6 +88,11 @@ export const PUT_BACK_IO: PutBackIo = {
     async demote({ siteId, userId, except }) {
       const live = supabaseAdmin().from('deploys').update({ status: 'uploaded' }).eq('site_id', siteId).eq('user_id', userId).eq('status', 'live')
       ok(await (except === undefined ? live : live.neq('id', except)), 'deploy demote')
+    },
+    // Story 7.32 (DW-397): `deploy-io.ts`' own — the drift check before a Roll back asks it too
+    async made({ projectId, siteId, userId, except }) {
+      const q = supabaseAdmin().from('deploys').select('version, content_manifest').eq('project_id', projectId).eq('site_id', siteId).eq('user_id', userId).in('status', ['failed', 'uploaded', 'live']).not('content_manifest', 'is', null)
+      return (ok(await (except === undefined ? q : q.neq('id', except)).order('created_at', { ascending: false }).limit(20), 'versions made') ?? []) as MadeVersion[]
     },
   },
   artifacts: {
