@@ -1,0 +1,348 @@
+---
+title: 'Story 7.31 — The deploy-failure email'
+type: 'feature'
+created: '2026-12-07'
+status: 'ready-for-dev'
+baseline_commit: '69881e782f7f2640531d105b35912af4c7d0d7c4'
+owner_test: pending
+review_loop_iteration: 0
+context: ['{project-root}/_bmad-output/implementation-artifacts/epic-7-context.md', '{project-root}/_bmad-output/implementation-artifacts/spec-7-18a-the-deploy-wizard.md', '{project-root}/_bmad-output/implementation-artifacts/spec-7-30-the-post-deploy-template-binding-checklist.md']
+---
+
+## In plain English
+
+After this story, if you press Ship it and the deploy fails, Inflozo emails you once: which site, what went wrong in the same
+words the window shows, and a button to the fix. You get no email when a theme reached your site but is not live yet, because you
+can finish that with one click. And if Inflozo loses track of a deploy after it began sending your theme, it no longer says "before
+anything reached your site", which may be untrue; it says your theme may already be there.
+
+<frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
+
+## Intent
+
+**Problem:**
+- FR-P1's email (5), the deploy failure notice, does not exist. A customer who closed the tab learns of a failed deploy from their
+  own site.
+- AD-25 says E7 writes deploy outcomes to `notifications`. Nothing does (7.30 writes only its checklist nudge), so Story 13.4's
+  feed would start empty.
+- **DW-376:** a failure after Ghost may have taken the theme says "Something went wrong on our side before anything reached your
+  site. Try again.", and the deploy's row stays at `checking`. Three roads lead there: the invocation killed mid-ship, a database
+  write failing twice after the upload, and (found at this Create) the Admin chokepoint's own audit write failing after Ghost
+  answered (`ghost-admin/index.ts:494`).
+- A killed deploy is marked failed only when the open wizard polls (`view`'s stall rule). If the tab was closed, which is this
+  story's own case, nobody ever marks it, so no email could ever go. Its stored zip is also held for ever.
+
+**Approach:** One function, `tell`, runs once when a **Ship it** or **Re-activate** ends. It re-reads the job and its deploy, writes
+one `deploy` notification for the outcome, and, when the deploy failed and Ghost does not hold the theme as `uploaded` or `live`,
+sends one email built on the existing email shell. A new failure code, `deploy_lost`, carries Question 1's sentence and replaces the
+untrue one wherever the upload had begun; the deploy's row is settled in the same place. The stall rule becomes one function,
+`settleStalled`, used by the wizard's poll and by a new first pass of E7's nightly `prune-artifacts` job, so a deploy that died with
+nobody watching is still recorded and told. No migration, so no Schema phase. No new cron (AD-33's set is closed).
+
+**Two questions are open (R-83).** The spec is planned on the recommended option of each. Every value they decide sits in Design
+Notes § What the two questions decide.
+
+## Boundaries & Constraints
+
+**Always:**
+- **The email's one rule.** A Ship it press whose job ends `failed` while its deploy is not `uploaded` or `live` sends exactly one
+  email, whether or not the customer is watching (the card's words). Nothing else sends one:
+  - Run checks that fail or find errors, Cancel, and a job resting on B12b or D3a: no deploy happened;
+  - an upload Ghost holds whose activation failed or was refused (D2e, or S8d′ with the deploy `uploaded`) and Deploy only (D2f):
+    the card, and FR-J8's partial success;
+  - Re-activate, and History's Roll back, Re-activate and Restore original (7.23a, 7.23b);
+  - Download theme (an export has no site).
+- **Told once, by the invocation that ended the job.** `tell` runs only when this invocation moved the row (its own clock reached
+  `failed` or `done`, or its `claim` answered that it moved) **and** the re-read row agrees. A double press, a lock refusal that
+  moved nothing and a second poll tell nothing. It runs after the site's lock is released, never inside it.
+- **Telling never changes the deploy.** A failed send, a missing address or a failed insert is logged and swallowed. The email and
+  the notification are independent: one failing does not stop the other. `tell` never throws.
+- **The words are the window's (R-170).** The email's body is the job's own stored `error`: its `message`, its `detail` where S8d′
+  shows it (never `compile_failed`'s), and its `action` and `href` as the one button. No second wording of any failure.
+- **Never an untrue "nothing happened".** `deploy_infrastructure`'s sentence is said only when no upload began. From the moment
+  before `sendUpload`, any failure of ours is `deploy_lost`. The email's "Your live site hasn't changed." is left out for
+  `deploy_lost`, `ghost_unavailable`, `ghost_unreachable` and `deploy_running`, where Inflozo does not know.
+- **The deploy's row is settled by the stage it reached (DW-376).** When a job ends `failed`, a deploy still at `compiling` or
+  `checking` becomes `failed`; one already `uploaded` or `live` keeps its status. One place does it. An upload whose answer was lost
+  therefore ends `failed`, which is what Story 7.32's DW-397 is written against.
+- **A deploy that died unseen is settled the same night.** `prune-artifacts` runs `settleStalled` over every site job in a moving
+  stage untouched for `STALLED_MS`. The write is a compare-and-set on the stage it read, so the poll and the job cannot both win.
+- **Every string from the envelope or the site is escaped** in the HTML (`email-shell.ts`' `escape`): it can hold a layer name the
+  customer typed or Ghost's own text. The plain-text part carries it as is.
+- **The payload is declared and parsed on write** (AD-25): `deployOutcomeData` (zod), ids and codes only.
+- **Never an address, host, title or key in a log line.** Ids, codes and the send's status.
+
+**Ask First:**
+- Any new sentence the customer reads beyond Design Notes § Words.
+- An email for any case in the "nothing else" list above.
+- Closing the wizard while it ships, or any change to S8c (Question 2).
+- A migration, a new cron route, a new `notification_kind`.
+
+**Never:**
+- No bell, feed or unread badge (Story 13.4). No "Failed" chip on the project card (Story 13.5).
+- No nudge and no reminder: one email per failed deploy, never a second (FR-P2).
+- No success email. A live deploy writes a notification only.
+- None of Story 7.32's work: D2d, DW-397, and FR-J8's consequences (1), (2), (3) and (6).
+- No change to what `callTwice` retries, to the lock, or to any Ghost call.
+
+## I/O & Edge-Case Matrix
+
+"Row" is one `deploy` notification. "Email" is FR-P1's (5).
+
+| Scenario | Input / State | Expected Output / Behavior | Error Handling |
+|----------|--------------|---------------------------|----------------|
+| Key refused | Ship it; Ghost answers the upload 401 | Job `failed` `ghost_key_refused`, deploy `failed`. Email: "Deploy failed on {host}", the key sentence and its fix, "Your live site hasn't changed.", button **Reconnect site** to `https://app.inflozo.com/sites/keys?site=…`. Row `failed` | — |
+| Refused before upload | Ship it finds the link moved, a library release or a compat change | Job and deploy `failed`. Email with that sentence; button **Open your project**. Row `failed` | — |
+| Re-made and blocked | Ship it re-makes a stale theme and the checks find an error | Job `failed` with a `Finding`. Email carries the finding's message alone. Deploy `failed`. Row `failed` | — |
+| Lock not got | Another deploy held the site past the wait | Job `failed` `deploy_running`. Email without "hasn't changed". Row `failed` | — |
+| Ours, before the upload | A read or the stored zip fails twice | `deploy_infrastructure`: the existing sentence. Deploy `failed`. Email, row | — |
+| **Ours, after the upload began** | A database write after `sendUpload` fails twice, or the call threw infrastructure twice | `deploy_lost`: Question 1's sentence. Deploy `failed` unless already `uploaded`/`live`. Email only if `failed`. Row either way | The row cannot be read: the settle is logged and the stall rule finishes it |
+| **Killed mid-ship, watched** | Moving job at `uploading`, untouched 330 s, the wizard polls | The poll that wins the claim writes `failed` `deploy_lost`, settles the deploy, tells once. Other polls read it | — |
+| **Killed mid-ship, tab closed** | The same, nobody polls | The next nightly run does the same, once. A second run finds nothing | One job's failure is counted; the rest go on; the run answers 500 |
+| Killed while archiving | Moving job at `snapshotting` | `deploy_infrastructure` (nothing was sent). Email, row | — |
+| Killed at `activating` | Deploy `uploaded` | Job `failed` `deploy_lost`. Deploy stays `uploaded`. Row `uploaded`, **no email** | — |
+| Killed in Run checks | Moving job at `queued`, `compiling` or `checking` | Job `failed` `deploy_infrastructure`, deploy (if any) `failed`. **No email, no row** | — |
+| Slow but alive | Moving job untouched under 330 s | Untouched | — |
+| Not live yet | D2e, D2f, or activation refused (deploy `uploaded`) | **No email.** Row `uploaded` | — |
+| Live | Deploy `live` | **No email.** Row `live`, with the warning count | — |
+| Re-activate | From D2e, ends live, not live, or refused | **No email.** Row by the deploy's status | — |
+| Double press | Two Ship it presses on one job | One invocation ships and tells; the other tells nothing | — |
+| Resend down | The send fails or times out | The row is still written; the deploy's outcome is untouched | Logged by status |
+| No address | The user's record cannot be read | The row is still written | Logged by code |
+| Hostile text | A finding's message holds `<b>` or a quote | Shown as text in the email | — |
+
+</frozen-after-approval>
+
+## Code Map
+
+**The job (server)**
+- `apps/web/server/deploy/run.ts` -- the pure shell over `DeployIo`. Everything below is here unless named.
+  - `clock` (`:344`): `claim` sets `current` only when it moved; `end` sets it **before** its write, so `c.stage` alone does not
+    prove the row moved. Hence the re-read in `tell`.
+  - `failInfra` (`:749`): the untrue sentence's home. Also called by `preflight` and the export (which passes its own envelope).
+  - `ship` (`:780`) → `underLock` (`:942`) → `shipHeld` (`:787`). `c.claim('uploading')` comes **before** `artifacts.get`, so the
+    stage alone does not say the upload began; a flag set just before `sendUpload` does.
+  - `shipHeld`'s refusals before the claim (`site_changed`, `library_update`, `compat_changed`) end the job by an unconditional
+    `fail(c, …)`; the lock serialises them, and a second press re-reads the row and returns.
+  - `activate` (`:1004`) / `activateHeld` / `activateStep` (`:1038`): a thrown or not-live activation ends `done` (D2e); a key or
+    plan refusal ends `failed` with the deploy `uploaded`. `write_not_allowed` there says the infrastructure sentence after an
+    upload: it becomes `deploy_lost`.
+  - `view` (`:1148`): the stall rule, an unconditional `jobs.update`. `STALLED_MS` (`:264`) is 330 s. `exportView` has its own
+    stall rule: leave it.
+  - `callTwice` (`:311`): `{ thrown: 'deploy_infrastructure' }` can follow a sent upload, because
+    `ghost-admin/index.ts:494`'s audit write throws after Ghost answered. Treat it as begun.
+- `apps/web/server/deploy/deploy-io.ts` -- `DEPLOY_IO` (service role). `jobs.claim` is the compare-and-set; `limits.site` answers
+  the site's url.
+- `apps/web/app/(app)/app/(authed)/projects/[id]/deploy/route.ts` -- POST runs the work in `after()`, GET answers `view`.
+- `apps/web/lib/deploy.ts` -- `DeployCode` (`:232`), `DeployError` (`:252`), `MOVING` (`:74`), `DEPLOY_WORDS` (`infrastructure`
+  `:495`), `deployError` (`:712`, whose `default` is the infrastructure sentence), `hostOf`, `versionNumber`. A gate's error is a
+  `Finding` (`isFinding`).
+
+**The email and the row**
+- `apps/web/lib/email.ts` -- `sendEmail({ to, subject, html, text })` → `Sent`. Never throws; 8 s timeout.
+- `apps/web/lib/email-shell.ts` -- `emailShell` and `escape`. Its header names this story.
+- `apps/web/lib/orphan-email.ts`, `health-email.ts` -- the shape to copy: pure, words from one list, html and text.
+  `HEALTH.emailOnly` (`connect-rule.ts:508`) is the closing line.
+- `apps/web/server/site-health.ts:316-343` -- the address through `auth.admin.getUserById`; `:264-288` the notification insert.
+- `apps/web/lib/template-binding.ts:125` -- `bindingNudgeData`, the payload precedent.
+- `apps/web/routing.ts` -- `APP` (`app.inflozo.com`).
+- `apps/web/server-wiring.test.ts:215-260` -- who may import `supabaseAdmin`. Hand the client in (7.24's `heldNames` pattern) and
+  the list does not grow.
+
+**The nightly job**
+- `apps/web/lib/artifact-sweep.ts` -- `runSweep` (`:102`), pure, four passes under `BUDGET_MS`, `BATCH`.
+- `apps/web/app/api/cron/prune-artifacts/route.ts` -- builds its deps; pages with `collect` (`:60`). Pass 2 skips a zip a moving
+  job holds, so settling first frees it the same night.
+
+**The window (no change planned)**
+- `apps/web/components/editor/deploy-wizard.tsx` -- `failedShip`, S8d′ (`:1657`), draws `message`, `detail`, `action` from the
+  envelope; `shipping`, S8c (`:1634`).
+
+**Tests**
+- `apps/web/deploy-run.test.ts` -- `world()`, `begin()`; infrastructure `:418`, thrown and key `:586`, stall `:682-697`, lock
+  `:825`, double press beside it. `deploy.test.ts:149-164` pins the infrastructure codes. `artifact-sweep.test.ts`,
+  `email.test.ts`, `deletion-email.test.ts`.
+- `tools/keyboard/journey.spec.mjs:9089` -- `plantDeploy` / `viewOf`, the refused-key journey on S8d′.
+
+**Frames (R-74)**
+- The email has none: a transactional email is not a drawn surface, so it is the sign-in email's shell.
+- S8d′, `S8 Deploy.dc.html:215-249` -- the same failure in the window.
+- S3e, `S3 Dashboard.dc.html:407` and B21, `B Missing Surfaces.dc.html:1998` -- the feed's row words.
+
+## Tasks & Acceptance
+
+**Execution:**
+
+- [ ] `apps/web/lib/deploy.ts` -- `deploy_lost` in `DeployCode`; `DEPLOY_WORDS.lost(host)` (Question 1); its `deployError` case, host
+  falling back to "your site" -- the sentence that is never untrue.
+- [ ] `apps/web/lib/deploy-email.ts` (new, pure) -- `outcomeOf`, `deployNotice`, `deployFailedEmail`, `deployOutcomeData` and
+  `DEPLOY_MAIL` (Design Notes § Words) -- one home for what is said about an ended deploy.
+- [ ] `apps/web/server/deploy/tell-io.ts` (new) -- `tellIo(client)`: `notify(row)` and `mail(userId, email)`. Both log and swallow.
+- [ ] `apps/web/server/deploy/run.ts`
+  - `failInfra` takes whether the upload began: `deploy_lost` with the site's host, else as now.
+  - `shipHeld` sets that flag before `sendUpload`; a thrown `deploy_infrastructure` from the call is `deploy_lost`.
+  - One `settleDeploy(io, job)`: `compiling`/`checking` → `failed`. Called wherever a site job ends `failed`.
+  - `settleStalled(io, job)`: the claim, the code by stage, `settleDeploy`, then `tell`. `view` calls it.
+  - `tell(io, job)`: the re-read, then the row and the email. Called by `ship` and `activate` after the lock, and by
+    `settleStalled`. `shipHeld`, `activateHeld` and `underLock` answer whether this invocation ended the job.
+- [ ] `apps/web/server/deploy/deploy-io.ts` -- `DEPLOY_IO.tell = tellIo(client)`.
+- [ ] `apps/web/lib/artifact-sweep.ts`, `apps/web/app/api/cron/prune-artifacts/route.ts` -- pass 0, "deploys that died": `stalled`
+  and `settle` deps, a `settled` total, the headers' pass lists.
+- [ ] Tests, each row of the I/O matrix mapped to one:
+  - `apps/web/deploy-run.test.ts` -- who is told and how often (double press, lock refusal, resting, cancel, Re-activate), the
+    code by whether the upload began, the deploy's status, the stall by stage, the two sends' independence;
+  - `apps/web/deploy-email.test.ts` (new) -- subject, body, button, escaping, the "hasn't changed" rule over every `DeployCode`,
+    the three notices, the payload;
+  - `apps/web/artifact-sweep.test.ts` -- pass 0, its budget and its failure count.
+- [ ] `tools/keyboard/journey.spec.mjs` -- S8d′ shows and announces the `deploy_lost` sentence (a planted job).
+- [ ] `tools/probe/run-verify-editor.cjs` -- walk step 132 (Verification), with `STEP132_PLANT` for the owner's test.
+- [ ] Documents -- a dated note in FR-P1 (`prd.md`), AD-25 and AD-33 (the spine) and `EXPERIENCE.md:763` (S8c); DW-376 resolved in
+  `deferred-work.md`; the rulings as R-316 and R-317 in `reconcile-designs-decisions.md`; and, on Question 2 option 1, S8c's
+  sentence and closing-while-shipping pasted word for word into Story 13.4's card (R-195).
+
+**Acceptance Criteria:**
+- Given a Ship it that Ghost refuses, when the job is recorded `failed`, then one email is delivered through Resend naming the host,
+  carrying the window's own sentence and a button to the fix, and one `deploy` notification exists.
+- Given an upload Ghost accepted and an activation it did not, when the job ends, then no email is sent and the notification says the
+  version is on the site but not live.
+- Given any failure after the upload began, when the customer reads it in the window or the email, then nothing says "before anything
+  reached your site" or that the site has not changed, and the deploy's row is not `compiling` or `checking`.
+- Given a deploy whose invocation died with the tab closed, when the nightly job runs twice, then the customer has exactly one email.
+- Given S8d′ (`S8 Deploy.dc.html:215-249`), when it shows `deploy_lost`, then it matches the frame: the failed rail, the stage row,
+  the tinted box with the sentence, and Close.
+- Given the email in an inbox, when it is opened, then it matches the sign-in email's card: the same mark, width, ink button and
+  footer (R-74's nearest drawn thing).
+
+## Spec Change Log
+
+## Design Notes
+
+### What the two questions decide (one table, so a ruling touches only these rows)
+
+| | Planned (option 1 of each) | If ruled otherwise |
+|---|---|---|
+| **Q1**, `DEPLOY_WORDS.lost(host)` | "We lost track of this deploy part-way, so your new theme may already be on {host}. Check your site, and ship again if it isn't there." | Option 2's sentence in the same constant. Nothing else moves |
+| **Q2**, S8c while shipping | Unchanged: "Usually under a minute.", not closable. The sentence and the closing go to Story 13.4's card | Option 2: the wizard closes while shipping, and the editor polls the job and says its ending at its foot. Option 3: one more sentence in `DEPLOY_WORDS.shippingBody` |
+
+### Words (`DEPLOY_MAIL`, R-170)
+
+- **Subject and heading:** "Deploy failed on {host}" (S3e's own line).
+- **Preheader:** the failure's message.
+- **Body:** the message; the detail, where S8d′ shows it; "Your live site hasn't changed." where Inflozo knows it.
+- **Button:** the failure's own action and link, made absolute; else "Open your project", to `/projects/{id}`.
+- **Closing line:** `HEALTH.emailOnly`, "This is the only email we'll send about this."
+
+The notification, by the deploy's status:
+
+| Status | Title | Body |
+|---|---|---|
+| `live` | "{host} is live" | "Deploy v4 finished clean — 0 errors, 0 warnings." or, with warnings, "Deploy v4 finished — 0 errors, 2 warnings." |
+| `uploaded` | "v5 is on {host} but isn't live yet" | the failure's message when activation was refused, else `DEPLOY_WORDS.notLiveTitle` |
+| anything else | "Deploy failed on {host}" | the failure's message |
+
+`link` is the failure's in-app `href`, else `/projects/{id}`. `data` is `{ event: 'deploy_outcome', outcome, deploy_id, site_id,
+project_id, code? }`.
+
+### Routine calls
+
+1. **A live deploy writes a notification too.** FR-B7 lists "deploy outcomes" and no other story writes them.
+2. **The email goes even while the customer watches.** The card says a failed deploy sends it. Knowing who is watching would need
+   new machinery.
+3. **`ponytail:` a send lost to a crash stays lost.** If the invocation dies between recording the failure and sending, nothing
+   re-sends. A missed email beats two. The upgrade is a `told_at` column.
+4. **`ponytail:` a Ship it killed while re-making a stale theme looks like Run checks** (it stands at `compiling` or `checking`),
+   so the night's pass settles it without telling. A stage timing would tell them apart if it ever matters.
+5. **`ponytail:` once the upload began, a failure of ours is always `deploy_lost`,** even where Ghost's refusal was read and only
+   our write of it failed. "May already be there" stays true.
+6. **The lost-answer deploy is `failed`, never guessed `uploaded`.** Its binding may be unwritten, and 7.32's DW-397 owns what to do.
+
+## Questions for the owner
+
+### Question 1 — What should Inflozo say when it loses track of a deploy after it started sending your theme?
+
+This is rare: our server runs out of time, or our database fails, just after your theme was sent. Today the window says "Something
+went wrong on our side **before anything reached your site**. Try again." That may be untrue.
+
+**Example:** you press Ship it for `mayachen.example.com`. Ghost takes the theme, then our server stops. The site may already be
+showing the new design. Shipping again is always safe.
+
+1. "We lost track of this deploy part-way, so your new theme may already be on mayachen.example.com. Check your site, and ship again
+   if it isn't there." **(RECOMMENDED)** It says what happened and what to do.
+2. "This deploy stopped part-way, so mayachen.example.com may or may not have your new theme. Ship again to be sure." Shorter, and
+   it sends everyone straight to shipping again.
+
+**Ruled:** _(awaiting the owner)_
+
+### Question 2 — The shipping window's "You can keep editing — we'll ping you": now, or with the bell?
+
+The design shows that sentence while a theme uploads, and lets you close the window. Story 7.18a held it back for this story. But the
+"ping" is the bell at the top of the screen, and that is Story 13.4's. Uploading usually takes under a minute.
+
+**Example:** you press Ship it, close the window and go on editing. Two minutes later the theme is live. With no bell yet, nothing on
+screen would tell you. Only a failure would reach you, by email.
+
+1. Leave the window as it is ("Usually under a minute.") and move the sentence, and closing the window while it ships, to Story 13.4
+   with the bell. **(RECOMMENDED)** The promise arrives together with the thing that keeps it.
+2. Build it now: you can close the window, keep editing, and a message at the foot of the editor says how it ended. More work here,
+   and the bell replaces part of it later.
+3. Keep the window, but add "You can close this tab. If it fails, we'll email you."
+
+**Ruled:** _(awaiting the owner)_
+
+## Owner's manual test
+
+**Before you start:** at Deploy, on your go, Claude plants a new test account and fills in the links here.
+- **`{test address}`** *(filled at Deploy)*, on Free, connected to our test site `ghost6.inflozo.com`.
+- Its project, **"Email test"**, ready to ship.
+
+Use a laptop at full width. You also need your own login to Ghost Admin on `ghost6.inflozo.com`.
+
+1. **URL:** `https://app.inflozo.com/sign-in`. **Screen:** Sign in. **Do:** sign in, then open the link that arrives. **Type:**
+   `{test address}`. **See:** Projects, with "Email test".
+2. **URL:** `https://ghost6.inflozo.com/ghost/#/settings/integrations`. **Screen:** Ghost's Integrations. **Do:** press **Add custom
+   integration**, then copy its **Admin API key**. **Type:** `Email test` as its name. **See:** the new integration with its keys.
+   *Please do not touch the integrations already there: our tools use their keys.*
+3. **URL:** `https://app.inflozo.com/sites`. **Screen:** Sites. **Do:** on the `ghost6.inflozo.com` card press **⋯**, then **Manage API
+   keys**. Beside Admin API key press **Paste new**, paste the key from step 2, and press **Save key**. **See:** the key is saved.
+4. **URL:** `https://app.inflozo.com/projects/{id}` *(filled at Deploy)*. **Screen:** the editor. **Do:** press **Ship it**, then **Run
+   checks**. **See:** the checks finish (a yellow "0 errors, 1 warning" is expected). Leave this window open.
+5. **URL:** `https://ghost6.inflozo.com/ghost/#/settings/integrations` (another tab). **Do:** open **Email test** and **regenerate** its
+   Admin API key. Do not copy it yet. **See:** Ghost shows a new key, so the one Inflozo holds no longer works.
+6. **URL:** the editor from step 4. **Do:** press **Ship it**. When asked about backing up your theme, press **Deploy without a
+   snapshot**. **See:** "Uploading to Ghost failed", "Ghost said no — this Admin API key no longer works.", and **Reconnect site**.
+7. **URL:** your inbox for the test address. **Do:** open the new email. **See:**
+   - one email, "Deploy failed on ghost6.inflozo.com";
+   - the same sentence as the window, how to fix it, and "Your live site hasn't changed.";
+   - one **Reconnect site** button, and "This is the only email we'll send about this.";
+   - the same look as the sign-in email.
+8. **URL:** the email. **Do:** press **Reconnect site**, paste the new Admin API key from Ghost, and press **Save key**. **See:**
+   Inflozo opens on that site's keys, and the key is saved.
+9. **URL:** `https://app.inflozo.com/projects/{id}`. **Do:** press **Ship it**, choose **Deploy only**, press **Run checks**, then **Ship
+   it**, then **Deploy without a snapshot** if asked. **See:** "Uploaded. Not live yet."
+10. **URL:** your inbox. **Do:** wait two minutes. **See:** no second email.
+
+**When you are done,** say so. On your go, Claude deletes the uploaded test theme from `ghost6.inflozo.com` and the test account. You
+delete the "Email test" integration in Ghost.
+
+## Verification
+
+**Commands:**
+- `pnpm check` -- expected: green, with the new tests and `server-wiring.test.ts` unchanged.
+- `pnpm keyboard` -- expected: green, with the `deploy_lost` journey. **Control:** give it the old sentence and it goes red.
+- `python3 tools/doc-audit.py --check` -- expected: green (run twice).
+
+**Real infrastructure (R-82; T1 only, R-238, so the card's "T3" is T1 and its Ghost 5 half is DW-326's; T1 and production writes on
+the owner's in-session go; every key by its variable name):**
+- **A real forced failure and a real send (walk 132, production + T1 `ghost6.inflozo.com` + Resend).** A throwaway account on a
+  +alias of `RESEND_TEST_INBOX`, connected to T1.
+  - Run checks, then replace its stored Admin key with a well-formed wrong one, then Ship it: T1 really answers 401.
+  - Read back with `RESEND_READ_API_KEY`: exactly one email to that address, its subject, the sentence, the button's link, and its
+    last event. One `deploy` notification parsing under `deployOutcomeData`. The deploy `failed`.
+  - **Controls:** with the right key, Deploy only ends `uploaded` with a row and no email; a blocked Run checks leaves neither.
+- **The nightly pass (production, `CRON_SECRET`).** Plant jobs untouched for ten minutes, call
+  `https://inflozo.com/api/cron/prune-artifacts`, then call it again.
+  - At `uploading`: `failed` `deploy_lost`, the deploy `failed`, one email and one row after both calls.
+  - At `activating` with the deploy `uploaded`: a row, no email. At `checking`: `failed`, neither.
+  - **Control:** a moving job touched just now is left alone.
+- **Put back:** T1's theme deleted and Casper active; the throwaway account deleted; production's counts as before.
+- **Vercel and CI:** the Dev and Review heads READY, with check, rls, deploy and the matrix green.
