@@ -35,10 +35,6 @@ on:
         required: false
         default: ''
 
-concurrency:
-  group: library-themes
-  cancel-in-progress: false
-
 permissions:
   contents: read
 

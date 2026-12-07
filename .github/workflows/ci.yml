@@ -12,6 +12,10 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    # `actions: read` is Story 7.33's step below: it asks which commit last published
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v7
         with:
@@ -59,17 +63,20 @@ jobs:
       - run: pnpm keyboard
       - run: pnpm check
       # STORY 7.33 — A GSCAN PIN MOVE COMPILES THE WHOLE LIBRARY BEFORE IT PUBLISHES (packages/theme-compiler/fixtures/gscan/
-      # README.md, step 4): when this push touched the pin, `pnpm themes` runs here, in the job `deploy` needs, so a design the
-      # new checker refuses publishes nothing. Every other push leaves it to themes.yml, which nothing waits on (R-116). A diff
-      # git cannot read (a first push, a rewritten `before`) is no answer, so it runs then too.
+      # README.md, step 4): when the pin has moved since the last push that PUBLISHED, `pnpm themes` runs here, in the job
+      # `deploy` needs, so a design the new checker refuses publishes nothing. Since the last published commit and never
+      # since `github.event.before` (its review): a red pin move leaves the next push's own diff clean, and that push would
+      # publish the refused pin. Every other push leaves it to themes.yml, which nothing waits on (R-116). A commit GitHub
+      # does not name, or git cannot read, is no answer, so it runs then too.
       - run: |
-          if git diff --quiet "$BEFORE" "$GITHUB_SHA" -- packages/theme-compiler/gate/gscan.ts packages/theme-compiler/package.json packages/theme-compiler/vendor; then
-            echo "this push did not touch the gscan pin"
+          LAST=$(gh run list --workflow ci.yml --branch main --status success --limit 1 --json headSha --jq '.[0].headSha') || LAST=
+          if git diff --quiet "$LAST" "$GITHUB_SHA" -- packages/theme-compiler/gate/gscan.ts packages/theme-compiler/package.json packages/theme-compiler/vendor; then
+            echo "the gscan pin has not moved since $LAST, the last push that published"
           else
             pnpm themes
           fi
         env:
-          BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
       - run: pnpm build
       # DW-269 (Story 5.24d): every route that reads files off disk carries them in its trace — read off the build
       # above, the list Vercel copies into each function. `outputFileTracingIncludes` never applied under Turbopack, so

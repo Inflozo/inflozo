@@ -31,8 +31,8 @@ This is FR-J6's version policy.
    or attributes, or a boundary comment) — gets an entry with a witness, or a sentence beside the table saying why not.
    The gate's test then holds each witness on both checkers.
 4. **Compile the whole library under the new checker** before the pin lands: `pnpm themes` (Story 7.33) must pass. The push
-   that moves the pin runs it again in `ci.yml`'s `check`, which `deploy` needs, so a design the checker refuses publishes
-   nothing.
+   that moves the pin runs it again in `ci.yml`'s `check`, which `deploy` needs, and so does every push after it until one
+   publishes, so a design the checker refuses publishes nothing.
 5. **Ship it as a library release** (Story 7.27a, R-300): a live site moves to the new checker only through its owner's redeploy
    and consent.
    `GSCAN` is the library's `gscan` unit, so `pnpm check` fails (`tools/check-library-release.mjs`) until the pin's move is a

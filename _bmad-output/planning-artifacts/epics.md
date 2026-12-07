@@ -2943,7 +2943,8 @@ overwritten, routes uploaded automatically, and every theme setting and translat
 > 3. `GET /themes/` without the staff token (`501` on Ghost 5, `403` on Ghost 6) read as one Inflozo code — **Story 7.20a**;
 > 4. a theme setting's key at least two characters long, so gscan's visibility test can read it — **Story 7.10**;
 > 5. a gscan pin moving only as a library release — **Story 7.27a** *(R-300)*; and re-running the whole library's lane before a
->    pin move lands — **Story 7.33** *(built 2026-12-07: `ci.yml`'s `check` runs `pnpm themes` when a push touches the pin)*.
+>    pin move lands — **Story 7.33** *(built 2026-12-07: `ci.yml`'s `check` runs `pnpm themes` when the pin has moved
+>    since the last push that published)*.
 >
 > **Moved from Story 7.8 by its Question 1 (owner, 2026-10-09), word for word, so none is missed (R-195).**
 >
@@ -5191,7 +5192,7 @@ argument in emitted `.hbs` exists as a key in `image_sizes`**; and that **every 
 bound field**, since a guard on an identifier that does not exist passes a presence check and renders nothing
 **And** it reports **emitted CSS bytes against the bytes reachable from the placed designs' selectors**, and a
 gap is a build warning *(Story 7.4's Dev, 2026-10-08: the measure is `cssFailures` in `tools/pilot-theme.mjs`, which CI
-runs today over the pilot theme alone; this lane runs it over every design — the strip's soundness, the gap as a
+ran over the pilot theme alone; this lane runs it over every design — the strip's soundness, the gap as a
 `WARNING FR-G7` line, AD-37, and each template's ≤ 50 KB gzipped budget)*
 **And** it runs `size-limit` over `assets/js/main.js` at the **40 KB gzipped — 40,960 bytes at gzip level 9** (NFR-2, DW-140) budget as a **developer-facing
 warning, not a build failure**
@@ -5202,7 +5203,7 @@ before it lands** — step 4 of the bump procedure in `packages/theme-compiler/f
 **And** *(given an owner by Story 7.8's Create, 2026-10-09)* `qualityGate` runs over every synthetic theme at **zero
 findings of either level** — a warning there is a library defect, since at a deploy a warning may only be a customer's
 own choice — and axe-core 4.12.1 runs `QUALITY_RULES`' axe ids over every page `readPages` assembles and agrees, as
-`check-snapshots` holds today over the pilot theme alone; the Baseline floors' markup and CSS rows run over every
+`check-snapshots` holds over the pilot theme; the Baseline floors' markup and CSS rows run over every
 design's compiled theme as `check-baseline` runs them over the pilots.
 
 **FRs:** none — this builds NFR-6(b). · **Owner test:** none (a CI lane). · **Verification:** gscan 4.49.7 at `v5`
@@ -5210,11 +5211,12 @@ and 6.4.2 at `v6` (AD-34).
 **And** *(DW-339, DW-340 — from Story 7.1's review, 2026-10-06)* the pilot theme's "internal reference" scan
 (`themeFailures`) reads `R-1`, `Story 3` or `ponytail` in any text, so it is anchored to comment contexts before it
 meets user text; and rule 5's `attrs === null` branch (a start tag the formatter cannot re-spell is left whole) gains
-the test the library-wide compile can first supply.
+the test the library-wide compile can first supply. *(Both done, below.)*
 
 *(As landed, Story 7.33's Dev, 2026-12-07.)* `pnpm themes [a17 | a17/1 …]` (`tools/check-library-themes.mjs`) compiles **one
 synthetic theme per design**, never one per category: a failure names its design. The section stands on every file it targets at
-its starting values, every content field with no start filled; a second compile, one copy per other control value, holds the strip.
+its starting values, every content field with no start filled, a feed twice (its second is the `{{#get}}` a customer's second
+list ships); a second compile, one copy per other control value, holds the strip.
 `assets/js/`, `size=`, AD-37, the CSS gap and budget, both gscans, FR-J17, axe-core and the Baseline rows are the checks that
 already existed, called; **every emitted guard resolves to a real field** is the new one. Each check stands behind a control run
 first. The sheet — a pass or a fail beside each design — is the category gate's, and the GitHub run's summary page:
@@ -10510,7 +10512,7 @@ Run at step 4 and checked mechanically rather than by eye, because a coverage li
    is in and out and E13 closes it — and for **E4/E5** (the canvas), where FR-H5's contract and the canvas work
    are a deliberate work split with a single owner.
 4. **"No forward dependencies."** Overruled for **E4 → E7**, which is the **E4/E7 joint compile gate**, recorded
-   as **Story 7.33** rather than restructured away; and for **A25 → FR-Q7**, where A25's owner gate cannot open
+   as **Story 7.35** *(this line named 7.33, which is compile CI; Story 7.33's review, 2026-12-07)* rather than restructured away; and for **A25 → FR-Q7**, where A25's owner gate cannot open
    until E7's card module emits. Both are §8's design.
 
 **Within-epic story order was checked in one direction only, and that is deliberate.** Each story depends on

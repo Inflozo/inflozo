@@ -1955,12 +1955,14 @@ section and the fix; the same finding on a design as authored is a library defec
 
 **Every design, compiled into a theme of its own** *(Story 7.33, NFR-6(b))*. `pnpm themes a17/1` (or `a17`, or nothing for the
 whole library) compiles the design's section, at its starting values with every content field filled, on every file it targets,
-and holds the theme to everything a customer's deploy would meet: both gscans with nothing to say at either level, the quality
+and holds the theme to what a deploy's own checks and CI ask of a design: both gscans with nothing to say at either level, the quality
 gate and axe-core, the Baseline floor, the text, script and image-size checks, the dead-CSS strip at the start and at every other
 control value, and every `{{#if}}` and `{{#unless}}` on a field that exists where it stands. **Run it before a design is
 committed.** GitHub runs it every night and on a push that touches the library (`.github/workflows/themes.yml`), and its sheet,
 a pass or a fail beside each design, is what the category's owner gate reads. A failure names the design, the check and the file;
-it is the design's or a shared primitive's to fix, never the lane's to excuse.
+it is the design's or a shared primitive's to fix, never the lane's to excuse. What it does not compile: an unset field, a Dark
+override, a promoted setting, another language or pack, a Light-only or white-labelled project, and the theme-size budget, which
+is a customer's pictures (Story 7.29).
 
 The ceiling is written down rather than left to be rediscovered; a `ponytail:` comment at the head of
 `validate.ts` names it and the upgrade path.

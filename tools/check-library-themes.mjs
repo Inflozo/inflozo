@@ -15,7 +15,7 @@
 // - each CHECK is called where it lives (the table `CHECKS`); the one written here is `guards`.
 //
 // THE THEME. The design's section, at its starting values with every content field filled (`filled`), on every file it
-// targets: `index.hbs` is handed in as Home's page 2, and `custom-{name}.hbs` as one Routes Manager template — listed by a
+// targets (a feed twice, main and secondary): `index.hbs` is handed in as Home's page 2, and `custom-{name}.hbs` as one Routes Manager template — listed by a
 // collection when the design is a feed. Then a second compile on its first target, one copy of the section per other control
 // value, read by the stylesheet's check alone: at its starting values a design's other rules are the ones the strip removes.
 //
@@ -60,6 +60,8 @@ const LISTED_BY = 'synthetic'
 const SAMPLE = { text: 'Sample words', richtext: 'Sample words', url: 'https://example.com/sample/', image: 'synthetic-picture', icon: 'star', date: '2030-01-31' }
 const sample = (path, def) => {
   if (!Object.hasOwn(SAMPLE, def.type)) throw new Error(`"${path}" is a ${def.type} field, and this lane has no sample of one (tools/check-library-themes.mjs, SAMPLE)`)
+  // one picture per field, so one field's picture is never read as another's
+  if (def.type === 'image') return `${SAMPLE.image}-${path}`
   return def.maxChars === undefined ? SAMPLE[def.type] : SAMPLE[def.type].slice(0, def.maxChars)
 }
 const unset = (v) => v === undefined || v === '' || (Array.isArray(v) && v.length === 0)
@@ -81,18 +83,18 @@ function filled(entry) {
     const items = () => read(state.content, path) ?? []
     while (items().length < Math.max(1, def.min ?? 1)) write(rt.addItem(entry, state, path))
     for (let i = 0; i < items().length; i++) {
-      for (const [at, d] of itemFields(entry, path)) if (d.catalog === undefined && unset(read(items()[i], at))) write(rt.setContent(entry, state, `${path}[].${at}`, sample(at, d), i))
+      for (const [at, d] of itemFields(entry, path)) if (d.catalog === undefined && unset(read(items()[i], at))) write(rt.setContent(entry, state, `${path}[].${at}`, sample(`${path}[].${at}`, d), i))
     }
   }
   return state.content
 }
 
-/** Every picture field's ids in `content`, by field. */
-const picturesIn = (entry, content) => Object.fromEntries(Object.entries(entry.contentSchema).filter(([, d]) => d.type === 'image').map(([path]) => {
+/** Every field of `content` a customer fills (no list itself, no catalog label), with its values: one, or one per item. */
+const fieldsIn = (entry, content) => Object.entries(entry.contentSchema).filter(([, d]) => d.type !== 'array' && d.catalog === undefined).map(([path, { type }]) => {
   const [base, at] = path.split('[].')
   const v = read(content, base)
-  return [path, (at === undefined ? [v] : (v ?? []).map((item) => read(item, at))).filter((id) => typeof id === 'string')]
-}))
+  return { path, type, values: at === undefined ? [v] : (v ?? []).map((item) => read(item, at)) }
+})
 /** One synthetic `assets` row per picture id (Story 8.1's contract), each with every rendition. */
 const rowsFor = (ids) => Object.fromEntries(ids.map((id) => [id, {
   name: id, mime: 'image/webp', w: 2400, hash: createHash('sha256').update(id).digest('hex'),
@@ -100,7 +102,9 @@ const rowsFor = (ids) => Object.fromEntries(ids.map((id) => [id, {
 }]))
 
 /** One copy of the section's stored controls per value that is not its start: the design's own controls and the universals it
- *  offers. A value greyed at the start is reached by moving the control that greys it. */
+ *  offers. A value greyed at the start is reached by moving the control that greys it.
+ *  ponytail: one control moved at a time, so a rule on two controls both off their start (`[data-a="x"][data-b="y"]`) is placed
+ *  by no copy; add a copy per such pair a sheet names if the strip (`strip.ts`, tested there) ever cuts one. */
 function otherValues(entry) {
   const offered = new Map([
     ...entry.controlSchema.map((c) => [c.name, c.values]),
@@ -120,13 +124,16 @@ function otherValues(entry) {
   }))
 }
 
+/** The theme file a design's target is compiled as. */
+const fileOf = (target) => (target === lib.ROUTE_TEMPLATE_TARGET ? CUSTOM : target)
+
 /** The design's section on `targets`, one copy per stored `controls`: the project, and where each instance must be placed. */
 function projectOf(entry, content, targets, copies) {
   const templates = {}
   const pageTwo = {}
   const want = []
   for (const target of targets) {
-    const file = target === lib.ROUTE_TEMPLATE_TARGET ? CUSTOM : target
+    const file = fileOf(target)
     const doc = rt.parseDoc({ schemaVersion: 1, instances: copies.map((controls, i) => ({
       instanceId: `synthetic-${want.length + i}-x9q`, layerName: 'Synthetic', designId: entry.id, content, controls, data: {}, darkOverrides: {},
     })) }, entry.id)
@@ -138,22 +145,26 @@ function projectOf(entry, content, targets, copies) {
   return { templates, pageTwo, want, lists: rt.isFeed(entry) && CUSTOM in templates ? { [CUSTOM]: [LISTED_BY] } : {} }
 }
 
-/** The design's synthetic theme, as `judge` reads it. `rows` replaces its pictures' rows (the picture control's). */
-function synthetic(entry, find, { rows } = {}) {
-  const content = filled(entry)
+/** The design's synthetic theme, as `judge` reads it. `content` and `rows` replace what it is filled with and its pictures'
+ *  rows (the `filled` controls'). A feed stands twice on each file: a page's first is its main feed, and only a second one is
+ *  the form a customer's second list ships, a `{{#get}}` of its own. */
+function synthetic(entry, find, { content = filled(entry), rows } = {}) {
   const drawn = rt.markupProps(entry.html)
-  const fields = picturesIn(entry, content)
+  const fields = fieldsIn(entry, content)
+  const ids = fields.filter((f) => f.type === 'image').flatMap((f) => f.values).filter((id) => typeof id === 'string')
   const compile = (targets, copies) => {
     const project = projectOf(entry, content, targets, copies)
     return { ...pilots.compileProject(project, {
-      theme: THEME, find, lists: project.lists, pictures: rows ?? rowsFor(Object.values(fields).flat()), pictureBytes: () => new Uint8Array([0]),
+      theme: THEME, find, lists: project.lists, pictures: rows ?? rowsFor(ids), pictureBytes: () => new Uint8Array([0]),
     }), want: project.want, lists: project.lists }
   }
+  /** The second compile, or its refusal, which is the `values` check's to say: it hides nothing about the first. */
+  const values = () => { try { return compile(entry.compileTarget.slice(0, 1), otherValues(entry)) } catch (e) { return e } }
   return {
-    ...compile(entry.compileTarget, [{}]), id: entry.id,
-    // the picture fields THIS design draws: the schema is the whole category's
-    pictureFields: Object.fromEntries(Object.entries(fields).filter(([path]) => drawn.includes(path))),
-    values: compile(entry.compileTarget.slice(0, 1), otherValues(entry)),
+    ...compile(entry.compileTarget, rt.isFeed(entry) ? [{}, {}] : [{}]), id: entry.id, targets: entry.compileTarget.map(fileOf),
+    // the fields THIS design draws: the schema is the whole category's
+    fields: fields.filter((f) => drawn.includes(f.path)),
+    values: values(),
   }
 }
 
@@ -208,12 +219,22 @@ const hbs = (files) => Object.fromEntries(Object.entries(files).filter(([p, b]) 
 const STAND_IN = 'page-switch.hbs'
 const standsIn = ({ files }) => !Object.values(hbs(files)).some((b) => b.includes('@page.show_title_and_feature_image'))
 
+/** `cssFailures`, each failure under the file it is about. */
+const sheetFailures = (theme) => {
+  const { failures, warnings } = pilots.cssFailures(theme, theme.find)
+  return { failures: failures.map((f) => `assets/css/screen.css: ${f}`), warnings }
+}
+
 /** What a theme is held to, by name: each answers its findings, or `{ failures, warnings }`; a throw is a finding. */
 const CHECKS = {
-  // coverage, by the compile's own record: every file the design targets carries the lane's own section
-  placed: ({ id, want, placed }) => want.filter((w) => !placed.some((p) => p.sectionId === w.id && p.template === w.file)).map((w) => `${w.file}: ${id} draws nothing here`),
-  // the designed state: a picture field the design draws ships its picture (one of a list's, whose later items may wait)
-  pictures: ({ pictureFields, pictures }) => Object.entries(pictureFields).filter(([, ids]) => !ids.some((id) => Object.hasOwn(pictures, id))).map(([path]) => `"${path}" ships no picture, so nothing below reads its markup`),
+  // coverage, by the compile's own record: every file the design targets carries the lane's own section, every copy of it
+  placed: ({ id, targets, want, placed }) => targets.filter((file) => {
+    const copies = want.filter((w) => w.file === file)
+    return copies.length === 0 || copies.some((w) => !placed.some((p) => p.sectionId === w.id && p.template === file))
+  }).map((file) => `${file}: ${id} draws nothing here`),
+  // the designed state: every field the design draws holds a value, and a picture's ships (one of a list's, whose later items may wait)
+  filled: ({ fields, pictures }) => fields.flatMap(({ path, type, values }) => (values.length === 0 || values.some(unset) ? [`"${path}" holds no value`]
+    : type === 'image' && !values.some((id) => Object.hasOwn(pictures, id)) ? [`"${path}" ships no picture`] : [])).map((bad) => `${bad}, so nothing below reads its markup`),
   // the text scan, the triple-stashes and AD-34's leaks
   text: ({ files, instanceIds, credit }) => pilots.themeFailures(files, instanceIds, { credit }),
   // assets/js/ is Inflozo's, Ghost's cards.js the one exception, and a template carries those two tags alone
@@ -226,9 +247,12 @@ const CHECKS = {
   },
   guards: guardFailures,
   // the strip's soundness and its gap, AD-37 (no stylesheet carries another design's rule), the 50 KB budget
-  css: (theme) => pilots.cssFailures(theme, theme.find),
+  css: (theme) => sheetFailures(theme),
   // …and again with one copy of the section at every other control value
-  values: ({ values }) => pilots.cssFailures(values, values.find),
+  values: ({ values }) => {
+    if (values instanceof Error) throw values
+    return sheetFailures(values)
+  },
   // each major's own checker (AD-34): nothing at all, errors or warnings
   gscan: async (theme) => {
     const files = standsIn(theme) ? { ...theme.files, [STAND_IN]: pilots.SCAFFOLD['page.hbs'] } : theme.files
@@ -245,7 +269,11 @@ const CHECKS = {
   axe: async ({ files }) => {
     if (pilots.AXE_VERSION !== gate.AXE_CORE) throw new Error(`axe-core ${pilots.AXE_VERSION} is installed where QUALITY_RULES follows ${gate.AXE_CORE}`)
     const out = []
-    for (const page of gate.readPages(files)) for (const id of await pilots.axeOn(page.text, AXE_IDS)) out.push(`${page.file}: axe-core ${gate.AXE_CORE}, ${id}`)
+    for (const page of gate.readPages(files)) {
+      // Ghost runs the paywall inside a post's page, so it is read inside one: the gate asks no `lang` of that fragment either
+      const text = page.file === lib.PAYWALL_TARGET ? `<!doctype html><html lang="en"><body>${page.text}</body></html>` : page.text
+      for (const id of await pilots.axeOn(text, AXE_IDS)) out.push(`${page.file}: axe-core ${gate.AXE_CORE}, ${id}`)
+    }
     return out
   },
   // the Baseline floor, by the rows tools/check-baseline.mjs runs on the pilots
@@ -276,7 +304,8 @@ async function examine(entry, find) {
 
 // ── the run ─────────────────────────────────────────────────────────────────────────────────────────────────
 
-async function run(args) {
+async function run(argv) {
+  const args = argv.map((a) => a.toLowerCase()) // the documents write A17
   const refused = {}
   const find = pilots.library(refused)
   const ids = find.ids.toSorted((a, b) => lib.byCategory(a.split('/')[0], b.split('/')[0]) || Number(a.split('/')[1]) - Number(b.split('/')[1]))
@@ -299,8 +328,9 @@ async function run(args) {
     if (r.theme !== undefined && r.failures.length === 0) { base = r.theme; break }
   }
   if (base === undefined) failed.push('no design passes, so there is no passing theme for a control to break')
-  else for (const c of await controls(base, find)) {
-    const r = await c.judged()
+  else for (const c of controls(base, find)) {
+    // a control that throws is one that caught nothing, and the designs below are still judged
+    const r = await c.judged().catch((e) => ({ failures: [{ check: 'threw', text: e.message }], warnings: [] }))
     const caught = c.warns ? r.failures.length === 0 && r.warnings.some((w) => c.caught.test(w)) : r.failures.some((f) => f.check === c.check && c.caught.test(f.text))
     say(`  ${caught ? 'ok  ' : 'FAIL'} ${c.check}: ${c.what}`)
     if (!caught) failed.push(`the ${c.check} control was not caught (${c.what})`)
@@ -337,6 +367,8 @@ async function run(args) {
       const { said, warning } = floor.sizeRow(at, `the heaviest main.js, ${heaviest.id}'s,`)
       size = said
       if (warning !== null) warnings.push(warning)
+    } catch (e) {
+      failed.push(e.message) // size-limit did not run: red, and the sheet's totals below still stand
     } finally {
       rmSync(tmp, { recursive: true, force: true })
     }
@@ -351,10 +383,11 @@ async function run(args) {
 }
 
 /** Every control: the passing theme broken one way, the check that must catch it, and what it must say. */
-async function controls(base, find) {
+function controls(base, find) {
   /** `base` with one file changed. */
   const file = (path, change) => ({ ...base, files: { ...base.files, [path]: change(base.files[path]) } })
   const append = (text) => file('index.hbs', (b) => `${b}${text}\n`)
+  const none = { failures: [], warnings: [] }
   const sheetOf = (css, change) => ({ ...css, sheets: { ...css.sheets, [base.id]: change(css.sheets[base.id]) } })
   const heading = (css) => css.split('\n')[0]
   const root = lib.rootClassOf(find(base.id).html)
@@ -362,15 +395,18 @@ async function controls(base, find) {
   const { 'assets/css/cards.css': _, ...noCards } = base.files
   const fixtures = pilots.withFixture(find)
   const fixture = fixtures(pilots.FIXTURE_PICTURE)
+  /** The controls fixture, whose filled theme holds, compiled another way: it draws an owner's picture, as no library design does
+   *  yet, and a link with no start. */
+  const unfilled = async (how) => {
+    const shipped = await examine(fixture, fixtures)
+    return shipped.theme !== undefined && !shipped.failures.some((f) => f.check === 'filled') ? judge(synthetic(fixture, fixtures, how)) : none
+  }
   const list = [
     { check: 'compile', what: 'a design whose target is no Ghost template', caught: /writes no such template/, judged: () => examine({ ...find(base.id), compileTarget: ['nowhere.hbs'] }, find) },
     { check: 'placed', what: 'a section the compile never placed', caught: /draws nothing here/, theme: { ...base, placed: [] } },
-    // no library design draws an owner's picture yet, so this one's passing theme is the controls fixture's, whose picture ships
-    { check: 'pictures', what: 'the controls fixture with no row for its picture', caught: /"picture" ships no picture/, judged: async () => {
-      const shipped = await examine(fixture, fixtures)
-      const passes = shipped.theme !== undefined && !shipped.failures.some((f) => f.check === 'pictures')
-      return passes ? judge(synthetic(fixture, fixtures, { rows: {} })) : { failures: [], warnings: [] }
-    } },
+    { check: 'placed', what: 'a target no copy of the section was put on', caught: /draws nothing here/, theme: { ...base, want: [] } },
+    { check: 'filled', what: 'the controls fixture with no row for its picture', caught: /"picture" ships no picture/, judged: () => unfilled({ rows: {} }) },
+    { check: 'filled', what: 'the controls fixture at its start, a link unset', caught: /"archive\.link" holds no value/, judged: () => unfilled({ content: rt.defaultContent(fixture.contentSchema) }) },
     { check: 'text', what: '{{!-- Story 7.1 --}} in a template', caught: /^index\.hbs: an internal reference/, theme: append('{{!-- Story 7.1 --}}') },
     { check: 'text', what: '/* FR-G7(4) */ in screen.css', caught: /^assets\/css\/screen\.css: an internal reference/, theme: file('assets/css/screen.css', (b) => `${b}/* FR-G7(4) */\n`) },
     { check: 'scripts', what: 'a script that is not Inflozo\'s', caught: /^assets\/js\/extra\.js is not repo-authored/, theme: file('assets/js/extra.js', () => 'let a\n') },
@@ -378,21 +414,28 @@ async function controls(base, find) {
     { check: 'sizes', what: 'a size= that is no image size', caught: /is no image size/, theme: append('<img src="{{img_url feature_image size="zz"}}" alt="">') },
     { check: 'sizes', what: 'a package.json that declares no image sizes', caught: /image_sizes declares no/, theme: file('package.json', (b) => JSON.stringify({ ...JSON.parse(b), config: {} })) },
     { check: 'guards', what: '{{#if YYYY}} in a template', caught: /^index\.hbs: \{\{#if YYYY\}\} — .*"YYYY" is not a field/, theme: append('{{#if YYYY}}x{{/if}}') },
+    { check: 'guards', what: '{{#if YYYY}} in an {{else}}', caught: /^index\.hbs: \{\{#if YYYY\}\} — .*"YYYY" is not a field/, theme: append('{{#if @site.title}}x{{else}}{{#if YYYY}}x{{/if}}{{/if}}') },
     { check: 'guards', what: '{{#unless YYYY}} in a partial', caught: /^partials\/.*\{\{#unless YYYY\}\} — .*"YYYY" is not a field/, theme: file(Object.keys(base.files).find((p) => p.startsWith('partials/')), (b) => `${b}{{#unless YYYY}}x{{/unless}}\n`) },
     { check: 'css', what: 'a stylesheet that lost its rules', caught: /lost a rule a placed root reaches/, theme: { ...base, css: sheetOf(base.css, heading) } },
-    { check: 'css', what: "another design's rule", caught: /^AD-37: /, theme: { ...base, css: sheetOf(base.css, (c) => `${c}\n.${other} { color: red; }\n`) } },
+    { check: 'css', what: "another design's rule", caught: /: AD-37: /, theme: { ...base, css: sheetOf(base.css, (c) => `${c}\n.${other} { color: red; }\n`) } },
     { check: 'css', what: 'a dead rule, which warns and never fails', warns: true, caught: /^WARNING FR-G7: /, theme: { ...base, css: sheetOf(base.css, (c) => `${c}\n.${root}[data-bg="nowhere"] { color: red; }\n`) } },
-    { check: 'values', what: "a stylesheet that lost its other control values' rules", caught: /lost a rule a placed root reaches/, theme: { ...base, values: { ...base.values, css: sheetOf(base.values.css, heading) } } },
+    // the sheet of its starting values: only a copy at another value can miss anything in it
+    { check: 'values', what: "a stylesheet that lost its other control values' rules", caught: /lost a rule a placed root reaches/, theme: { ...base, values: { ...base.values, css: sheetOf(base.values.css, () => base.css.sheets[base.id]) } } },
     ...MAJORS.map((m) => ({ check: 'gscan', what: `no cards.css, at gscan ${gate.GSCAN[m].version}`, caught: new RegExp(`gscan ${gate.GSCAN[m].version} at ${gate.GSCAN[m].checkVersion}, error GS050`), theme: { ...base, files: noCards } })),
+    ...MAJORS.map((m) => ({ check: 'gscan', what: `no --gh-font-* in screen.css, a warning at gscan ${gate.GSCAN[m].version}`, caught: new RegExp(`gscan ${gate.GSCAN[m].version} at ${gate.GSCAN[m].checkVersion}, warning GS051`), theme: file('assets/css/screen.css', (b) => b.replace(/var\(--gh-font-(?:heading|body), ([^;]+)\);/g, '$1;')) })),
     { check: 'quality', what: 'a picture with no alt, an error', caught: /error alt_missing/, theme: append('<img src="/x.png">') },
     { check: 'quality', what: 'a skipped heading level, a warning', caught: /warning heading_skip/, theme: append('<h1>One</h1>\n<h4>Four</h4>') },
     { check: 'axe', what: 'the same skipped heading level', caught: /^index\.hbs: axe-core .*heading-order/, theme: append('<h1>One</h1>\n<h4>Four</h4>') },
+    { check: 'axe', what: 'the same in the paywall, which is no page of its own', caught: /^partials\/content-cta\.hbs: axe-core .*heading-order/, judged: async () => {
+      const r = await judge(file(lib.PAYWALL_TARGET, () => '<h1>One</h1>\n<h4>Four</h4>\n'))
+      return r.failures.some((f) => /html-has-lang/.test(f.text)) ? none : r
+    } },
     { check: 'markup', what: 'an attribute below the Baseline floor', caught: /^index\.hbs: html\.global_attributes\.popover/, theme: append('<p popover>x</p>') },
     { check: 'styles', what: 'a stylesheet feature below the Baseline floor', caught: /^assets\/css\/screen\.css:.*inflozo\/tier3-by-name/, theme: file('assets/css/screen.css', (b) => `${b}@container style(--x: 1) {}\n`) },
-  ].map((c) => ({ judged: () => judge(c.theme), ...c }))
+  ].map((c) => ({ judged: async () => judge(c.theme), ...c }))
   // a check nothing breaks proves nothing
   const bare = Object.keys(CHECKS).filter((check) => !list.some((c) => c.check === check))
-  return [...list, ...bare.map((check) => ({ check, what: 'it has no control', caught: /^$/, judged: async () => ({ failures: [], warnings: [] }) }))]
+  return [...list, ...bare.map((check) => ({ check, what: 'it has no control', caught: /^$/, judged: async () => none }))]
 }
 
 let failed

@@ -2,7 +2,7 @@
 title: 'Story 7.33 — Compile CI: synthetic themes over the whole library'
 type: 'feature'
 created: '2026-12-07'
-status: 'in-progress'
+status: 'in-review'
 baseline_commit: 'bc7567448ce7d11b2ae28e4765d545a615ebf398'
 owner_test: none
 review_loop_iteration: 0
@@ -104,6 +104,33 @@ Ghost (Story 7.34); the stress harness (DW-296, Story 7.35); every Style Pack (t
 - Given the lane's checks, when each control is run, then each is caught; and with that check taken out of the judge, its control fails the run.
 - Given the workflow is pushed, then GitHub runs it on that push, and `deploy` neither waits for it nor reads it.
 
+### Review Findings
+
+*(Five layers, 2026-12-07. Every patch is applied; nothing is left open for the owner.)*
+
+- [x] [Review][Patch] High: a gscan pin that turned `check` red was published by the NEXT push, whose own diff no longer touched it; the
+  step now asks what moved since the last push that published [`.github/workflows/ci.yml`]
+- [x] [Review][Patch] Medium: every paywall design would have failed falsely, because axe read Ghost's paywall partial as a whole page
+  (`html-has-lang`) [`tools/check-library-themes.mjs` `axe`]
+- [x] [Review][Patch] Medium: the `values` control was caught even with no other control value compiled; it now plants the starting sheet
+  [`controls`]
+- [x] [Review][Patch] Medium: a feed's second form, the `{{#get}}` a customer's second list ships, was read by the stylesheet's check
+  alone; a feed now stands twice on each file [`synthetic`]
+- [x] [Review][Patch] Medium: only pictures were proved filled, so a link or a text could stop being filled unseen; `pictures` is now
+  `filled`, over every field the design draws [`CHECKS`]
+- [x] [Review][Patch] Low: two unset picture fields shared one picture, so one that shipped hid one that did not [`sample`]
+- [x] [Review][Patch] Low: `placed` took its list from the loop it checks; it now asks for each of the design's own targets [`CHECKS`]
+- [x] [Review][Patch] Low: no control for a gscan warning, nor for a guard inside an `{{else}}` [`controls`]
+- [x] [Review][Patch] Low: a refused second compile hid everything about the first; it is now a `values` finding [`synthetic`]
+- [x] [Review][Patch] Low: a control that threw, or size-limit failing to run, ended the sheet early [`run`]
+- [x] [Review][Patch] Low: a stylesheet finding did not name its file, and `pnpm themes A17` was refused [`sheetFailures`, `run`]
+- [x] [Review][Patch] Low: `themes.yml`'s one concurrency group let GitHub drop a run still waiting; the group is gone
+- [x] [Review][Patch] Low: the ceiling of "every other control value" is written beside it: one control moves at a time [`otherValues`]
+- [x] [Review][Patch] Low: `docs/section-authoring.md` claimed more than the lane compiles; `epics.md` named 7.33 for the joint gate
+  (7.35); stale lines in `epics.md` and `epic-7-context.md`
+- [x] [Review][Defer] CI is red on the Dev's second head `2b3e8818`, at the Layers-row keyboard journey (DW-402) — deferred, pre-existing;
+  that push changed no code
+
 ## Design Notes
 
 **What the Create run executed** (a scratch prototype, not committed, Node 24.18.1). All five designs pass every check above bar
@@ -198,3 +225,24 @@ one real service, and it was read after the Dev push: the result is below.
   list it. Whether Ghost resolves one there was not executed.
 - **The `pictures` check is proved on the controls fixture alone:** no design in the library draws an owner's picture yet.
 - **Filled beyond the Design Notes' "top-level":** a list item's empty fields too, because the frozen text says every field.
+
+### Review results (2026-12-07)
+
+**Real service: GitHub Actions** (`GITHUB_TOKEN`, read only). No Supabase, Vercel, Resend, Dodo or T1 call: the story reads none, and
+its diff holds no migration (R-99).
+- **The Dev head `af6261e1`:** Library themes run 47871337934 green, its sheet the local run's line for line. `check`, `rls` and
+  `deploy` green; `deploy` still needs `[check, rls]`; no annotation on the new workflow; the job ran Node 24 with `contents: read`.
+- **`2b3e8818`, the results commit, is red:** CI run 47878844913 failed at `pnpm keyboard`, 444 passed, 1 failed (DW-402). It changed
+  no code and published nothing; production stays on `af6261e1`. Render matrix green; no Library themes run, as its paths ask.
+- **The nightly has not come yet:** no `schedule` run by 17:54 UTC, the first due at 21:00 UTC, and GitHub starts this repository's
+  nightlies hours late. No on-demand run either. The step summary has no API, so it was read locally and not on GitHub.
+- **Negative controls:** `bc756744`, before the workflow existed, has no Library themes run; `pnpm themes a99` exits 1, naming it.
+
+**The pin step, its shell run against this history with `gh` stubbed:** a pin push runs the lane; the push after a pin push that never
+published runs it (it skipped before); the push after one that published skips; `gh` failing, naming nothing or naming a commit git
+lacks runs it. Its first real run is this Review's own push.
+
+**Local, on the reviewed tree (Node 24.18.1):** `pnpm themes` exit 0, every control caught and every design `ok`; `pnpm check` exit 0.
+- **Each check taken out in turn:** exit 1 every time, on its own controls and no other's; a check with no control, exit 1.
+- **What passed before and fails now:** no other control value compiled; gscan's errors alone; pictures alone filled; the first
+  target alone compiled; the `{{else}}` not walked. The paywall fixture, which failed falsely, passes.

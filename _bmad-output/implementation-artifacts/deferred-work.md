@@ -10965,11 +10965,10 @@ location: `apps/web/server/deploy/put-back.ts` · `apps/web/server/deploy/run.ts
 reason: needs a site that changed major between a ship and a Roll back, and the Ghost 5 half of every check is postponed to
   DW-326's pass (R-238).
 
-### DW-402: the keyboard journey "choosing a Layers row scrolls the canvas…" failed once in CI, settling at 111 instead of 24
+### DW-402: the keyboard journey "choosing a Layers row scrolls the canvas…" fails now and then in CI, settling at 111 instead of 24
 
-plain: An automatic test of the editor failed once on GitHub while passing every time on this machine. It checks that choosing a
-  layer scrolls the page to that section with a little space above it. Nothing in the product changed; the test read the page
-  before its smooth scroll had settled.
+plain: An automatic test of the editor fails now and then on GitHub, and passes when run again. It checks that choosing a layer
+  scrolls the page to that section with a little space above it. Each time the section rests about 87 pixels lower than it should.
 status: open
 severity: low
 origin: Story 7.23a's Review (2026-11-25): CI run 45616356749 on the Dev head `1e706298`, `check` red at "Run pnpm keyboard" —
@@ -10979,7 +10978,13 @@ origin: Story 7.23a's Review (2026-11-25): CI run 45616356749 on the Dev head `1
 owner: Story 15.1 (the E2E suite, including the keyboard-only journey): if it recurs, give the poll the settle rule DW-222's
   scroll checks use (two reads 200 ms apart agreeing) and a longer budget on CI.
 location: `tools/keyboard/journey.spec.mjs` (the Layers-row reveal journey)
-reason: one sighting; a red CI run publishes nothing (DW-7), so it costs a re-run, never a bad deploy.
+reason: a red CI run publishes nothing (DW-7), so it costs a re-run, never a bad deploy.
+sightings: Story 7.33's Review (2026-12-07) read two more in CI's logs, both on pushes that changed no code: `f9f28900` (run
+  46564206744, received 113) and `2b3e8818` (run 47878844913, received 111). Two more are recorded in specs: `2f46827a` (7.18a, 111)
+  and `1e706298` above. **The cause above is doubted:** the poll waits 5 s and the value is 111 to 113 every time, a resting place and
+  not a scroll caught moving. `reveal` (`editor.tsx`) scrolls to a position it measures once, so anything above that grows
+  afterwards, a late picture or font, would leave the section that much lower; not proved. Whoever takes it holds a picture back
+  with `page.route` first.
 
 ### DW-403: the keyboard journey "every whole-page change repaints the whole page" times out at "a subject" now and then
 
