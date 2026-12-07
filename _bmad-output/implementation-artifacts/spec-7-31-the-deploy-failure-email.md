@@ -2,9 +2,9 @@
 title: 'Story 7.31 — The deploy-failure email'
 type: 'feature'
 created: '2026-12-07'
-status: 'in-review'
+status: 'done'
 baseline_commit: '69881e782f7f2640531d105b35912af4c7d0d7c4'
-owner_test: pending
+owner_test: passed
 review_loop_iteration: 1
 context: ['{project-root}/_bmad-output/implementation-artifacts/epic-7-context.md', '{project-root}/_bmad-output/implementation-artifacts/spec-7-18a-the-deploy-wizard.md', '{project-root}/_bmad-output/implementation-artifacts/spec-7-30-the-post-deploy-template-binding-checklist.md']
 ---
@@ -386,6 +386,22 @@ Use a laptop at full width. You also need your own login to Ghost Admin on `ghos
 **When you are done,** say so. On your go, Claude deletes the uploaded test theme from `ghost6.inflozo.com` and the test account. You
 delete the "Email test" integration in Ghost.
 
+## Owner's test findings
+
+**Owner's test (owner, recorded 2026-12-07): passed.** The owner replied *"passed"* on the deployed site
+(`dpl_G9nG97ph3WTHfX7iiRrbWcnyV5xb`, `https://app.inflozo.com`). No findings.
+
+**What Resend and the test site showed before the record** (GET only; `RESEND_READ_API_KEY` and `GHOST6_STAFF_ACCESS_TOKEN`, read in process;
+times UTC, 2026-12-07):
+- **Step 1:** one sign-in email to `umngkmr+email731@gmail.com` at 09:32:30, `delivered`.
+- **Steps 6 and 7:** exactly one "Deploy failed on ghost6.inflozo.com" at 09:35:17, `delivered`
+  (`01a24fdb-88c5-7df2-8d90-debfac282a1c`).
+- **Steps 8 to 10:** T1 holds `inflozo-email-test`, with `casper` still the live theme, so the new key worked and Deploy only landed. No
+  second "Deploy failed" email.
+- The words on screen and the email's look are recorded on the owner's word. Production's rows were not read.
+
+**Still owed, on the owner's go:** the clean-up under `## Owner's manual test`.
+
 ## Verification
 
 **Commands:**
@@ -516,7 +532,7 @@ from the Review head `738bcddf`) as a cut copy of steps 1–5 and 132 in a detac
 - **Owed after the owner's test, on his go:** delete `inflozo-email-test` from T1 with `GHOST6_STAFF_ACCESS_TOKEN` (Casper still active,
   `routes.yaml` checked), then `umngkmr+email731@gmail.com` (its site record, keys, deploys and notifications with it). The owner deletes
   the "Email test" integration in Ghost.
-- **The owner's test (R-80): pending.**
+- **The owner's test (R-80): passed, 2026-12-07** (§ Owner's test findings).
 - **A tooling fault found and fixed here:** the Deploy commit `0782f293`, made from a linked worktree, carried a stray `spec-9-9-demo.md`,
   and its pre-commit run set `core.bare=true` in the shared `.git/config`. The story board's self-test ran `git init` and `git add`
   under the hook's own `GIT_DIR` and `GIT_INDEX_FILE`. `tools/story-board.py`'s `_hook_dev_guard` now drops `GIT_*`, the file is
