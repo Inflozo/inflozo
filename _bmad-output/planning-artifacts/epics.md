@@ -5114,6 +5114,9 @@ the user is in the product looking at the result, and the state is recoverable i
 **And** *(given an owner by Story 7.18a's Review, 2026-10-19)* a failure after Ghost took the theme — the invocation's time
 ran out mid-ship, or a database write after the upload failed twice — is never told as "before anything reached your site":
 it gets its own sentence, asked of the owner (R-83), and the deploy's row is settled by the stage it reached (DW-376).
+**And** *(Story 7.31's Create, owner, 2026-12-07)* that sentence is "We lost track of this deploy part-way, so your new theme may
+already be on {host}. Check your site, and ship again if it isn't there." (**R-316**); and the shipping window is unchanged — S8c's
+"You can keep editing — we'll ping you." and closing the window while it ships are **Story 13.4's**, with the bell (**R-317**).
 
 **FRs:** FR-P1 email (5). · **Frame:** none — a transactional email is not a drawn surface; the owner sees its in-product counterpart on `S8 Deploy.dc.html` S8d′ and in the notifications feed. · **Owner test:** yes. · **Verification:** a real forced failure on T3 and a real
 Resend send (R-82).
@@ -9878,6 +9881,11 @@ events.
 A user asks for what they want and votes on what others asked for; learns what happened while they were away;
 and gets the dashboard whole.
 
+> **Moved from Story 7.31 by its Question 2 (owner, 2026-12-07, R-317), word for word, so none is missed (R-195).**
+>
+> 1. the deploy wizard's shipping window (S8c) says "Usually under a minute. You can keep editing — we'll ping you.", and it can be
+>    closed while it ships — **Story 13.4**, with the bell that keeps the promise.
+
 ### Story 13.1: The board — submit and vote
 
 As a user with an idea,
@@ -9961,9 +9969,12 @@ E3's health, E7's deploys, E12's billing
 **And** with nothing in it the empty state is "Nothing yet. Deploy outcomes land here even if you closed the
 tab." (UX-DR6)
 **And** the surfaces match S3e and B21.
+**And** *(moved from Story 7.31, owner, 2026-12-07, R-317)* while a theme ships, the deploy wizard says S8c's whole line, "Usually
+under a minute. You can keep editing — we'll ping you.", and **can be closed**, the ship going on without it and its outcome
+reaching the bell; Cancel stays greyed with its reason, because closing the window is not stopping the deploy (FR-J8).
 
-**FRs:** FR-B7. · **Frame:** `S3 Dashboard.dc.html` S3e · `B Missing Surfaces.dc.html` B21. · **Owner test:**
-yes.
+**FRs:** FR-B7. · **Frame:** `S3 Dashboard.dc.html` S3e · `B Missing Surfaces.dc.html` B21 · `S8 Deploy.dc.html` S8c. · **Owner test:**
+yes. · **Rulings:** R-317.
 
 ### Story 13.5: The project card, completed
 

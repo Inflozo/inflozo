@@ -34,13 +34,15 @@ anything reached your site", which may be untrue; it says your theme may already
 
 **Approach:** One function, `tell`, runs once when a **Ship it** or **Re-activate** ends. It re-reads the job and its deploy, writes
 one `deploy` notification for the outcome, and, when the deploy failed and Ghost does not hold the theme as `uploaded` or `live`,
-sends one email built on the existing email shell. A new failure code, `deploy_lost`, carries Question 1's sentence and replaces the
+sends one email built on the existing email shell. A new failure code, `deploy_lost`, carries R-316's sentence and replaces the
 untrue one wherever the upload had begun; the deploy's row is settled in the same place. The stall rule becomes one function,
 `settleStalled`, used by the wizard's poll and by a new first pass of E7's nightly `prune-artifacts` job, so a deploy that died with
 nobody watching is still recorded and told. No migration, so no Schema phase. No new cron (AD-33's set is closed).
 
-**Two questions are open (R-83).** The spec is planned on the recommended option of each. Every value they decide sits in Design
-Notes § What the two questions decide.
+**No question is open.** The owner ruled both option 1 on 2026-12-07 ("1, 1"), which is what this spec planned. Every value the
+rulings decide sits in Design Notes § What the two questions decide:
+- **R-316 (Question 1):** the sentence for a deploy lost after its upload began.
+- **R-317 (Question 2):** the shipping window stays as it is; "we'll ping you" and closing it while it ships are Story 13.4's.
 
 ## Boundaries & Constraints
 
@@ -75,10 +77,10 @@ Notes § What the two questions decide.
 **Ask First:**
 - Any new sentence the customer reads beyond Design Notes § Words.
 - An email for any case in the "nothing else" list above.
-- Closing the wizard while it ships, or any change to S8c (Question 2).
 - A migration, a new cron route, a new `notification_kind`.
 
 **Never:**
+- No change to S8c, and no closing the wizard while it ships (Story 13.4, R-317).
 - No bell, feed or unread badge (Story 13.4). No "Failed" chip on the project card (Story 13.5).
 - No nudge and no reminder: one email per failed deploy, never a second (FR-P2).
 - No success email. A live deploy writes a notification only.
@@ -96,7 +98,7 @@ Notes § What the two questions decide.
 | Re-made and blocked | Ship it re-makes a stale theme and the checks find an error | Job `failed` with a `Finding`. Email carries the finding's message alone. Deploy `failed`. Row `failed` | — |
 | Lock not got | Another deploy held the site past the wait | Job `failed` `deploy_running`. Email without "hasn't changed". Row `failed` | — |
 | Ours, before the upload | A read or the stored zip fails twice | `deploy_infrastructure`: the existing sentence. Deploy `failed`. Email, row | — |
-| **Ours, after the upload began** | A database write after `sendUpload` fails twice, or the call threw infrastructure twice | `deploy_lost`: Question 1's sentence. Deploy `failed` unless already `uploaded`/`live`. Email only if `failed`. Row either way | The row cannot be read: the settle is logged and the stall rule finishes it |
+| **Ours, after the upload began** | A database write after `sendUpload` fails twice, or the call threw infrastructure twice | `deploy_lost`: R-316's sentence. Deploy `failed` unless already `uploaded`/`live`. Email only if `failed`. Row either way | The row cannot be read: the settle is logged and the stall rule finishes it |
 | **Killed mid-ship, watched** | Moving job at `uploading`, untouched 330 s, the wizard polls | The poll that wins the claim writes `failed` `deploy_lost`, settles the deploy, tells once. Other polls read it | — |
 | **Killed mid-ship, tab closed** | The same, nobody polls | The next nightly run does the same, once. A second run finds nothing | One job's failure is counted; the rest go on; the run answers 500 |
 | Killed while archiving | Moving job at `snapshotting` | `deploy_infrastructure` (nothing was sent). Email, row | — |
@@ -173,7 +175,7 @@ Notes § What the two questions decide.
 
 **Execution:**
 
-- [ ] `apps/web/lib/deploy.ts` -- `deploy_lost` in `DeployCode`; `DEPLOY_WORDS.lost(host)` (Question 1); its `deployError` case, host
+- [ ] `apps/web/lib/deploy.ts` -- `deploy_lost` in `DeployCode`; `DEPLOY_WORDS.lost(host)` (R-316); its `deployError` case, host
   falling back to "your site" -- the sentence that is never untrue.
 - [ ] `apps/web/lib/deploy-email.ts` (new, pure) -- `outcomeOf`, `deployNotice`, `deployFailedEmail`, `deployOutcomeData` and
   `DEPLOY_MAIL` (Design Notes § Words) -- one home for what is said about an ended deploy.
@@ -196,9 +198,8 @@ Notes § What the two questions decide.
   - `apps/web/artifact-sweep.test.ts` -- pass 0, its budget and its failure count.
 - [ ] `tools/keyboard/journey.spec.mjs` -- S8d′ shows and announces the `deploy_lost` sentence (a planted job).
 - [ ] `tools/probe/run-verify-editor.cjs` -- walk step 132 (Verification), with `STEP132_PLANT` for the owner's test.
-- [ ] Documents -- a dated note in FR-P1 (`prd.md`), AD-25 and AD-33 (the spine) and `EXPERIENCE.md:763` (S8c); DW-376 resolved in
-  `deferred-work.md`; the rulings as R-316 and R-317 in `reconcile-designs-decisions.md`; and, on Question 2 option 1, S8c's
-  sentence and closing-while-shipping pasted word for word into Story 13.4's card (R-195).
+- [ ] Documents -- a dated note in FR-P1 (`prd.md`) and in AD-25 and AD-33 (the spine); DW-376 resolved in `deferred-work.md`. *(R-316
+  and R-317 are already recorded, at Create: the ledger, `EXPERIENCE.md`'s S8c row, and the cards of Stories 7.31 and 13.4.)*
 
 **Acceptance Criteria:**
 - Given a Ship it that Ghost refuses, when the job is recorded `failed`, then one email is delivered through Resend naming the host,
@@ -217,12 +218,12 @@ Notes § What the two questions decide.
 
 ## Design Notes
 
-### What the two questions decide (one table, so a ruling touches only these rows)
+### What the two questions decide (R-316, R-317 — owner, 2026-12-07; one table, so a later change touches only these rows)
 
-| | Planned (option 1 of each) | If ruled otherwise |
+| | Ruled (option 1 of each) | Declined |
 |---|---|---|
-| **Q1**, `DEPLOY_WORDS.lost(host)` | "We lost track of this deploy part-way, so your new theme may already be on {host}. Check your site, and ship again if it isn't there." | Option 2's sentence in the same constant. Nothing else moves |
-| **Q2**, S8c while shipping | Unchanged: "Usually under a minute.", not closable. The sentence and the closing go to Story 13.4's card | Option 2: the wizard closes while shipping, and the editor polls the job and says its ending at its foot. Option 3: one more sentence in `DEPLOY_WORDS.shippingBody` |
+| **Q1**, `DEPLOY_WORDS.lost(host)` | "We lost track of this deploy part-way, so your new theme may already be on {host}. Check your site, and ship again if it isn't there." | Option 2's shorter sentence |
+| **Q2**, S8c while shipping | Unchanged: "Usually under a minute.", not closable. The sentence and the closing go to Story 13.4's card | Option 2, building it now with a message at the editor's foot; option 3, "You can close this tab. If it fails, we'll email you." |
 
 ### Words (`DEPLOY_MAIL`, R-170)
 
@@ -271,7 +272,7 @@ showing the new design. Shipping again is always safe.
 2. "This deploy stopped part-way, so mayachen.example.com may or may not have your new theme. Ship again to be sure." Shorter, and
    it sends everyone straight to shipping again.
 
-**Ruled:** _(awaiting the owner)_
+**Ruled: option 1 (owner, 2026-12-07).** R-316.
 
 ### Question 2 — The shipping window's "You can keep editing — we'll ping you": now, or with the bell?
 
@@ -287,7 +288,7 @@ screen would tell you. Only a failure would reach you, by email.
    and the bell replaces part of it later.
 3. Keep the window, but add "You can close this tab. If it fails, we'll email you."
 
-**Ruled:** _(awaiting the owner)_
+**Ruled: option 1 (owner, 2026-12-07).** R-317.
 
 ## Owner's manual test
 

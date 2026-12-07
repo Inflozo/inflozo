@@ -10422,7 +10422,8 @@ origin: Story 7.18a's Review (2026-10-19), the Blind Hunter, Edge Case Hunter an
   `failInfra` and `view`'s stall rule write `deploy_infrastructure` whatever stage the job reached. The Review made the
   capability write after an accepted upload best-effort, which removes the likeliest case.
 owner: Story 7.31 (the deploy-failure email), which words every failure the customer is told about: a sentence for "Ghost
-  may have it" (R-83 — none is in this spec's Words), and the deploy row settled by stage.
+  may have it" (R-83 — none is in this spec's Words), and the deploy row settled by stage. *(2026-12-07: the sentence is ruled,
+  R-316; Story 7.31's Dev builds it.)*
 location: `apps/web/server/deploy/run.ts` (`failInfra`, `view`)
 reason: a new sentence is the owner's (the spec's Ask First), and the cases left need a killed invocation or two database
   failures in a row.

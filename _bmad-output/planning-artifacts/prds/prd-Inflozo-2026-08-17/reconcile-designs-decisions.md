@@ -6811,6 +6811,39 @@ or on Sites), the first one on the list. (RECOMMENDED)"*
   - ✅ `epics.md`: Story 7.30's card (a dated note);
   - ✅ `epic-7-context.md`.
 
+**R-316 — A deploy Inflozo lost track of says the theme may already be on the site.** Story 7.31's Create, Question 1, ruled **option
+1** (owner, 2026-12-07): *"We lost track of this deploy part-way, so your new theme may already be on mayachen.example.com. Check your
+site, and ship again if it isn't there. (RECOMMENDED)"*
+
+- **Why it was a question.** DW-376: when the server's time ran out, or a database write failed, after the upload began, the window
+  said "Something went wrong on our side before anything reached your site. Try again.", which may be untrue. Story 7.31's card asks
+  the owner for the sentence.
+- **The rule.** A failure of ours from the moment before the upload is sent is the code `deploy_lost` with this sentence, {host} being
+  the site's. Before that moment the old sentence stands, because it is true.
+- **Declined.** Option 2, "This deploy stopped part-way, so {host} may or may not have your new theme. Ship again to be sure."
+- Targets:
+  - ✅ this entry;
+  - ✅ Story 7.31's spec (Question 1's Ruled line, the Intent, Design Notes);
+  - ✅ `epics.md`: Story 7.31's card (a dated note);
+  - ✅ `deferred-work.md` DW-376's note; `epic-7-context.md`;
+  - ☐ `apps/web/lib/deploy.ts` `DEPLOY_WORDS.lost` — Story 7.31's Dev.
+
+**R-317 — "You can keep editing — we'll ping you" arrives with the bell.** Story 7.31's Create, Question 2, ruled **option 1** (owner,
+2026-12-07): *"Leave the window as it is, and move that sentence and closing the window to Story 13.4 with the bell. (RECOMMENDED)"*
+
+- **Why it was a question.** `S8 Deploy.dc.html` S8c says "Usually under a minute. You can keep editing — we'll ping you." Story
+  7.18a held the second sentence, and closing the window while it ships, for 7.31's notification. 7.31 writes the notification's
+  row, but the bell that shows it is Story 13.4's, so a closed window would have nothing on screen to say how the ship ended.
+- **The rule.** Until Story 13.4, S8c says "Usually under a minute." and cannot be closed while it ships. Story 13.4 adds the
+  sentence and the closing.
+- **Declined.** Option 2, building it now with a message at the foot of the editor; option 3, "You can close this tab. If it fails,
+  we'll email you."
+- Targets:
+  - ✅ this entry;
+  - ✅ Story 7.31's spec (Question 2's Ruled line, the Intent, the Nevers, Design Notes);
+  - ✅ `epics.md`: Story 13.4's card and Epic 13's preamble, word for word (R-195); Story 7.31's card;
+  - ✅ `EXPERIENCE.md` S8c's dated note; `epic-7-context.md`.
+
 ## B · Approved decisions superseded by this session
 
 Standing rule: D1–D39 were settled on 2026-08-24 and are not reopened — **except** where step 4a
