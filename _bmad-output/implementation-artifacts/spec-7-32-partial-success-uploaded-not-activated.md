@@ -347,7 +347,13 @@ account. You delete the "Partial test" integration in Ghost.
 - **Step 10:** T1's live theme is `inflozo-partial-test`. **Step 11:** the only email to the address is its sign-in link.
 - Step 4 and the words on screen are recorded on the owner's word.
 
-**Still owed, on the owner's go:** the clean-up under `## Owner's manual test`.
+**Cleaned up on the owner's go** (2026-12-07, *"Clean up everything"*), a scratchpad script, keys read in process:
+- **T1:** `casper` activated (200) and `inflozo-partial-test` deleted (204). Read back: `casper*`, `racer`, `source`, `inflozo-ghost6`, the
+  plant's starting list. `routes.yaml` is still 130 bytes, so nothing to restore.
+- **Production:** the project's three zips and the site's snapshot removed (200 each, 0 left), then `umngkmr+partial732@gmail.com` deleted
+  through the Auth Admin API (200). 0 projects, sites, deploys, jobs, bindings, notifications or entitlements of it are left. Users 30 to
+  29, projects 23 to 22.
+- **The owner's own:** deleting the "Partial test" integration in Ghost.
 
 ## Verification
 
