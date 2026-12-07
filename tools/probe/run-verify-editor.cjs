@@ -21455,8 +21455,11 @@ async function main() {
               const pd = steady(await ctx.newPage())
               await pd.goto(await magic(U133.email), { waitUntil: 'load' })
               await pd.goto(at(`/sites/disconnect?site=${U133.site}`), { waitUntil: 'load' })
-              await pd.locator('form').getByRole('button', { name: CR133.DISCONNECT.menu, exact: true }).first().click()
-              await until133(siteRow133, (r) => r?.disconnected_at != null, 30000)
+              // pressed once more where the first sent nothing (the Review's run 2: Vercel shows no POST in the 30 s after it)
+              for (let press = 0; press < 2 && (await siteRow133())?.disconnected_at == null; press++) {
+                await pd.locator('form').getByRole('button', { name: CR133.DISCONNECT.menu, exact: true }).first().click()
+                await until133(siteRow133, (r) => r?.disconnected_at != null, 15000)
+              }
             } catch {} finally {
               await ctx.close().catch(() => {})
             }

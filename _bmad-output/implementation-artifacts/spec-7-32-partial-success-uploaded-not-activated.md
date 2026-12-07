@@ -431,3 +431,16 @@ Walk step 133 is written and `node --check`ed, never executed.
 
 **Local gates on the reviewed tree:** `pnpm check` exit 0 (apps/web 1391/1391); `pnpm keyboard` exit 0, 445 passed (36.2m); the documentation
 gate green twice. **Controls:** ten of the patches' rules reverted one at a time, each turning its own test red.
+
+**Real services, on the Review head `ee6a429a`:**
+- **Vercel and CI:** check, rls, deploy and matrix green; `dpl_5c2ggCbQtxF8VgXiFFbX4ymGUDFg` READY.
+- **Walk step 133, run 2:** 57 PASS, 1 FAIL, the step's own clean-up: its Disconnect press sent nothing (Vercel's request rows show no POST in
+  the 30 s after it). The account was deleted all the same, and production's Vault held no secret without a site (read through
+  `SUPABASE_DB_POOLER_URL`). The walk now presses once more.
+- **Walk step 133, run 3: 0 FAIL, 58 PASS** — (a) to (d) as in run 1, and the Review's two:
+  - (c) the check before a Roll back, `put-back-io.ts`' copy of the query, read clean since v2; **control:** found since v1.
+  - (e) R-321 on an iPhone 13: "Live v1", its row v2 in D2d's sky with "Re-activate v2" at 44 px; one tap sent one `theme_activate` and no
+    upload to T1, and said "v2 is live on ghost6.inflozo.com."
+  - Put back: Casper active, the theme deleted, `routes.yaml` byte for byte; the account, its objects and its keys gone; counts equal.
+
+The owner-test address `umngkmr+partial732@gmail.com` is not on production yet (read by the verifier; Deploy reads it again).
