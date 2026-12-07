@@ -170,7 +170,7 @@ development_status:
   7-30-the-post-deploy-template-binding-checklist: done
   7-31-the-deploy-failure-email: done
   7-32-partial-success-uploaded-not-activated: done
-  7-33-compile-ci-synthetic-themes-over-the-whole-library: backlog
+  7-33-compile-ci-synthetic-themes-over-the-whole-library: ready-for-dev
   7-34-the-canvas-vs-real-ghost-comparison-harness: backlog
   7-35-the-e4-e7-joint-compile-gate-e7-s-closing-story: backlog
   epic-7-retrospective: optional

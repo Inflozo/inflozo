@@ -902,6 +902,7 @@ A user ships. The project compiles — purely, from what it is handed — into a
   - **DW-339, DW-340 (Story 7.33, from Story 7.1's review):**
     - the pilot theme's "internal reference" scan (`themeFailures`) matches `R-1`, `Story 3` or `ponytail` in any text, so it is anchored to comment contexts before it meets user text;
     - the formatter's rule 5 leaves a start tag it cannot re-spell whole (its `attrs === null` branch), and that branch gains the test the library-wide compile can first supply.
+  - **Story 7.33's Create (2026-12-07):** ready for Dev; no migration, no screen, `owner_test: none`, no question. `pnpm themes [a17 | a17/1]` (`tools/check-library-themes.mjs`) compiles one synthetic theme per design directory, on every file it targets, every content field filled (an unset picture ships no markup, so no check would read it), and judges it with the existing checks plus one new: every `{{#if}}`/`{{#unless}}` resolves through `contexts.ts`' `resolve`. A second compile per design, one copy per control value, holds the strip. Its own workflow (`themes.yml`: nightly, on a push to its inputs, on demand), never in `deploy`'s `needs` (R-116); `ci.yml`'s `check` runs it only when the gscan pin moves. GS110 gets a stand-in `page-switch.hbs`, handed to gscan alone, until Story 10.79. A scratch prototype passed all five designs at about a second each.
 
 ## Technical Decisions
 

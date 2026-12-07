@@ -1,0 +1,151 @@
+---
+title: 'Story 7.33 — Compile CI: synthetic themes over the whole library'
+type: 'feature'
+created: '2026-12-07'
+status: 'ready-for-dev'
+owner_test: none
+review_loop_iteration: 0
+context: ['{project-root}/_bmad-output/implementation-artifacts/epic-7-context.md']
+---
+
+## In plain English
+
+Every night, and after every change to the library, GitHub now builds a test Ghost theme from each design and runs it through
+both of Ghost's own theme checkers and Inflozo's quality check. A design that would have broken a customer's deploy shows up
+as a failed run on GitHub first, on one list with a pass or a fail beside each design, which is also the list each category's
+sign-off reads from Epic 9 on. Nothing changes on any screen, so there is no hand test.
+
+<frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
+
+## Intent
+
+**Problem:** CI compiles and judges one theme, the five pilots' (`tools/check-snapshots.mjs`). Nothing proves that every design
+in the library compiles to a theme Ghost accepts. From Epic 9 on, a defect in one design or in a shared primitive would first
+show in a customer's deploy, and every category gate asks for that proof (PRD §4, NFR-6(b)).
+
+**Approach:** One tool, `pnpm themes`, compiles one synthetic theme per design and judges it with the checks that already
+exist, plus the one that does not (every emitted guard names a real field). It prints one sheet. It runs in its own GitHub
+workflow: nightly, on a push that touches its inputs, and on demand. DW-339 and DW-340 close with it.
+
+**Frame (R-74): none.** A CI lane draws no surface, so there is no "matches the frame" criterion and no owner's test.
+
+## Boundaries & Constraints
+
+**Always:**
+- **The design list is the directory.** No design, category or total is written down; totals are printed.
+- **Coverage is the compile's own record.** For every file a design targets, `compileTheme`'s `placed` must name the lane's
+  own instance on that file. A miss fails that design.
+- **The designed state.** Every content field with no start is filled, because an unset picture or link ships no markup at all
+  and no check would ever read it.
+- **One function judges a theme.** Each control is a broken copy of a passing theme handed to that same function, and runs
+  first. A control that is not caught fails the run.
+- **No second spelling.** Every check that exists is called, or moved to where both callers can call it.
+- **gscan is literally empty:** `runGscan`'s `results` is `[]` on both majors. One stand-in is allowed (Design Notes).
+- **Failures exit 1. `WARNING FR-G7` and `WARNING NFR-2` lines never do.**
+- **R-116:** `ci.yml`'s `deploy` keeps `needs: [check, rls]`. The lane is not in `pnpm check`, which `vercel build` re-runs.
+
+**Ask First:** any exemption beyond the page-switch stand-in; any edit under `packages/library/designs/` (AD-35: a defect the
+lane finds is raised against the owning category).
+
+**Never:** a Ghost host, or any network call from the tool; a new dependency; a customer-facing word; comparing against real
+Ghost (Story 7.34); the stress harness (DW-296, Story 7.35); every Style Pack (the presets' contrast is already in CI).
+
+## I/O & Edge-Case Matrix
+
+| Scenario | Input / State | Expected Output / Behavior | Error Handling |
+|----------|--------------|---------------------------|----------------|
+| The whole library | `pnpm themes` | controls, then one line per design under its category, warnings, totals; exit 0 | — |
+| One category or design | `pnpm themes a17`, `pnpm themes a4/13` | only those designs; the controls still run | an argument matching no design, or no design at all: exit 1, naming it |
+| A design fails a check | any finding | `FAIL a17/1`, then each finding with its check and file; the other designs are still judged | exit 1 |
+| A compile refuses | `compileTheme` throws | that design's FAIL carries the compile's sentence; the rest run | exit 1 |
+| A section draws nothing on a target | the placement is missing from `placed` | `FAIL`: the design and the file it draws nothing on | exit 1 |
+| Every control value | one copy of the section per non-start value | no rule a placed copy reaches is missing from `screen.css` | exit 1 |
+| A dead rule ships | `cssFailures` warns | its `WARNING FR-G7` line | exit 0 |
+| `main.js` past 40,960 B gzipped | the heaviest `main.js` of the run | a `WARNING NFR-2` line | exit 0 |
+| A guard on no field | `{{#if YYYY}}` in a template | named, with the template and why | exit 1 |
+| A customer's words (DW-339) | a heading or a layer named "Story 3", "R-1" | the reference scan says nothing | — |
+| Our notes (DW-339) | `{{!-- Story 7.1 --}}`, `/* FR-G7(4) */` | each named as an internal reference | exit 1 |
+| The gscan pin moves | a push touching the pin | `check` runs `pnpm themes`; red publishes nothing | — |
+
+</frozen-after-approval>
+
+## Code Map
+
+- `tools/pilot-theme.mjs` -- `library():91` (every design validated, `.ids`), `compilePilots():229` (the one compile input: split it), `SCAFFOLD:140`, `textFailures:318` (DW-339's scan), `themeFailures:347`, `cssFailures:474` (strip soundness, gap, AD-37, the 50 KB budget), `axeOn`, `axeIds`.
+- `packages/theme-compiler/src/compile.ts` -- `CompileInput:127`, `stacksOf:784` (which files compile), `CompiledTheme.placed`. Read-only, bar the comment at `:250`.
+- `packages/theme-compiler/gate/` -- `runGscan`, `GSCAN`, `qualityGate`, `readPages`, `QUALITY_RULES`, `AXE_CORE`. Read-only.
+- `packages/library/src/contexts.ts` -- `resolve():227`: a path at a place is a field, or the sentence saying why not.
+- `packages/library/src/modules.ts` -- `checkThemeJs:244`, `checkThemeScripts:324`: `assets/js/` is ours, `cards.js` the exception.
+- `tools/check-baseline.mjs` -- to share: `sizeLimit:394`, `measured`, `sizeRow:430`, `markup:656`, `judgeMarkup:673`, `emitted:731`, `lintSheets:745`. The file runs on import, so they move out.
+- `tools/check-snapshots.mjs` -- `:789-830`, `:1206-1325`: how the pilots' gscan, quality and axe rows are run today.
+- `packages/theme-compiler/src/compile.test.ts:553` -- the reference scan's second copy.
+- `packages/section-runtime/src/format.ts:53,64` -- DW-340's `attrs === null` branch, and a `ponytail:` note naming this story.
+- `.github/workflows/matrix.yml` -- the shape to copy; `ci.yml` -- `check` has the full history.
+
+## Tasks & Acceptance
+
+**Execution:**
+- [ ] `tools/pilot-theme.mjs` -- split `compilePilots` so the pilots and the lane hand `compileTheme` one shared input; return `placed` -- one compile input.
+- [ ] `tools/theme-floor.mjs` (new), `tools/check-baseline.mjs` -- move the markup, emitted-CSS and size helpers there; `check-baseline` imports them, its rows and output unchanged.
+- [ ] `tools/check-library-themes.mjs` (new), `package.json` (`"themes"`) -- the lane: build, judge, controls, sheet (also appended to `$GITHUB_STEP_SUMMARY`), exit code.
+- [ ] `.github/workflows/themes.yml` (new) -- nightly, `workflow_dispatch` with a `designs` input, and push to `main` on the lane's inputs; `contents: read`, a timeout, no `needs` from anything.
+- [ ] `.github/workflows/ci.yml` -- in `check`: when the push's diff touches `gate/gscan.ts`, `theme-compiler/package.json` or its `vendor/`, run `pnpm themes`; a diff that cannot be read runs it too.
+- [ ] `packages/theme-compiler/src/references.ts` (new), `compile.test.ts`, `tools/pilot-theme.mjs` -- DW-339: one scan, anchored to comments, letter-bearing ids included (Design Notes).
+- [ ] `packages/section-runtime/src/format.test.ts`, `format.ts` -- DW-340: a long tag with the attribute name `a"b` ships on one line, as the serializer wrote it; the control, the same tag without it, breaks. Answer the `ponytail:` note with the measured time.
+- [ ] `fixtures/gscan/README.md` step 4, `docs/section-authoring.md` §4, `CLAUDE.md` ("Verify the ground"), `tools/doc-audit.py` (rows), `prd.md` NFR-6(b), `VERIFY-AT-BUILD.md` row 49, the card, `epic-7-context.md`, `deferred-work.md` -- name the command; then grep the repo for "7.33" and settle every line that promises it.
+
+**Acceptance Criteria:**
+- Given the library on disk, when the lane runs, then each design's synthetic theme scans 0 errors and 0 warnings on gscan 4.49.7 at `v5` and 6.4.2 at `v6`, with no Ghost host.
+- Given each theme, then `qualityGate` finds nothing at either level, and axe-core at `AXE_CORE` agrees over every page `readPages` assembles.
+- Given each theme, then `assets/js/` holds only Inflozo's files (`cards.js` the one exception), no stylesheet carries another design's rule, every `size=` is a key of the emitted `image_sizes`, and every guard names a real field.
+- Given each theme, then its markup and emitted CSS are within the Baseline floor, by the rows `check-baseline` runs on the pilots.
+- Given a category gate, when it runs `pnpm themes a17`, then the sheet it reads names every design of that category.
+- Given the lane's checks, when each control is run, then each is caught; and with that check taken out of the judge, its control fails the run.
+- Given the workflow is pushed, then GitHub runs it on that push, and `deploy` neither waits for it nor reads it.
+
+## Design Notes
+
+**What the Create run executed** (a scratch prototype, not committed, Node 24.18.1). All five designs pass every check above bar
+the floor rows, which it did not run. About one second a design, so the full library is minutes. Memory stays flat under a
+500 MB heap.
+
+**One theme per design**, never one per category: a failure names its design, and a page stacked with a whole category would
+fail the 50 KB budget for a reason no customer meets. Paper, English, dark on, credit on. Where each target goes:
+- `index.hbs` is handed in as `pageTwo['home.hbs']`; `custom-{name}.hbs` as `custom-synthetic.hbs`, in `lists` when the design is a feed;
+- every other target is its own file. Two docs can share the key `home.hbs`, so collect instance ids from both maps.
+
+**Filling.** `defaultContent`, then each top-level field with no value gets a sample of its type; a catalog label keeps its own
+words. Every picture id, a design's own start included, gets one synthetic `pictures` row. Executed: the controls fixture ships
+no `<img>` without its row and one with it, which is the control.
+
+**Every control value** is a second compile on the design's first target, judged by `cssFailures` alone. At its starting values
+a design's other rules are the ones the strip removes, so a strip that cuts too much would otherwise never be seen.
+
+**The page switch.** No design reads Ghost's page switch until Story 10.79, so GS110 fires on every theme. When no compiled
+template reads `@page.show_title_and_feature_image`, gscan (and gscan alone) is also handed `page-switch.hbs` with `SCAFFOLD`'s
+text: a name the compiler never writes, so it cannot hide a compiled `page.hbs`. The sheet says how many themes needed it.
+
+**Guards.** Parse each root template and the paywall with Handlebars 4.7.9, following partials in place, with the file as target:
+- `{{#foreach p}}` adds `p` to the scope, or `{ get: source }` when it is inside a `{{#get}}`. The block a template opens
+  (`{{#post}}`) adds nothing: `rootScope` already holds it;
+- an `{{#if x}}` or `{{#unless x}}` is real when: `@custom.k` is declared in `config.custom`; or it is `@member` or
+  `@member.paid`; or, between a `{{#get "s"}}` and its `{{#foreach}}`, `x` is `s`; or `resolve(x, place)` answers a field.
+
+**The reference scan (DW-339)** matches `(DW|AD|FR|NFR|R)-` then an optional capital and a digit, `Story` and a digit, and
+`ponytail`:
+- in a `.hbs`, inside comments only, a boundary comment read without its layer's name, which is the customer's;
+- in a `.css`, inside comments only; in `.json` and `.md`, nowhere, since they carry the customer's words and no comment;
+- in any other file, everywhere.
+
+## Verification
+
+**Commands** (Node 24):
+- `pnpm themes` -- expected: every control caught, every design `ok`, exit 0; `pnpm themes a99` -- exit 1, naming `a99`
+- each check removed from the judge in turn -- expected: its control fails the run
+- `node tools/check-baseline.mjs` before and after the move -- expected: the same rows, PASS
+- `ci.yml`'s diff command over a past range that touched `gate/gscan.ts`, then over one that did not -- expected: runs, then skips
+- `pnpm check` -- expected: green; `python3 tools/doc-audit.py --check`, twice -- expected: PASS
+
+**Real infrastructure (R-82):** the lane reads no Supabase, Vercel, Resend, Dodo or Ghost; its real infrastructure is GitHub
+Actions. After the push (`GITHUB_TOKEN`, read only): the workflow's run on the Dev head is green and its log carries the sheet;
+`deploy` ran without it. The Review reads the first nightly run, or says that it has not come yet.
