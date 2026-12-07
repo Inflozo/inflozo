@@ -398,9 +398,16 @@ times UTC, 2026-12-07):
   (`01a24fdb-88c5-7df2-8d90-debfac282a1c`).
 - **Steps 8 to 10:** T1 holds `inflozo-email-test`, with `casper` still the live theme, so the new key worked and Deploy only landed. No
   second "Deploy failed" email.
-- The words on screen and the email's look are recorded on the owner's word. Production's rows were not read.
+- **Production, before anything was deleted** (GET only, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`): one deploy `failed` and one `uploaded`, and one
+  `deploy` notification for each.
+- The words on screen and the email's look are recorded on the owner's word.
 
-**Still owed, on the owner's go:** the clean-up under `## Owner's manual test`.
+**Cleaned up on the owner's go** (2026-12-07, *"1. Clean up everything"*), scratchpad scripts, keys read in process:
+- **T1:** `inflozo-email-test` deleted (204). Read back: `casper*`, `racer`, `source`, `inflozo-ghost6`, the plant's starting list.
+  `routes.yaml` is still 130 bytes, so nothing to restore.
+- **Production:** `umngkmr+email731@gmail.com` deleted through the Auth Admin API (200), and its ships' two zips removed (200 each, 0
+  left). 0 projects, sites, deploys, jobs, bindings, notifications or entitlements of it are left. Users 30 to 29, projects 23 to 22.
+- **The owner's own:** deleting the "Email test" integration in Ghost.
 
 ## Verification
 
