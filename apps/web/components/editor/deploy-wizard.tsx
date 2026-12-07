@@ -695,7 +695,8 @@ export function DeployWizard({
   // a Re-activate DW-374 refused (the deploy still `uploaded`, the project's site changed) failed at activating, which it never
   // entered: nothing was sent
   // Story 7.25: …and one the site's lock refused (`deploy_running`, the deploy still `uploaded`)
-  const reactivateRefused = stage === 'failed' && error !== null && !isFinding(error) && (error.code === 'site_changed' || error.code === 'site_unlinked' || error.code === 'deploy_running') && view?.deploy?.status === 'uploaded'
+  // Story 7.31: …and a failure of ours once Ghost held the theme (`deploy_lost`): the upload is never what failed
+  const reactivateRefused = stage === 'failed' && error !== null && !isFinding(error) && (error.code === 'site_changed' || error.code === 'site_unlinked' || error.code === 'deploy_running' || error.code === 'deploy_lost') && view?.deploy?.status === 'uploaded'
   const failedAt: 'compiling' | 'checking' | 'snapshotting' | 'uploading' | 'activating' =
     timings.activating !== undefined || reactivateRefused ? 'activating' : timings.uploading !== undefined || lockWaited ? 'uploading'
     : timings.snapshotting?.at !== undefined ? 'snapshotting' : timings.checking !== undefined ? 'checking' : 'compiling'

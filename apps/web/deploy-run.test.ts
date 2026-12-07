@@ -681,6 +681,10 @@ test('a 23505 on the binding that is not this name stops the ship with AD-24\'s 
   await ship({ jobId: job.id, userId: U, mode: 'activate' }, w.io)
   assert.equal(w.jobs.get(job.id)?.error?.code, 'deploy_running')
   assert.equal(w.calls.filter((c) => c.item === 'theme_activate').length, 0)
+  // Story 7.31: Ghost took the upload, so the row is settled, and the email never says the site has not changed
+  assert.equal(statusOf(w, job), 'failed')
+  assert.deepEqual(toldOf(w), FAILED)
+  assert.ok(!w.mails[0]!.text.includes(DEPLOY_MAIL.unchanged))
 })
 
 test('the routes step\'s outcomes at the ending: fallback, unverified, failed, kept, and a throw retried once then failed — the theme live in every case', async () => {
@@ -2856,6 +2860,118 @@ test('7.31 killed, by the stage: archiving sent nothing (infrastructure, one ema
     if (stage !== 'queued') assert.equal(statusOf(w, job), 'failed', stage)
     assert.deepEqual(toldOf(w), NOTHING, stage)
   }
+})
+
+test('7.31 (the Review) the stall rule settles the DEPLOY first: a row that cannot be settled throws and leaves the job moving, so the next poll or night settles both and tells once — it never stays at `checking` under a job nothing looks at again', async () => {
+  const w = world({})
+  const job = await killed(w, 'uploading')
+  const read = w.io.deploys.read
+  w.io.deploys.read = async () => {
+    throw dbDown()
+  }
+  await assert.rejects(settleStalled(w.io, job))
+  assert.equal(w.jobs.get(job.id)?.stage, 'uploading')
+  assert.deepEqual(toldOf(w), NOTHING)
+  w.io.deploys.read = read
+  assert.equal(await settleStalled(w.io, job), true)
+  assert.equal(statusOf(w, job), 'failed')
+  assert.deepEqual(toldOf(w), FAILED)
+})
+
+test('7.31 (the Review) a deploy row that cannot be settled BEFORE the upload never holds the job: Run checks and a refused Ship it still end failed, and the lock\'s refusal is still told', async () => {
+  // Run checks: the compile refused, the row unreadable while it is settled
+  const checks = world({ compile: () => {
+    throw new Error('compile')
+  } })
+  checks.io.deploys.read = async () => {
+    throw dbDown()
+  }
+  assert.equal((await begin(checks)).stage, 'failed')
+  // …and Ship it's refusal and the lock's, the row unwritable: the job ends, and the customer is told
+  for (const over of [{ link: { now: null, was: `https://${HOST}` } }, { lock: 'never' as const }]) {
+    const w = world(over)
+    const job = await begin(w)
+    w.io.deploys.update = async () => {
+      throw dbDown()
+    }
+    await ship({ jobId: job.id, userId: U, mode: 'activate' }, w.io)
+    assert.equal(w.jobs.get(job.id)?.stage, 'failed')
+    assert.deepEqual(toldOf(w), FAILED)
+  }
+})
+
+test('7.31 (the Review) the site\'s record unreadable while the database fails: the lost deploy is still recorded and told, naming "your site"', async () => {
+  const w = world({})
+  w.io.bind = async () => {
+    throw dbDown()
+  }
+  w.io.limits.site = async () => {
+    throw dbDown()
+  }
+  const job = await shipped(w)
+  assert.equal(w.jobs.get(job.id)?.error?.message, DEPLOY_WORDS.lost('your site'))
+  assert.equal(statusOf(w, job), 'failed')
+  assert.deepEqual(toldOf(w), { rows: ['failed'], mails: ['Deploy failed on your site'] })
+})
+
+test('7.31 (R-318) a dead deploy a newer version has overtaken says NOTHING — settled, and neither an email nor a row; the controls: an upload accepted before it died, its own acceptance, and a read that fails are each told', async () => {
+  const at = (w: ReturnType<typeof world>, job: JobRow, ms: number) => {
+    const when = new Date(Date.parse(job.updated_at) + ms).toISOString()
+    w.io.limits.accepted = async ({ siteId, userId, since }) => (siteId === S && userId === U && when >= since ? [when] : [])
+    return when
+  }
+  for (const stage of ['uploading', 'snapshotting'] as const) {
+    const w = world({})
+    const job = await killed(w, stage)
+    at(w, job, 60_000)
+    assert.equal(await settleStalled(w.io, job), true)
+    assert.equal(w.jobs.get(job.id)?.stage, 'failed', stage)
+    assert.equal(statusOf(w, job), 'failed', stage)
+    assert.deepEqual(toldOf(w), NOTHING, stage)
+  }
+  const before = world({})
+  const b = await killed(before, 'uploading')
+  at(before, b, -60_000)
+  assert.equal(await settleStalled(before.io, b), true)
+  assert.deepEqual(toldOf(before), FAILED, 'the version it was replacing')
+  // killed between its own acceptance and the next edge: the acceptance is later than the job's last touch, and its own
+  const own = world({})
+  const o = await killed(own, 'uploading', 'uploaded')
+  const id = o.deploy_id as string
+  own.deploys.set(id, { ...(own.deploys.get(id) as DeployRow), accepted_at: at(own, o, 5000) })
+  assert.equal(await settleStalled(own.io, o), true)
+  assert.deepEqual(toldOf(own), PARTIAL)
+  const unread = world({})
+  const u = await killed(unread, 'uploading')
+  unread.io.limits.accepted = async () => {
+    throw dbDown()
+  }
+  assert.equal(await settleStalled(unread.io, u), true)
+  assert.deepEqual(toldOf(unread), FAILED)
+})
+
+test('7.31 (the Review) a Cancel tells nobody, however the work it stopped then ended: killed while archiving, and a re-make that fails after it — but a theme that may be on the site is still told', async () => {
+  const archive = world({})
+  const a = await killed(archive, 'snapshotting')
+  archive.jobs.set(a.id, { ...a, cancel_requested: true })
+  assert.equal(await settleStalled(archive.io, archive.jobs.get(a.id) as JobRow), true)
+  assert.deepEqual(toldOf(archive), NOTHING)
+  let refuse = false
+  const remade = world({ hash: ['h1', 'h2'], compile: () => {
+    if (!refuse) return
+    for (const [id, j] of remade.jobs) remade.jobs.set(id, { ...j, cancel_requested: true })
+    throw new Error('compile')
+  } })
+  const r = await begin(remade)
+  refuse = true
+  await ship({ jobId: r.id, userId: U, mode: 'activate' }, remade.io)
+  assert.equal(remade.jobs.get(r.id)?.stage, 'failed')
+  assert.deepEqual(toldOf(remade), NOTHING)
+  const sent = world({})
+  const s = await killed(sent, 'uploading')
+  sent.jobs.set(s.id, { ...s, cancel_requested: true })
+  assert.equal(await settleStalled(sent.io, sent.jobs.get(s.id) as JobRow), true)
+  assert.deepEqual(toldOf(sent), FAILED)
 })
 
 test('7.31 not live yet — Deploy only (D2f), an activation Ghost did not take (D2e), one it refused: NO email, one row `uploaded` with the refusal\'s sentence or "not live"', async () => {

@@ -269,6 +269,13 @@ export type DeployIo = {
 /** the release this compile is built from, as `deploys.library_version` stores it */
 const releaseNow = (io: Pick<DeployIo, 'changelog'>): string => String(libraryVersion(io.changelog ?? CHANGELOG))
 
+/** THE TWO ROWS AS EVERY READER SELECTS THEM — `deploy-io.ts` and the nightly `prune-artifacts`, whose casts to `JobRow` and
+ *  `DeployRow` these make true (Story 7.31's Review). Story 7.27a: each row's `kind` and a deploy's release; `variant_manifest`, like
+ *  `content_manifest`, is written with the artefact and never read back by the poll. Story 7.30: the custom templates it ships — the
+ *  accepted upload writes them to `deployed_template_names`, the Live ending's checklist offers them in its sketch */
+export const JOB_COLUMNS = 'id, project_id, user_id, site_id, kind, stage, cancel_requested, deploy_id, error, stage_timings, updated_at'
+export const DEPLOY_COLUMNS = 'id, version, theme_name, kind, status, activated, artifact_path, artifact_bytes, gscan, quality, inputs_sha256, activated_at, accepted_at, preflight, library_version, emitted_custom_templates'
+
 const ROUTE = 'projects/deploy'
 /** A moving job not touched for longer than AD-11's 300 s (and a margin) was abandoned by a killed invocation. Story 7.23a's put-back
  *  refuses while a job of the site moved more recently than this (`server/deploy/put-back.ts`). */
@@ -443,7 +450,7 @@ async function fail(io: DeployIo, job: JobRow, c: Clock, error: DeployError | Fi
 export type SettleIo = {
   jobs: Pick<DeployIo['jobs'], 'read' | 'claim'>
   deploys: Pick<DeployIo['deploys'], 'read' | 'update'>
-  limits: { site: (a: { siteId: string; userId: string }) => Promise<{ url: string } | null> }
+  limits: { site: (a: { siteId: string; userId: string }) => Promise<{ url: string } | null>; accepted: DeployIo['limits']['accepted'] }
   tell: TellIo
   now: DeployIo['now']
   log: DeployIo['log']
@@ -468,8 +475,8 @@ async function settleDeploy(io: Pick<SettleIo, 'deploys' | 'log'>, job: Pick<Job
 }
 
 /** A job's site as a sentence names it: its host, or '' when its record is gone or cannot be read */
-const hostOfJob = async (io: Pick<SettleIo, 'limits'>, job: Pick<SiteJob, 'site_id' | 'user_id'>): Promise<string> =>
-  hostOf((await io.limits.site({ siteId: job.site_id, userId: job.user_id }).catch(() => null))?.url)
+const hostOfJob = async (io: Pick<SettleIo, 'limits' | 'log'>, job: Pick<SiteJob, 'site_id' | 'user_id'>): Promise<string> =>
+  hostOf((await twice(io, 'site read', () => io.limits.site({ siteId: job.site_id, userId: job.user_id })).catch(() => null))?.url)
 
 /** STORY 7.31 — TELL THE CUSTOMER HOW A SHIP IT OR A RE-ACTIVATE ENDED, once: called by the invocation that ended the job (`ended`),
  *  after the site's lock is left. The job and its deploy are read again, and only a row that agrees is told: one `deploy`
@@ -488,6 +495,8 @@ async function tell(io: SettleIo, job: JobRow, ended: Ended): Promise<void> {
     if (deploy === null) return
     const host = (await hostOfJob(io, { site_id, user_id: now.user_id })) || 'your site'
     const { error } = now
+    // a Cancel tells nobody, however the work it stopped then ended (the Review) — unless the theme may be on the site
+    if (now.cancel_requested && outcomeOf(deploy.status) === 'failed' && error?.code !== 'deploy_lost') return
     const mail = ended === 'failed' && outcomeOf(deploy.status) === 'failed' && error !== null
     const told = await Promise.allSettled([
       (async () => io.tell.notify(deployNotice({ job: { ...now, site_id }, deploy, host })))(),
@@ -502,24 +511,37 @@ async function tell(io: SettleIo, job: JobRow, ended: Ended): Promise<void> {
 /** A moving job no invocation has touched past AD-11's budget: the one running it was killed */
 const isStalled = (io: Pick<SettleIo, 'now'>, job: JobRow): boolean => isMoving(job.stage) && io.now().getTime() - Date.parse(job.updated_at) > STALLED_MS
 
+/** R-318 — whether a newer version has reached the job's site since it died: an upload Ghost accepted after the job's last touch, its
+ *  own deploy's excepted. A read that fails answers no: the customer is told. */
+async function overtaken(io: SettleIo, job: SiteJob): Promise<boolean> {
+  try {
+    const own = job.deploy_id === null ? null : await io.deploys.read(job.deploy_id, job.user_id)
+    return (await io.limits.accepted({ siteId: job.site_id, userId: job.user_id, since: job.updated_at })).some((at) => at !== own?.accepted_at)
+  } catch {
+    return false
+  }
+}
+
 /** STORY 7.31 — THE STALL RULE, for the wizard's poll and the nightly `prune-artifacts` alike: a deploy's job a killed invocation left
- *  moving is claimed off the stage it was read at to `failed`, its deploy settled, and the customer told. True when this call moved it,
- *  so of two callers one does it all and the other nothing. The sentence is by the stage: from `uploading` on the theme may be on the
- *  site (`deploy_lost`); before it nothing was sent. Run checks (`queued`, `compiling`, `checking`) tells nobody.
+ *  moving has its deploy settled, is claimed off the stage it was read at to `failed`, and the customer told. True when this call moved
+ *  it, so of two callers one does it all and the other nothing. The deploy goes FIRST (the Review): once the job is `failed` nothing
+ *  looks at it again, so a row that cannot be settled throws and leaves it moving, for the next poll or night. The sentence is by the
+ *  stage: from `uploading` on the theme may be on the site (`deploy_lost`); before it nothing was sent. Run checks (`queued`,
+ *  `compiling`, `checking`) tells nobody, and neither does one a newer version has overtaken (R-318).
  *  ponytail: a Ship it killed while re-making a stale theme stands at Run checks' own stages, so it is settled and not told; a stage
  *  timing would tell them apart if it ever matters. */
 export async function settleStalled(io: SettleIo, job: JobRow): Promise<boolean> {
   if (job.site_id === null || !isStalled(io, job)) return false
   const began = job.stage === 'uploading' || job.stage === 'activating'
   const error = began ? await lost(io, job as SiteJob) : deployError('deploy_infrastructure', { host: '' })
+  if (!(await settleDeploy(io, job))) throw new Infra('deploy settle')
   if (!(await io.jobs.claim(job.id, job.user_id, job.stage, { stage: 'failed', error }))) return false
-  await settleDeploy(io, job)
-  if (began || job.stage === 'snapshotting') await tell(io, job, 'failed')
+  if ((began || job.stage === 'snapshotting') && !(await overtaken(io, job as SiteJob))) await tell(io, job, 'failed')
   return true
 }
 
 /** R-316 — a failure of ours once the upload began: the theme may already be on the site */
-const lost = async (io: Pick<SettleIo, 'limits'>, job: SiteJob): Promise<DeployError> => deployError('deploy_lost', { host: await hostOfJob(io, job) })
+const lost = async (io: Pick<SettleIo, 'limits' | 'log'>, job: SiteJob): Promise<DeployError> => deployError('deploy_lost', { host: await hostOfJob(io, job) })
 
 /** What `clear` needs of the world — the nightly sweep builds no more than this (`app/api/cron/prune-artifacts`) */
 export type AbandonIo = {

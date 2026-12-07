@@ -583,8 +583,8 @@
 // `RESEND_TEST_INBOX` with "Email test" linked to T1: (a) its stored Admin key replaced by a well-formed wrong one, Ship it — T1 answers
 // 401, S8d′, and read back the deploy `failed`, one `deploy` notification parsing under `deployOutcomeData` and exactly one email in
 // Resend, the app's own words; (b) the controls, the right key back — a blocked Run checks leaves neither, a Deploy only a row and no
-// email; (c) `prune-artifacts` called twice over jobs planted untouched for ten minutes (uploading, activating, checking), a fresh one the
-// control — refused unless the planted ones are the only stalled site jobs on production. `STEP132_PLANT=<address>` is Deploy's plant
+// email; (c) `prune-artifacts` called twice over jobs planted untouched for ten minutes (uploading, activating, checking), one a newer
+// version overtook (R-318, told nothing), a fresh one the control — refused unless the planted ones are the only stalled site jobs on production. `STEP132_PLANT=<address>` is Deploy's plant
 // instead, and uploads nothing.
 // Story 7.12 also RE-EXPECTS STEP 52: the rail's Theme settings and Translations are drawn, and only Credits and the rail's
 // three Ghost links (absent on a project with no site) stay absent. Story 7.28 RE-EXPECTS IT AGAIN: Credits is drawn — on the seeded
@@ -693,8 +693,9 @@ async function main() {
   // Story 7.18a: `c` is step 113's account, swept too should a run die before its own `finally`
   // Story 7.18b: `d` is step 114's; Story 7.18c: `e` is step 115's; Story 7.19: `f` and `g` are step 116's; Story 7.20a: `h` is 117's;
   // Story 7.20b: `i` is 118's; Story 7.21: `j` is 119's (never the plant's address, which is the owner's); Story 7.22: `k` is 120's;
-  // Story 7.23a: `l` is 121's
-  const stale = all.filter((u) => /^editor-harness-[abcdefghijkl]-\d+@inflozo\.com$/.test(u.email || ''))
+  // Story 7.23a: `l` is 121's. Story 7.31: step 132's account is a `+deploy-harness-…` alias of the test inbox, and 114's `d` stands on
+  // Resend's own sink
+  const stale = all.filter((u) => /^editor-harness-[abcdefghijkl]-\d+@inflozo\.com$|^delivered\+editor-harness-d-\d+@resend\.dev$|\+deploy-harness-\d+@/.test(u.email || ''))
   for (const u of stale) await admin(`/admin/users/${u.id}`, { method: 'DELETE', body: '{}' })
   if (stale.length) note('swept stale fixtures', String(stale.length))
   const before = (await users()).length
@@ -12548,7 +12549,9 @@ async function main() {
       const PLANTED_URL114 = 'https://walk-114.invalid'
       const PLANTED_HOST114 = CR114.hostOf(PLANTED_URL114)
 
-      const emailD = `editor-harness-d-${stamp}@inflozo.com`
+      // Story 7.31 (its Review): this account's two refused Ship its (114.2) each send the deploy-failure email now, so it stands on
+      // Resend's delivered sink — an `@inflozo.com` mailbox that does not exist would bounce two real emails on every walk
+      const emailD = `delivered+editor-harness-d-${stamp}@resend.dev`
       const usersBefore114 = (await users())?.length ?? null
       const projectsBefore114 = await projectCount()
       let idD = null
@@ -20560,8 +20563,9 @@ async function main() {
        (b) THE CONTROLS, the right key stored back: a blocked Run checks (a right-to-left language, unacknowledged) leaves neither a
            row nor an email; a Deploy only ends `uploaded` with one `uploaded` row and no email.
        (c) THE NIGHTLY PASS: jobs planted untouched for ten minutes at `uploading`, `activating` (its deploy `uploaded`) and `checking`,
-           and one at `uploading` touched now (the control). THE SAFETY CONTROL FIRST: no other site job on production stands stalled,
-           or the route is not called. Without the secret 401; with `CRON_SECRET` it settles the three; called again, none. Read back
+           one at `uploading` for two hours that 132b's upload has overtaken (R-318: settled, nothing said), and one at `uploading`
+           touched now (the control). THE SAFETY CONTROL FIRST: no other site job on production stands stalled,
+           or the route is not called. Without the secret 401; with `CRON_SECRET` it settles the four; called again, none. Read back
            after both: `deploy_lost` with its deploy failed, one email in R-316's sentence (never "hasn't changed") and one row; the
            activating one a row `uploaded` and no email; the checking one `failed` and neither; the control untouched.
        FINALLY: as step 131's — every job at rest, T1 put back with the staff token and read back, objects removed, T1 disconnected, U
@@ -20855,6 +20859,9 @@ async function main() {
 
         // ── 132c — the nightly pass settles and tells the deploys that died unseen, once ──
         const ago = new Date(Date.now() - 600_000).toISOString()
+        // R-318: 132b's upload is moved to an hour ago, so it overtook only the one planted dead two hours ago
+        const hourAgo = await call('/rest/v1', `/deploys?id=eq.${depB?.id}`, { method: 'PATCH', body: JSON.stringify({ accepted_at: new Date(Date.now() - 3_600_000).toISOString() }) })
+        if (![200, 204].includes(hourAgo.status)) throw new Error(`step 132: the upload's time was not set back (HTTP ${hourAgo.status})`)
         const plant = async (version, status, stage, updated_at) => {
           const d = (await call('/rest/v1', '/deploys', { method: 'POST', body: JSON.stringify({ project_id: U132.project, user_id: U132.id, site_id: U132.site, version, theme_name: theme132, status }) })).body?.[0] ?? null
           const j = (await call('/rest/v1', '/deploy_jobs', { method: 'POST', body: JSON.stringify({ project_id: U132.project, user_id: U132.id, site_id: U132.site, stage, deploy_id: d?.id, started_at: updated_at, updated_at }) })).body?.[0] ?? null
@@ -20865,12 +20872,13 @@ async function main() {
         const upP = await plant('92.0.0', 'uploaded', 'activating', ago)
         const checkP = await plant('93.0.0', 'checking', 'checking', ago)
         const fresh = await plant('94.0.0', 'checking', 'uploading', new Date().toISOString())
-        const due = [lostP, upP, checkP].map((p) => p.job)
+        const overP = await plant('95.0.0', 'checking', 'uploading', new Date(Date.now() - 7_200_000).toISOString())
+        const due = [lostP, upP, checkP, overP].map((p) => p.job)
         // THE SAFETY CONTROL: what the route would settle — every site job on production moving and untouched past the stall rule —
         // is exactly the three planted, or it is not called (a stranger's would be emailed)
         const standing = (await call('/rest/v1', `/deploy_jobs?stage=in.(${DEP132.MOVING.join(',')})&site_id=not.is.null&updated_at=lt.${encodeURIComponent(new Date(Date.now() - RUN132.STALLED_MS).toISOString())}&select=id`)).body
         const strangers = Array.isArray(standing) ? standing.filter((j) => !due.includes(j.id)).length : null
-        const readyC = check('step 132c — planted: jobs untouched for ten minutes at uploading, activating (its deploy uploaded) and checking, one at uploading touched now; and no OTHER site job on production stands stalled',
+        const readyC = check('step 132c — planted: jobs untouched for ten minutes at uploading, activating (its deploy uploaded) and checking, one at uploading for two hours (a newer version reached the site since), one at uploading touched now; and no OTHER site job on production stands stalled',
           [...due, fresh.job].every((id) => UUID.test(id ?? '')) && strangers === 0 && standing.length === due.length, JSON.stringify({ due: due.length, strangers, standing: standing?.length ?? null }))
         if (!readyC) throw new Error('step 132: the stalled jobs on production are not the planted ones, so prune-artifacts was not called — ask the owner')
         // THE CRON LIVES ON THE APEX (step 120's note)
@@ -20882,12 +20890,12 @@ async function main() {
         const shut = await fetch(cron).then((r) => r.status).catch(() => 0)
         const first = await night()
         const second = await night()
-        check('step 132c — the route: 401 without the secret; with CRON_SECRET the first run settles the three and the second none',
+        check('step 132c — the route: 401 without the secret; with CRON_SECRET the first run settles the four and the second none',
           shut === 401 && first.status === 200 && first.totals?.settled === due.length && second.status === 200 && second.totals?.settled === 0, scrub132(JSON.stringify({ shut, first, second })))
         await until132(mails132, (m) => (m ?? []).length > 1, 60000)
         await wait132(10000)
-        const [lostJ, upJ, checkJ, freshJ] = await Promise.all([lostP, upP, checkP, fresh].map((p) => jobById132(p.job)))
-        const [lostD, upD, checkD, freshD] = await Promise.all([lostP, upP, checkP, fresh].map((p) => deploy132(p.deploy)))
+        const [lostJ, upJ, checkJ, freshJ, overJ] = await Promise.all([lostP, upP, checkP, fresh, overP].map((p) => jobById132(p.job)))
+        const [lostD, upD, checkD, freshD, overD] = await Promise.all([lostP, upP, checkP, fresh, overP].map((p) => deploy132(p.deploy)))
         const rowsC = await rows132()
         const mailsC = await mails132()
         const told = (p) => (rowsC ?? []).filter((r) => r.data?.deploy_id === p.deploy)
@@ -20901,6 +20909,9 @@ async function main() {
           upJ?.stage === 'failed' && upJ.error?.code === 'deploy_lost' && upD?.status === 'uploaded' && told(upP).length === 1 && told(upP)[0].data.outcome === 'uploaded' &&
           checkJ?.stage === 'failed' && checkJ.error?.code === 'deploy_infrastructure' && checkD?.status === 'failed' && told(checkP).length === 0,
           JSON.stringify({ up: [upJ?.stage, upJ?.error?.code, upD?.status, told(upP).length], check: [checkJ?.stage, checkJ?.error?.code, checkD?.status, told(checkP).length] }))
+        check('step 132c — R-318: killed at uploading and overtaken by a version that reached the site since: failed deploy_lost, its deploy failed, and neither an email nor a row',
+          overJ?.stage === 'failed' && overJ.error?.code === 'deploy_lost' && overD?.status === 'failed' && told(overP).length === 0 && mailsC?.length === 2,
+          JSON.stringify({ stage: overJ?.stage ?? null, code: overJ?.error?.code ?? null, deploy: overD?.status ?? null, rows: told(overP).length, mails: mailsC?.length ?? null }))
         check('step 132c — the control: the job touched just now is left moving, its deploy at checking, nobody told', freshJ?.stage === 'uploading' && freshD?.status === 'checking' && told(fresh).length === 0, JSON.stringify({ stage: freshJ?.stage ?? null, deploy: freshD?.status ?? null }))
       } catch (e) {
         if (e !== STOP132) check('step 132 — the step ran to its end', false, scrub132(String(e?.message ?? e).split('\n')[0]))
@@ -20917,13 +20928,13 @@ async function main() {
               const now = await themes132()
               if (now !== null && now.find((t) => t.active)?.name !== prev132) await staff132('PUT', `themes/${encodeURIComponent(prev132)}/activate/`)
               const startNames = new Set(start132.map((t) => t.name))
-              for (const t of (await themes132()) ?? []) if (/^inflozo-/.test(t.name) && !startNames.has(t.name)) await staff132('DELETE', `themes/${encodeURIComponent(t.name)}/`)
+              for (const t of (await themes132()) ?? []) if (ours132(t.name) && !startNames.has(t.name)) await staff132('DELETE', `themes/${encodeURIComponent(t.name)}/`)
               const routesNow = await routesFile132()
               if (routesBefore132 !== null && routesNow !== null && Buffer.compare(routesBefore132, routesNow) !== 0) await staff132('POST', RU132.ROUTES_PATH, RU132.routesForm(routesBefore132.toString('utf8')))
               const afterThemes = await themes132()
               const routesAfter = await routesFile132()
-              check(`step 132 — finally: T1 put back with the staff token — ${prev132} active, every inflozo- theme the run uploaded deleted, routes.yaml byte for byte as at the start, read back`,
-                afterThemes !== null && afterThemes.find((t) => t.active)?.name === prev132 && afterThemes.every((t) => !/^inflozo-/.test(t.name) || startNames.has(t.name)) &&
+              check(`step 132 — finally: T1 put back with the staff token — ${prev132} active, every ${BASE132}* theme the run uploaded deleted, routes.yaml byte for byte as at the start, read back`,
+                afterThemes !== null && afterThemes.find((t) => t.active)?.name === prev132 && afterThemes.every((t) => !ours132(t.name) || startNames.has(t.name)) &&
                 routesAfter !== null && routesBefore132 !== null && Buffer.compare(routesAfter, routesBefore132) === 0,
                 JSON.stringify({ themes: (afterThemes ?? []).map((t) => `${t.name}${t.active ? '*' : ''}`), routes: `${routesBefore132?.length ?? 'unread'} → ${routesAfter?.length ?? 'unread'} bytes` }))
             } catch (e) {

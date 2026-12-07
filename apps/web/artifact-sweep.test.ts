@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs'
 import { BATCH, BUDGET_MS, CRON_PATH, DEAD_AFTER_MS, overTheLeast, runSweep, type Dead, type Held, type Nudge, type Resting, type Stalled, type SweepDeps, type Unopened, type UnopenedFacts } from './lib/artifact-sweep.ts'
 import { FEWEST_KEPT } from './lib/retention.ts'
 import { BINDING_WORDS, bindingNudgeData, NUDGE_AFTER_MS } from './lib/template-binding.ts'
+import { DEPLOY_COLUMNS, JOB_COLUMNS } from './server/deploy/run.ts'
 
 const ROUTE = 'app/api/cron/prune-artifacts/route.ts'
 const quiet = { log: () => {}, error: () => {} }
@@ -249,6 +250,14 @@ test('the route: the door before any read, `force-dynamic`, the ceiling stated p
   // …the row read again, and settled by the wizard's own rule: its claim a compare-and-set on the stage that read found
   assert.match(flat, /const row = await io\.jobs\.read\(job\.id, job\.userId\) return row !== null && settleStalled\(io, row\)/)
   assert.match(flat, /async claim\(id, userId, from, patch\) \{ const \{ data, error \} = await admin\.from\('deploy_jobs'\)\.update\(\{[^}]*\}\)\.eq\('id', id\)\.eq\('user_id', userId\)\.eq\('stage', from\)\.select\('id'\)/)
+  // …over the whole rows `deploy-io.ts` reads, never a list of its own that a cast hides (the Review: a missing `error` told nobody, a
+  // missing `status` emailed about a theme Ghost holds)
+  assert.match(flat, /from\('deploys'\)\.select\(DEPLOY_COLUMNS\)/)
+  assert.match(flat, /from\('deploy_jobs'\)\.select\(JOB_COLUMNS\)/)
+  for (const column of ['id', 'project_id', 'user_id', 'site_id', 'stage', 'cancel_requested', 'deploy_id', 'error', 'updated_at']) assert.ok(JOB_COLUMNS.split(', ').includes(column), column)
+  for (const column of ['id', 'version', 'status', 'gscan', 'quality', 'artifact_path', 'accepted_at']) assert.ok(DEPLOY_COLUMNS.split(', ').includes(column), column)
+  // …R-318's question on the job's own site and user, since its last touch
+  assert.match(flat, /from\('deploys'\)\.select\('accepted_at'\)\.eq\('site_id', siteId\)\.eq\('user_id', userId\)\.gte\('accepted_at', since\)/)
   // …and told through the one telling
   assert.match(flat, /tell: tellIo\(\(\) => admin\)/)
 })

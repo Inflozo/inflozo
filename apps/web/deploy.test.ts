@@ -847,9 +847,11 @@ test('7.27a: Ship it\'s stale re-make that a touching release refused is `librar
 
 test('7.27a: the real io reads what FR-J14 needs — each job\'s and deploy\'s kind and a deploy\'s release on every read, and the baseline\'s release and manifest, its `except` only when one is handed (the route reads before any row of its own)', () => {
   const io = readFileSync('server/deploy/deploy-io.ts', 'utf8')
-  assert.match(io, /const JOB_COLUMNS = '[^']*\bkind\b/)
-  assert.match(io, /const DEPLOY_COLUMNS = '[^']*\bkind\b[^']*\blibrary_version\b/)
-  assert.doesNotMatch(io, /const DEPLOY_COLUMNS = '[^']*variant_manifest/, 'the manifest is written with the artefact, never read back by the poll')
+  // the two lists stand in `run.ts` since Story 7.31's Review: the nightly sweep reads the same rows
+  const run = readFileSync('server/deploy/run.ts', 'utf8')
+  assert.match(run, /const JOB_COLUMNS = '[^']*\bkind\b/)
+  assert.match(run, /const DEPLOY_COLUMNS = '[^']*\bkind\b[^']*\blibrary_version\b/)
+  assert.doesNotMatch(run, /const DEPLOY_COLUMNS = '[^']*variant_manifest/, 'the manifest is written with the artefact, never read back by the poll')
   const baseline = sliceOf(io, 'async baseline({ projectId, siteId, userId, except }) {', '\n    },')
   // RE-EXPECTED by Story 7.27c: and the baseline's fingerprint of what the customer edits (`compatOn`)
   assert.match(baseline, /\.select\('version, content_manifest, library_version, variant_manifest, edits_sha256'\)/)

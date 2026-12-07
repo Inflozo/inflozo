@@ -2,10 +2,10 @@
 title: 'Story 7.31 — The deploy-failure email'
 type: 'feature'
 created: '2026-12-07'
-status: 'in-progress'
+status: 'in-review'
 baseline_commit: '69881e782f7f2640531d105b35912af4c7d0d7c4'
 owner_test: pending
-review_loop_iteration: 0
+review_loop_iteration: 1
 context: ['{project-root}/_bmad-output/implementation-artifacts/epic-7-context.md', '{project-root}/_bmad-output/implementation-artifacts/spec-7-18a-the-deploy-wizard.md', '{project-root}/_bmad-output/implementation-artifacts/spec-7-30-the-post-deploy-template-binding-checklist.md']
 ---
 
@@ -13,7 +13,7 @@ context: ['{project-root}/_bmad-output/implementation-artifacts/epic-7-context.m
 
 After this story, if you press Ship it and the deploy fails, Inflozo emails you once: which site, what went wrong in the same
 words the window shows, and a button to the fix. You get no email when a theme reached your site but is not live yet, because you
-can finish that with one click. And if Inflozo loses track of a deploy after it began sending your theme, it no longer says "before
+can finish that with one click, and none about a deploy that died if you have since shipped again. And if Inflozo loses track of a deploy after it began sending your theme, it no longer says "before
 anything reached your site", which may be untrue; it says your theme may already be there.
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
@@ -39,8 +39,8 @@ untrue one wherever the upload had begun; the deploy's row is settled in the sam
 `settleStalled`, used by the wizard's poll and by a new first pass of E7's nightly `prune-artifacts` job, so a deploy that died with
 nobody watching is still recorded and told. No migration, so no Schema phase. No new cron (AD-33's set is closed).
 
-**No question is open.** The owner ruled both option 1 on 2026-12-07 ("1, 1"), which is what this spec planned. Every value the
-rulings decide sits in Design Notes § What the two questions decide:
+**No question is open.** The owner ruled both option 1 on 2026-12-07 ("1, 1"), which is what this spec planned, and the Review's
+Question 3 option 1 the same day (**R-318**). Every value the first two decide sits in Design Notes § What the two questions decide:
 - **R-316 (Question 1):** the sentence for a deploy lost after its upload began.
 - **R-317 (Question 2):** the shipping window stays as it is; "we'll ping you" and closing it while it ships are Story 13.4's.
 
@@ -53,7 +53,9 @@ rulings decide sits in Design Notes § What the two questions decide:
   - an upload Ghost holds whose activation failed or was refused (D2e, or S8d′ with the deploy `uploaded`) and Deploy only (D2f):
     the card, and FR-J8's partial success;
   - Re-activate, and History's Roll back, Re-activate and Restore original (7.23a, 7.23b);
-  - Download theme (an export has no site).
+  - Download theme (an export has no site);
+  - *(R-318, owner, 2026-12-07, at this story's Review)* a deploy that died unseen and that a newer version on the same site has since
+    overtaken: no email, and no row either.
 - **Told once, by the invocation that ended the job.** `tell` runs only when this invocation moved the row (its own clock reached
   `failed` or `done`, or its `claim` answered that it moved) **and** the re-read row agrees. A double press, a lock refusal that
   moved nothing and a second poll tell nothing. It runs after the site's lock is released, never inside it.
@@ -104,6 +106,7 @@ rulings decide sits in Design Notes § What the two questions decide:
 | Killed while archiving | Moving job at `snapshotting` | `deploy_infrastructure` (nothing was sent). Email, row | — |
 | Killed at `activating` | Deploy `uploaded` | Job `failed` `deploy_lost`. Deploy stays `uploaded`. Row `uploaded`, **no email** | — |
 | Killed in Run checks | Moving job at `queued`, `compiling` or `checking` | Job `failed` `deploy_infrastructure`, deploy (if any) `failed`. **No email, no row** | — |
+| Killed, then overtaken *(R-318)* | A killed ship found after Ghost accepted a newer upload on its site | Job `failed`, deploy settled. **No email, no row** | The newer upload cannot be read: told as above |
 | Slow but alive | Moving job untouched under 330 s | Untouched | — |
 | Not live yet | D2e, D2f, or activation refused (deploy `uploaded`) | **No email.** Row `uploaded` | — |
 | Live | Deploy `live` | **No email.** Row `live`, with the warning count | — |
@@ -156,7 +159,7 @@ rulings decide sits in Design Notes § What the two questions decide:
 - `apps/web/app/api/cron/prune-artifacts/route.ts` -- builds its deps; pages with `collect` (`:60`). Pass 2 skips a zip a moving
   job holds, so settling first frees it the same night.
 
-**The window (no change planned)**
+**The window (no change planned; two lines changed — Spec Change Log)**
 - `apps/web/components/editor/deploy-wizard.tsx` -- `failedShip`, S8d′ (`:1657`), draws `message`, `detail`, `action` from the
   envelope; `shipping`, S8c (`:1634`).
 
@@ -214,7 +217,45 @@ rulings decide sits in Design Notes § What the two questions decide:
 - Given the email in an inbox, when it is opened, then it matches the sign-in email's card: the same mark, width, ink button and
   footer (R-74's nearest drawn thing).
 
+### Review Findings
+
+*(Five layers, 2026-12-07. Every patch is applied; nothing is left open.)*
+
+- [x] [Review][Decision] A deploy that died, then was shipped again, still emailed "Deploy failed" that night — **R-318** (Question 3): say
+  nothing once a newer version has reached the site [`run.ts` `overtaken`]
+- [x] [Review][Patch] The stall rule failed the job before settling its deploy, so a failed settle left the row at `checking` for ever
+  [`run.ts` `settleStalled`]
+- [x] [Review][Patch] A Cancel pressed while archiving or re-making could be told as "Deploy failed" [`run.ts` `tell`]
+- [x] [Review][Patch] A Re-activate lost before its claim was headed "Uploading to Ghost failed" [`deploy-wizard.tsx` `reactivateRefused`]
+- [x] [Review][Patch] The nightly pass read its rows through column lists of its own that a cast hid; both readers share one list now
+  [`run.ts` `JOB_COLUMNS`, `DEPLOY_COLUMNS`]
+- [x] [Review][Patch] One failed read of the site's record dropped the site's name from the email: read twice, as every other
+  [`run.ts` `hostOfJob`]
+- [x] [Review][Patch] Untested: a row that will not settle before the upload, the site unreadable, the name taken after Ghost accepted
+  [`deploy-run.test.ts`]
+- [x] [Review][Patch] Walk step 114 would send two real emails to a mailbox that does not exist, every run; walk 132 would delete any
+  `inflozo-*` theme that appeared on T1 meanwhile; neither's stray account was swept [`run-verify-editor.cjs`]
+- [x] [Review][Patch] Documents: DW-376 and DW-397 overstated or restated what was fixed; AD-20, AD-24, AD-33 and FR-P1 lacked it
+- [x] [Review][Defer] History's put-backs still say "before anything reached your site" after a write to Ghost began [`put-back.ts`] —
+  deferred, pre-existing (DW-424, Story 7.32)
+- [x] [Review][Defer] D2e says "nothing on your site changed" when the activation's answer was lost [`run.ts` `activateStep`] — deferred,
+  pre-existing (DW-425, Story 7.32)
+
 ## Spec Change Log
+
+- **2026-12-07, Review — five layers; every patch applied, and one frozen line moved by the owner (R-318):**
+  - **R-318 (Question 3, option 1): a dead deploy a newer version has overtaken says nothing.** Nothing abandons a job killed while
+    uploading, so a customer who shipped again and went live was still emailed that night that the first had failed. `settleStalled`
+    asks `overtaken`: has Ghost accepted another upload on the site since the job's last touch? If that cannot be read, the customer is
+    told.
+  - **The stall rule settles the deploy BEFORE it fails the job.** It failed the job first; a settle that then failed left the row at
+    `checking` with nothing to look at it again, which is DW-376. Now it throws, the job stays moving, and the next poll or night does both.
+  - **A Cancel tells nobody however the work then ended** (a job killed while archiving, a re-make refused after the press), unless the
+    theme may be on the site.
+  - **The window, two lines.** Dev: S8d′ announces its sentence after the stage's name, for every failure (the Dev results called the
+    component unchanged). Review: `deploy_lost` with the theme on the site and Activating never entered is headed "Activating failed".
+  - **One list of columns for both readers** (`run.ts`), and the tests named above, each red under its planted reversion.
+  - **The walk:** step 114's account stands on Resend's sink; 132 deletes only its own theme, and plants a fifth job for R-318.
 
 ## Design Notes
 
@@ -290,6 +331,21 @@ screen would tell you. Only a failure would reach you, by email.
 
 **Ruled: option 1 (owner, 2026-12-07).** R-317.
 
+### Question 3 — A deploy died half-way, you shipped again and it worked. Should the email about the dead one still come? *(Review, 2026-12-07)*
+
+When our server stops half-way and you have closed the tab, we find out that night and email you. The review found that we would send
+that email even if you had shipped again in the meantime.
+
+**Example:** at 3 pm you press Ship it for `mayachen.example.com` and our server stops half-way. You close the tab, come back at 4 pm,
+ship again, and your site is live. That night you still get "Deploy failed on mayachen.example.com. We lost track of this deploy
+part-way… ship again if it isn't there."
+
+1. No, stay quiet. If a newer version has reached that site since, nothing is said about the dead one: no email and no notification. If
+   you have not shipped again, the email still comes. **(RECOMMENDED)**
+2. Yes, still send it: one email for every deploy that died, even when a newer one has already worked.
+
+**Ruled: option 1 (owner, 2026-12-07).** R-318.
+
 ## Owner's manual test
 
 **Before you start:** at Deploy, on your go, Claude plants a new test account and fills in the links here.
@@ -343,7 +399,8 @@ the owner's in-session go; every key by its variable name):**
 - **The nightly pass (production, `CRON_SECRET`).** Plant jobs untouched for ten minutes, call
   `https://inflozo.com/api/cron/prune-artifacts`, then call it again.
   - At `uploading`: `failed` `deploy_lost`, the deploy `failed`, one email and one row after both calls.
-  - At `activating` with the deploy `uploaded`: a row, no email. At `checking`: `failed`, neither.
+  - At `activating` with the deploy `uploaded`: a row, no email. At `checking`: `failed`, neither. At `uploading`, overtaken by a newer
+    upload (R-318): `failed`, neither.
   - **Control:** a moving job touched just now is left alone.
 - **Put back:** T1's theme deleted and Casper active; the throwaway account deleted; production's counts as before.
 - **Vercel and CI:** the Dev and Review heads READY, with check, rls, deploy and the matrix green.
@@ -388,6 +445,7 @@ the owner's in-session go; every key by its variable name):**
 | Killed mid-ship, watched | "killed mid-ship, WATCHED…" (two polls at once) |
 | Killed mid-ship, tab closed | "killed mid-ship, the TAB CLOSED…"; `artifact-sweep.test.ts` pass 0; error column: "pass 0: one job's failure is counted…" |
 | Killed while archiving, at `activating`, in Run checks | "killed, by the stage…" |
+| Killed, then overtaken (R-318, the Review) | "(R-318) a dead deploy a newer version has overtaken says NOTHING…" |
 | Slow but alive | "killed mid-ship, WATCHED…", its control |
 | Not live yet | "not live yet — Deploy only (D2f), an activation Ghost did not take (D2e), one it refused…" |
 | Live | "live: NO email, one row `live`…" |

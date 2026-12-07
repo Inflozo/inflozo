@@ -170,6 +170,6 @@ test('7.23a (DW-400, R-287): the drift baseline is the newest upload Ghost ACCEP
   assert.doesNotMatch(baseline.replace(order, ''), /\.order\('created_at'/, 'never by the Pre-flight\'s time alone')
   assert.ok(readFileSync('server/deploy/put-back-io.ts', 'utf8').includes(order), 'Re-activate\'s "Ghost holds these files" is the same newest')
   // the poll reads the column with the row; the prune reads it to order its rule
-  assert.match(deployIo, /const DEPLOY_COLUMNS = '[^']*\baccepted_at\b/)
+  assert.match(readFileSync('server/deploy/run.ts', 'utf8'), /const DEPLOY_COLUMNS = '[^']*\baccepted_at\b/)
   assert.match(readFileSync('server/retention-io.ts', 'utf8'), /\.select\('id, status, artifact_path, pinned, created_at, accepted_at'\)/)
 })

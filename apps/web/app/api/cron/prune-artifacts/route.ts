@@ -4,7 +4,7 @@ import { hostOf } from '@/lib/connect-rule'
 import { ARTIFACT_BUCKET, MOVING } from '@/lib/deploy'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { bindingRows } from '@/lib/template-binding'
-import { abandon, settleStalled, STALLED_MS, type AbandonIo, type DeployRow, type JobRow, type SettleIo } from '@/server/deploy/run'
+import { abandon, DEPLOY_COLUMNS, JOB_COLUMNS, settleStalled, STALLED_MS, type AbandonIo, type DeployRow, type JobRow, type SettleIo } from '@/server/deploy/run'
 import { tellIo } from '@/server/deploy/tell-io'
 import { pruneProject } from '@/server/retention'
 import { RETENTION_IO } from '@/server/retention-io'
@@ -86,7 +86,7 @@ export async function GET(request: Request) {
   const io: AbandonIo & SettleIo = {
     deploys: {
       async read(id, userId) {
-        const { data, error } = await admin.from('deploys').select('id, version, status, gscan, quality, artifact_path').eq('id', id).eq('user_id', userId).maybeSingle()
+        const { data, error } = await admin.from('deploys').select(DEPLOY_COLUMNS).eq('id', id).eq('user_id', userId).maybeSingle()
         if (error) throw failure('deploy read', error)
         return data as DeployRow | null
       },
@@ -107,7 +107,7 @@ export async function GET(request: Request) {
     },
     jobs: {
       async read(id, userId) {
-        const { data, error } = await admin.from('deploy_jobs').select('id, project_id, user_id, site_id, stage, deploy_id, error, updated_at').eq('id', id).eq('user_id', userId).maybeSingle()
+        const { data, error } = await admin.from('deploy_jobs').select(JOB_COLUMNS).eq('id', id).eq('user_id', userId).maybeSingle()
         if (error) throw failure('job read', error)
         return data as JobRow | null
       },
@@ -126,6 +126,12 @@ export async function GET(request: Request) {
         const { data, error } = await admin.from('sites').select('url').eq('id', siteId).eq('user_id', userId).maybeSingle()
         if (error) throw failure('site', error)
         return data as { url: string } | null
+      },
+      // R-318: a dead deploy a newer version overtook says nothing
+      async accepted({ siteId, userId, since }) {
+        const { data, error } = await admin.from('deploys').select('accepted_at').eq('site_id', siteId).eq('user_id', userId).gte('accepted_at', since)
+        if (error) throw failure('accepted uploads', error)
+        return (data as { accepted_at: string }[]).map((r) => r.accepted_at)
       },
     },
     tell: tellIo(() => admin),

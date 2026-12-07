@@ -9111,11 +9111,11 @@ test('7.18a · a refused key while shipping: S8d′ says Ghost\'s no in health\'
   await expect(wizard(page)).toHaveCount(0)
 })
 
-test('7.31 · a deploy lost after its upload began (R-316): S8d′ shows and announces that the theme may already be on the site — never "before anything reached your site" — with Close and no fix; lost while activating, the same under "Activating failed"', async ({ page }) => {
+test('7.31 · a deploy lost after its upload began (R-316): S8d′ shows and announces that the theme may already be on the site — never "before anything reached your site" — with Close and no fix; lost while activating, or with the theme on the site and activating never entered, the same under "Activating failed"', async ({ page }) => {
   await page.setExtraHTTPHeaders({ 'x-inflozo-harness-ship': 'full' })
   const words = "We lost track of this deploy part-way, so your new theme may already be on harness.example. Check your site, and ship again if it isn't there."
   const error = DEPLOY.deployError('deploy_lost', { host: 'harness.example' })
-  for (const [stage, timings, status] of [[DEPLOY.STAGE_NAMES.uploading, { uploading: { at: AT } }, 'failed'], [DEPLOY.STAGE_NAMES.activating, { uploading: TIMED.uploading, activating: { at: AT } }, 'uploaded']]) {
+  for (const [stage, timings, status] of [[DEPLOY.STAGE_NAMES.uploading, { uploading: { at: AT } }, 'failed'], [DEPLOY.STAGE_NAMES.activating, { uploading: TIMED.uploading, activating: { at: AT } }, 'uploaded'], [DEPLOY.STAGE_NAMES.activating, { uploading: TIMED.uploading }, 'uploaded']]) {
     await plantDeploy(page, { preflight: PREFLIGHT, ship: [UPLOADING, viewOf('failed', { ...CHECKED, ...timings }, { error, deploy: deployOf({ status }) })] })
     await open(page)
     await openWizard(page)

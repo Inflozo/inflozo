@@ -253,7 +253,7 @@ test('the actions hold only the reads and writes: each reads the user quietly, r
 test('source pins: a tick and a carried tick are scoped to the site, a re-make clears only its own rows, the read-back carries the emitted list, and only this project\'s live deploy reaches the switcher or a card with no other notice reaches Sites', () => {
   const flat = (f: string) => readFileSync(f, 'utf8').replace(/\/\*[^]*?\*\/|\/\/[^\n]*/g, ' ').replace(/\s+/g, ' ')
   const io = flat('server/deploy/deploy-io.ts')
-  assert.match(io, /const DEPLOY_COLUMNS = '[^']*\bemitted_custom_templates\b[^']*'/, 'shipHeld\'s names and the view\'s sketch read it back')
+  assert.match(readFileSync('server/deploy/run.ts', 'utf8'), /const DEPLOY_COLUMNS = '[^']*\bemitted_custom_templates\b[^']*'/, 'shipHeld\'s names and the view\'s sketch read it back')
   assert.match(io, /\.select\('filename, marked_done_at, deploys!inner\(site_id\)'\)\.eq\('user_id', userId\)\.eq\('deploys\.site_id', siteId\)/, 'the carried tick is this site\'s')
   assert.match(io, /from\('template_binding_checklist'\)\.delete\(\)\.eq\('deploy_id', deployId\)\.eq\('user_id', userId\)/, 'a re-make clears only its own rows')
   const actions = flat('app/(app)/app/(authed)/projects/[id]/(editor)/actions.ts')

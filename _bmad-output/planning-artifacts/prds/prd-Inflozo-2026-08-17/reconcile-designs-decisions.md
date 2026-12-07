@@ -6844,6 +6844,22 @@ site, and ship again if it isn't there. (RECOMMENDED)"*
   - ✅ `epics.md`: Story 13.4's card and Epic 13's preamble, word for word (R-195); Story 7.31's card;
   - ✅ `EXPERIENCE.md` S8c's dated note; `epic-7-context.md`.
 
+**R-318 — A deploy that died says nothing once a newer version has reached the site.** Story 7.31's Review, Question 3, ruled **option
+1** (owner, 2026-12-07): *"No, stay quiet. If a newer version has reached that site since, nothing is said about the dead deploy: no
+email and no notification. If you have not shipped again, the email still comes. (RECOMMENDED)"*
+
+- **Why it was a question.** Story 7.31 emails once for every Ship it that failed. A deploy killed with its tab closed is found that
+  night, so a customer who had shipped again and was live would still be told that the first had failed, and to ship again.
+- **The rule.** When the stall rule settles a killed deploy, and Ghost has accepted another upload on that site since the deploy was
+  last touched, its job and row are settled and nobody is told: no email, no notification. If that cannot be read, the customer is told.
+- **Declined.** Option 2, one email for every deploy that died.
+- Targets:
+  - ✅ this entry;
+  - ✅ Story 7.31's spec (Question 3's Ruled line, the frozen list and matrix's dated rows, Spec Change Log);
+  - ✅ `epics.md`: Story 7.31's card (a dated note); `prd.md` FR-P1's dated note;
+  - ✅ `epic-7-context.md`;
+  - ✅ `apps/web/server/deploy/run.ts` `overtaken` — Story 7.31's Review.
+
 ## B · Approved decisions superseded by this session
 
 Standing rule: D1–D39 were settled on 2026-08-24 and are not reopened — **except** where step 4a

@@ -10419,7 +10419,8 @@ plain: If the deploy loses track after Ghost accepted the upload — the server'
 status: done 2026-12-07 (Story 7.31)
 resolution: Story 7.31's Dev — from the moment before `sendUpload` a failure of ours is `deploy_lost`, in R-316's sentence
   (`shipSteps`' `began`; the chokepoint's own audit write throwing after Ghost answered, the road found at 7.31's Create, included),
-  and so is every failure of ours at an activation or a Re-activate, whose theme is on the site already. Wherever a site job ends
+  and so is every failure of ours at a Re-activate, whose theme is on the site already, and an off-list write at an activation (an
+  activation that threw otherwise still ends on D2e: DW-425; History's put-backs: DW-424 — both found at 7.31's Review). Wherever a site job ends
   `failed`, `settleDeploy` settles its row by the stage it reached: `compiling`/`checking` → `failed`; `uploaded`/`live` kept. The
   stall rule is `settleStalled`, run by the wizard's poll and by `prune-artifacts` each night (`deploy-run.test.ts`' 7.31 rows). What an
   upload whose answer was lost should do next is DW-397's (Story 7.32).
@@ -10864,6 +10865,7 @@ reason: needs Ghost to keep an upload whose answer is lost, and the false report
   (`HISTORY_WORDS.unrecorded`, "Try again" — a second press records it), so only the record is left (`server/deploy/put-back.ts`).
   (2) Ship it's `failInfra` (`server/deploy/run.ts`) answers `DEPLOY_WORDS.infrastructure`, "…before anything reached your site",
   for a record write that fails after Ghost accepted the upload — untrue at that point. 7.32 reads what Ghost holds and owns both.
+  *(2026-12-07: (2) is done — Story 7.31 says `deploy_lost`, R-316. 7.32 keeps (1), and DW-424 and DW-425 beside it.)*
 
 ### DW-398: after a kept token, focus goes to the page body when the row that opened Add token is gone
 
@@ -11388,3 +11390,36 @@ location: `apps/web/server/deploy/run.ts` (`shipHeld`) · `apps/web/server/deplo
 reason: FR-I3's promise (a deployed name is never reused) holds only once something records what was deployed. Only
   `routes`-kind rows pass through `custom_templates` (`routes/actions.ts:151, :422`), so membership canvases are never refused
   by it.
+
+## Deferred from: spec-7-31-the-deploy-failure-email's Review (2026-12-07)
+
+### DW-424: History's Roll back, Re-activate and Restore original can say "before anything reached your site" after something did
+
+plain: If our database fails just after Ghost took a Roll back, a Re-activate or a Restore original, History says "Something went wrong
+  on our side before anything reached your site. Try again." That may be untrue: the theme may be there. Pressing it again is safe and
+  fixes it. Story 7.31 fixed the same sentence for Ship it.
+status: open
+severity: low
+origin: Story 7.31's Review (2026-12-07), the Blind Hunter, Acceptance Auditor and Verification Gap layers; the last executed it for all
+  three. `put-back.ts` answers `ghostSaid(thrown)` for a `deploy_infrastructure` out of `sendUpload` or `sendActivate`, which the Admin
+  chokepoint's audit write (`ghost-admin/index.ts`) can throw after Ghost answered. `acted` is not set yet, so
+  `HISTORY_WORDS.unrecorded` does not apply.
+owner: Story 7.32 (Partial success — uploaded, not activated), whose card carries it with its id (R-195).
+location: `apps/web/server/deploy/put-back.ts` (`putBackHeld`, `restoreHeld`) · `apps/web/put-back.test.ts`
+reason: R-316's sentence says "your new theme" and "ship again", which do not fit a Roll back, so the words are a new sentence and the
+  owner's (R-83). It needs our database to fail twice in the second after Ghost answered.
+
+### DW-425: an activation whose answer we lost is told as "nothing on your site changed"
+
+plain: When your theme is uploaded and the switch to it fails, the window says "Ghost didn't switch to it… nothing on your site changed."
+  If Ghost did switch and only its answer was lost, that is untrue. The window's Re-activate button, or your site itself, settles it.
+status: open
+severity: low
+origin: Story 7.31's Review (2026-12-07), the Acceptance Auditor and Blind Hunter layers. `run.ts`' `activateStep` ends `done` (D2e) for
+  a thrown `ghost_unreachable` or `deploy_infrastructure`, where Ghost may have activated. The `deploy` notification for an `uploaded`
+  deploy says "isn't live yet" of the same case, and of one killed while activating.
+owner: Story 7.32 (Partial success — uploaded, not activated), D2e's and D2d's story, whose card carries it with its id (R-195).
+location: `apps/web/server/deploy/run.ts` (`activateStep`) · `apps/web/lib/deploy.ts` (`notLiveBody`) · `apps/web/lib/deploy-email.ts`
+  (`deployNotice`)
+reason: D2e's words are Story 7.18a's and Story 7.31's spec keeps a thrown activation on D2e, where Re-activate is one press; saying "we
+  don't know" needs a new sentence, which is the owner's (R-83). Nobody reads the notification before Story 13.4.

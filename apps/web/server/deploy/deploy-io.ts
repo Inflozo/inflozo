@@ -13,7 +13,7 @@ import { captureSnapshot, downloadPath } from '@/server/snapshot'
 import { SNAPSHOT_IO } from '@/server/snapshot-io'
 import { withSiteLock } from '@/server/site-lock'
 import { compileInputOf } from './project-input.ts'
-import type { DeployIo, DeployRow, JobRow } from './run.ts'
+import { DEPLOY_COLUMNS, JOB_COLUMNS, type DeployIo, type DeployRow, type JobRow } from './run.ts'
 import { tellIo } from './tell-io.ts'
 import { zipTheme } from './zip.ts'
 
@@ -41,12 +41,6 @@ import { zipTheme } from './zip.ts'
  */
 
 const BUCKET = ARTIFACT_BUCKET
-// Story 7.27a — and each row's `kind` (FR-J14: `library_update` on a consented deploy), and a deploy's release (Ship it's stale re-make
-// asks it). `variant_manifest`, like `content_manifest`, is written with the artefact and never read back by the poll
-const JOB_COLUMNS = 'id, project_id, user_id, site_id, kind, stage, cancel_requested, deploy_id, error, stage_timings, updated_at'
-// Story 7.30 — and the custom templates it ships: the accepted upload writes them to `deployed_template_names`, the Live ending's
-// checklist offers them in its sketch
-const DEPLOY_COLUMNS = 'id, version, theme_name, kind, status, activated, artifact_path, artifact_bytes, gscan, quality, inputs_sha256, activated_at, accepted_at, preflight, library_version, emitted_custom_templates'
 
 /** A write or read the database refused: thrown, marked as infrastructure for `run.ts`'s retry rule. Logged by code only. */
 function ok<T>(answer: { data: T; error: unknown }, what: string): T {

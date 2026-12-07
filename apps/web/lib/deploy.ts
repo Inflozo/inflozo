@@ -494,7 +494,8 @@ export const DEPLOY_WORDS = {
   overIcons: 'Icons',
   overFonts: 'Fonts',
   overOther: 'Everything else',
-  /** said only while no upload began (Story 7.31): from then on it is `lost` */
+  /** Ship it says it only while no upload began (Story 7.31): from then on it is `lost`. History's put-backs still say it after
+   *  one (DW-424, Story 7.32's) */
   infrastructure: 'Something went wrong on our side before anything reached your site. Try again.',
   /** STORY 7.31 (R-316) — Inflozo lost track of a deploy once its upload began */
   lost: (host: string) => `We lost track of this deploy part-way, so your new theme may already be on ${host}. Check your site, and ship again if it isn't there.`,

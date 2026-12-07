@@ -5117,6 +5117,8 @@ it gets its own sentence, asked of the owner (R-83), and the deploy's row is set
 **And** *(Story 7.31's Create, owner, 2026-12-07)* that sentence is "We lost track of this deploy part-way, so your new theme may
 already be on {host}. Check your site, and ship again if it isn't there." (**R-316**); and the shipping window is unchanged — S8c's
 "You can keep editing — we'll ping you." and closing the window while it ships are **Story 13.4's**, with the bell (**R-317**).
+**And** *(Story 7.31's Review, owner, 2026-12-07)* a deploy that died says nothing, by email or notification, once a newer version has
+reached its site (**R-318**).
 
 **FRs:** FR-P1 email (5). · **Frame:** none — a transactional email is not a drawn surface; the owner sees its in-product counterpart on `S8 Deploy.dc.html` S8d′ and in the notifications feed. · **Owner test:** yes. · **Verification:** a real forced failure on T3 and a real
 Resend send (R-82).
@@ -5151,6 +5153,11 @@ keeps its other criteria.)*
 **And** *(given an owner by Story 7.21's Review, 2026-11-24)* an upload Ghost kept whose answer was lost (its row `failed`) is
 not left to read as drift: a found drift that matches a newer `failed` row's manifest exactly is clean against that version
 (DW-397)
+**And** *(given an owner by Story 7.31's Review, 2026-12-07)* Roll back, Re-activate and Restore original in History never say
+"Something went wrong on our side before anything reached your site" once a write to Ghost was sent: they get their own sentence,
+asked of the owner (R-83), because R-316's "ship again" does not fit a Roll back (DW-424)
+**And** *(the same)* an activation whose answer Inflozo lost is never told as "nothing on your site changed", nor its notification as
+"isn't live yet", because the theme may be live: the words are asked of the owner (R-83) (DW-425)
 
 **FRs:** FR-J8 (the partial-success half). · **Frame:** `D2 Deploy History Completed.dc.html` D2d. ·
 **Owner test:** yes.
