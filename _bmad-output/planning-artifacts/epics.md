@@ -5158,9 +5158,13 @@ not left to read as drift: a found drift that matches a newer `failed` row's man
 asked of the owner (R-83), because R-316's "ship again" does not fit a Roll back (DW-424)
 **And** *(the same)* an activation whose answer Inflozo lost is never told as "nothing on your site changed", nor its notification as
 "isn't live yet", because the theme may be live: the words are asked of the owner (R-83) (DW-425)
+**And** *(Story 7.32's Create, owner, 2026-12-07)* History's sentence is "We lost track part-way, so v3 may already be live on {host}. Try
+again to be sure." — "your original theme" for Restore original (**R-319**); and a lost activation says, on D2e's card, "Your theme is on
+your site and may already be live." over "v5 uploaded cleanly, but we lost Ghost's answer when we asked it to switch, so {host} may already be
+showing it. Re-activate v5 to be sure.", its notification "v5 is on {host} and may already be live" (**R-320**)
 
 **FRs:** FR-J8 (the partial-success half). · **Frame:** `D2 Deploy History Completed.dc.html` D2d. ·
-**Owner test:** yes.
+**Owner test:** yes. · **Rulings:** R-319, R-320.
 
 ### Story 7.33: Compile CI — synthetic themes over the whole library
 

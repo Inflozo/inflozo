@@ -6860,6 +6860,44 @@ email and no notification. If you have not shipped again, the email still comes.
   - ✅ `epic-7-context.md`;
   - ✅ `apps/web/server/deploy/run.ts` `overtaken` — Story 7.31's Review.
 
+**R-319 — History says a version it lost track of may already be live.** Story 7.32's Create, Question 1, ruled **option 1** (owner,
+2026-12-07): *"We lost track part-way, so v3 may already be live on mayachen.example.com. Try again to be sure. For Restore original,
+"your original theme" in place of "v3". (RECOMMENDED)"*
+
+- **Why it was a question.** DW-424: when our database fails just after Ghost took a Roll back, a Re-activate or a Restore original,
+  History says "Something went wrong on our side before anything reached your site. Try again.", which may be untrue. R-316's "ship
+  again" does not fit a Roll back, so Story 7.32's card asks the owner for the words.
+- **The rule.** From just before History's first write to Ghost, a failure of ours is the code `deploy_lost` with this sentence, {host}
+  being the site's, and the list is read again. So is a Roll back or a Restore original whose upload landed and whose activation's
+  answer was lost. Before any write the old sentence stands, because it is true.
+- **Declined.** Option 2, "We lost track part-way. Check {host}, and try again if v3 isn't there."
+- Targets:
+  - ✅ this entry;
+  - ✅ Story 7.32's spec (Question 1's Ruled line, the Intent, Design Notes);
+  - ✅ `epics.md`: Story 7.32's card (a dated note); `EXPERIENCE.md`'s Deploy History row;
+  - ✅ `deferred-work.md` DW-424's note; `epic-7-context.md`;
+  - ☐ `apps/web/lib/retention.ts` `HISTORY_WORDS.lost`, `restoreLost` — Story 7.32's Dev.
+
+**R-320 — A switch whose answer was lost says the theme may already be live.** Story 7.32's Create, Question 2, ruled **option 1** (owner,
+2026-12-07): *"Heading: "Your theme is on your site and may already be live." Then: "v5 uploaded cleanly, but we lost Ghost's answer when
+we asked it to switch, so mayachen.example.com may already be showing it. Re-activate v5 to be sure." … The bell's notice, when it is
+built, says "v5 is on mayachen.example.com and may already be live". (RECOMMENDED)"*
+
+- **Why it was a question.** DW-425: the window's D2e says "Ghost didn't switch to it… nothing on your site changed" even when the
+  activation's answer was lost and Ghost may have switched; the notification says "isn't live yet" of the same case.
+- **The rule.** An activation that threw, or that Ghost answered 5xx, ends on D2e's card in these words, with the chip "Activating v5 · No
+  answer" and no "live: v4" chip. Its notification, and one killed while activating, says the theme may already be live. A refusal Ghost
+  gave keeps D2e's own words.
+- **Known and accepted.** Left for now, History goes on showing that version as "Uploaded, not live" until Re-activate is pressed there;
+  the question said so.
+- **Declined.** Option 2, "We're not sure your theme is live.", which sends the customer to check the site first.
+- Targets:
+  - ✅ this entry;
+  - ✅ Story 7.32's spec (Question 2's Ruled line, the Intent, Design Notes);
+  - ✅ `epics.md`: Story 7.32's card (a dated note); `EXPERIENCE.md`'s Partial Success row;
+  - ✅ `deferred-work.md` DW-425's note; `epic-7-context.md`;
+  - ☐ `apps/web/lib/deploy.ts`, `lib/deploy-email.ts` — Story 7.32's Dev.
+
 ## B · Approved decisions superseded by this session
 
 Standing rule: D1–D39 were settled on 2026-08-24 and are not reopened — **except** where step 4a

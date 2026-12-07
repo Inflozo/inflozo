@@ -32,8 +32,10 @@ and no email (7.31). Three untruths are left, each with this story as its owner:
 difference, it asks whether the site holds exactly a version Inflozo made for this project and site; if so, nothing changed. One test
 and one real run hold FR-J8's consequences together. No migration, so no Schema phase.
 
-**Two questions are open, both about words.** The spec is written on each one's recommended option. Every value they decide is in
-Design Notes § What the two questions decide. **Dev starts once both are ruled.**
+**No question is open.** The owner ruled both option 1 on 2026-12-07 ("1, 1"), which is what this spec planned. Every value they decide
+is in Design Notes § What the two questions decide:
+- **R-319 (Question 1):** what History says when it loses track of a Roll back, a Re-activate or a Restore original.
+- **R-320 (Question 2):** what the window and the notification say when an activation's answer was lost.
 
 ## Boundaries & Constraints
 
@@ -168,7 +170,8 @@ Design Notes § What the two questions decide. **Dev starts once both are ruled.
   back, on the drawer and on the phone's card.
 - [ ] `tools/probe/run-verify-editor.cjs` -- walk step 133 (Verification), with `STEP133_PLANT` for the owner's test.
 - [ ] Documents -- dated notes in FR-J8 and FR-J16 (`prd.md`), AD-20 (the spine), `EXPERIENCE.md`'s Partial Success and Story 7.32's card;
-  DW-397, DW-424 and DW-425 resolved; the two rulings' ledger rows.
+  DW-397, DW-424 and DW-425 resolved; R-319's and R-320's Dev ticks in the ledger. *(The rulings themselves are recorded, at Create: the
+  ledger, `EXPERIENCE.md`'s Partial Success and Deploy History rows, Story 7.32's card, DW-424 and DW-425.)*
 
 **Acceptance Criteria:**
 - Given an upload Ghost took and an activation it refused, when the outcome is recorded, then the deploy is `uploaded` and not activated,
@@ -187,9 +190,9 @@ Design Notes § What the two questions decide. **Dev starts once both are ruled.
 
 ## Design Notes
 
-### What the two questions decide (one table, so a ruling touches only these rows)
+### What the two questions decide (R-319, R-320 — owner, 2026-12-07; one table, so a later change touches only these rows)
 
-| | Written as (the recommended option) |
+| | Ruled (option 1 of each) |
 |---|---|
 | **Q1** `HISTORY_WORDS.lost(n, host)` | "We lost track part-way, so v3 may already be live on {host}. Try again to be sure." |
 | **Q1** `HISTORY_WORDS.restoreLost(host)` | "We lost track part-way, so your original theme may already be live on {host}. Try again to be sure." |
@@ -225,7 +228,7 @@ anything reached your site**. Try again." That may be untrue. Pressing the butto
    theme" in place of "v3". **(RECOMMENDED)** It says what may have happened, and the one press that settles it.
 2. "We lost track part-way. Check mayachen.example.com, and try again if v3 isn't there." It sends you to look at your site first.
 
-**Ruled:** _(awaiting the owner)_
+**Ruled: option 1 (owner, 2026-12-07).** R-319.
 
 ### Question 2 — Your theme uploaded, we asked Ghost to switch to it, and the answer never came. What should the window say?
 
@@ -243,7 +246,7 @@ they see v4.
 
 With either, if you choose "Leave it for now", History goes on showing v5 as "Uploaded, not live" until you press Re-activate there.
 
-**Ruled:** _(awaiting the owner)_
+**Ruled: option 1 (owner, 2026-12-07).** R-320.
 
 ## Owner's manual test
 

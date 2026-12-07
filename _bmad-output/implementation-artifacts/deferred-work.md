@@ -11404,7 +11404,8 @@ origin: Story 7.31's Review (2026-12-07), the Blind Hunter, Acceptance Auditor a
   three. `put-back.ts` answers `ghostSaid(thrown)` for a `deploy_infrastructure` out of `sendUpload` or `sendActivate`, which the Admin
   chokepoint's audit write (`ghost-admin/index.ts`) can throw after Ghost answered. `acted` is not set yet, so
   `HISTORY_WORDS.unrecorded` does not apply.
-owner: Story 7.32 (Partial success — uploaded, not activated), whose card carries it with its id (R-195).
+owner: Story 7.32 (Partial success — uploaded, not activated), whose card carries it with its id (R-195). *(2026-12-07: the sentence is
+  ruled, R-319; Story 7.32's Dev builds it.)*
 location: `apps/web/server/deploy/put-back.ts` (`putBackHeld`, `restoreHeld`) · `apps/web/put-back.test.ts`
 reason: R-316's sentence says "your new theme" and "ship again", which do not fit a Roll back, so the words are a new sentence and the
   owner's (R-83). It needs our database to fail twice in the second after Ghost answered.
@@ -11419,6 +11420,7 @@ origin: Story 7.31's Review (2026-12-07), the Acceptance Auditor and Blind Hunte
   a thrown `ghost_unreachable` or `deploy_infrastructure`, where Ghost may have activated. The `deploy` notification for an `uploaded`
   deploy says "isn't live yet" of the same case, and of one killed while activating.
 owner: Story 7.32 (Partial success — uploaded, not activated), D2e's and D2d's story, whose card carries it with its id (R-195).
+  *(2026-12-07: the words are ruled, R-320; Story 7.32's Dev builds them.)*
 location: `apps/web/server/deploy/run.ts` (`activateStep`) · `apps/web/lib/deploy.ts` (`notLiveBody`) · `apps/web/lib/deploy-email.ts`
   (`deployNotice`)
 reason: D2e's words are Story 7.18a's and Story 7.31's spec keeps a thrown activation on D2e, where Re-activate is one press; saying "we
