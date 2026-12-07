@@ -154,7 +154,16 @@ Actions. After the push (`GITHUB_TOKEN`, read only): the workflow's run on the D
 ### Dev results (2026-12-07)
 
 **Real services.** The lane reads no Supabase, Vercel, Resend, Dodo or Ghost (T1 or T3), so none was called. GitHub Actions is its
-one real service, and it can only be read after this commit is pushed: the result is below, under "GitHub Actions".
+one real service, and it was read after the Dev push: the result is below.
+
+**GitHub Actions, on the Dev head `af6261e1` (read with `GITHUB_TOKEN`):**
+- **Library themes**, run 47871337934, started by the push: success in 67 s. Its log carries the sheet: every control caught, every
+  design `ok`, PASS.
+- **CI**, run 47871337849: `check`, `rls` and `deploy` all success. `check`'s new step printed "this push did not touch the gscan pin"
+  and ran no lane. `deploy` started when `check` ended, and its `needs` is still `[check, rls]`, so it neither waits for the lane nor
+  reads it. The lane happened to finish first, so the `needs` line is the proof and not the clock.
+- **Render matrix**, run 47871337837: success.
+- **Not run yet:** the nightly (21:00 UTC) and a run on demand. The Review reads the first nightly.
 
 **Local gates on the final tree, run by the main session (Node 24.18.1):**
 - `pnpm themes`: exit 0 in 24 s. Every control caught, every design `ok`, no warning; the stand-in was handed to gscan for every theme.
