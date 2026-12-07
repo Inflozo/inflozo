@@ -1,0 +1,307 @@
+---
+title: 'Story 7.32 — Partial success: uploaded, not activated'
+type: 'feature'
+created: '2026-12-07'
+status: 'ready-for-dev'
+owner_test: pending
+review_loop_iteration: 0
+context: ['{project-root}/_bmad-output/implementation-artifacts/epic-7-context.md', '{project-root}/_bmad-output/implementation-artifacts/spec-7-31-the-deploy-failure-email.md', '{project-root}/_bmad-output/implementation-artifacts/spec-7-23a-roll-back-and-re-activate-from-history.md']
+---
+
+## In plain English
+
+When your theme reaches your site but the switch to it fails, Inflozo keeps that version in History as "Uploaded, not live", and one
+press of Re-activate makes it live. After this story, when Inflozo does not know whether a switch or a Roll back worked, it says so,
+instead of "nothing on your site changed" or "before anything reached your site". And the check before you ship no longer says
+"Something changed on your site" about files Inflozo itself put there.
+
+<frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
+
+## Intent
+
+**Problem:** Most of the partial success is already built: D2e and D2f (7.18a), the drift baseline (7.21), D2d's History row (7.23a)
+and no email (7.31). Three untruths are left, each with this story as its owner:
+- **DW-425:** an activation whose answer Inflozo lost is told as "nothing on your site changed", and its notification as "isn't live
+  yet". Ghost may have switched.
+- **DW-424:** History's Roll back, Re-activate and Restore original can say "before anything reached your site" after a write to Ghost
+  was sent.
+- **DW-397:** an upload Ghost kept, but Inflozo recorded as failed, makes the next drift check blame the customer's site for Inflozo's
+  own files. So does a Roll back that History could not record.
+
+**Approach:** Say "may already be live" wherever the outcome is unknown, from one rule per place. Before the drift check reports a
+difference, it asks whether the site holds exactly a version Inflozo made for this project and site; if so, nothing changed. One test
+and one real run hold FR-J8's consequences together. No migration, so no Schema phase.
+
+**Two questions are open, both about words.** The spec is written on each one's recommended option. Every value they decide is in
+Design Notes § What the two questions decide. **Dev starts once both are ruled.**
+
+## Boundaries & Constraints
+
+**Always:**
+- **A partial success stays what FR-J8 says.** Upload taken, activation not:
+  - the deploy is `uploaded`, `activated` false;
+  - (1) its zip is kept, it is in History with no Live badge, and Re-activate sends the activation alone, with no compile;
+  - (2) the theme name is frozen;
+  - (3) it is the drift baseline (R-287);
+  - (6) no deploy-failure email.
+- **An activation is "lost" when Ghost's answer leaves its outcome unknown:** the call threw (no answer, or a failure of ours), or Ghost
+  answered 5xx. A refusal Ghost gave (4xx, a 429 included, or a redirect) is known, and keeps today's words. One predicate, used by Ship it,
+  Re-activate and History.
+- **A lost activation never claims the site did not change:** not in the window, not in its notification, and not in History's
+  outcome line. The deploy stays `uploaded`, and Re-activate stays one press.
+- **History never says "before anything reached your site" once it sent Ghost a write.** From just before the first send, a failure of
+  ours is `deploy_lost` in Question 1's sentence, and the list is read again.
+- **History's second press works.** "Try again" after a record failed must record it: the site's other live versions are demoted before
+  this one is written live, so a failed demote never leaves two Live rows that a second press cannot mend.
+- **Drift is asserted only against files Inflozo did not write.** Live files that match exactly (`compareManifests` finds nothing) a
+  version made for this project × site (`failed`, `uploaded` or `live`, its manifest stored, never the job's own) are `clean` since that
+  version. One byte off is D3a, as today. Ship it's check and the Roll back's share it (`compareLive`).
+- **Failing to ask is never a failed check:** if those versions cannot be read, the drift is reported as today, and logged.
+
+**Ask First:**
+- Any sentence the customer reads beyond Design Notes § What the two questions decide.
+- A migration, a new write to Ghost, or sending an activation twice on its own.
+
+**Never:**
+- No email, no confetti and no new screen.
+- No change to D2f, to S8d′, or to what D2d's row says. A row cannot hold "maybe" without a migration (routine call 5).
+- No `failed` deploy is ever rewritten `uploaded`, however exact the match.
+- No change to `callTwice`'s retries, to the lock or to any Ghost call.
+- `actFailed` and `restoreFailed` (the browser's own request failed) keep their words: the list is read again first, and says live when
+  it is.
+
+## I/O & Edge-Case Matrix
+
+| Scenario | Input / State | Expected Output / Behavior | Error Handling |
+|----------|--------------|---------------------------|----------------|
+| Switch refused | Upload 200, activation 422 | D2e as today. `uploaded`, not activated, zip kept, name bound, the new baseline; D2d's row; no email. History's Re-activate: one `PUT`, no upload, no job | — |
+| **Switch's answer lost** | Activation throws, or answers 5xx; from Ship it or Re-activate | Job `done`, deploy `uploaded`. Window: Question 2's heading, body and chip; no "live: v4" chip; announced politely. Notification: Question 2's title. No email | — |
+| Switch lost, then Re-activate | 200 · 422 · lost again | Live · D2e's ordinary words · Question 2's again | — |
+| Key or plan refused at the switch | 401 | S8d′ as today; deploy `uploaded`; notification "isn't live yet" | — |
+| Killed while activating | The stall rule settles it | S8d′ as today. Notification: Question 2's title over R-316's sentence. No email | — |
+| Ours after the upload, before any switch | Deploy only, a write fails twice | Notification "isn't live yet", as today | — |
+| **History: ours, a write sent** | The upload's or activation's call throws ours twice | Question 1's sentence under the row; the list read again; nothing recorded | Logged by code |
+| **History: Roll back's switch lost** | Upload taken, activation lost | The row `uploaded`, accepted now (D2d). Question 1's sentence under it, focus on Re-activate | — |
+| History: Restore original, either | The same two | Question 1's sentence for the original, under its row | Logged by code |
+| History: nothing sent | A read fails twice before any send | Today's sentence, which is true | — |
+| History: the record fails | Ghost acted, the demote or the row's write fails twice | `unrecorded`, as today. Pressing again records it, with one Live row | — |
+| **Drift: our own lost upload** | The live files are a `failed` version's, exactly | D3c "Nothing changed on your site since v{n}", n that version; Ship it not stopped; no live copy kept | — |
+| Drift: an unrecorded Roll back | The live files are an older accepted version's, exactly | The same, since that version | — |
+| Drift: a real edit | One file differs from every version | D3a, as today | — |
+| Drift: versions unreadable | The read fails twice | D3a, as today | Logged |
+
+</frozen-after-approval>
+
+## Code Map
+
+**The switch (DW-425)**
+- `apps/web/lib/deploy.ts`
+  - `Timing` (`:80`) -- gains `lost?: true`, on `stage_timings.activating` alone. `endingOf` (`:115`) -- gains a fourth ending from it.
+  - `activateAnswer` (`:311`), `thrownCode` (`:327`) -- the "lost" predicate belongs beside them.
+  - `DEPLOY_WORDS` (`:499` `infrastructure`, whose comment names DW-424; `:508` D2e's `notLive*`, `activatingDidnt`, `liveChip`).
+- `apps/web/server/deploy/run.ts` -- `activateStep` (`:1174`) ends `done` for every throw but `write_not_allowed`, and for every
+  `notLive`. `clock`'s `note(stage, patch)` (`:402`) writes the flag; `enter('activating')` starts the stage afresh, so a Re-activate
+  clears it. `tell` (`:488`) hands `deployNotice` the whole job row, timings included.
+- `apps/web/lib/deploy-email.ts` -- `deployNotice`, `DEPLOY_MAIL.uploaded`. "May be live" is the flag, or `deploy_lost` with
+  `activating` entered.
+- `apps/web/components/editor/deploy-wizard.tsx` -- `ending_` (`:661`), the announcement (`:714`), D2e/D2f's one card (`:1757-1807`).
+
+**History (DW-424, and DW-397's second half)**
+- `apps/web/server/deploy/put-back.ts` -- `putBackHeld` (`ghostSaid`; `goLive`, which writes live and then demotes; step 4's last
+  lines, where any failed activation is `'uploaded'`; the `catch`, where `acted` decides) and `restoreHeld`, the same shape. `locked` sends
+  nothing: its sentence stays.
+- `apps/web/lib/retention.ts` -- `HISTORY_WORDS` (`:363`), `actOutcomeOf` (`:505`: a 502 with a code is already `refused` with its
+  message), `actSaid` (`:518`), `restoreSaid` (`:538`). `history/route.ts`' `answered` needs no change.
+- `apps/web/components/editor/deploy-history.tsx:242` and `small-screen-notice.tsx:161` -- the two `settle`s' "read the list again, then
+  say it" condition: `deploy_lost` joins it.
+
+**Drift (DW-397)**
+- `apps/web/server/deploy/run.ts` -- `compareLive` (`:771`), called by `driftStep` (`:737`, which has the job's own deploy id as `own`)
+  and by `put-back.ts`' `checkBeforePutBack`. The question is asked only after `compareManifests` finds something.
+- `apps/web/server/deploy/deploy-io.ts:127` and `put-back-io.ts` -- each `baseline`'s query is the shape to copy. `put-back.test.ts:764`
+  holds the two files' queries equal.
+- Read-only: `apps/web/lib/drift.ts` (`compareManifests`, D3c's words). A `failed` deploy keeps the `content_manifest` written at
+  Pre-flight, and its number recurs (`nextVersion`).
+
+**Tests that assert today's untruth, so they are re-expected**
+- `deploy-run.test.ts:2981` ("D2e, the call threw") and `:1311` (its control fails v2's row, which now reads as ours: null its manifest).
+- `put-back.test.ts:206` (`ghost_unreachable` becomes lost; `write_not_allowed`, refused before any send, stays `uploaded`).
+
+**Harness and walk**
+- `tools/keyboard/journey.spec.mjs:9175` (D2e), `:11376` (History's put-backs); `app/harness/editor/actions.ts` `harnessAct`,
+  `harnessRestore`.
+- `tools/probe/run-verify-editor.cjs` -- 119 (Staff Access Token, Deploy only, drift), 121 (D2d), 132 (wrong key, Resend, the nightly
+  pass).
+
+**Frames (R-74)**
+- `D2 Deploy History Completed.dc.html` D2d (`:191-209`), the row; D2e (`:294-345`), the wizard's card, which the lost switch
+  extrapolates: same sky card, same rail, same two buttons, other words.
+
+**Ghost, read in source (6.58.0, npm)**
+- `core/server/api/endpoints/themes.js:62-63`: `activate` switches the running site, and only then writes the `active_theme` setting. A 500
+  between the two leaves the theme live. Hence "5xx is lost".
+- `core/server/services/themes/activate.js:46-60`: activating the theme that is already active is not refused, so pressing Re-activate is
+  always safe.
+
+## Tasks & Acceptance
+
+**Execution:**
+
+- [ ] `apps/web/lib/deploy.ts` -- `Timing.lost`; the lost predicate; `endingOf`'s fourth ending; Question 2's window words; the
+  `infrastructure` comment -- one home for "we do not know".
+- [ ] `apps/web/server/deploy/run.ts` -- `activateStep` notes a lost switch before it ends `done`; `compareLive` asks for the versions made
+  when it finds a difference; `DeployIo.deploys` gains that read.
+- [ ] `apps/web/lib/deploy-email.ts` -- the notification's title and body where the switch may have landed.
+- [ ] `apps/web/components/editor/deploy-wizard.tsx` -- the lost switch on D2e's card, and its announcement.
+- [ ] `apps/web/lib/retention.ts` -- `HISTORY_WORDS.lost` and `restoreLost` (Question 1).
+- [ ] `apps/web/server/deploy/put-back.ts` -- a "sent" mark before the first send; `deploy_lost` for ours after it and for a lost switch;
+  demote before live; the versions handed to `compareLive`.
+- [ ] `apps/web/server/deploy/deploy-io.ts`, `put-back-io.ts` -- the one query: this project × site's versions with a manifest, newest
+  first, `user_id` scoped.
+- [ ] `apps/web/components/editor/deploy-history.tsx`, `small-screen-notice.tsx` -- `deploy_lost` reads the list again.
+- [ ] Tests, each matrix row mapped to one:
+  - `apps/web/deploy-run.test.ts` -- "7.32 partial success, whole": one 422 activation, then every consequence asserted on it; the lost
+    switch by each road and its Re-activates; the drift rows, through the real `compareManifests`;
+  - `apps/web/put-back.test.ts` -- History's rows, "nothing sent" as the control, and the second press after a failed demote;
+  - `apps/web/deploy.test.ts`, `deploy-email.test.ts`, `retention.test.ts` -- the predicate, the ending, the words, the notice.
+- [ ] `tools/keyboard/journey.spec.mjs`, `app/harness/editor/actions.ts` -- D2e's lost switch shown and announced; History's lost Roll
+  back, on the drawer and on the phone's card.
+- [ ] `tools/probe/run-verify-editor.cjs` -- walk step 133 (Verification), with `STEP133_PLANT` for the owner's test.
+- [ ] Documents -- dated notes in FR-J8 and FR-J16 (`prd.md`), AD-20 (the spine), `EXPERIENCE.md`'s Partial Success and Story 7.32's card;
+  DW-397, DW-424 and DW-425 resolved; the two rulings' ledger rows.
+
+**Acceptance Criteria:**
+- Given an upload Ghost took and an activation it refused, when the outcome is recorded, then the deploy is `uploaded` and not activated,
+  its zip is kept, its name is frozen, it is the drift baseline, no email is sent, and History's Re-activate makes it live with one
+  request to Ghost and no compile.
+- Given that version's row in History, when it is drawn, then it matches D2d: the sky row and chip, the line, the coral Re-activate, and no
+  Live badge.
+- Given an activation whose answer was lost, when the window ends, then it matches D2e's card (sky, the same rail, the same two buttons)
+  in Question 2's words, and neither it nor the notification says "nothing on your site changed" or "isn't live yet".
+- Given any failure of ours in History after a write was sent, when the customer reads it, then nothing says "before anything reached your
+  site".
+- Given a site holding exactly a version Inflozo made for it, when Run checks or a Roll back's check compares it, then it reads
+  "Nothing changed on your site since v{n}"; and given one file edited by hand, then D3a still stops the ship.
+
+## Spec Change Log
+
+## Design Notes
+
+### What the two questions decide (one table, so a ruling touches only these rows)
+
+| | Written as (the recommended option) |
+|---|---|
+| **Q1** `HISTORY_WORDS.lost(n, host)` | "We lost track part-way, so v3 may already be live on {host}. Try again to be sure." |
+| **Q1** `HISTORY_WORDS.restoreLost(host)` | "We lost track part-way, so your original theme may already be live on {host}. Try again to be sure." |
+| **Q2** the window's heading | "Your theme is on your site and may already be live." |
+| **Q2** the window's body | "v5 uploaded cleanly, but we lost Ghost's answer when we asked it to switch, so {host} may already be showing it. Re-activate v5 to be sure." |
+| **Q2** the stage row's chip | "Activating v5 · No answer" |
+| **Q2** the notification | title "v5 is on {host} and may already be live"; body the heading, or R-316's sentence when the deploy was killed |
+
+### Routine calls
+
+1. **The match is any version Inflozo made, not only a newer `failed` one** (the card's words). An exact match is the proof whatever the
+   row says, and it settles DW-397's unrecorded Roll back by the same rule. Such a site holds none of the customer's own edits, so nothing
+   can be lost by shipping over it.
+2. **"Since v5" while shipping v5.** A failed version's number recurs, so D3c may name the number about to ship. It is the same version
+   tried again, so it stays.
+3. **`ponytail:` the newest 20 versions are compared.** The read runs only on a found difference; widen it if one is ever missed.
+4. **Once a History write was sent, ours is always lost,** even where Ghost's refusal was read and only our next step failed (7.31's
+   routine call 5).
+5. **`ponytail:` after a lost switch, D2d's row still reads "Uploaded, not live"** until Re-activate or the next ship. A stored "maybe"
+   needs a migration. Question 2 tells the owner so.
+6. **No second activation is sent on its own.** Re-activate is the same request, one press away.
+
+## Questions for the owner
+
+### Question 1 — What should History say when we lose track of a Roll back, a Re-activate or a Restore original?
+
+This is rare: our database fails in the second after Ghost took it. Today History says "Something went wrong on our side **before
+anything reached your site**. Try again." That may be untrue. Pressing the button again is always safe, and it sets everything right.
+
+**Example:** you roll `mayachen.example.com` back to v3. Ghost takes it, then our database fails. The site may already show v3.
+
+1. "We lost track part-way, so v3 may already be live on mayachen.example.com. Try again to be sure." For Restore original, "your original
+   theme" in place of "v3". **(RECOMMENDED)** It says what may have happened, and the one press that settles it.
+2. "We lost track part-way. Check mayachen.example.com, and try again if v3 isn't there." It sends you to look at your site first.
+
+**Ruled:** _(awaiting the owner)_
+
+### Question 2 — Your theme uploaded, we asked Ghost to switch to it, and the answer never came. What should the window say?
+
+Today it says "Your theme is on your site but isn't live yet… mayachen.example.com is still serving v4 — nothing on your site changed." If
+Ghost did switch, that is untrue.
+
+**Example:** your site is slow and takes 20 seconds to switch to v5; we stop waiting after 15. Your readers see v5 while the window says
+they see v4.
+
+1. Heading: "Your theme is on your site and may already be live." Then: "v5 uploaded cleanly, but we lost Ghost's answer when we asked it
+   to switch, so mayachen.example.com may already be showing it. Re-activate v5 to be sure." The two buttons stay. The bell's notice, when
+   it is built, says "v5 is on mayachen.example.com and may already be live". **(RECOMMENDED)** One press settles it.
+2. Heading: "We're not sure your theme is live." Then: "v5 uploaded cleanly, but we lost Ghost's answer. Check mayachen.example.com, and
+   press Re-activate v5 if it isn't there." The notice says "We're not sure v5 is live on mayachen.example.com".
+
+With either, if you choose "Leave it for now", History goes on showing v5 as "Uploaded, not live" until you press Re-activate there.
+
+**Ruled:** _(awaiting the owner)_
+
+## Owner's manual test
+
+**Before you start:** Deploy plants a new test account on your go, and puts the real values here.
+- **`umngkmr+partial732@gmail.com`**, on Free, connected to our test site `ghost6.inflozo.com`. Its emails arrive in your own inbox.
+- Its project, **"Partial test"**, already shipped twice with Deploy only. Our record says v1 worked and v2 failed, though your site has
+  v2: that is what a lost answer looks like.
+- `ghost6.inflozo.com` still shows Casper.
+
+Use a laptop at full width. You also need your own login to Ghost Admin on `ghost6.inflozo.com`. Nobody can force the two new sentences by
+hand, so at Deploy Claude sends you a picture of each.
+
+1. **URL:** `https://app.inflozo.com/sign-in`. **Screen:** Sign in. **Do:** sign in, then open the link that arrives. **Type:**
+   `umngkmr+partial732@gmail.com`. **See:** Projects, with "Partial test".
+2. **URL:** `https://ghost6.inflozo.com/ghost/#/settings/integrations`. **Screen:** Ghost's Integrations. **Do:** press **Add custom
+   integration**, then copy its **Admin API key**. **Type:** `Partial test` as its name. **See:** the new integration with its keys.
+   *Please do not touch the integrations already there: our tools use their keys.*
+3. **URL:** `https://app.inflozo.com/sites`. **Screen:** Sites. **Do:** on the `ghost6.inflozo.com` card press **⋯**, then **Manage API
+   keys**. Beside Admin API key press **Paste new**, paste the key from step 2, and press **Save key**. **See:** the key is saved.
+4. **URL:** `https://app.inflozo.com/projects/<id, at Deploy>`. **Screen:** the editor. **Do:** press the clock (**History**). **See:** v1
+   with a blue "Uploaded, not live", the line "Your theme is on your site but isn't live yet.", **Re-activate**, and no green Live. Close
+   History.
+5. **URL:** the same. **Screen:** the editor. **Do:** press the **▾** beside Ship it, then **Deploy only**, then **Run checks**. **See:**
+   "Nothing changed on your site since v2" among the checks, and no "Something changed on your site". Press **Ship it**. **See:**
+   "Uploaded. Not live yet." Leave this window open.
+6. **URL:** `https://ghost6.inflozo.com/ghost/#/settings/integrations` (another tab). **Screen:** Ghost's Integrations, the **Custom**
+   tab. **Do:** open **Partial test** and **regenerate** its Admin API key. Do not copy it yet. **See:** Ghost shows a new key.
+7. **URL:** `https://app.inflozo.com/projects/<id, at Deploy>` (the window from step 5). **Do:** press **Re-activate v2**. **See:**
+   "Activating failed", "Ghost said no — this Admin API key no longer works.", and **Reconnect site**.
+8. **URL:** the same. **Do:** press **Reconnect site**. Beside Admin API key press **Paste new**, paste the new key from step 6's tab, and
+   press **Save key**. **See:** the key is saved.
+9. **URL:** `https://app.inflozo.com/projects/<id, at Deploy>`. **Screen:** the editor. **Do:** open **History**. **See:** v2 at the top,
+   "Uploaded, not live", and no green Live. Press its **Re-activate**. **See:** v2 now has the green **Live**, with no checks run again.
+10. **URL:** `https://ghost6.inflozo.com`. **Screen:** the test site. **See:** "Partial test"'s design, not Casper.
+11. **URL:** `https://mail.google.com`. **Do:** look for an email about this. **See:** no "Deploy failed" email.
+
+**When you are done,** say so. On your go, Claude puts Casper back on `ghost6.inflozo.com`, deletes the test theme and deletes the test
+account. You delete the "Partial test" integration in Ghost.
+
+## Verification
+
+**Commands:**
+- `pnpm check` -- expected: green, with the new tests. **Controls:** each new rule reverted turns its own test red.
+- `pnpm keyboard` -- expected: green, with the new journeys. **Control:** the lost switch given D2e's words, its journey goes red.
+- `python3 tools/doc-audit.py --check` -- expected: green (run twice).
+
+**Real infrastructure (R-82; T1 only, R-238, the Ghost 5 half DW-326's; T1 and production writes on the owner's in-session go; every key by
+its variable name). Walk step 133, the Review's, on production + T1 `ghost6.inflozo.com` + Resend:** a throwaway Free account on a +alias
+of `RESEND_TEST_INBOX`, connected to T1 with `GHOST6_STAFF_ACCESS_TOKEN`, "Partial test" linked.
+- **(a) Uploaded.** Deploy only. Read back: the deploy `uploaded`, not activated, its zip in `deploy-artifacts`, its binding, one
+  `uploaded` notification; T1 holds the theme and still serves its own; History draws D2d.
+- **(b) A real activation failure.** The stored Admin key replaced by a well-formed wrong one (step 132's way), then Re-activate: T1's 401.
+  The deploy is still `uploaded`; Resend (`RESEND_READ_API_KEY`) holds no deploy email for the address. With the right key back, History's
+  Re-activate: exactly one `theme_activate` and no `theme_upload` in the audit rows, no new job, T1 serving the theme.
+- **(c) DW-397.** A second ship, then its row planted as a lost answer leaves it (`failed`, nothing accepted), the first made live
+  again. Run checks: D3c since v2. **Control:** that row's manifest set aside, the same check is D3a.
+- **(d) Killed while activating.** One job planted untouched for ten minutes, 132's safety control first, then
+  `https://inflozo.com/api/cron/prune-artifacts` with `CRON_SECRET`: one notification in Question 2's words, no email.
+- **Not forced on real infrastructure:** a lost answer itself (T1 cannot be made to drop one). The unit tests and the journeys hold it.
+- **Put back:** T1's theme deleted, its own theme active, `routes.yaml` byte for byte; the account and its objects deleted; production's
+  counts as before. **Vercel and CI:** the Dev and Review heads READY, with check, rls, deploy and the matrix green.
