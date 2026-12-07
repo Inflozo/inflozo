@@ -348,35 +348,40 @@ part-way… ship again if it isn't there."
 
 ## Owner's manual test
 
-**Before you start:** at Deploy, on your go, Claude plants a new test account and fills in the links here.
-- **`{test address}`** *(filled at Deploy)*, on Free, connected to our test site `ghost6.inflozo.com`.
-- Its project, **"Email test"**, ready to ship.
+**Before you start:** Deploy planted a new test account on your go (2026-12-07, about 3 PM your time). The story is live on
+`app.inflozo.com` (`dpl_G9nG97ph3WTHfX7iiRrbWcnyV5xb`).
+- **`umngkmr+email731@gmail.com`**, on Free, connected to our test site `ghost6.inflozo.com`. Its emails arrive in your own inbox.
+- Its project, **"Email test"** (`7f3d7772-d7db-4e1c-9f23-7c56398f0545`), ready to ship.
+- Nothing is uploaded to `ghost6.inflozo.com` yet, so it shows Casper.
 
 Use a laptop at full width. You also need your own login to Ghost Admin on `ghost6.inflozo.com`.
 
 1. **URL:** `https://app.inflozo.com/sign-in`. **Screen:** Sign in. **Do:** sign in, then open the link that arrives. **Type:**
-   `{test address}`. **See:** Projects, with "Email test".
+   `umngkmr+email731@gmail.com`. **See:** Projects, with "Email test".
 2. **URL:** `https://ghost6.inflozo.com/ghost/#/settings/integrations`. **Screen:** Ghost's Integrations. **Do:** press **Add custom
    integration**, then copy its **Admin API key**. **Type:** `Email test` as its name. **See:** the new integration with its keys.
    *Please do not touch the integrations already there: our tools use their keys.*
 3. **URL:** `https://app.inflozo.com/sites`. **Screen:** Sites. **Do:** on the `ghost6.inflozo.com` card press **⋯**, then **Manage API
    keys**. Beside Admin API key press **Paste new**, paste the key from step 2, and press **Save key**. **See:** the key is saved.
-4. **URL:** `https://app.inflozo.com/projects/{id}` *(filled at Deploy)*. **Screen:** the editor. **Do:** press **Ship it**, then **Run
-   checks**. **See:** the checks finish (a yellow "0 errors, 1 warning" is expected). Leave this window open.
-5. **URL:** `https://ghost6.inflozo.com/ghost/#/settings/integrations` (another tab). **Do:** open **Email test** and **regenerate** its
-   Admin API key. Do not copy it yet. **See:** Ghost shows a new key, so the one Inflozo holds no longer works.
-6. **URL:** the editor from step 4. **Do:** press **Ship it**. When asked about backing up your theme, press **Deploy without a
-   snapshot**. **See:** "Uploading to Ghost failed", "Ghost said no — this Admin API key no longer works.", and **Reconnect site**.
-7. **URL:** your inbox for the test address. **Do:** open the new email. **See:**
+4. **URL:** `https://app.inflozo.com/projects/7f3d7772-d7db-4e1c-9f23-7c56398f0545`. **Screen:** the editor. **Do:** press **Ship
+   it**, then **Run checks**. **See:** the checks finish (a yellow "0 errors, 1 warning" is expected). Leave this window open.
+5. **URL:** `https://ghost6.inflozo.com/ghost/#/settings/integrations` (another tab). **Screen:** Ghost's Integrations, the **Custom** tab.
+   **Do:** open **Email test** and **regenerate** its Admin API key. Do not copy it yet. **See:** Ghost shows a new key, so the one
+   Inflozo holds no longer works.
+6. **URL:** `https://app.inflozo.com/projects/7f3d7772-d7db-4e1c-9f23-7c56398f0545` (the window from step 4). **Do:** press **Ship
+   it**. When asked about backing up your theme, press **Deploy without a snapshot**. **See:** "Uploading to Ghost failed", "Ghost said
+   no — this Admin API key no longer works.", and **Reconnect site**.
+7. **URL:** `https://mail.google.com` (your own inbox). **Do:** open the new email. **See:**
    - one email, "Deploy failed on ghost6.inflozo.com";
    - the same sentence as the window, how to fix it, and "Your live site hasn't changed.";
    - one **Reconnect site** button, and "This is the only email we'll send about this.";
    - the same look as the sign-in email.
-8. **URL:** the email. **Do:** press **Reconnect site**, paste the new Admin API key from Ghost, and press **Save key**. **See:**
-   Inflozo opens on that site's keys, and the key is saved.
-9. **URL:** `https://app.inflozo.com/projects/{id}`. **Do:** press **Ship it**, choose **Deploy only**, press **Run checks**, then **Ship
-   it**, then **Deploy without a snapshot** if asked. **See:** "Uploaded. Not live yet."
-10. **URL:** your inbox. **Do:** wait two minutes. **See:** no second email.
+8. **URL:** `https://mail.google.com` (the same email). **Do:** press **Reconnect site**. Beside Admin API key press **Paste new**, paste
+   the new Admin API key from Ghost (step 5's tab), and press **Save key**. **See:** Inflozo opens on that site's keys
+   (`https://app.inflozo.com/sites/keys?site=…`), and the key is saved.
+9. **URL:** `https://app.inflozo.com/projects/7f3d7772-d7db-4e1c-9f23-7c56398f0545`. **Do:** press **Ship it**, choose **Deploy
+   only**, press **Run checks**, then **Ship it**, then **Deploy without a snapshot** if asked. **See:** "Uploaded. Not live yet."
+10. **URL:** `https://mail.google.com`. **Do:** wait two minutes. **See:** no second "Deploy failed" email.
 
 **When you are done,** say so. On your go, Claude deletes the uploaded test theme from `ghost6.inflozo.com` and the test account. You
 delete the "Email test" integration in Ghost.
@@ -484,3 +489,31 @@ from the Review head `738bcddf`) as a cut copy of steps 1–5 and 132 in a detac
 - **Put back:** T1 on Casper with its `routes.yaml` byte for byte, no `inflozo-email-test*` left, no object left, users 29 and projects 22 as before.
 - **Local:** `pnpm check` exit 0. The 7.31, 7.25 and Deploy only journeys passed; with `deploy_lost` out of `reactivateRefused` the 7.31 one
   went red ("Uploading to Ghost failed"). Each of eleven planted reversions in `run.ts` turned a test red.
+
+### Deploy results (2026-12-07)
+
+**Deployment: `dpl_G9nG97ph3WTHfX7iiRrbWcnyV5xb`** (`inflozo-b1jwwts03-umangkagathara.vercel.app`), READY, target production, built from
+`738bcddf` (the Review's last code), and what `app.inflozo.com` and `inflozo.com` both answer with.
+- Read with `VERCEL_TOKEN`, `VERCEL_TEAM_ID` and `VERCEL_PROJECT`, keys read inside the process, none printed.
+  `https://app.inflozo.com/sign-in` and `https://inflozo.com/` answered 200.
+- **CI on `738bcddf`, green** (`GITHUB_TOKEN`, read only): run 47782907482 (`rls`, `check`, `deploy`) and the Render matrix 47782907446.
+  `17ffab4e` after it is documents only (no file under `packages`, `apps`, `tools` or `supabase`), so it is the same app.
+- **Schema:** none. The story has no migration, so nothing was applied.
+
+**The owner's test plant, on his in-session go ("1. Go (RECOMMENDED)", up to 3 tries), run in the main session:**
+- **How:** walk step 132 with `STEP132_PLANT=umngkmr+email731@gmail.com` and `T1_WRITES=1`, as a cut copy (steps 1–5, hand back, then
+  132, then the walk's `finally`), from a detached worktree at `738bcddf`. The cut and its launcher were deleted after; never
+  committed. The launcher read `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `VERCEL_TOKEN` and `VERCEL_TEAM_ID` inside the process, and the step
+  read its own keys by name. Before the ask, production's users were listed (GET only): 29, and none on that address.
+- **Run 1 of 3: 0 FAIL, 43 PASS**, with one retried page load (a `stall` note, in the harness's own project).
+  - **Start:** T1 read with `GHOST6_STAFF_ACCESS_TOKEN`: `casper*`, `racer`, `source`, `inflozo-ghost6`; no `inflozo-email-test*` theme and
+    no binding of that name.
+  - **The fixture:** Free, T1 connected through the wizard, "Email test" (`7f3d7772-d7db-4e1c-9f23-7c56398f0545`) linked, theme name
+    `inflozo-email-test`, the Safety net answered Not now and the Backup confirmed. So a ship rests on B12b and he presses **Deploy
+    without a snapshot**, as steps 6 and 9 say.
+  - Zero CSP violations. The run's two throwaway accounts were deleted: users 29 → 30 and projects 22 → 23 (one each kept by the plant).
+    **Nothing was uploaded to T1**, which still serves Casper, and no deploy email was sent.
+- **Owed after the owner's test, on his go:** delete `inflozo-email-test` from T1 with `GHOST6_STAFF_ACCESS_TOKEN` (Casper still active,
+  `routes.yaml` checked), then `umngkmr+email731@gmail.com` (its site record, keys, deploys and notifications with it). The owner deletes
+  the "Email test" integration in Ghost.
+- **The owner's test (R-80): pending.**
