@@ -345,7 +345,7 @@ test('an infrastructure failure (the store, twice) is ours, said as such — not
   assert.equal(out.refused.code, 'deploy_infrastructure')
   assert.equal(out.refused.message, DEPLOY_WORDS.infrastructure, 'before Ghost acted: "before anything reached your site" is true')
   assert.equal(w.calls.length, 0)
-  assert.deepEqual(w.logs.at(-1), ['put-back: infrastructure failed', { code: undefined, acted: 'no' }])
+  assert.deepEqual(w.logs.at(-1), ['put-back: infrastructure failed', { code: undefined, sent: 'no', acted: 'no' }])
   // AD-20's rule: once is retried
   assert.equal(await world({ getFails: 1 }).put('v2'), 'live')
 })
@@ -354,11 +354,12 @@ test('a record failing AFTER Ghost acted (the accepted active upload, then the r
   const w = world({ upload: [ok(true)], updateFails: 2 })
   const out = await w.put('v2')
   assert.ok(typeof out === 'object')
-  assert.equal(out.refused.code, 'deploy_infrastructure')
+  // RE-EXPECTED by Story 7.32's Review: `deploy_lost`, so the drawer and the phone's card read the list again
+  assert.equal(out.refused.code, 'deploy_lost')
   assert.equal(out.refused.message, HISTORY_WORDS.unrecorded(2, 'ghost6.inflozo.com'))
   assert.equal(HISTORY_WORDS.unrecorded(2, 'ghost6.inflozo.com'), "v2 reached ghost6.inflozo.com, but History couldn't record it. Try again.")
   assert.equal(w.calls.length, 1, 'Ghost took the upload')
-  assert.deepEqual(w.logs.at(-1), ['put-back: infrastructure failed', { code: undefined, acted: 'yes' }])
+  assert.deepEqual(w.logs.at(-1), ['put-back: infrastructure failed', { code: undefined, sent: 'yes', acted: 'yes' }])
   // and after a Re-activate Ghost made: the same
   const re = world({ rows: [row(2, { status: 'live', accepted_at: '2026-11-02T09:00:00.000Z' }), row(3)], updateFails: 2 })
   const after = await re.put('v3')
@@ -673,10 +674,10 @@ test('7.23b · infrastructure: a read failing twice before Ghost acted is ours (
   const after = world({ demoteFails: 2 })
   const unrecorded = await after.restore()
   assert.ok(typeof unrecorded === 'object')
-  assert.equal(unrecorded.refused.code, 'deploy_infrastructure')
+  assert.equal(unrecorded.refused.code, 'deploy_lost')
   assert.equal(unrecorded.refused.message, HISTORY_WORDS.restoreUnrecorded('ghost6.inflozo.com'))
   assert.equal(HISTORY_WORDS.restoreUnrecorded('ghost6.inflozo.com'), "Your original theme reached ghost6.inflozo.com, but History couldn't record it. Try again.")
-  assert.deepEqual(after.logs.at(-1), ['restore: infrastructure failed', { code: undefined, acted: 'yes' }])
+  assert.deepEqual(after.logs.at(-1), ['restore: infrastructure failed', { code: undefined, sent: 'yes', acted: 'yes' }])
 })
 
 test('7.23b · the saved zip is no longer in the store (purged, or a capture replacing it since the read) when Ghost no longer holds the theme: gone, never "try again" — nothing uploaded, nothing written; the control: the object there is uploaded', async () => {
@@ -765,7 +766,7 @@ test('the real io\'s shared members query as `deploy-io.ts`\' own do — the row
   // Story 7.32 — the versions made, the same query in both files: every version with a manifest whatever it was recorded as, newest first
   const made = (text: string) => text.slice(text.indexOf('async made({ projectId, siteId, userId, except }) {'), text.indexOf("'versions made')") + 16)
   assert.equal(made(io), made(deploy))
-  for (const part of [".eq('project_id', projectId).eq('site_id', siteId).eq('user_id', userId).in('status', ['failed', 'uploaded', 'live']).not('content_manifest', 'is', null)", ".neq('id', except)", ".order('created_at', { ascending: false }).limit(20)"]) assert.ok(made(io).includes(part), part)
+  for (const part of [".select('version, content_manifest').eq('project_id', projectId).eq('site_id', siteId).eq('user_id', userId).in('status', ['failed', 'uploaded', 'live']).not('content_manifest', 'is', null)", ".neq('id', except)", ".order('created_at', { ascending: false }).limit(20)"]) assert.ok(made(io).includes(part), part)
   // the newest accepted is the drift baseline's order
   assert.match(io, /\.order\('accepted_at', \{ ascending: false, nullsFirst: false \}\)\.order\('created_at', \{ ascending: false \}\)\.limit\(1\)/)
 })
@@ -905,7 +906,7 @@ test('7.25: two Roll backs at once serialize — the second re-reads inside and 
 const SITE = 'ghost6.inflozo.com'
 const LOST = (n: number) => ({ refused: { code: 'deploy_lost', message: `We lost track part-way, so v${n} may already be live on ${SITE}. Try again to be sure.` } })
 const RESTORE_LOST = { refused: { code: 'deploy_lost', message: `We lost track part-way, so your original theme may already be live on ${SITE}. Try again to be sure.` } }
-const ours = () => [adminError('audit_unavailable'), adminError('audit_unavailable')]
+const ours = () => [adminError('credential_store_unavailable'), adminError('credential_store_unavailable')]
 /** v3 `uploaded` and the newest accepted: D2d's Re-activate */
 const d2d = () => [row(1), row(2, { status: 'live' }), row(3, { activated: false, activated_at: null })]
 const missing = bad(422, { errors: [{ type: 'ValidationError', message: 'inflozo-notes cannot be activated because it was not found in the theme directory.' }] })
@@ -914,7 +915,6 @@ const liveRows = (w: ReturnType<typeof world>) => [...w.rows.values()].filter((r
 test('7.32 (DW-424, R-319) ours once a write was sent — the upload\'s call or the activation\'s throwing twice, or our next step failing after Ghost\'s refusal was read: `deploy_lost` in its own sentence, nothing recorded, logged by code. The controls: nothing sent is today\'s sentence, which is true; once is retried', async () => {
   const cases: [string, Parameters<typeof world>[0], string][] = [
     ['Roll back, the upload', { upload: ours() }, 'v2'],
-    ['Roll back, an off-list upload', { upload: [adminError('write_not_allowed')] }, 'v2'],
     ['Re-activate, the activation', { rows: d2d(), activate: ours() }, 'v3'],
     ['Re-activate refused (not held), then the stored zip unread', { rows: d2d(), activate: [missing], getFails: 2 }, 'v3'],
     ['Re-activate refused (not held), then the upload', { rows: d2d(), activate: [missing], upload: ours() }, 'v3'],
@@ -932,10 +932,12 @@ test('7.32 (DW-424, R-319) ours once a write was sent — the upload\'s call or 
   const out = await reads.put('v2')
   assert.equal(typeof out === 'object' ? out.refused.message : out, DEPLOY_WORDS.infrastructure)
   assert.equal(reads.calls.length, 0)
-  const offList = world({ rows: d2d(), activate: [adminError('write_not_allowed')] })
-  const refused = await offList.put('v3')
-  assert.equal(typeof refused === 'object' ? refused.refused.message : refused, DEPLOY_WORDS.infrastructure, 'refused before it was sent')
-  assert.equal(await world({ upload: [adminError('audit_unavailable'), ok(true)] }).put('v2'), 'live', 'once is retried')
+  // an off-list write is refused before it is sent: a Re-activate's, a Roll back's, a Restore original's
+  const offList = adminError('write_not_allowed')
+  for (const refused of [await world({ rows: d2d(), activate: [offList] }).put('v3'), await world({ upload: [offList] }).put('v2'), await world({ activate: [offList] }).restore(), await world({ original: theme('edition'), activate: [notHeld('edition')], upload: [offList] }).restore()]) {
+    assert.equal(typeof refused === 'object' ? refused.refused.message : refused, DEPLOY_WORDS.infrastructure)
+  }
+  assert.equal(await world({ upload: [adminError('credential_store_unavailable'), ok(true)] }).put('v2'), 'live', 'once is retried')
 })
 
 test('7.32 History: the switch\'s answer lost — no answer, ours twice, or Ghost\'s 5xx. After a Roll back\'s accepted upload: the row `uploaded` and accepted now (D2d, Re-activate next) and R-319\'s sentence; at a Re-activate: the sentence, nothing recorded. The controls: an answer Ghost gave', async () => {
@@ -973,6 +975,12 @@ test('7.32 Restore original, either: ours once a write was sent, or its switch\'
   ]
   for (const [name, over] of cases) {
     const w = world(over)
+    // a lost switch is never a re-upload, not even of a theme Ghost may not hold
+    if (name.startsWith('the activation')) {
+      const custom = world({ ...over, original: theme('edition') })
+      assert.deepEqual(await custom.restore(), RESTORE_LOST, name)
+      assert.ok(custom.calls.every((c) => c.item === 'theme_activate'), `${name}: nothing uploaded`)
+    }
     if (name.startsWith('the saved zip')) w.io.snapshots.get = async () => {
       throw Object.assign(new Error('storage'), { infra: true })
     }
@@ -984,6 +992,9 @@ test('7.32 Restore original, either: ours once a write was sent, or its switch\'
   const unsent = await world({ originalFails: 2 }).restore()
   assert.equal(typeof unsent === 'object' ? unsent.refused.message : unsent, DEPLOY_WORDS.infrastructure)
   assert.equal(await world({ original: theme('edition'), activate: [notHeld('edition'), bad(422)], upload: [ok(false)] }).restore(), 'uploaded')
+  // an upload that got no answer is said as Ghost's, as a Roll back's is
+  const unreached = await world({ original: theme('edition'), activate: [notHeld('edition')], upload: [adminError('ghost_unreachable')] }).restore()
+  assert.equal(typeof unreached === 'object' ? unreached.refused.code : unreached, 'ghost_unreachable')
 })
 
 test('7.32 History\'s second press works: Ghost acted and the record failed twice — the demote or the row\'s own write — is `unrecorded` as before; pressing again records it, with ONE Live row', async () => {
@@ -1001,6 +1012,24 @@ test('7.32 History\'s second press works: Ghost acted and the record failed twic
     assert.equal(await re.put('v3'), 'live', `${what}: Re-activate's second press`)
     assert.deepEqual(liveRows(re), ['v3'], what)
   }
+})
+
+test('7.32 (the Review) a Roll back Ghost took whose last write failed, the demote having landed: it is the newest accepted, so History offers ITS Re-activate and the version it replaced a Roll back — never a Re-activate that would record that one over these files', async () => {
+  const w = world({ upload: [ok(true)] })
+  const write = w.io.deploys.update
+  w.io.deploys.update = async (id, u, patch) => {
+    if (patch.status === 'live') throw Object.assign(new Error('database'), { infra: true, code: 'PGRST000' })
+    await write(id, u, patch)
+  }
+  assert.deepEqual(await w.put('v2'), { refused: { code: 'deploy_lost', message: HISTORY_WORDS.unrecorded(2, SITE) } })
+  assert.deepEqual(liveRows(w), [])
+  const newest = newestAccepted([...w.rows.values()])
+  assert.equal(actionOf(w.rows.get('v2') as Row, { linkedSiteId: S, newest }), 'reactivate')
+  assert.equal(actionOf(w.rows.get('v3') as Row, { linkedSiteId: S, newest }), 'rollback')
+  w.io.deploys.update = write
+  assert.equal(await w.put('v2'), 'live')
+  assert.deepEqual(liveRows(w), ['v2'])
+  assert.equal(w.calls.filter((c) => c.item === 'theme_upload').length, 1, 'the second press uploads nothing')
 })
 
 test('7.32 (DW-397) the check before a Roll back: the site holds exactly a version Inflozo made — an older accepted one (an unrecorded Roll back) or a `failed` one (a lost upload) — and reads clean since it, nothing kept; the controls: one byte off is D3a, and so are versions that cannot be read, logged', async () => {

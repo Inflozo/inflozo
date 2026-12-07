@@ -913,6 +913,8 @@ const firstRead = (io: DeployIo, a: { jobId: string; userId: string }): Promise<
  *  (`EXPORT_WORDS.infrastructure`), and Story 7.31 `lost`'s once an upload began. Never throws itself. */
 async function failInfra(io: DeployIo, job: JobRow, c: Clock, e: unknown, infra: DeployError = deployError('deploy_infrastructure', { host: '' })): Promise<void> {
   io.log('deploy: the job failed', { job: job.id, stage: c.stage, infra: isInfra(e) ? 1 : 0 })
+  // Story 7.32: ours inside an activation leaves its outcome unknown (R-320)
+  if (c.stage === 'activating') c.note('activating', { lost: true })
   // a stored doc the editor's door refuses is our fault in the compile's words; anything else is infrastructure — and so is that one
   // once the theme may be on the site (Re-activate's read), because the compile's words say nothing reached it
   const error = e instanceof Ours && infra.code !== 'deploy_lost' ? refusalWords(e.thrown, { projectId: job.project_id }) : infra
@@ -1216,14 +1218,15 @@ async function activateStep(io: DeployIo, job: SiteJob, c: Clock, deploy: Deploy
   // the theme is on the site whatever happened here — D2e, never "nothing reached your site"
   if ('thrown' in answer && answer.thrown === 'write_not_allowed') return void (await fail(io, job, c, deployError('deploy_lost', ctx)))
   const activated = 'thrown' in answer ? { notLive: true } : activateAnswer(answer)
+  // R-320: a lost answer is noted on the stage, and one lost BEFORE this stays so until Ghost takes the theme or refuses it — a 422 comes
+  // before any switch, but a busy or moved site, or a refused key, says nothing of the switch already sent (the Review)
+  const settled = 'ok' in activated || (!('thrown' in answer) && answer.status === 422)
+  if (activationLost(answer) || (!settled && job.stage_timings?.activating?.lost === true)) c.note('activating', { lost: true })
   if ('failed' in activated) {
     if (activated.failed === 'ghost_plan_refused') await twice(io, 'capability', () => io.capability({ siteId: job.site_id, userId: job.user_id, refused: true }))
     return void (await fail(io, job, c, deployError(activated.failed, ctx)))
   }
-  if ('notLive' in activated) {
-    if (activationLost(answer)) c.note('activating', { lost: true })
-    return void (await c.end('done'))
-  }
+  if ('notLive' in activated) return void (await c.end('done'))
   await goLive(io, job, c, deploy)
 }
 

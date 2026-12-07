@@ -137,6 +137,8 @@ export type HistoryAnswer = {
     drops: readonly string[] | null
     /** Story 7.23a — `actionOf`'s */
     action: PutBack | null
+    /** Story 7.32 (R-321) — it has been live on its site: with Re-activate, a Roll back that did not finish, never a new version's */
+    wasLive?: boolean
   }[]
   /** Story 7.23b — the linked site's saved pre-Inflozo theme (D2a's original-theme row, above the versions and outside their count),
    *  read on the user's own session; null when the project links no site or that site has no snapshot. Never another site's */
@@ -159,7 +161,7 @@ export function originalOf(linkedSiteId: string | null, saved: readonly SavedOri
 }
 
 /** a row as the route reads it, light: every `uploaded`/`live` row of the project, stored or pruned */
-export type AcceptedRow = { id: string; version: string; status: string; site_id: string; created_at: string; accepted_at: string | null; artifact_path: string | null }
+export type AcceptedRow = { id: string; version: string; status: string; site_id: string; created_at: string; accepted_at: string | null; artifact_path: string | null; activated: boolean }
 /** the manifest and Pre-flight's facts of a row, read only for the rows `heavyIds` names */
 export type HeavyRow = { content_manifest: ContentManifest | null; preflight: { custom?: Readonly<Record<string, unknown>> | null } | null }
 
@@ -231,6 +233,7 @@ export function historyAnswer(read: {
         // UNKNOWN, never "nothing is lost"; `custom` null is known — the theme declares none
         drops: liveFacts === undefined ? [] : liveFacts === null || ownFacts === null ? null : droppedKeys(liveFacts.custom ?? {}, ownFacts.custom ?? null),
         action: actionOf(r, { linkedSiteId, newest: newestOn(r.site_id) }),
+        wasLive: r.activated,
       }]
     }),
   }
@@ -292,19 +295,22 @@ export function historyRows(answer: HistoryAnswer): HistoryRow[] {
 }
 
 /** STORY 7.23c — WHAT THE PHONE'S DEPLOY HISTORY CARD DRAWS (D4f `:401-414`): nothing shipped, not linked, nothing live, or the linked
- *  site's Live row with the undo — History's own `emphasis` row, so there is no second rule for "the one before it" */
+ *  site's Live row with the undo — History's own `emphasis` row, so there is no second rule for "the one before it" — or, STORY 7.32
+ *  (R-321), the Roll back that did not finish, in its place: D2d's row, which Re-activate finishes */
 export type PhoneCard = { kind: 'empty' } | { kind: 'unlinked' } | { kind: 'notLive' } | { kind: 'live'; live: HistoryRow; undo: HistoryRow | null }
 
 /** the card's one rule, over `historyRows`, checked in this order: no stored version; no linked site; no stored `live` row of the
  *  linked site (after Restore original, a Deploy only, or a live version no longer kept); else that row and the undo, when there is
- *  one (a first ship has none, nor does a Live row whose next is pruned or another site's) */
+ *  one (a first ship has none, nor does a Live row whose next is pruned or another site's). D2d's row takes the undo's place only where
+ *  it has been live before: a Deploy only, or a new version's refused switch, leaves the phone its Roll back (FR-J9) */
 export function phoneCard(answer: HistoryAnswer): PhoneCard {
   const rows = historyRows(answer)
   if (rows.length === 0) return { kind: 'empty' }
   if (answer.linkedSiteId === null) return { kind: 'unlinked' }
   const live = rows.find((r) => r.live && r.elsewhere === null)
   if (live === undefined) return { kind: 'notLive' }
-  return { kind: 'live', live, undo: rows.find((r) => r.emphasis) ?? null }
+  const wasLive = new Set(answer.rows.filter((r) => r.wasLive === true).map((r) => r.id))
+  return { kind: 'live', live, undo: rows.find((r) => r.action === 'reactivate' && wasLive.has(r.id)) ?? rows.find((r) => r.emphasis) ?? null }
 }
 
 /** a pin's outcome, as the route answers it: 200 pinned or unpinned, 409 `cap`, 404 `gone`, anything else `failed` */

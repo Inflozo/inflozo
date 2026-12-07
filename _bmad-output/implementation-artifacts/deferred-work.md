@@ -11446,7 +11446,10 @@ reason: D2e's words are Story 7.18a's and Story 7.31's spec keeps a thrown activ
 plain: You roll back from your phone, Ghost takes the older version but doesn't switch to it (or its answer is lost). The card then shows
   the version that was live before and offers the one below. The sentence about what happened is spoken by a screen reader, but not
   shown, and there is no button on the phone to finish the switch. On a computer, History shows both.
-status: open
+status: done 2026-12-07 (Story 7.32)
+resolution: Story 7.32's Review, R-321 (owner, 2026-12-07) — `phoneCard` hands D2d's row in the undo's place where that version was live
+  before (`HistoryAnswer`'s `wasLive`, `deploys.activated`), the card draws it with Re-activate and D2d's line, and a sentence whose version
+  is no row of the card's is drawn under its line.
 severity: low
 origin: Story 7.32's Dev (2026-12-07). `phoneCard`'s undo is History's `emphasis` row, the one BELOW the Live row and only as a Roll back,
   so a version just uploaded and not live, now the newest, is no row of the card's; `settle` then says its sentence in the card's `sr-only`
@@ -11455,3 +11458,34 @@ owner: Story 7.32's Review, which fixes it or puts it to the owner.
 location: `apps/web/components/editor/small-screen-notice.tsx` (`settle`) · `apps/web/lib/retention.ts` (`phoneCard`)
 reason: showing the sentence alone would say "Try again" beside no button for that version; giving the phone a Re-activate is a new
   control on D4f's card, which no frame draws, so it is the owner's (R-83).
+
+## Deferred from: code review of spec-7-32-partial-success-uploaded-not-activated (2026-12-07)
+
+### DW-427: Re-activate in History can mark the wrong version Live after an upload whose answer was lost
+
+plain: You ship v1 without making it live. You ship v2, Ghost takes it, but its answer never reaches us, so we record v2 as failed. If you
+  then press Re-activate on v1, Ghost shows v2's files (it keeps one copy per theme name) and History says "v1 is live". Shipping again puts
+  everything right.
+status: open
+severity: low
+origin: Story 7.32's Review (2026-12-07), the Blind Hunter layer. `actionOf` gives Re-activate to the newest ACCEPTED upload because Ghost
+  holds its files; a later upload recorded `failed` may have replaced them under the frozen name. It predates 7.32 (Story 7.23a), but until
+  7.32 the next check reported the difference, and now it reads "Nothing changed on your site since v2" (DW-397), so nothing shows the slip.
+owner: Story 15.5 (reliability), whose card carries it with its id (R-195): where a newer `failed` version has a stored manifest, put the
+  stored zip back (a Roll back) in place of the bare activation.
+location: `apps/web/lib/retention.ts` (`actionOf`) · `apps/web/server/deploy/put-back.ts` (`putBackHeld`)
+reason: pre-existing, and it needs a lost upload and then a Re-activate of an older version where the window says to ship again. Re-activate
+  as one request with no upload is Story 7.32's own frozen criterion.
+
+### DW-428: a ship whose last record fails can leave two versions marked Live in History
+
+plain: When a new version goes live, we mark it Live and then un-mark the old one. If our database fails between the two, History shows two
+  green Live badges, and the older one cannot be rolled back to until you ship again.
+status: open
+severity: low
+origin: Story 7.32's Review (2026-12-07), the Blind Hunter, Edge Case and Verification Gap layers; the last executed it. `run.ts`' `goLive`
+  writes the deploy `live` and then demotes the rest; Story 7.32 turned that round for History's put-backs alone (`put-back.ts`).
+owner: Story 15.5 (reliability), whose card carries it with its id (R-195): record the upload accepted, demote, then write it live, as
+  `put-back.ts` does.
+location: `apps/web/server/deploy/run.ts` (`goLive`)
+reason: pre-existing (Story 7.18a), outside 7.32's frozen scope (History's second press), and the next ship mends it.

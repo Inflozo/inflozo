@@ -593,7 +593,8 @@
 // SUCCESS (FR-J8; DW-397, DW-425). A Free throwaway on a `+deploy-harness-…` alias with "Partial test" linked to T1: (a) Deploy only —
 // uploaded, its zip, binding and one row; (b) a wrong Admin key and Re-activate — T1's 401, still uploaded, no email — then History's
 // Re-activate, one `theme_activate` in the audit and no job; (c) the second ship's row set as a lost answer leaves it: Run checks reads
-// D3c since v2, and D3a with its manifest set aside; (d) one job planted dead at `activating`: the nightly pass says it may already be
+// D3c since v2, and D3a with its manifest set aside, as does the check before a Roll back; (e) R-321, the phone finishing a Roll back
+// that did not finish; (d) one job planted dead at `activating`: the nightly pass says it may already be
 // live and emails nobody. `STEP133_PLANT=<address>` is Deploy's plant instead.
 // Story 7.12 also RE-EXPECTS STEP 52: the rail's Theme settings and Translations are drawn, and only Credits and the rail's
 // three Ghost links (absent on a project with no site) stay absent. Story 7.28 RE-EXPECTS IT AGAIN: Credits is drawn — on the seeded
@@ -20981,7 +20982,7 @@ async function main() {
 
     /* ── step 133 — Story 7.32: PARTIAL SUCCESS, UPLOADED AND NOT ACTIVATED (FR-J8; R-319, R-320; DW-397, DW-424, DW-425), WRITING TO T1 ──
        Runs only with `T1_WRITES=1`, on the owner's in-session go worded for the whole run: two ships to T1 through the product, one
-       activation T1 refuses and one it takes, with the put-back of T1; one throwaway account's stored Admin key replaced and put back
+       activation T1 refuses and two it takes, with the put-back of T1; one throwaway account's stored Admin key replaced and put back
        and its Staff Access Token stored, by the product's own `store` (the pooler, in a child process, its values on stdin alone);
        deploy rows set and one job planted on PRODUCTION, and one call of `prune-artifacts`; Resend read with `RESEND_READ_API_KEY`
        (nothing here sends an email). One throwaway Free account U on a `+deploy-harness-…` alias of `RESEND_TEST_INBOX`, T1 connected
@@ -20993,6 +20994,9 @@ async function main() {
            the audit with no `theme_upload` and no new job, T1 serving the theme.
        (c) DW-397: a second ship, its row set as a lost answer leaves it (`failed`, nothing accepted) and the first recorded live
            again. Run checks: D3c since v2. THE CONTROL: that row's manifest set aside, the same check is D3a.
+           The check before a Roll back reads the same two ways.
+       (e) R-321: v2 set as a Roll back that did not finish leaves it — on the phone, the card's row is v2's Re-activate, and one tap
+           sends one activation.
        (d) KILLED WHILE ACTIVATING: one job planted untouched for ten minutes, 132c's safety control, then `prune-artifacts`: one row
            saying it may already be live, and no email.
        NOT FORCED HERE: a lost answer itself (T1 cannot be made to drop one) — `deploy-run.test.ts`, `put-back.test.ts` and the 7.32
@@ -21001,7 +21005,7 @@ async function main() {
        instead: a Free address with "Partial test" shipped twice with Deploy only, v2's answer then recorded as lost; T1 keeps its own
        theme live. Keys are read in-process by NAME and scrubbed; never printed, and no address is. */
     if (process.env.T1_WRITES !== '1') {
-      note('step 133 — NOT RUN', 'it writes to T1 (two ships, two activations and the put-back) and to production (a throwaway account, its stored keys, its deploy rows, one planted job and one call of prune-artifacts): set T1_WRITES=1 on the owner\'s in-session go')
+      note('step 133 — NOT RUN', 'it writes to T1 (two ships, three activations and the put-back) and to production (a throwaway account, its stored keys, its deploy rows, one planted job and one call of prune-artifacts): set T1_WRITES=1 on the owner\'s in-session go')
     } else {
       const imp133 = (f) => import(require('node:url').pathToFileURL(path.join(REPO, f)).href)
       const [DEP133, CR133, PR133, AR133, RU133, DE133, SW133, RUN133, RET133, DR133] = await Promise.all([
@@ -21341,7 +21345,19 @@ async function main() {
           cleanC?.stage === 'awaiting_ship' && cleanC.stage_timings?.drift?.kind === 'clean' && cleanC.stage_timings.drift.since === 2 && (winC?.text ?? '').includes(DR133.DRIFT_WORDS.clean(2)) && !winC.text.includes(DR133.DRIFT_WORDS.title) &&
           (await listed133(DEP133.ARTIFACT_BUCKET, `${U133.project}/live`)).length === 0,
           JSON.stringify({ stage: cleanC?.stage ?? null, drift: cleanC?.stage_timings?.drift ?? null }))
+        // the check before a Roll back is its own io (`put-back-io.ts`): v1, set not live, is the version asked of
+        const asked = () => U133.pg.evaluate(async ([url, deploy]) => {
+          const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ deploy, act: 'check' }) })
+          return { status: r.status, body: await r.json().catch(() => null) }
+        }, [`${PREFIX}/projects/${U133.project}/history`, a.row.id])
+        await patch133(a.row.id, { status: 'uploaded' })
+        const backC = await asked()
         await patch133(c.row.id, { content_manifest: null })
+        const backFound = await asked()
+        await patch133(a.row.id, { status: 'live' })
+        check('step 133c — and the check before a Roll back, on the same site: clean since v2; the control, that manifest set aside: found since v1',
+          backC.status === 200 && backC.body?.drift?.kind === 'clean' && backC.body.drift.since === 2 && backFound.status === 200 && backFound.body?.drift?.kind === 'found' && backFound.body.drift.since === 1,
+          JSON.stringify([backC, backFound].map((x) => [x.status, x.body?.drift?.kind ?? null, x.body?.drift?.since ?? null])))
         const foundC = await checks133()
         const shownC = await until133(wiz133, (w) => (w?.text ?? '').includes(DR133.DRIFT_WORDS.title), 30000)
         check(`step 133c — the control: that row's manifest set aside, the same check is D3a "${DR133.DRIFT_WORDS.title}" since v1`,
@@ -21349,6 +21365,37 @@ async function main() {
           JSON.stringify({ stage: foundC?.stage ?? null, drift: foundC?.stage_timings?.drift?.kind ?? null, since: foundC?.stage_timings?.drift?.since ?? null }))
         await U133.pg.keyboard.press('Escape').catch(() => {})
         await handBack133()
+
+        // ── 133e — R-321: a Roll back that did not finish, finished on the phone — v2 was live, is on the site and recorded not live ──
+        await patch133(c.row.id, { status: 'uploaded', activated: true, accepted_at: new Date().toISOString(), content_manifest: c.row.content_manifest })
+        const { defaultBrowserType: _dropped, ...iphone133 } = devices['iPhone 13']
+        const phone = steadyRequests(await browser.newContext(iphone133))
+        ctxs133.push(phone)
+        await recorder(phone, csp133)
+        const ph = steady(await phone.newPage())
+        await ph.goto(await magic(U133.email), { waitUntil: 'load' })
+        await ph.goto(at(`/projects/${U133.project}`), { waitUntil: 'load' })
+        const card133 = () => ph.evaluate(() => {
+          const el = document.querySelector('[data-history-card]')
+          const row = el?.querySelector('[data-history-undo]') ?? null
+          const b = row?.querySelector('[data-history-act]') ?? null
+          return el === null ? null : {
+            kind: el.getAttribute('data-history-card'), line: el.querySelector('[data-history-card-line]')?.textContent ?? null, row: row?.getAttribute('data-history-undo') ?? null, sky: row?.hasAttribute('data-history-uploaded') ?? false,
+            says: row?.querySelector('[data-history-line]')?.textContent ?? null, button: b?.innerText.trim() ?? null, height: b?.getBoundingClientRect().height ?? null, said: el.querySelector('[data-history-said]')?.textContent ?? '', wide: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          }
+        }).catch(() => null)
+        const cardE = await until133(card133, (x) => x?.kind === 'live', 30000)
+        await ph.screenshot({ path: path.join(OUT, '133e-phone.png') }).catch(() => {})
+        const wrote = writes133()
+        await ph.locator('[data-history-card] [data-history-act]').tap()
+        const doneE = await until133(card133, (x) => (x?.said ?? '') !== '', 120000)
+        const sentE = (writes133() ?? []).slice(wrote?.length ?? 0)
+        const [oneE, twoE] = [await deploy133(a.row.id), await deploy133(c.row.id)]
+        check(`step 133e — the phone's card (R-321): Live v1, its row v2 as D2d draws it ("${HW133.notLive}") with "${HW133.reactivateName(2)}" at 44 px and nothing sideways; one tap is ONE theme_activate and no upload, "${HW133.said.live(2, HOST133)}", v2 live and v1 not`,
+          cardE?.kind === 'live' && (cardE.line ?? '').includes('v1') && cardE.row === 'v2' && cardE.sky && cardE.says === HW133.notLive && cardE.button === HW133.reactivateName(2) && cardE.height >= 44 && cardE.wide <= 0 &&
+          wrote !== null && sentE.length === 1 && sentE[0].item === 'theme_activate' && sentE[0].outcome === 'ok' && doneE?.said === HW133.said.live(2, HOST133) && twoE?.status === 'live' && oneE?.status === 'uploaded',
+          scrub133(JSON.stringify({ card: cardE, done: doneE, sent: sentE, deploys: [oneE?.status, twoE?.status] })))
+        await patch133(c.row.id, { accepted_at: new Date(Date.now() - 3_600_000).toISOString() })
 
         // ── 133d — killed while activating: the nightly pass tells it may already be live, and emails nobody ──
         // R-318: every upload of the run is moved to an hour ago, so none overtook the one planted dead ten minutes ago

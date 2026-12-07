@@ -99,7 +99,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     // project past 1000 accepted uploads would lose rows from the order, the predecessors and the Live row; page it as
     // `api/cron/prune-artifacts/route.ts`' `collect` does, or read through an SQL function that returns only `heavyIds`' rows
     sb.from('deploys')
-      .select('id, version, status, site_id, created_at, accepted_at, artifact_path')
+      .select('id, version, status, site_id, created_at, accepted_at, artifact_path, activated')
       .eq('project_id', projectId)
       .in('status', ['uploaded', 'live']),
     // Story 7.23b — the user's saved originals (one per site), RLS's to scope; the linked site's is picked below

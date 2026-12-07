@@ -205,7 +205,7 @@ export async function harnessHistory(projectId: string): Promise<HistoryAnswer |
   // Story 7.23a's shapes (`harnessAct` answers each one's put-back)
   if (asked === 'rollback' || asked === 'refused' || asked === 'busy' || asked === 'disconnected' || asked === 'lost') return answer(ROLLBACK)
   // Story 7.32
-  if (asked === 'lost-uploaded') return answer(ROLLBACK.map((r) => (r.version === '4.0.0' ? { ...r, action: 'reactivate', acceptedAt: '2026-11-09T09:00:00.000Z' } : r)))
+  if (asked === 'lost-uploaded') return answer(ROLLBACK.map((r) => (r.version === '4.0.0' ? { ...r, action: 'reactivate', wasLive: true, acceptedAt: '2026-11-09T09:00:00.000Z' } : r)))
   // `rollback` with v4 pruned since the drawer read it: a journey switches to it while v4's confirm is open
   if (asked === 'rollback-gone') return answer(ROLLBACK.filter((r) => r.version !== '4.0.0'))
   if (asked === 'uploaded') {
@@ -270,7 +270,7 @@ export async function harnessAct(projectId: string, deploy: string): Promise<Act
   if (asked === 'busy' || asked === 'elsewhere' || asked === 'disconnected') return { kind: 'refused', code: asked }
   if (asked === 'gone' || asked === 'rollback-gone') return { kind: 'gone' }
   if (asked === 'lost' || asked === 'lost-uploaded') {
-    const row = (await harnessHistory(projectId))?.rows.find((r) => r.id === deploy)
+    const row = ROLLBACK.find((r) => r.id === deploy)
     return { kind: 'refused', code: 'deploy_lost', message: HISTORY_WORDS.lost(versionNumber(row?.version ?? ''), 'harness.example') }
   }
   return { kind: 'failed' }

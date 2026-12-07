@@ -7,7 +7,8 @@ import { RollBackConfirm, RowNote, versionChip } from '@/components/editor/deplo
 import type { HistoryRequests } from '@/components/editor/history-requests'
 import { variants } from '@/components/kit/button'
 import { ring } from '@/components/kit/greyed'
-import { ChevronLeft, ChevronRight, Globe, HistoryClock, RollBack } from '@/components/kit/icons'
+import { Bolt, ChevronLeft, ChevronRight, Globe, HistoryClock, RollBack } from '@/components/kit/icons'
+import { BusyLabel } from '@/components/kit/submit'
 import { Avatar } from '@/components/shell/account-menu'
 import { useShellUser } from '@/components/shell/shell'
 import { versionLabel } from '@/lib/deploy'
@@ -39,6 +40,9 @@ import { actSaid, cardTime, HISTORY_WORDS as HW, mayHaveLanded, phoneCard, timeL
    row with focus back on the Roll back; a stale answer reads again first, as History does. The button is the Kit's
    coral-outline at D4f's own 44 (14 across, 13px, the `thumb` radius): `buttonClasses`' 44 is another drawing, and a class
    passed to `Button` cannot outrank its size (the Kit's own note), so the variant and the ring are the Kit's and the size D4f's.
+   STORY 7.32 (R-321) — A ROLL BACK THAT DID NOT FINISH IS FINISHED HERE: where the version rolled back to is on the site and not
+   live, the bordered row is THAT version's, in D2d's sky with D2d's line and its coral Re-activate (one press, no confirm, as the
+   drawer's), in place of the undo. And the sentence is always SEEN: under the row while it is the row's, else under the card's line.
    ONE PRESS IS 44px ON A PHONE: `globals.css`' coarse rule covers `[data-small-screen]` too, so the confirm's Cancel, Roll back
    and Download reach it as on a tablet.
 
@@ -125,7 +129,10 @@ function DeployHistoryCard({ history }: { history: HistoryRequests }) {
   const [opens, setOpens] = useState(0)
   /** a refusal said under the row, Ghost's own words in mono */
   const [note, setNote] = useState<{ id: string; words: string; detail?: string } | null>(null)
+  /** Story 7.32 — Re-activate's request is out */
+  const [acting, setActing] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
+  /** the row's one button, Roll back or Re-activate */
   const rollBack = useRef<HTMLButtonElement>(null)
 
   /** History, read and DRAWN before it returns (`flushSync`), so focus lands on what it drew — or null when the read failed */
@@ -146,14 +153,16 @@ function DeployHistoryCard({ history }: { history: HistoryRequests }) {
 
   /** AN ENDING, SAID ONCE (UX-DR12) — the confirm's put-back or its check's refusal, in History's own words (`actSaid`), as the
    *  drawer's `settle` says them: live, on the site or gone — the card read again, focus on its heading; a stale answer (409 `live`
-   *  or `elsewhere`) or one whose fate is unknown — read again, then under the row if that version is still the undo, else in the
-   *  region with focus on the heading (a lost answer that landed said as live); any other refusal — under the row, nothing read
-   *  again, and the confirm's close puts focus back on the Roll back */
+   *  or `elsewhere`) or one whose fate is unknown — read again, then under the row if that version is still the card's, else in the
+   *  region, and drawn under the card's line, with focus on the heading (a lost answer that landed said as live); any other refusal —
+   *  under the row, nothing read again, and the confirm's close puts focus back on the Roll back */
   const settle = async (row: HistoryRow, outcome: ActOutcome): Promise<void> => {
     const words = actSaid(outcome, row.n, row.host)
     if (outcome.kind === 'live' || outcome.kind === 'uploaded' || outcome.kind === 'gone') {
       say(words)
-      await load()
+      const after = await load()
+      // on the site, not live, and no row of the card's (it was never live before): drawn under the card's line
+      if (outcome.kind === 'uploaded' && !(after?.kind === 'live' && after.undo?.id === row.id)) setNote({ id: row.id, words })
       heading.current?.focus()
       return
     }
@@ -161,7 +170,9 @@ function DeployHistoryCard({ history }: { history: HistoryRequests }) {
     if (mayHaveLanded(outcome) || (outcome.kind === 'refused' && (outcome.code === 'live' || outcome.code === 'elsewhere'))) {
       const after = await load()
       if (after?.kind !== 'live' || after.undo?.id !== row.id) {
-        say(mayHaveLanded(outcome) && after?.kind === 'live' && after.live.id === row.id ? HW.said.live(row.n, row.host) : words)
+        const landed = mayHaveLanded(outcome) && after?.kind === 'live' && after.live.id === row.id
+        if (!landed) setNote(noted)
+        say(landed ? HW.said.live(row.n, row.host) : after === null ? `${words} ${HW.cardFailed}` : words)
         heading.current?.focus()
         return
       }
@@ -172,8 +183,20 @@ function DeployHistoryCard({ history }: { history: HistoryRequests }) {
     setNote(noted)
   }
 
+  /** RE-ACTIVATE (R-321; no confirm, as the drawer's): its ending is `settle`'s, and a refusal under the row puts focus back on it */
+  const reactivate = async (row: HistoryRow): Promise<void> => {
+    if (acting) return
+    setNote(null)
+    setActing(true)
+    const outcome: ActOutcome = await history.act(row.id).catch((): ActOutcome => ({ kind: 'failed' }))
+    setActing(false)
+    await settle(row, outcome)
+  }
+
   const live = shown.kind === 'live' ? shown.live : null
   const undo = shown.kind === 'live' ? shown.undo : null
+  /** R-321 — the row is a Roll back that did not finish */
+  const unfinished = undo?.action === 'reactivate'
   /** the line under the title: the Live version and its time, or the state's one sentence */
   const line =
     shown.kind === 'live' ? (
@@ -217,28 +240,49 @@ function DeployHistoryCard({ history }: { history: HistoryRequests }) {
               <p data-history-card-line className="m-0 text-[12px] text-ink-soft-aa [text-wrap:pretty]">{line}</p>
             </div>
           </div>
+          {/* a sentence whose version is no row of the card's (Story 7.32): drawn, as `settle` says it in the region */}
+          {note === null || note.id === undo?.id ? null : <p data-history-note={note.id} className="m-0 text-[11.5px] leading-[1.5] text-danger-text [text-wrap:pretty]">{note.words}</p>}
           {undo === null || live === null ? null : (
             // D4f `:408-411`: the version before the Live one, its time as History draws it, and its Roll back; the row wraps the
-            // button under the chip and the time where the width runs out (v10, another year, a 320 phone) — never sideways
-            <div data-history-undo={versionLabel(undo.n)} className="relative flex flex-wrap items-center gap-[9px] rounded-thumb border border-line px-[11px] py-[9px]">
-              {versionChip(undo, false)}
+            // button under the chip and the time where the width runs out (v10, another year, a 320 phone) — never sideways. R-321: a
+            // Roll back that did not finish, as D2d draws it
+            <div
+              data-history-undo={versionLabel(undo.n)}
+              data-history-uploaded={unfinished || undefined}
+              className={`relative flex flex-wrap items-center gap-[9px] rounded-thumb border px-[11px] py-[9px] ${unfinished ? 'border-sky-line bg-sky-wash' : 'border-line'}`}
+            >
+              {versionChip(undo, unfinished)}
               <span data-history-time className="grow text-[11.5px] text-ink-soft">{timeLabel(undo.acceptedAt, now)}</span>
               <button
                 ref={rollBack}
                 type="button"
                 data-history-act={undo.id}
-                aria-haspopup="dialog"
+                aria-haspopup={unfinished ? undefined : 'dialog'}
                 aria-describedby={note?.id === undo.id ? 'small-screen-history-note' : undefined}
+                aria-busy={acting || undefined}
+                aria-disabled={acting || undefined}
                 onClick={() => {
+                  if (unfinished) return void reactivate(undo)
                   setNote(null)
                   setAsking(undo)
                   setOpens((n) => n + 1)
                 }}
-                className={`inline-flex h-11 shrink-0 items-center gap-[7px] whitespace-nowrap rounded-thumb px-[14px] text-[13px] font-semibold transition-colors ${variants['coral-outline']} ${ring}`}
+                className={`inline-flex h-11 shrink-0 items-center gap-[7px] whitespace-nowrap rounded-thumb px-[14px] text-[13px] font-semibold transition-colors ${variants[unfinished ? 'coral' : 'coral-outline']} ${ring}`}
               >
-                <RollBack size={13} />
-                {HW.rollBackName(undo.n)}
+                {unfinished ? (
+                  <BusyLabel pending={acting} busy={HW.activating}>
+                    <Bolt size={13} strokeWidth={1.9} />
+                    {HW.reactivateName(undo.n)}
+                  </BusyLabel>
+                ) : (
+                  <>
+                    <RollBack size={13} />
+                    {HW.rollBackName(undo.n)}
+                  </>
+                )}
               </button>
+              {/* D2d's line — its own sentence in its place once one is said */}
+              {unfinished && note?.id !== undo.id ? <span data-history-line className="basis-full text-[11.5px] leading-[1.5] text-ink-soft">{HW.notLive}</span> : null}
               {/* a refusal, said under the row — History's own (`RowNote`), its polite region there before its words */}
               <RowNote id="small-screen-history-note" rowId={undo.id} note={note} />
             </div>

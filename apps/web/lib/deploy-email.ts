@@ -65,10 +65,10 @@ export type EndedDeploy = {
 const isFinding = (e: DeployError | Finding): e is Finding => 'level' in e
 const projectPath = (id: string) => `/projects/${id}`
 
-/** STORY 7.32 (DW-425, R-320) — Ghost holds the theme, and may have switched to it: the switch's answer was lost, or we lost track of the
- *  deploy once the switch began (killed while activating) */
-const maybeLive = ({ error, stage_timings: t }: EndedDeploy['job']): boolean =>
-  t.activating?.lost === true || (error?.code === 'deploy_lost' && t.activating !== undefined)
+/** STORY 7.32 (DW-425, R-320) — Ghost holds the theme, and may have switched to it: the switch's answer was lost, or we were killed
+ *  inside it, so its stage never closed (no `ms`). An earlier switch Ghost refused has closed, and is no "maybe" (the Review) */
+const maybeLive = ({ error, stage_timings: { activating } }: EndedDeploy['job']): boolean =>
+  activating?.lost === true || (error?.code === 'deploy_lost' && activating !== undefined && activating.ms === undefined)
 
 /** THE NOTIFICATION, by the deploy's status. `link` is the failure's in-app fix, else the project. Throws only where AD-25's payload
  *  does not parse */

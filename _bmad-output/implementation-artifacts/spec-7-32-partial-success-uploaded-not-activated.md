@@ -2,7 +2,7 @@
 title: 'Story 7.32 — Partial success: uploaded, not activated'
 type: 'feature'
 created: '2026-12-07'
-status: 'in-progress'
+status: 'in-review'
 baseline_commit: '3dcd703f188e12d7826ae092bd0b832e6db1d856'
 owner_test: pending
 review_loop_iteration: 0
@@ -143,7 +143,7 @@ is in Design Notes § What the two questions decide:
 **Ghost, read in source (6.58.0, npm)**
 - `core/server/api/endpoints/themes.js:62-63`: `activate` switches the running site, and only then writes the `active_theme` setting. A 500
   between the two leaves the theme live. Hence "5xx is lost".
-- `core/server/services/themes/activate.js:46-60`: activating the theme that is already active is not refused, so pressing Re-activate is
+- `core/server/services/themes/activate.js:46-62`: activating the theme that is already active is not refused, so pressing Re-activate is
   always safe.
 
 ## Tasks & Acceptance
@@ -187,7 +187,38 @@ is in Design Notes § What the two questions decide:
 - Given a site holding exactly a version Inflozo made for it, when Run checks or a Roll back's check compares it, then it reads
   "Nothing changed on your site since v{n}"; and given one file edited by hand, then D3a still stops the ship.
 
+### Review Findings
+
+*(Five layers, 2026-12-07. Every patch is applied; nothing is left open.)*
+
+- [x] [Review][Decision] On a phone, a Roll back that did not finish showed no sentence and offered another version's Roll back (DW-426) —
+  **R-321** (Question 3): the sentence, and Re-activate for that version [`retention.ts` `phoneCard`, `small-screen-notice.tsx`]
+- [x] [Review][Patch] A Roll back whose record failed half-way left the version it replaced offering Re-activate, which would have marked
+  that one Live over the other's files: an upload Ghost took is recorded before anything else [`put-back.ts` `putBackHeld`]
+- [x] [Review][Patch] When our database failed and the list could not be read again either, R-319's sentence was never seen: it is drawn
+  above "Couldn't load your history", on the phone too [`deploy-history.tsx` `unread`, `small-screen-notice.tsx`]
+- [x] [Review][Patch] "…but History couldn't record it" left the old list on screen: it is `deploy_lost` too, so the list is read again
+  [`put-back.ts`]
+- [x] [Review][Patch] A Restore original whose own request failed never read the list again, though the frozen list says it does
+  [`deploy-history.tsx` `restoreBack`]
+- [x] [Review][Patch] The notification said "may already be live" of a Re-activate that failed before it sent anything, after a switch Ghost
+  had refused; and of an off-list write, never sent [`deploy-email.ts` `maybeLive`, `run.ts` `failInfra`]
+- [x] [Review][Patch] A lost switch was forgotten when Re-activate met a busy or moved site or a refused key, and the window said "nothing on
+  your site changed" again: only Ghost taking the theme, or its 422, settles it [`run.ts` `activateStep`]
+- [x] [Review][Patch] History called an off-list upload "may already be live" though it was never sent [`put-back.ts`]
+- [x] [Review][Patch] Untested: two of Restore original's branches, "a lost switch is never a re-upload", and the new query's columns; the
+  tests' "ours" was a code the product never throws; nothing ran `put-back-io.ts`' copy of the query, and walk 133c now does
+- [x] [Review][Patch] Documents and comments: FR-J8's (4), FR-J11, three places in `EXPERIENCE.md`, R-319's wider reading, `activateAnswer`,
+  `DriftRecord`; and the logs now say whether a write was sent
+- [x] [Review][Defer] Re-activate can mark the wrong version Live after an upload whose answer was lost [`retention.ts` `actionOf`] —
+  deferred, pre-existing (DW-427, Story 15.5)
+- [x] [Review][Defer] A ship whose last record fails can leave two Live rows [`run.ts` `goLive`] — deferred, pre-existing (DW-428, Story 15.5)
+
 ## Spec Change Log
+
+- **2026-12-07, the Review (owner, R-321):** on a phone, a Roll back that did not finish shows its sentence and a Re-activate on D4f's card.
+  The frozen section is unchanged: "no new screen" holds, and the matrix's "Roll back's switch lost" row (the sentence, focus on Re-activate)
+  now holds on the phone too.
 
 ## Design Notes
 
@@ -249,6 +280,19 @@ With either, if you choose "Leave it for now", History goes on showing v5 as "Up
 
 **Ruled: option 1 (owner, 2026-12-07).** R-320.
 
+### Question 3 — On a phone, what should the Deploy history card show when a Roll back didn't finish? *(Review, 2026-12-07)*
+
+**Example:** on your phone you roll `mayachen.example.com` back from v5 to v4. Ghost takes v4, but the switch to it fails or its answer is
+lost. Today the phone then shows "Live v5" and one button, "Roll back to v3", which is not the version you asked for. The sentence about what
+happened to v4 is only read aloud by a screen reader. On a computer, History shows both the sentence and a Re-activate button for v4.
+
+1. The phone shows the sentence, and the button becomes "Re-activate v4", the same as on a computer. One tap finishes what you started.
+   **(RECOMMENDED)**
+2. The phone shows the sentence, but the only button stays "Roll back to v3". You finish on a computer.
+3. Leave it for later.
+
+**Ruled: option 1 (owner, 2026-12-07).** R-321.
+
 ## Owner's manual test
 
 **Before you start:** Deploy plants a new test account on your go, and puts the real values here.
@@ -257,8 +301,8 @@ With either, if you choose "Leave it for now", History goes on showing v5 as "Up
   v2: that is what a lost answer looks like.
 - `ghost6.inflozo.com` still shows Casper.
 
-Use a laptop at full width. You also need your own login to Ghost Admin on `ghost6.inflozo.com`. Nobody can force the two new sentences by
-hand, so at Deploy Claude sends you a picture of each.
+Use a laptop at full width. You also need your own login to Ghost Admin on `ghost6.inflozo.com`. Nobody can force the two new sentences, or
+the phone's Re-activate, by hand, so at Deploy Claude sends you a picture of each.
 
 1. **URL:** `https://app.inflozo.com/sign-in`. **Screen:** Sign in. **Do:** sign in, then open the link that arrives. **Type:**
    `umngkmr+partial732@gmail.com`. **See:** Projects, with "Partial test".
@@ -303,7 +347,10 @@ of `RESEND_TEST_INBOX`, connected to T1 with `GHOST6_STAFF_ACCESS_TOKEN`, "Parti
   The deploy is still `uploaded`; Resend (`RESEND_READ_API_KEY`) holds no deploy email for the address. With the right key back, History's
   Re-activate: exactly one `theme_activate` and no `theme_upload` in the audit rows, no new job, T1 serving the theme.
 - **(c) DW-397.** A second ship, then its row planted as a lost answer leaves it (`failed`, nothing accepted), the first made live
-  again. Run checks: D3c since v2. **Control:** that row's manifest set aside, the same check is D3a.
+  again. Run checks: D3c since v2. **Control:** that row's manifest set aside, the same check is D3a. *(The Review: and the check before a
+  Roll back, both ways.)*
+- **(e) R-321** *(the Review)*. v2 set as a Roll back that did not finish leaves it: on the phone, D4f's row is v2's Re-activate; one tap
+  sends one `theme_activate`.
 - **(d) Killed while activating.** One job planted untouched for ten minutes, 132's safety control first, then
   `https://inflozo.com/api/cron/prune-artifacts` with `CRON_SECRET`: one notification in Question 2's words, no email.
 - **Not forced on real infrastructure:** a lost answer itself (T1 cannot be made to drop one). The unit tests and the journeys hold it.
@@ -340,6 +387,7 @@ Walk step 133 is written and `node --check`ed, never executed.
   (the reading above); `deploy-run.test.ts`' control in "the baseline follows a Roll back" (DW-397's unrecorded Roll back itself) and
   `write_not_allowed`'s title in "7.31 not live yet" (`deploy_lost` with `activating` entered).
 - **On a phone** a Roll back's lost switch is said to screen readers only: DW-426, which Story 7.23c's `uploaded` ending already had.
+  *(Fixed at the Review, R-321.)*
 - **Left as it is:** `callTwice`'s first try throws ours after Ghost switched, and its second gets a 4xx: read as a refusal. The spec forbids
   touching `callTwice`.
 
@@ -362,3 +410,24 @@ Walk step 133 is written and `node --check`ed, never executed.
 | Drift: an unrecorded Roll back | `deploy-run.test.ts` "drift, an unrecorded Roll back"; `put-back.test.ts` "the check before a Roll back" |
 | Drift: a real edit | "drift, our own lost upload", its control, and "the check before a Roll back"; D3a drawn: journey 7.21 (a) |
 | Drift: versions unreadable | `deploy-run.test.ts` "the versions made cannot be read"; `put-back.test.ts` "the check before a Roll back" |
+
+### Review results (2026-12-07)
+
+**Real services, on the Dev head `3b0402d4`** (the owner's in-session go: "1. Go, up to 4 runs"). Keys read in-process by name, none printed.
+- **Vercel and CI** (`GITHUB_TOKEN`, `VERCEL_TOKEN`): check, rls, deploy and matrix green; `dpl_3Atk2WW8Bzd2SWqAHG3SU8YoQdHx` READY, serving
+  `app.inflozo.com` and `inflozo.com`.
+- **Walk step 133, run 1** (a cut of steps 1–5 and 133, from a clean worktree at that sha): **0 FAIL, 56 PASS**, on its first run ever.
+  - (a) T1 `ghost6.inflozo.com` held `inflozo-partial-test` and still served Casper; the deploy `uploaded`, its zip and binding, one
+    notification "v1 is on ghost6.inflozo.com but isn't live yet".
+  - (b) T1's real 401 (`ghost_key_refused`, S8d′): still `uploaded`. The right key back, History's Re-activate sent one `theme_activate`, no
+    `theme_upload` and no job, and T1 served the theme. Resend (`RESEND_READ_API_KEY`) held no email for the address.
+  - (c) Run checks read "Nothing changed on your site since v2"; **control:** that manifest set aside, D3a since v1.
+  - (d) `prune-artifacts` (`CRON_SECRET`) settled the one planted job: "v92 is on ghost6.inflozo.com and may already be live", no email.
+  - Put back: Casper active, the theme deleted, `routes.yaml` 130 bytes as before, the account and its objects deleted, counts equal.
+- **Supabase production** (`SUPABASE_SECRET_KEY`, read-only): the new query's exact shape answered 200, its order and user scope held.
+  **Controls:** an unknown column 400 `42703`, an unknown status 400 `22P02`, another user's id 0 rows. No site holds two Live rows.
+- **Ghost 6.58.0's source** (npm): `themes.js:62-63` switches, then writes the setting; `activate.js:46-62` refuses only a theme it does not
+  hold. Every refusal (4xx) comes before the switch, so "5xx is lost, 4xx is known" is right.
+
+**Local gates on the reviewed tree:** `pnpm check` exit 0 (apps/web 1391/1391); `pnpm keyboard` exit 0, 445 passed (36.2m); the documentation
+gate green twice. **Controls:** ten of the patches' rules reverted one at a time, each turning its own test red.

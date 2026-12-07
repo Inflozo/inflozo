@@ -63,8 +63,9 @@ import { compareLive, sendActivate, sendUpload, STALLED_MS, twice, type Called, 
  * STORY 7.32 — WHAT NEITHER MAY SAY (DW-424, R-319). Once a write was SENT to Ghost (`sent`, from just before the first), a failure of
  * ours is `deploy_lost` in `HISTORY_WORDS.lost`' sentence ("may already be live"), never "before anything reached your site"; so is an
  * activation whose answer was lost (`activationLost`, Ship it's own predicate) — after a Roll back's accepted upload the row is still
- * D2d's `uploaded`. And "Try again" works: the site's other live versions are demoted BEFORE this one is written live (`goLive`), so a
- * demote that fails never leaves two Live rows a second press would refuse as `live`.
+ * D2d's `uploaded`. And "Try again" works: an upload Ghost took is recorded at once, so this version is the newest accepted whatever
+ * fails next (its own Re-activate, and never another version's over its files), and the site's other live versions are demoted BEFORE
+ * this one is written live (`goLive`), so a demote that fails never leaves two Live rows a second press would refuse as `live`.
  */
 
 /** what the put-back reads of the version's row */
@@ -184,7 +185,8 @@ async function locked<T>(io: PutBackIo, a: { projectId: string; userId: string }
   }
 }
 
-/** STORY 7.32 (R-319) — History lost track of a put-back or a restore once a write was sent: the theme may already be live */
+/** STORY 7.32 (R-319) — History lost track of a put-back or a restore once a write was sent: the theme may already be live, or Ghost
+ *  acted and History could not record it (`unrecorded`). One code for both, so the drawer and the phone's card read the list again */
 const lostTrack = (message: string): { refused: DeployError } => ({ refused: { code: 'deploy_lost' satisfies DeployCode, message } })
 
 export async function putBack(io: PutBackIo, a: Asked): Promise<PutBackOutcome> {
@@ -219,12 +221,12 @@ async function putBackHeld(io: PutBackIo, a: Asked, key: string | null): Promise
       io.log('put-back: lost track once a write was sent', { code: 'deploy_lost' })
       return lostTrack(HISTORY_WORDS.lost(n, host))
     }
-    /** live: every other row live on the site demoted, then this row live, activated and stamped (and accepted, after an upload) — in
-     *  that order, so a record that fails half-way is one a second press mends (Story 7.32). Every caller `return await`s it: a bare
-     *  `return goLive()` leaves the `try` before its writes fail, and the catch never hears them */
-    const goLive = async (accepted: boolean): Promise<PutBackOutcome> => {
+    /** live: every other row live on the site demoted, then this row live, activated and stamped — in that order, so a record that
+     *  fails half-way is one a second press mends (Story 7.32). Every caller `return await`s it: a bare `return goLive()` leaves the
+     *  `try` before its writes fail, and the catch never hears them */
+    const goLive = async (): Promise<PutBackOutcome> => {
       await twice(io, 'demote', () => io.deploys.demote({ siteId: row.site_id, userId: a.userId, except: row.id }))
-      await twice(io, 'put-back live', () => io.deploys.update(row.id, a.userId, { status: 'live', activated: true, activated_at: now, ...(accepted ? { accepted_at: now } : {}) }))
+      await twice(io, 'put-back live', () => io.deploys.update(row.id, a.userId, { status: 'live', activated: true, activated_at: now }))
       return 'live'
     }
     const activation = (): Promise<Called> => sendActivate(io, { siteId: row.site_id, themeName: row.theme_name, route: ROUTE })
@@ -239,7 +241,7 @@ async function putBackHeld(io: PutBackIo, a: Asked, key: string | null): Promise
       if ('failed' in activated) return ghostSaid(activated.failed)
       if ('ok' in activated) {
         acted = n
-        return await goLive(false)
+        return await goLive()
       }
       // busy, as `uploadAnswer` reads the same status
       if (answer.status === 429) return ghostSaid('ghost_unavailable')
@@ -253,28 +255,27 @@ async function putBackHeld(io: PutBackIo, a: Asked, key: string | null): Promise
     const bytes = await twice(io, 'artifact get', () => io.artifacts.get(row.artifact_path as string))
     sent = n
     const posted = await sendUpload(io, { siteId: row.site_id, themeName: row.theme_name, bytes, route: ROUTE })
-    // no answer is said as Ghost's; anything else thrown is ours, and the chokepoint's audit write can throw after Ghost took the zip
-    if ('thrown' in posted) return posted.thrown === 'ghost_unreachable' ? ghostSaid(posted.thrown) : lost()
+    // ours: the chokepoint's audit write can throw after Ghost took the zip. No answer is said as Ghost's, as Ship it says it
+    if ('thrown' in posted) return posted.thrown === 'deploy_infrastructure' ? lost() : ghostSaid(posted.thrown)
     const upload = uploadAnswer(posted)
     // Ghost said no (its 422 `ThemeValidationError` among them): nothing recorded, the site untouched — never retried (VERIFY 10)
     if ('failed' in upload) return ghostSaid(upload.failed, upload.detail)
     acted = n
-    // R-264: an upload under the ACTIVE name is live at once — no activation is sent
-    if (upload.active) return await goLive(true)
-    // accepted, under an inactive name: Ghost holds these files now (DW-400), then the activation
+    // accepted: Ghost holds these files now (DW-400)
     await twice(io, 'put-back uploaded', () => io.deploys.update(row.id, a.userId, { status: 'uploaded', accepted_at: now }))
+    // R-264: an upload under the ACTIVE name is live at once — no activation is sent
+    if (upload.active) return await goLive()
     const answer = await activation()
-    if (!('thrown' in answer) && 'ok' in activateAnswer(answer)) return await goLive(false)
+    if (!('thrown' in answer) && 'ok' in activateAnswer(answer)) return await goLive()
     // the theme is on the site whatever the activation answered: D2d's row, Re-activate from there — and, where its answer was lost,
     // it may be live too
     return activationLost(answer) ? lost() : 'uploaded'
   } catch (e) {
     // a database or store answer, twice (AD-20's rule): ours, said as such — once a write was sent, as a version that may be live
     // (R-319); once Ghost has acted, as what it is: the version reached the site and History could not record it
-    io.log('put-back: infrastructure failed', { code: (e as { code?: string } | null)?.code, acted: acted === null ? 'no' : 'yes' })
-    const ours = deployError('deploy_infrastructure', { host })
-    if (acted !== null) return { refused: { ...ours, message: HISTORY_WORDS.unrecorded(acted, host) } }
-    return sent !== null ? lostTrack(HISTORY_WORDS.lost(sent, host)) : { refused: ours }
+    io.log('put-back: infrastructure failed', { code: (e as { code?: string } | null)?.code, sent: sent === null ? 'no' : 'yes', acted: acted === null ? 'no' : 'yes' })
+    if (acted !== null) return lostTrack(HISTORY_WORDS.unrecorded(acted, host))
+    return sent !== null ? lostTrack(HISTORY_WORDS.lost(sent, host)) : { refused: deployError('deploy_infrastructure', { host }) }
   }
 }
 
@@ -353,7 +354,7 @@ async function restoreHeld(io: PutBackIo, a: { userId: string; projectId: string
     // the store no longer has it (purged, or a capture replacing it since the read): gone, as the download's 404 — never "try again"
     if (bytes === null) return 'gone'
     const posted = await sendUpload(io, { siteId: linked.siteId, themeName: name, bytes, route: ROUTE })
-    if ('thrown' in posted) return posted.thrown === 'ghost_unreachable' ? ghostSaid(posted.thrown) : lost()
+    if ('thrown' in posted) return posted.thrown === 'deploy_infrastructure' ? lost() : ghostSaid(posted.thrown)
     const upload = uploadAnswer(posted)
     // Ghost said no (its 422 among them): nothing changed — never retried (VERIFY 10)
     if ('failed' in upload) return ghostSaid(upload.failed, upload.detail)
@@ -364,9 +365,8 @@ async function restoreHeld(io: PutBackIo, a: { userId: string; projectId: string
     // on the site, not live — or, its answer lost, perhaps live: nothing written
     return activationLost(again) ? lost() : 'uploaded'
   } catch (e) {
-    io.log('restore: infrastructure failed', { code: (e as { code?: string } | null)?.code, acted: acted ? 'yes' : 'no' })
-    const ours = deployError('deploy_infrastructure', { host })
-    if (acted) return { refused: { ...ours, message: HISTORY_WORDS.restoreUnrecorded(host) } }
-    return sent ? lostTrack(HISTORY_WORDS.restoreLost(host)) : { refused: ours }
+    io.log('restore: infrastructure failed', { code: (e as { code?: string } | null)?.code, sent: sent ? 'yes' : 'no', acted: acted ? 'yes' : 'no' })
+    if (acted) return lostTrack(HISTORY_WORDS.restoreUnrecorded(host))
+    return sent ? lostTrack(HISTORY_WORDS.restoreLost(host)) : { refused: deployError('deploy_infrastructure', { host }) }
   }
 }

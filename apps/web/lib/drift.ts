@@ -34,7 +34,8 @@ export type DriftFile = { path: string; label: string; category?: string }
 /** Why the live theme could not be read (D3b). `declined` is `no_token` on a site whose Not now is recorded (R-278) */
 export type DriftCause = 'no_token' | 'declined' | 'token_refused' | 'role' | 'missing' | 'unreachable' | 'unreadable'
 export const DRIFT_CAUSES: readonly DriftCause[] = ['no_token', 'declined', 'token_refused', 'role', 'missing', 'unreachable', 'unreadable']
-/** `stage_timings.drift`: the read in flight, D3c's pass (`since` = the baseline's version), D3a's three lists, or D3b's cause.
+/** `stage_timings.drift`: the read in flight, D3c's pass (`since` = the version the live files match — the
+ *  baseline's, or since Story 7.32 another Inflozo made), D3a's three lists, or D3b's cause.
  *  `theme` is the bound name that was read — D3b's `missing` words, and the live copy's download name */
 export type DriftRecord =
   | { kind: 'reading' }

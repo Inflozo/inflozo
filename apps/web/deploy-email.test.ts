@@ -126,6 +126,8 @@ test('7.32 (DW-425, R-320) the notification where Ghost may have switched — th
   assert.deepEqual(said('uploaded', lost, { uploading: at, activating: at }), [maybe, DEPLOY_WORDS.lost(HOST), 'uploaded'])
   assert.deepEqual(said('uploaded', null, { activating: at }), [notYet, DEPLOY_WORDS.notLiveTitle, 'uploaded'])
   assert.deepEqual(said('uploaded', lost, { uploading: at }), [notYet, DEPLOY_WORDS.lost(HOST), 'uploaded'])
+  // an earlier switch, refused and closed: losing track before another was sent is no "maybe"
+  assert.deepEqual(said('uploaded', lost, { uploading: at, activating: { ...at, ms: 900 } }), [notYet, DEPLOY_WORDS.lost(HOST), 'uploaded'])
   assert.deepEqual(said('uploaded', deployError('ghost_key_refused', { host: HOST, siteId: S }), { activating: at }), [notYet, DEPLOY_WORDS.keyRefused, 'uploaded'])
   assert.deepEqual(said('failed', lost, { uploading: at, activating: at })[0], `Deploy failed on ${HOST}`)
   assert.deepEqual(said('live', null, { activating: { ...at, lost: true } })[0], `${HOST} is live`)

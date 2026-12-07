@@ -6869,7 +6869,9 @@ email and no notification. If you have not shipped again, the email still comes.
   again" does not fit a Roll back, so Story 7.32's card asks the owner for the words.
 - **The rule.** From just before History's first write to Ghost, a failure of ours is the code `deploy_lost` with this sentence, {host}
   being the site's, and the list is read again. So is a Roll back or a Restore original whose upload landed and whose activation's
-  answer was lost. Before any write the old sentence stands, because it is true.
+  answer was lost. Before any write the old sentence stands, because it is true. *(Story 7.32's Review, 2026-12-07, as built from the
+  spec's "one predicate": a History Re-activate's bare switch, and Restore original's first one, count too when their answer was lost — so
+  a site offline at that moment reads this sentence, not "We couldn't reach {host}".)*
 - **Declined.** Option 2, "We lost track part-way. Check {host}, and try again if v3 isn't there."
 - Targets:
   - ✅ this entry;
@@ -6897,6 +6899,25 @@ built, says "v5 is on mayachen.example.com and may already be live". (RECOMMENDE
   - ✅ `epics.md`: Story 7.32's card (a dated note); `EXPERIENCE.md`'s Partial Success row;
   - ✅ `deferred-work.md` DW-425's note; `epic-7-context.md`;
   - ✅ `apps/web/lib/deploy.ts`, `lib/deploy-email.ts`, the deploy wizard — Story 7.32's Dev; `prd.md` FR-J8's and AD-20's dated notes.
+
+**R-321 — On a phone, a Roll back that did not finish is finished there.** Story 7.32's Review, Question 3, ruled **option 1** (owner,
+2026-12-07, in the session): *"The phone shows the sentence, and the button becomes "Re-activate v4", the same as on a computer. One tap
+finishes what you started. (RECOMMENDED)"*
+
+- **Why it was a question.** DW-426: after a Roll back from v5 to v4 whose switch failed or whose answer was lost, D4f's card showed "Live
+  v5" and "Roll back to v3"; the sentence about v4 was read aloud by a screen reader and shown to nobody. A Re-activate there is a control
+  D4f does not draw.
+- **The rule.** Where the version rolled back to is on the site and not live, the card's row is that version's: D2d's sky, D2d's line, and
+  Re-activate in coral, one press with no confirm, in place of the undo. A version never live before (a Deploy only, or a new version whose
+  switch failed) leaves the undo, so the phone always keeps FR-J9's Roll back. The sentence History says is always drawn on the phone: under
+  that row, else under the card's line.
+- **Declined.** Option 2, the sentence alone; option 3, later.
+- Targets:
+  - ✅ this entry;
+  - ✅ Story 7.32's spec (Question 3's Ruled line);
+  - ✅ `epics.md`: Story 7.32's card (a dated note); `EXPERIENCE.md`'s Small Screen Notice row and its phone paragraph;
+  - ✅ `deferred-work.md` DW-426 (done); `epic-7-context.md`;
+  - ✅ `apps/web/lib/retention.ts` `phoneCard`; `components/editor/small-screen-notice.tsx` — Story 7.32's Review.
 
 ## B · Approved decisions superseded by this session
 

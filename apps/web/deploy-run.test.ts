@@ -2710,7 +2710,7 @@ test('7.31 ours, BEFORE the upload began (the stored zip fails twice, the job al
 
 test('7.31 (DW-376, R-316) ours, AFTER the upload began — the call threw infrastructure twice, an off-list write, the binding or the row\'s write failing twice after Ghost took it: `deploy_lost` in its own sentence, the deploy failed and never at `checking`, one email that never says the site has not changed', async () => {
   const cases: [string, () => ReturnType<typeof world>][] = [
-    ['the chokepoint threw twice', () => world({ upload: [adminError('audit_unavailable'), adminError('audit_unavailable')] })],
+    ['the chokepoint threw twice', () => world({ upload: [adminError('credential_store_unavailable'), adminError('credential_store_unavailable')] })],
     ['the off-list write', () => world({ upload: [adminError('write_not_allowed')] })],
     ['the binding\'s write', () => {
       const w = world({})
@@ -2748,7 +2748,7 @@ test('7.31 (DW-376, R-316) ours, AFTER the upload began — the call threw infra
     for (const untrue of [DEPLOY_MAIL.unchanged, 'before anything reached your site']) assert.ok(!text.includes(untrue) && !html.includes(untrue), `${name}: ${untrue}`)
   }
   // the control: the same throw one attempt only is retried and ships, nothing lost
-  const once = world({ upload: [adminError('audit_unavailable'), okAnswer()] })
+  const once = world({ upload: [adminError('credential_store_unavailable'), okAnswer()] })
   const ok = await shipped(once)
   assert.equal(ok.stage, 'done')
   assert.deepEqual(toldOf(once), { rows: ['live'], mails: [] })
@@ -2784,7 +2784,7 @@ test('7.31 ours after Ghost HOLDS the theme: the job is `deploy_lost`, its deplo
 })
 
 test('7.31 the deploy\'s row that cannot be settled — ours, or Ghost\'s refusal our write of it lost (routine call 5): logged, the job left moving and nothing told yet — the stall rule settles both and tells once', async () => {
-  for (const upload of [[adminError('audit_unavailable'), adminError('audit_unavailable')], [bad(401)]]) {
+  for (const upload of [[adminError('credential_store_unavailable'), adminError('credential_store_unavailable')], [bad(401)]]) {
     const w = world({ upload })
     const job = await begin(w)
     const read = w.io.deploys.read
@@ -2992,7 +2992,7 @@ test('7.31 (the Review) a Cancel tells nobody, however the work it stopped then 
 })
 
 test('7.31 not live yet — Deploy only (D2f), an activation Ghost did not take (D2e), one it refused: NO email, one row `uploaded` with the refusal\'s sentence or "not live"', async () => {
-  // RE-EXPECTED by Story 7.32 (R-320): an activation that threw is one whose answer was lost, and ours once it began may have landed
+  // RE-EXPECTED by Story 7.32 (R-320): an activation that threw is one whose answer was lost — but an off-list write was never sent
   const NOT_YET = `v1 is on ${HOST} but isn't live yet`
   const MAYBE = `v1 is on ${HOST} and may already be live`
   const cases: [string, ReturnType<typeof world>, 'upload' | 'activate', string, string][] = [
@@ -3000,7 +3000,7 @@ test('7.31 not live yet — Deploy only (D2f), an activation Ghost did not take 
     ['D2e', world({ activate: [bad(422, { errors: [{ type: 'ValidationError', message: 'no such theme' }] })] }), 'activate', NOT_YET, DEPLOY_WORDS.notLiveTitle],
     ['D2e, the call threw', world({ activate: [adminError('ghost_unreachable')] }), 'activate', MAYBE, DEPLOY_WORDS.maybeLiveTitle],
     ['refused', world({ activate: [bad(401)] }), 'activate', NOT_YET, DEPLOY_WORDS.keyRefused],
-    ['ours', world({ activate: [adminError('write_not_allowed')] }), 'activate', MAYBE, LOST],
+    ['ours', world({ activate: [adminError('write_not_allowed')] }), 'activate', NOT_YET, LOST],
   ]
   for (const [name, w, mode, title, body] of cases) {
     const job = await shipped(w, mode)
@@ -3213,7 +3213,7 @@ test('7.32 partial success, whole (FR-J8): the upload taken and the activation r
 test('7.32 (DW-425, R-320) the switch\'s answer lost — no answer, ours twice, or Ghost\'s 5xx; from Ship it and from Re-activate: `done`, `uploaded`, the fourth ending, and a row that says it may already be live; no email. The controls: an answer Ghost gave (422, 404, 429, a redirect) keeps D2e\'s words', async () => {
   const roads: [string, Array<Answer | Error>, boolean][] = [
     ['no answer', [adminError('ghost_unreachable')], true],
-    ['ours, twice', [adminError('audit_unavailable'), adminError('audit_unavailable')], true],
+    ['ours, twice', [adminError('credential_store_unavailable'), adminError('credential_store_unavailable')], true],
     ['500', [bad(500, {}, 'Internal Server Error')], true],
     ['503', [bad(503)], true],
     ['504, no JSON', [bad(504, null, '<html>')], true],
@@ -3245,7 +3245,7 @@ test('7.32 (DW-425, R-320) the switch\'s answer lost — no answer, ours twice, 
   }
 })
 
-test('7.32 the switch lost, then Re-activate: 200 is live; 422 is D2e\'s ordinary words; lost again says it again; a refused key is S8d′ and "isn\'t live yet" — each activation starts its stage afresh', async () => {
+test('7.32 the switch lost, then Re-activate: 200 is live; 422 is D2e\'s ordinary words; lost again says it again; and an answer that says nothing of the switch already sent (429, a redirect, a refused key — S8d′) leaves it a maybe', async () => {
   const run = async (...second: Array<Answer | Error>) => {
     const w = world({ activate: [bad(503), ...second] })
     const job = await shipped(w)
@@ -3258,7 +3258,38 @@ test('7.32 the switch lost, then Re-activate: 200 is live; 422 is D2e\'s ordinar
   assert.deepEqual(await run(okAnswer()), { ending: 'live', code: undefined, told: [`${HOST} is live`, 'Deploy v1 finished clean — 0 errors, 0 warnings.'], mails: 0 })
   assert.deepEqual(await run(bad(422)), { ending: 'notLive', code: undefined, told: [NOT_YET, DEPLOY_WORDS.notLiveTitle], mails: 0 })
   assert.deepEqual(await run(adminError('ghost_unreachable')), { ending: 'maybeLive', code: undefined, told: [MAYBE, DEPLOY_WORDS.maybeLiveTitle], mails: 0 })
-  assert.deepEqual(await run(bad(401)), { ending: null, code: 'ghost_key_refused', told: [NOT_YET, DEPLOY_WORDS.keyRefused], mails: 0 })
+  for (const status of [429, 302]) assert.deepEqual(await run(bad(status)), { ending: 'maybeLive', code: undefined, told: [MAYBE, DEPLOY_WORDS.maybeLiveTitle], mails: 0 }, String(status))
+  assert.deepEqual(await run(bad(401)), { ending: null, code: 'ghost_key_refused', told: [MAYBE, DEPLOY_WORDS.keyRefused], mails: 0 })
+})
+
+test('7.32 (the Review) Re-activate failing as ours BEFORE it sent anything says what the switch before it left: "isn\'t live yet" where Ghost refused that one, "may already be live" where its answer was lost; the control: ours after its own switch was made', async () => {
+  const run = async (first: Answer, fail: (w: ReturnType<typeof world>) => void, ...second: Answer[]) => {
+    const w = world({ activate: [first, ...second] })
+    const job = await shipped(w)
+    w.notices.length = 0
+    fail(w)
+    await activate({ jobId: job.id, userId: U }, w.io)
+    assert.equal(codeOf(w, job.id), 'deploy_lost')
+    return { title: w.notices[0]!.title, sent: activations(w) }
+  }
+  const lock = (w: ReturnType<typeof world>) => {
+    w.locking.mode = 'throws'
+  }
+  const link = (w: ReturnType<typeof world>) => {
+    w.io.link = async () => {
+      throw dbDown()
+    }
+  }
+  for (const fail of [lock, link]) {
+    assert.deepEqual(await run(bad(422), fail), { title: NOT_YET, sent: 1 })
+    assert.deepEqual(await run(bad(503), fail), { title: MAYBE, sent: 1 })
+  }
+  const unwritten = (w: ReturnType<typeof world>) => {
+    w.io.deploys.update = async () => {
+      throw dbDown()
+    }
+  }
+  assert.deepEqual(await run(bad(422), unwritten, okAnswer()), { title: MAYBE, sent: 2 })
 })
 
 test('7.32 killed while activating: S8d′\'s `deploy_lost` as before, and the row says it may already be live over R-316\'s sentence, no email; the control: ours after the upload, before any switch (Deploy only), is still "isn\'t live yet"', async () => {

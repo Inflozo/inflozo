@@ -316,8 +316,8 @@ export function uploadAnswer(answer: GhostAnswer): { ok: true; theme: string | n
 }
 
 /** HOW GHOST'S ANSWER TO `PUT themes/{name}/activate/` READS: a 2xx is live; a 401 and the plan's refusal fail the job
- *  (S8d′); anything else leaves the theme on the site and not live — D2e, `uploaded`, nothing called failed (F3: a missing
- *  theme is a 422; the body of a successful activation is recorded by §86). */
+ *  (S8d′); anything else leaves the theme on the site, `uploaded` — D2e, nothing called failed (F3: a missing theme is a 422; the
+ *  body of a successful activation is recorded by §86). A 5xx among them may have switched all the same: ask `activationLost`. */
 export function activateAnswer(answer: GhostAnswer): { ok: true } | { failed: DeployCode } | { notLive: true; detail?: string } {
   if (answer.ok) return { ok: true }
   if (answer.status === 401) return { failed: 'ghost_key_refused' }

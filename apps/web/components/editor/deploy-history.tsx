@@ -238,9 +238,10 @@ export function DeployHistory({ projectName, read, pin, act, check, liveHref, re
     const noted = { id: row.id, words, ...(outcome.kind === 'refused' && outcome.detail !== undefined ? { detail: outcome.detail } : {}) }
     // the list is stale (409 `live` or `elsewhere`), or the theme may have landed (a timeout, or Story 7.32's `deploy_lost`): read it
     // again, then say the sentence once — under the row while it is still drawn with an action, else in the region with focus on ✕.
-    // Ghost's refusals, `busy`, `disconnected` and ours changed nothing, so they read nothing again
+    // Ghost's refusals, `busy`, `disconnected` and ours with nothing sent changed nothing, so they read nothing again
     if (mayHaveLanded(outcome) || (outcome.kind === 'refused' && (outcome.code === 'live' || outcome.code === 'elsewhere'))) {
       const rows = await load()
+      if (rows === null) return unread(noted)
       const now = rows?.find((r) => r.id === row.id)
       if (now?.action == null) {
         // a request whose answer was lost but which landed: the re-read shows it live, and that is what is said
@@ -254,6 +255,14 @@ export function DeployHistory({ projectName, read, pin, act, check, liveHref, re
     }
     setNote(noted)
     if (!inConfirm) actOf(row.id)?.focus()
+  }
+
+  /** STORY 7.32 (the Review) — the re-read failed, so the row its sentence belongs under left with the list: it is drawn above "Couldn't
+   *  load your history", and said with it. Our database failing is the likeliest road here, and the sentence was lost to it */
+  const unread = (noted: NonNullable<typeof note>): void => {
+    setNote(noted)
+    say(`${noted.words} ${HW.readFailed}`)
+    document.getElementById('deploy-history-close')?.focus()
   }
 
   /** STORY 7.23b — RESTORE ORIGINAL: one press, no confirm. An ending is said once, the list read again and focus put on ✕; a
@@ -278,20 +287,24 @@ export function DeployHistory({ projectName, read, pin, act, check, liveHref, re
       document.getElementById('deploy-history-close')?.focus()
       return
     }
-    const words = restoreSaid(outcome, host)
-    // Story 7.32: one History lost track of may have landed, so the list is read again first — and said in the region if its row left
-    if (outcome.kind === 'refused' && outcome.code === 'deploy_lost' && (await loaded())?.original?.id !== original.id) {
-      say(words)
-      document.getElementById('deploy-history-close')?.focus()
-      return
-    }
     const refused = outcome.kind === 'refused' && outcome.code === 'ghost_theme_refused'
-    setNote({
+    const noted = {
       id: original.id,
-      words,
+      words: restoreSaid(outcome, host),
       ...(outcome.kind === 'refused' && outcome.detail !== undefined ? { detail: outcome.detail } : {}),
       ...(refused ? { offer: true as const } : {}),
-    })
+    }
+    // Story 7.32: one that may have landed reads the list again first, as `settle` does — and is said in the region if its row left
+    if (mayHaveLanded(outcome)) {
+      const after = await loaded()
+      if (after === null) return unread(noted)
+      if (after.original?.id !== original.id) {
+        say(noted.words)
+        document.getElementById('deploy-history-close')?.focus()
+        return
+      }
+    }
+    setNote(noted)
     document.getElementById('history-restore')?.focus()
   }
 
@@ -611,7 +624,10 @@ export function DeployHistory({ projectName, read, pin, act, check, liveHref, re
             ))}
           </ol>
         ) : shown.kind === 'failed' ? (
-          <p data-history-failed className="m-0 px-1 py-[6px] text-[12.5px] leading-[1.55] text-ink [text-wrap:pretty]">{HW.readFailed}</p>
+          <>
+            {note === null ? null : <p data-history-note={note.id} className="m-0 px-1 pt-[6px] text-[12.5px] leading-[1.55] text-danger-text [text-wrap:pretty]">{note.words}</p>}
+            <p data-history-failed className="m-0 px-1 py-[6px] text-[12.5px] leading-[1.55] text-ink [text-wrap:pretty]">{HW.readFailed}</p>
+          </>
         ) : (
           <>
             {/* Story 7.23b — above the versions and outside their count, and above "Nothing shipped yet" too */}

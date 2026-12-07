@@ -12277,7 +12277,7 @@ test('7.23b · (f) reading along (R-192): while another session holds the lock t
   await expect.poll(() => historySaid(page)).toBe('Your original theme is live on harness.example.')
 })
 
-test('7.23b · (g) the request fails (the network drops it): the row unchanged, "didn\'t go back… Try again." under it, focus back on Restore original; the list not re-read and nothing said in the drawer\'s region', async ({ page }) => {
+test('7.23b · (g) the request fails (the network drops it): the row unchanged, "didn\'t go back… Try again." under it, focus back on Restore original, nothing said in the drawer\'s region (re-expected by Story 7.32: its fate is unknown, so the list is read again first, and here it is unchanged)', async ({ page }) => {
   // `harnessRestore` answers any other header as a request that failed — the route's status 0, as `historyRequests`' `restore` reads it (`history-requests.ts`, since Story 7.23c)
   await openOriginal(page, 'original', 'failed')
   await pressRestore(page)
@@ -12351,6 +12351,45 @@ test('7.32 · (b) a Restore original History lost track of: its sentence under t
   await expect(restoreButton(page)).toHaveAccessibleName(HW.restore)
   await expect(originalRow(page).locator('[data-history-original-fallback]')).toHaveCount(0)
   expect(await historySaid(page)).toBe('')
+})
+
+test('7.32 · (d) the re-read after a lost put-back failing too: the sentence is still DRAWN, above "Couldn\'t load your history", said with it, focus on ✕ — a Roll back\'s and a Restore original\'s; and a lost Roll back the re-read shows LIVE is said as live', async ({ page }) => {
+  const unread = async (words) => {
+    await expect(drawer(page).locator('[data-history-failed]')).toHaveText(HW.readFailed, { timeout: 15_000 })
+    const note = drawer(page).locator('[data-history-note]')
+    await expect(note).toHaveText(words)
+    await expect(note).toBeVisible()
+    await expect.poll(() => historySaid(page)).toBe(`${words} ${HW.readFailed}`)
+    await expect(page.locator('#deploy-history-close')).toBeFocused()
+  }
+  /** the press answered as lost, and the read after it under `history` (and `restore`): the headers are switched while the press is held */
+  const lost = async (press, headers) => {
+    const release = await holdActions(page)
+    const out = page.waitForRequest((r) => r.method() === 'POST' && !!r.headers()['next-action'])
+    await press()
+    await out
+    await page.setExtraHTTPHeaders(headers)
+    release()
+  }
+  const confirm = async () => {
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Enter')
+  }
+  await openHistory(page, 'lost')
+  await openConfirmByKeys(page, 'v4')
+  await lost(confirm, { 'x-inflozo-harness-history': 'fail' })
+  await unread(LOST_ROLLBACK)
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+  await openOriginal(page, 'original', 'lost')
+  await lost(() => pressRestore(page), { 'x-inflozo-harness-history': 'fail' })
+  await unread(LOST_RESTORE)
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+  await openHistory(page, 'lost')
+  await openConfirmByKeys(page, 'v4')
+  await lost(confirm, { 'x-inflozo-harness-history': 'rolled-back' })
+  await expect.poll(() => historySaid(page), { timeout: 15_000 }).toBe(HW.said.live(4, 'harness.example'))
+  await expect(page.locator('#deploy-history-close')).toBeFocused()
+  await expect(drawer(page).locator('[data-history-note]').filter({ hasText: /\S/ })).toHaveCount(0)
 })
 
 /* ── Story 7.23c — the phone's Deploy history card (D4f `D4 Dashboard Sheets and Blocks.dc.html:401-414`, FR-J9, R-118; UX-DR12,
@@ -12600,7 +12639,7 @@ test.describe('7.23c · the phone\'s Deploy history card, on the iPhone 13, by t
     expect(await cardSaid(page)).toBe('')
   })
 
-  test('7.32 · (c) a Roll back History lost track of, on the phone: "may already be live" under the row, the card read again, focus back on its Roll back; where the switch was lost v4 is no longer the undo, so it is said in the card\'s region with focus on its heading', async ({ page }) => {
+  test('7.32 · (c) a Roll back History lost track of, on the phone: "may already be live" under the row, the card read again, focus back on its Roll back; where the switch was lost (R-321) the row is v4\'s as D2d draws it, the sentence under it and focus on Re-activate v4, never Roll back to v3; a page loaded later says D2d\'s line there; one press, busy while it is out, and a re-read that shows it live says so; a re-read that fails still draws the sentence', async ({ page }) => {
     const reads = readsSinceLost(page)
     await openPhone(page, 'lost')
     await phoneRollBack(page)
@@ -12615,10 +12654,49 @@ test.describe('7.23c · the phone\'s Deploy history card, on the iPhone 13, by t
     await page.setExtraHTTPHeaders({ 'x-inflozo-harness-history': 'lost-uploaded' })
     await page.keyboard.press('Tab')
     await page.keyboard.press('Enter')
-    await expect(cardHeading(page)).toBeFocused({ timeout: 15_000 })
-    await expect.poll(() => cardSaid(page)).toBe(LOST_ROLLBACK)
-    await expect(cardAct(page), 'v5 still recorded live: the undo is the row below it').toHaveAccessibleName(HW.rollBackName(3))
+    const row = card(page).locator('[data-history-undo]')
+    await expect(row).toHaveAttribute('data-history-undo', 'v4', { timeout: 15_000 })
+    await expect(row).toHaveAttribute('data-history-uploaded', 'true')
+    await expect(cardNote(page)).toHaveText(LOST_ROLLBACK)
+    await expect(cardAct(page)).toHaveAccessibleName(HW.reactivateName(4))
+    await expect(cardAct(page)).not.toHaveAttribute('aria-haspopup', 'dialog')
+    await expect(cardAct(page)).toBeFocused()
+    await expect(row.locator('[data-history-line]'), 'the sentence, not two').toHaveCount(0)
     await expect(card(page)).not.toContainText('before anything reached your site')
+    expect(await cardSaid(page)).toBe('')
+    // loaded later: the row says what D2d says, and one press settles it — lost again here, but the re-read shows it landed
+    await openPhone(page, 'lost-uploaded')
+    await expect(row.locator('[data-history-line]')).toHaveText(HW.notLive)
+    await expect(card(page).locator('[data-history-card-line]')).toContainText(`${HW.live} v5 · `)
+    const release = await holdActions(page)
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Tab')
+    await expect(cardAct(page)).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(cardAct(page)).toHaveAccessibleName(HW.activating)
+    await expect(cardAct(page)).toHaveAttribute('aria-busy', 'true')
+    await expect(cardAct(page)).toHaveAttribute('aria-disabled', 'true')
+    await page.setExtraHTTPHeaders({ 'x-inflozo-harness-history': 'rolled-back' })
+    release()
+    await expect(cardHeading(page)).toBeFocused({ timeout: 15_000 })
+    await expect.poll(() => cardSaid(page)).toBe(HW.said.live(4, 'harness.example'))
+    await expect(card(page).locator('[data-history-card-line]')).toContainText(`${HW.live} v4 · `)
+    await expect(cardAct(page)).toHaveAccessibleName(HW.rollBackName(5))
+    await expect(cardNote(page)).toBeEmpty()
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+    // the re-read failing
+    await openPhone(page, 'lost')
+    await phoneConfirm(page)
+    const go = await holdActions(page)
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Enter')
+    await expect(page.locator('#history-confirm-go')).toHaveAttribute('aria-busy', 'true')
+    await page.setExtraHTTPHeaders({ 'x-inflozo-harness-history': 'fail' })
+    go()
+    await expect(card(page)).toHaveAttribute('data-history-card', 'failed', { timeout: 15_000 })
+    await expect(cardNote(page)).toHaveText(LOST_ROLLBACK)
+    await expect(cardNote(page)).toBeVisible()
+    await expect.poll(() => cardSaid(page)).toBe(`${LOST_ROLLBACK} ${HW.cardFailed}`)
   })
 })
 

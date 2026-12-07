@@ -5164,9 +5164,11 @@ your site and may already be live." over "v5 uploaded cleanly, but we lost Ghost
 showing it. Re-activate v5 to be sure.", its notification "v5 is on {host} and may already be live" (**R-320**)
 **And** *(Story 7.32's Dev, 2026-12-07)* DW-397 is wider than this card's words: the live files are clean against **any** version Inflozo made
 for the project × site (`failed`, `uploaded` or `live`) that they match exactly, so a Roll back History could not record reads clean too
+**And** *(Story 7.32's Review, owner, 2026-12-07)* on a phone, a Roll back that did not finish shows its sentence and a Re-activate for that
+version on D4f's card, in place of the undo (**R-321**, DW-426)
 
-**FRs:** FR-J8 (the partial-success half). · **Frame:** `D2 Deploy History Completed.dc.html` D2d. ·
-**Owner test:** yes. · **Rulings:** R-319, R-320.
+**FRs:** FR-J8 (the partial-success half). · **Frame:** `D2 Deploy History Completed.dc.html` D2d; `D4 Dashboard Sheets and
+Blocks.dc.html` D4f. · **Owner test:** yes. · **Rulings:** R-319, R-320, R-321.
 
 ### Story 7.33: Compile CI — synthetic themes over the whole library
 
@@ -10387,6 +10389,9 @@ warning's words agree with its later date, in the owner's words (DW-395)
 every `withSiteLock` hold pins one pooler backend for its span and every waiter one for up to 30 s, with no cap on concurrent
 holds (`max_connections` 60 on production) — either concurrent holds are capped below the pool size, or the lock becomes a lease
 row taken and released in two short statements, which pins nothing (DW-408)
+**And** *(given an owner by Story 7.32's Review, 2026-12-07)* what History records stays true after a failure of ours: Re-activate never
+records one version live over another's files — an upload Ghost kept whose answer was lost replaced them under the same name (DW-427) — and
+a ship whose last write failed never leaves two versions marked Live (DW-428)
 **Owner test:** none. · **Verification:** a real restore drill on the production project (R-82).
 
 ### Story 15.6: G1 and G2, measured rather than asserted

@@ -365,7 +365,7 @@ test('7.23a: the Changed line, the matrix\'s four — "First deploy" with no ear
 })
 
 const accepted = (n: number, over: Partial<AcceptedRow> = {}): AcceptedRow =>
-  ({ id: `v${n}`, version: `${n}.0.0`, status: 'uploaded', site_id: A, created_at: at(n), accepted_at: at(n), artifact_path: `${P}/v${n}.zip`, ...over })
+  ({ id: `v${n}`, version: `${n}.0.0`, status: 'uploaded', site_id: A, created_at: at(n), accepted_at: at(n), artifact_path: `${P}/v${n}.zip`, activated: true, ...over })
 
 test('7.23a: the route\'s answer — newest accepted first, each row\'s Changed line against its predecessor (a pruned one counts), the settings Ghost would forget against the site\'s Live row, the action, and the live version; the manifests read are bounded by the listed rows, their predecessors and the Live rows', () => {
   const rows = [
@@ -565,6 +565,17 @@ test('7.23c: the phone card — another site between: v3 live (linked), v2 on an
 
 test('7.23c: the phone card — D2d above live: v3 `uploaded` (the newest), v2 live, v1 — "Live v2" with the undo v1, never v3', () => {
   assert.equal(cardOf(answerOf([{ action: 'rollback' }, { status: 'live' }, { action: 'reactivate' }])), 'live v2 undo v1')
+})
+
+test('7.32 (R-321): the phone card — a Roll back that did not finish: v4 live before, now on the site and not live above v5\'s Live row — the card\'s row is v4 with Re-activate, in place of the undo v3; the control: a version never live (a Deploy only, a refused switch) leaves the undo', () => {
+  const rolled = (wasLive: boolean) => answerOf([{ action: 'rollback' }, { action: 'rollback' }, { action: 'rollback', wasLive: true }, { action: 'reactivate', wasLive, acceptedAt: at(9) }, { status: 'live', wasLive: true }])
+  assert.equal(cardOf(rolled(true)), 'live v5 undo v4')
+  const card = phoneCard(rolled(true))
+  assert.equal(card.kind === 'live' ? card.undo?.action : null, 'reactivate')
+  assert.equal(cardOf(rolled(false)), 'live v5 undo v3')
+  // the route's answer carries it
+  const rows = [accepted(1), accepted(2, { activated: false })]
+  assert.deepEqual(historyAnswer({ linkedSiteId: A, listed: rows.map((r) => ({ id: r.id, pinned: false, errors: 0, warnings: 0, host: 'a.com' })), rows, heavy: new Map() }).rows.map((r) => [r.version, r.wasLive]), [['2.0.0', false], ['1.0.0', true]])
 })
 
 test('7.23c: the phone card — live with no undo: a first ship; the one before pruned (absent from the list); the one before another site\'s — the header alone', () => {

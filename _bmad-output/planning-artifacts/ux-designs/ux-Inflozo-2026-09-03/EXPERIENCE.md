@@ -76,6 +76,9 @@ works here", above the sites list: the linked site's Live version and its time, 
 v{n}** on the card. The tap opens the same S8e confirm as History on a laptop — on Cancel, with R-291's check — so "one-tap"
 is the button on the card and the roll-back confirm stays exactly as drawn. With nothing shipped, no linked site or no kept
 version live, the card says so in one sentence. Billing's row is Story 12.5's.)*
+*(Story 7.32's Review — owner, 2026-12-07, **R-321**: a Roll back that did not finish is finished there. Where the version rolled back to
+is on the site and not live, the card's row is that version's, in D2d's sky with its line and **Re-activate v{n}** — one press, no
+confirm — in place of the Roll back to the one below; and the sentence about it is drawn, never only read aloud.)*
 
 This matches what was drawn rather than deciding against it: `S1`, `S3` and `M1`–`M9` each carry a
 390 frame, and `S4`–`S14` carry none — and **Small Screen Notice** is drawn at 390
@@ -140,7 +143,7 @@ The other marketing pages exist and are drawn (`M1`–`M9`); this pass does not 
 | **Invoices** | S12d | Billing | Receipts, Dodo portal link |
 | **Suggestions** | `S13 Suggestions.dc.html` S13a–c | Account Menu | Board, submit sheet, empty state |
 | **Over-Limit Sheet** | D4c · D4d Which project stays editable · D4e Read-only project | grace expiry · any blocked exit while over | Itemised: what is over and by how much (FR-L3) |
-| **Small Screen Notice** | D4f, at 390 | opening a project on a phone — a touch screen whose shorter side is under 500px (R-201) | What works from a phone (R-76): the Deploy history card with its Roll back *(Story 7.23c, 2026-11-26)* and the sites list; billing with Story 12.5 |
+| **Small Screen Notice** | D4f, at 390 | opening a project on a phone — a touch screen whose shorter side is under 500px (R-201) | What works from a phone (R-76): the Deploy history card with its Roll back *(Story 7.23c, 2026-11-26)* — or Re-activate, where a Roll back did not finish *(R-321, 2026-12-07)* — and the sites list; billing with Story 12.5 |
 
 ### Editor
 
@@ -876,7 +879,8 @@ made here rather than carried to the owner: the canonical string decided it.*
 **Deploy Uploaded and Partial Success are the same state reached two ways**, and the history row is
 identical for both — `uploaded`, `activated` false, no active badge, **Re-activate** (D2e and D2f are drawn side by side to say exactly this, with the one row under both). Only the cause
 differs, so only the sentence differs: *"Uploaded. Not live yet."* against
-*"Your theme is on your site but isn't live yet."* *(D2f's heading corrected to the frame's own words, Story 7.18a's Dev,
+*"Your theme is on your site but isn't live yet."* — and a third, *"Your theme is on your site and may already be live."*, where the
+activation's answer was lost *(R-320, 2026-12-07)*. *(D2f's heading corrected to the frame's own words, Story 7.18a's Dev,
 2026-10-18 — routine call 19; the quote here read "Uploaded. You chose not to make it live yet.", which no frame draws.)*
 Neither is an error, and **neither sends a
 deploy-failure email** (FR-P1 email 5).
@@ -1610,7 +1614,8 @@ R-290.)*
 - **The drift check runs first** *(Story 7.23a's Review — owner, 2026-11-25, R-291)*. The confirm opens on Cancel and at once
   compares the live theme with the newest upload Ghost accepted — Ship it's own check (FR-J16, D3), extrapolated into the confirm
   in D3's components and words. While it reads, it says "Comparing with your live theme…" and its Roll back waits. Then one of three:
-  - D3c's line, "Nothing changed on your site since v{n}";
+  - D3c's line, "Nothing changed on your site since v{n}" — v{n} being that upload, or any other version Inflozo made for the site that its
+    files match exactly *(Story 7.32, 2026-12-07, DW-397; Ship it's check too)*;
   - D3a's list of the changed, added and removed files, named as they shipped, with "Download the live theme first" and a line
     saying the Roll back replaces them — the Roll back stays available, because the customer chose it;
   - D3b's "Couldn't check whether your live theme changed." with its reason, the Roll back going on, as Ship it's does.
@@ -1632,9 +1637,9 @@ not a failure**, and six things follow:
    there.
 3. **The drift baseline moves to this upload** — FR-J16 compares against the newest upload Ghost accepted, live or not, because Ghost replaces every file under the theme's name on every upload *(Story 7.21's Create — owner, 2026-11-24, R-287; this read "the drift baseline does not move — FR-J16 compares against what Inflozo last put live")*.
 4. **"Never leaves a partially active theme" is unaffected** — the site's active theme is still the
-   previous one, untouched.
+   previous one, untouched — or, where the activation's answer was lost, perhaps the new one *(R-320, 2026-12-07)*.
 5. **The user is told plainly: "Your theme is on your site but isn't live yet."** With a re-activate
-   action, because "failed" would be wrong and silence would be worse.
+   action, because "failed" would be wrong and silence would be worse. *(R-320: "…and may already be live." where the answer was lost.)*
 6. **It sends no deploy-failure email.** The theme uploaded, the user is in the product looking at
    the result, and the state is recoverable in one click.
 
