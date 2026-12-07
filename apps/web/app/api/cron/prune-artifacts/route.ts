@@ -1,10 +1,11 @@
-import { runSweep, type Dead, type Held, type Resting, type SweepDeps, type Unopened } from '@/lib/artifact-sweep'
+import { runSweep, type Dead, type Held, type Resting, type Stalled, type SweepDeps, type Unopened } from '@/lib/artifact-sweep'
 import { authorized } from '@/lib/cron-auth'
 import { hostOf } from '@/lib/connect-rule'
 import { ARTIFACT_BUCKET, MOVING } from '@/lib/deploy'
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { bindingRows } from '@/lib/template-binding'
-import { abandon, type AbandonIo, type DeployRow, type JobRow } from '@/server/deploy/run'
+import { abandon, settleStalled, STALLED_MS, type AbandonIo, type DeployRow, type JobRow, type SettleIo } from '@/server/deploy/run'
+import { tellIo } from '@/server/deploy/tell-io'
 import { pruneProject } from '@/server/retention'
 import { RETENTION_IO } from '@/server/retention-io'
 
@@ -12,6 +13,9 @@ import { RETENTION_IO } from '@/server/retention-io'
  * FR-J7's ARTIFACT RETENTION, ONCE A DAY — Epic 7, Story 7.22: AD-33's named E7 job (artifact retention), scheduled in
  * `apps/web/vercel.json` at an hour of its own. Its passes are `lib/artifact-sweep.ts`' `runSweep`, pure and executed under
  * `node --test`; this route builds the deps:
+ *   0. STORY 7.31 — deploys that died unseen: a site's job still moving past `STALLED_MS` (its tab closed, so no poll ever failed it),
+ *      settled by the wizard's own rule (`run.ts`' `settleStalled`: the job `failed`, its deploy with it, the `deploy` notification and
+ *      FR-P1's email (5) where one is owed). No new cron: AD-33's set is closed, and pass 2 needs these freed first;
  *   1. DW-380 — checks resting at `awaiting_ship` on a site their project no longer links, abandoned by `run.ts`' `abandon`
  *      (`start()`'s own: the object, the deploy row, the job `cancelled`);
  *   2. DW-374 — dead zips: non-version rows still naming an object, a day old, no job resting on them — pointer first, then object;
@@ -76,14 +80,19 @@ export async function GET(request: Request) {
   }
   const admin = supabaseAdmin()
 
-  // `abandon`'s world, and no more: the deploy row read and removed, its object removed, the job cancelled — each scoped by the
-  // row's own user (`run.ts`' `clear`, which `start()` runs for a new Pre-flight)
-  const io: AbandonIo = {
+  // `abandon`'s world and `settleStalled`'s, and no more: the deploy row read, settled and removed, its object removed, the job
+  // read, claimed and cancelled — each scoped by the row's own user (`run.ts`' `clear`, which `start()` runs for a new Pre-flight).
+  // Never `DEPLOY_IO`: that is the compiler, both checkers and jsdom, and a nightly job compiles nothing
+  const io: AbandonIo & SettleIo = {
     deploys: {
       async read(id, userId) {
-        const { data, error } = await admin.from('deploys').select('id, artifact_path').eq('id', id).eq('user_id', userId).maybeSingle()
+        const { data, error } = await admin.from('deploys').select('id, version, status, gscan, quality, artifact_path').eq('id', id).eq('user_id', userId).maybeSingle()
         if (error) throw failure('deploy read', error)
         return data as DeployRow | null
+      },
+      async update(id, userId, patch) {
+        const { error } = await admin.from('deploys').update(patch).eq('id', id).eq('user_id', userId)
+        if (error) throw failure('deploy update', error)
       },
       async remove(id, userId) {
         const { error } = await admin.from('deploys').delete().eq('id', id).eq('user_id', userId)
@@ -97,15 +106,56 @@ export async function GET(request: Request) {
       },
     },
     jobs: {
+      async read(id, userId) {
+        const { data, error } = await admin.from('deploy_jobs').select('id, project_id, user_id, site_id, stage, deploy_id, error, updated_at').eq('id', id).eq('user_id', userId).maybeSingle()
+        if (error) throw failure('job read', error)
+        return data as JobRow | null
+      },
+      async claim(id, userId, from, patch) {
+        const { data, error } = await admin.from('deploy_jobs').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', id).eq('user_id', userId).eq('stage', from).select('id')
+        if (error) throw failure('stall claim', error)
+        return (data ?? []).length === 1
+      },
       async update(id, userId, patch) {
         const { error } = await admin.from('deploy_jobs').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', id).eq('user_id', userId)
         if (error) throw failure('job update', error)
       },
     },
+    limits: {
+      async site({ siteId, userId }) {
+        const { data, error } = await admin.from('sites').select('url').eq('id', siteId).eq('user_id', userId).maybeSingle()
+        if (error) throw failure('site', error)
+        return data as { url: string } | null
+      },
+    },
+    tell: tellIo(() => admin),
+    now: () => new Date(),
     log: (message, fields) => console.error(message, fields),
   }
 
   const deps: SweepDeps = {
+    async stalled(limit) {
+      // a site's job only: an export's (`site_id` null) has its own rule (`exportView`) and nobody to tell
+      return collect(
+        (from, to) => admin
+          .from('deploy_jobs')
+          .select('id, user_id')
+          .in('stage', [...MOVING])
+          .not('site_id', 'is', null)
+          .lt('updated_at', new Date(Date.now() - STALLED_MS).toISOString())
+          .order('updated_at')
+          .order('id')
+          .range(from, to),
+        'stalled',
+        (rows) => (rows as { id: string; user_id: string }[]).map((r): Stalled => ({ id: r.id, userId: r.user_id })),
+        limit,
+      )
+    },
+    async settle(job) {
+      // read again: a batch takes minutes, and the wizard's poll (or a Re-activate after it) may have moved this one meanwhile
+      const row = await io.jobs.read(job.id, job.userId)
+      return row !== null && settleStalled(io, row)
+    },
     async resting(limit) {
       // only the stranded ones are kept, so checks resting on their linked site — the customer's next Ship it — never fill the batch
       return collect(

@@ -14,6 +14,7 @@ import { SNAPSHOT_IO } from '@/server/snapshot-io'
 import { withSiteLock } from '@/server/site-lock'
 import { compileInputOf } from './project-input.ts'
 import type { DeployIo, DeployRow, JobRow } from './run.ts'
+import { tellIo } from './tell-io.ts'
 import { zipTheme } from './zip.ts'
 
 /**
@@ -258,6 +259,8 @@ export const DEPLOY_IO: DeployIo = {
     if (files.length === 0) return
     ok(await supabaseAdmin().from('deployed_template_names').upsert(files.map((filename) => ({ project_id: projectId, user_id: userId, filename })), { onConflict: 'project_id,filename', ignoreDuplicates: true }), 'deployed names')
   },
+  // Story 7.31 — the notification and FR-P1's email (5), over this file's own service role
+  tell: tellIo(supabaseAdmin),
   now: () => new Date(),
   log: (message, fields) => console.error(message, fields),
 }

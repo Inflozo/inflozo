@@ -6826,7 +6826,7 @@ site, and ship again if it isn't there. (RECOMMENDED)"*
   - ✅ Story 7.31's spec (Question 1's Ruled line, the Intent, Design Notes);
   - ✅ `epics.md`: Story 7.31's card (a dated note);
   - ✅ `deferred-work.md` DW-376's note; `epic-7-context.md`;
-  - ☐ `apps/web/lib/deploy.ts` `DEPLOY_WORDS.lost` — Story 7.31's Dev.
+  - ✅ `apps/web/lib/deploy.ts` `DEPLOY_WORDS.lost` — Story 7.31's Dev.
 
 **R-317 — "You can keep editing — we'll ping you" arrives with the bell.** Story 7.31's Create, Question 2, ruled **option 1** (owner,
 2026-12-07): *"Leave the window as it is, and move that sentence and closing the window to Story 13.4 with the bell. (RECOMMENDED)"*

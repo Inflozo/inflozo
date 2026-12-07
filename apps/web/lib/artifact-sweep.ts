@@ -6,8 +6,11 @@ import { BINDING_WORDS, bindingNudgeData, nudgeDue, NUDGE_AFTER_MS, type Binding
  * (`app/api/cron/prune-artifacts/route.ts`) drives, over deps it builds — no Next import and no Supabase import, so `node --test`
  * reaches every branch (`artifact-sweep.test.ts`). `lib/orphan-rule.ts`' shape.
  *
- * FOUR PASSES, IN ORDER, each its own `try` per item — a failure logs ids, a step and a code (never a name, a host or a key),
+ * FIVE PASSES, IN ORDER, each its own `try` per item — a failure logs ids, a step and a code (never a name, a host or a key),
  * counts, and never stops the rest; the item is due again tomorrow. A pass whose read fails ends that pass red and the next runs.
+ *   0. STORY 7.31 — A DEPLOY THAT DIED UNSEEN: a site's job still in a moving stage past `run.ts`' `STALLED_MS`, whose invocation was
+ *      killed and whose wizard nobody has open, is settled and told by the wizard's own rule (`settleStalled`, a compare-and-set, so
+ *      the poll and this never both tell). FIRST, because pass 2 skips a zip a moving job holds: settled, it is free the same night.
  *   1. DW-380 — a check RESTING at `awaiting_ship` on a site that is not its project's link any more (or none): nothing can ship
  *      it, so it is abandoned as `start()` abandons one — its object, its deploy row, the job `cancelled` (`run.ts`' `abandon`).
  *   2. DW-374 — a DEAD ZIP: a `deploys` row that is no version (not `uploaded`/`live`) still naming an object, older than
@@ -38,6 +41,8 @@ export const BATCH = 200
 /** A non-version zip younger than this may still be on its way somewhere (a Pre-flight's own artefact while it checks): a day */
 export const DEAD_AFTER_MS = 86_400_000
 
+/** pass 0's row: a job left moving */
+export type Stalled = { id: string; userId: string }
 /** pass 1's row: a resting job, and the site its project links now (null for none) */
 export type Resting = { id: string; userId: string; projectId: string; siteId: string; deployId: string | null; linkedSiteId: string | null }
 /** pass 2's row */
@@ -53,6 +58,10 @@ export type UnopenedFacts = { newestLive: boolean; rows: { label: string; done: 
 export type Nudge = { user_id: string; kind: 'deploy'; title: string; body: string; link: string; data: BindingNudgeData }
 
 export interface SweepDeps {
+  /** STORY 7.31 — site jobs in a moving stage untouched for `STALLED_MS` */
+  stalled(limit: number): Promise<Stalled[]>
+  /** `run.ts`' `settleStalled` over the row as it stands now; false when another hand settled (or moved) it first */
+  settle(job: Stalled): Promise<boolean>
   /** jobs resting at `awaiting_ship` off their project's link (the route pages past the ones on it), with that link as it stands */
   resting(limit: number): Promise<Resting[]>
   /** the job claimed off `awaiting_ship` (only if it is still there), then `run.ts`' `abandon`: the object, the deploy row, the job
@@ -78,7 +87,7 @@ export interface SweepDeps {
   notify(nudge: Nudge): Promise<void>
 }
 
-export type SweepTotals = { abandoned: number; dropped: number; pruned: number; nudged: number; failed: number }
+export type SweepTotals = { settled: number; abandoned: number; dropped: number; pruned: number; nudged: number; failed: number }
 
 /** The projects worth pruning: those holding more stored versions than the fewest any plan keeps — a project at or under that can
  *  hold nothing any rule prunes (every plan keeps at least that many) */
@@ -97,7 +106,7 @@ const codeOf = (e: unknown): string | number | undefined => {
   return err.code ?? err.status
 }
 
-/** THE LOOP: the four passes in order, under `BUDGET_MS`. Any failure counts, and the route answers 500 for any (DW-46: Vercel
+/** THE LOOP: the five passes in order, under `BUDGET_MS`. Any failure counts, and the route answers 500 for any (DW-46: Vercel
  *  neither retries nor alerts a cron, so the red line is the alarm). */
 export async function runSweep(
   deps: SweepDeps,
@@ -106,28 +115,46 @@ export async function runSweep(
 ): Promise<SweepTotals> {
   const started = now()
   const spent = () => now() - started >= BUDGET_MS
-  const t: SweepTotals = { abandoned: 0, dropped: 0, pruned: 0, nudged: 0, failed: 0 }
+  const t: SweepTotals = { settled: 0, abandoned: 0, dropped: 0, pruned: 0, nudged: 0, failed: 0 }
   const failed = (step: string, ids: Record<string, string | null>, e: unknown) => {
     t.failed += 1
     log.error('prune-artifacts: failed', { step, ...ids, code: codeOf(e) })
   }
 
-  // 1 · DW-380 — the checks nothing can ship any more
+  // 0 · Story 7.31 — the deploys that died with nobody watching
   try {
-    for (const job of await deps.resting(BATCH)) {
+    for (const job of await deps.stalled(BATCH)) {
       if (spent()) break
-      // the control: a check resting on the project's linked site is the customer's next Ship it
-      if (job.linkedSiteId === job.siteId) continue
       try {
-        if (!(await deps.abandon(job))) continue
-        t.abandoned += 1
-        log.log('prune-artifacts: a stranded check abandoned', { job: job.id, project: job.projectId })
+        if (!(await deps.settle(job))) continue
+        t.settled += 1
+        log.log('prune-artifacts: a stalled deploy settled', { job: job.id })
       } catch (e) {
-        failed('abandon', { job: job.id, project: job.projectId }, e)
+        failed('settle', { job: job.id }, e)
       }
     }
   } catch (e) {
-    failed('resting', {}, e)
+    failed('stalled', {}, e)
+  }
+
+  // 1 · DW-380 — the checks nothing can ship any more
+  if (!spent()) {
+    try {
+      for (const job of await deps.resting(BATCH)) {
+        if (spent()) break
+        // the control: a check resting on the project's linked site is the customer's next Ship it
+        if (job.linkedSiteId === job.siteId) continue
+        try {
+          if (!(await deps.abandon(job))) continue
+          t.abandoned += 1
+          log.log('prune-artifacts: a stranded check abandoned', { job: job.id, project: job.projectId })
+        } catch (e) {
+          failed('abandon', { job: job.id, project: job.projectId }, e)
+        }
+      }
+    } catch (e) {
+      failed('resting', {}, e)
+    }
   }
 
   // 2 · DW-374 — the zips no version names

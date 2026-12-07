@@ -2,7 +2,7 @@
 title: 'Story 7.31 — The deploy-failure email'
 type: 'feature'
 created: '2026-12-07'
-status: 'ready-for-dev'
+status: 'in-progress'
 baseline_commit: '69881e782f7f2640531d105b35912af4c7d0d7c4'
 owner_test: pending
 review_loop_iteration: 0
@@ -175,30 +175,30 @@ rulings decide sits in Design Notes § What the two questions decide:
 
 **Execution:**
 
-- [ ] `apps/web/lib/deploy.ts` -- `deploy_lost` in `DeployCode`; `DEPLOY_WORDS.lost(host)` (R-316); its `deployError` case, host
+- [x] `apps/web/lib/deploy.ts` -- `deploy_lost` in `DeployCode`; `DEPLOY_WORDS.lost(host)` (R-316); its `deployError` case, host
   falling back to "your site" -- the sentence that is never untrue.
-- [ ] `apps/web/lib/deploy-email.ts` (new, pure) -- `outcomeOf`, `deployNotice`, `deployFailedEmail`, `deployOutcomeData` and
+- [x] `apps/web/lib/deploy-email.ts` (new, pure) -- `outcomeOf`, `deployNotice`, `deployFailedEmail`, `deployOutcomeData` and
   `DEPLOY_MAIL` (Design Notes § Words) -- one home for what is said about an ended deploy.
-- [ ] `apps/web/server/deploy/tell-io.ts` (new) -- `tellIo(client)`: `notify(row)` and `mail(userId, email)`. Both log and swallow.
-- [ ] `apps/web/server/deploy/run.ts`
+- [x] `apps/web/server/deploy/tell-io.ts` (new) -- `tellIo(client)`: `notify(row)` and `mail(userId, email)`. Both log and swallow.
+- [x] `apps/web/server/deploy/run.ts`
   - `failInfra` takes whether the upload began: `deploy_lost` with the site's host, else as now.
   - `shipHeld` sets that flag before `sendUpload`; a thrown `deploy_infrastructure` from the call is `deploy_lost`.
   - One `settleDeploy(io, job)`: `compiling`/`checking` → `failed`. Called wherever a site job ends `failed`.
   - `settleStalled(io, job)`: the claim, the code by stage, `settleDeploy`, then `tell`. `view` calls it.
   - `tell(io, job)`: the re-read, then the row and the email. Called by `ship` and `activate` after the lock, and by
     `settleStalled`. `shipHeld`, `activateHeld` and `underLock` answer whether this invocation ended the job.
-- [ ] `apps/web/server/deploy/deploy-io.ts` -- `DEPLOY_IO.tell = tellIo(client)`.
-- [ ] `apps/web/lib/artifact-sweep.ts`, `apps/web/app/api/cron/prune-artifacts/route.ts` -- pass 0, "deploys that died": `stalled`
+- [x] `apps/web/server/deploy/deploy-io.ts` -- `DEPLOY_IO.tell = tellIo(client)`.
+- [x] `apps/web/lib/artifact-sweep.ts`, `apps/web/app/api/cron/prune-artifacts/route.ts` -- pass 0, "deploys that died": `stalled`
   and `settle` deps, a `settled` total, the headers' pass lists.
-- [ ] Tests, each row of the I/O matrix mapped to one:
+- [x] Tests, each row of the I/O matrix mapped to one:
   - `apps/web/deploy-run.test.ts` -- who is told and how often (double press, lock refusal, resting, cancel, Re-activate), the
     code by whether the upload began, the deploy's status, the stall by stage, the two sends' independence;
   - `apps/web/deploy-email.test.ts` (new) -- subject, body, button, escaping, the "hasn't changed" rule over every `DeployCode`,
     the three notices, the payload;
   - `apps/web/artifact-sweep.test.ts` -- pass 0, its budget and its failure count.
-- [ ] `tools/keyboard/journey.spec.mjs` -- S8d′ shows and announces the `deploy_lost` sentence (a planted job).
-- [ ] `tools/probe/run-verify-editor.cjs` -- walk step 132 (Verification), with `STEP132_PLANT` for the owner's test.
-- [ ] Documents -- a dated note in FR-P1 (`prd.md`) and in AD-25 and AD-33 (the spine); DW-376 resolved in `deferred-work.md`. *(R-316
+- [x] `tools/keyboard/journey.spec.mjs` -- S8d′ shows and announces the `deploy_lost` sentence (a planted job).
+- [x] `tools/probe/run-verify-editor.cjs` -- walk step 132 (Verification), with `STEP132_PLANT` for the owner's test.
+- [x] Documents -- a dated note in FR-P1 (`prd.md`) and in AD-25 and AD-33 (the spine); DW-376 resolved in `deferred-work.md`. *(R-316
   and R-317 are already recorded, at Create: the ledger, `EXPERIENCE.md`'s S8c row, and the cards of Stories 7.31 and 13.4.)*
 
 **Acceptance Criteria:**
@@ -347,3 +347,51 @@ the owner's in-session go; every key by its variable name):**
   - **Control:** a moving job touched just now is left alone.
 - **Put back:** T1's theme deleted and Casper active; the throwaway account deleted; production's counts as before.
 - **Vercel and CI:** the Dev and Review heads READY, with check, rls, deploy and the matrix green.
+
+**Dev results (2026-12-07).** What the Dev run executed, and against what:
+- **Resend (real)** — `RESEND_API_KEY`, `RESEND_FROM`; read back with `RESEND_READ_API_KEY`. Two emails built by the app's own
+  `deployFailedEmail` and sent by its own `tellIo().mail` (only the user lookup stood in for), to Resend's test sink
+  `delivered@resend.dev`:
+  - the refused key (id `01a24f6c-2b4e-7333-98b3-7baf811f29d1`): subject and text byte for byte the app's, "Your live site hasn't
+    changed." in it, last event `delivered`;
+  - `deploy_lost` (id `01a24f6c-3098-709e-aee0-35b38cf2af2e`): the same, R-316's sentence and no "hasn't changed", `delivered`.
+- **Not touched in Dev, owed to Review on the owner's in-session go** (walk 132 is written and `node --check`ed; it needs this commit
+  deployed):
+  - **T1 `ghost6.inflozo.com`:** the real 401 and the Deploy only control.
+  - **Supabase production:** the `deploys`, `deploy_jobs` and `notifications` rows, and `CRON_SECRET`'s two calls of `prune-artifacts`.
+  - **Vercel and GitHub Actions:** the Dev head's CI and deployment.
+- **Dodo:** not touched; the story reads no plan and bills nothing.
+- **The email against the sign-in email's card:** rendered and looked at (400 px card, mark row, ink button, pasteable link, footer).
+- **S8d′ against its frame** (`S8 Deploy.dc.html:215-249`): the component is 7.18a's, unchanged; `deploy_lost` fills it with its sentence
+  in the tinted box and Close, and has no fix button because it has no action.
+- **Local gates on the final tree, run by the main session:**
+  - `pnpm check`: exit 0 (apps/web 1367/1367).
+  - `pnpm keyboard`: exit 0, 440 passed (31.3m), the 7.31 journey included. The implementing agent's run had been red under another program's load on this
+    machine (the canvas not drawn inside its 5 s); every one of those failures passed on its own re-run and again here.
+  - **Controls:** `deploy_lost` given the old sentence, the 7.31 journey goes red on the sentence; the announcement put back to the stage
+    alone, red on "said politely". Both put back.
+  - `python3 tools/doc-audit.py --check`: green, twice.
+- **One thing the main session changed after the implementing agent:** at `uploading`, a deploy row that will not settle leaves the job
+  moving whatever Ghost answered, not only for `deploy_lost` (routine call 5 and the third acceptance criterion): a refusal read while our
+  database failed could otherwise leave the row at `checking` for ever.
+
+**The matrix, row by row, mapped to a check that ran (step-03's audit; every test named "7.31 …" is in `deploy-run.test.ts`):**
+
+| Row | Covered by |
+|---|---|
+| Key refused | "key refused: ONE email…"; `deploy-email.test.ts` "the email, a refused key" |
+| Refused before upload | "refused before the upload — the link moved, a library release, a compatibility redeploy…" |
+| Re-made and blocked | "re-made and blocked at Ship it…" |
+| Lock not got | "the lock: not got, one email without "hasn't changed"…" |
+| Ours, before the upload | "ours, BEFORE the upload began…" |
+| Ours, after the upload began | "(DW-376, R-316) ours, AFTER the upload began…"; "ours after Ghost HOLDS the theme…"; error column: "the deploy's row that cannot be settled…" |
+| Killed mid-ship, watched | "killed mid-ship, WATCHED…" (two polls at once) |
+| Killed mid-ship, tab closed | "killed mid-ship, the TAB CLOSED…"; `artifact-sweep.test.ts` pass 0; error column: "pass 0: one job's failure is counted…" |
+| Killed while archiving, at `activating`, in Run checks | "killed, by the stage…" |
+| Slow but alive | "killed mid-ship, WATCHED…", its control |
+| Not live yet | "not live yet — Deploy only (D2f), an activation Ghost did not take (D2e), one it refused…" |
+| Live | "live: NO email, one row `live`…" |
+| Re-activate | "Re-activate never emails, however it ends…" |
+| Double press | "a double press tells once…" |
+| Resend down, No address | `deploy-email.test.ts` "tell-io: everything is logged and swallowed…"; "telling never changes the deploy…" |
+| Hostile text | `deploy-email.test.ts` "hostile text…" |

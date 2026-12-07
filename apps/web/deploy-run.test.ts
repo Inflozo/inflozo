@@ -12,8 +12,9 @@ import { LIBRARY_VERSION, type Changelog } from '@inflozo/library'
 import type { Finding, QualityVerdict, Verdict } from '@inflozo/theme-compiler/gate'
 import { ACCOUNT_COMPILES_PER_HOUR, budgetFinding, DEPLOY_WORDS, editsHash, endingOf, EXPORT_WORDS, exportPath, SITE_DEPLOYS_PER_HOUR, SNAPSHOT_WORDS, stepOf } from './lib/deploy.ts'
 import type { RoutesOutcome } from './lib/routes-upload.ts'
-import { abandon, activate, cancel, compileBudget, exportTheme, exportView, preflight, preflightFacts, ship, siteLimit, start, startExport, STALLED_MS, uploadOnlyRefused, view, type DeployIo, type DeployRow, type JobRow } from './server/deploy/run.ts'
+import { abandon, activate, cancel, compileBudget, exportTheme, exportView, preflight, preflightFacts, settleStalled, ship, siteLimit, start, startExport, STALLED_MS, uploadOnlyRefused, view, type DeployIo, type DeployRow, type JobRow } from './server/deploy/run.ts'
 import type { ProjectRead } from './server/deploy/project-input.ts'
+import { DEPLOY_MAIL, deployOutcomeData, type DeployNotice } from './lib/deploy-email.ts'
 import type { Snapshot, SnapshotAnswer } from './server/snapshot.ts'
 import { zipTheme } from './server/deploy/zip.ts'
 import { LIVE_COPY_MAX_BYTES, liveCopyPath, type DriftRecord } from './lib/drift.ts'
@@ -85,6 +86,9 @@ function world(over: {
   /** Story 7.30 — the checklist write's and the deployed names' answers in turn (an Error throws) */
   checklist?: Array<Error | null>
   names?: Array<Error | null>
+  /** Story 7.31 — each telling's answer in turn (an Error throws, which `tell-io.ts` never does) */
+  notify?: Array<Error | null>
+  mail?: Array<Error | null>
 } = {}) {
   let tick = Date.parse('2026-10-18T10:00:00Z')
   const jobs = new Map<string, JobRow>()
@@ -122,6 +126,12 @@ function world(over: {
   const names = new Set<string>()
   const checklistAnswers = [...(over.checklist ?? [])]
   const nameAnswers = [...(over.names ?? [])]
+  /** Story 7.31 — every `deploy` notification and every email, as `tell` hands them over, and what the shell logged */
+  const notices: DeployNotice[] = []
+  const mails: { to: string; subject: string; html: string; text: string }[] = []
+  const notifyAnswers = [...(over.notify ?? [])]
+  const mailAnswers = [...(over.mail ?? [])]
+  const logged: string[] = []
   const baseRead = (): ProjectRead & { site: NonNullable<ProjectRead['site']> } => ({
     input: { theme: { name: 'inflozo-notes', version: '1.0.0', description: 'Notes' }, language: 'en' } as ProjectRead['input'],
     reads: { project: 'p' },
@@ -337,11 +347,25 @@ function world(over: {
       events.push(`names:${files.join(',')}`)
       for (const f of files) names.add(f)
     },
+    tell: {
+      notify: async (row) => {
+        events.push('tell:row')
+        const e = notifyAnswers.shift()
+        if (e) throw e
+        notices.push(row)
+      },
+      mail: async (to, email) => {
+        events.push('tell:mail')
+        const e = mailAnswers.shift()
+        if (e) throw e
+        mails.push({ to, ...email })
+      },
+    },
     now: () => new Date((tick += 1000)),
-    log: () => {},
+    log: (message) => void logged.push(message),
     ...(over.changelog === undefined ? {} : { changelog: over.changelog }),
   }
-  return { io, jobs, deploys, bucket, events, calls, capability, bound, captured, liveReads, putOpts, baseRead, locking, settings, exported, readSites, checklists, names, advance: (ms: number) => (tick += ms) }
+  return { io, jobs, deploys, bucket, events, calls, capability, bound, captured, liveReads, putOpts, baseRead, locking, settings, exported, readSites, checklists, names, notices, mails, logged, advance: (ms: number) => (tick += ms) }
 }
 
 const begin = async (w: ReturnType<typeof world>) => {
@@ -561,7 +585,8 @@ test('Ghost\'s answers to the upload, each its own code and sentence; Ghost\'s t
     [bad(503), 'ghost_unavailable'],
     [bad(301), 'ghost_redirected'],
     [adminError('ghost_unreachable'), 'ghost_unreachable'],
-    [adminError('write_not_allowed'), 'write_not_allowed'],
+    // Story 7.31 — a failure of ours once the upload began is `deploy_lost` (R-316), whatever threw it
+    [adminError('write_not_allowed'), 'deploy_lost'],
   ]
   for (const [answer, code] of cases) {
     const w = world({ upload: [answer] })
@@ -2536,4 +2561,456 @@ test('7.30 a checklist write that fails twice is logged and the deploy goes on �
   await ship({ jobId: n.id, userId: U, mode: 'activate' }, names.io)
   assert.equal(names.jobs.get(n.id)?.stage, 'done')
   assert.equal(names.deploys.get(n.deploy_id as string)?.status, 'live')
+})
+
+// ── Story 7.31 — an ended deploy is told once, and a failure after the upload began is never "before anything reached your site" ──
+
+const HOST = 'ghost6.inflozo.com'
+const LOST = `We lost track of this deploy part-way, so your new theme may already be on ${HOST}. Check your site, and ship again if it isn't there.`
+const dbDown = () => Object.assign(new Error('db'), { infra: true })
+/** what was told: each notification's outcome, and each email's subject */
+const toldOf = (w: ReturnType<typeof world>) => ({ rows: w.notices.map((n) => n.data.outcome), mails: w.mails.map((m) => m.subject) })
+const NOTHING = { rows: [], mails: [] }
+const FAILED = { rows: ['failed'], mails: [`Deploy failed on ${HOST}`] }
+const PARTIAL = { rows: ['uploaded'], mails: [] }
+const codeOf = (w: ReturnType<typeof world>, id: string) => (w.jobs.get(id)?.error as { code?: string } | null)?.code
+const statusOf = (w: ReturnType<typeof world>, job: JobRow) => w.deploys.get(job.deploy_id as string)?.status
+/** Pre-flight and one Ship it press */
+async function shipped(w: ReturnType<typeof world>, mode: 'activate' | 'upload' = 'activate') {
+  const job = await begin(w)
+  await ship({ jobId: job.id, userId: U, mode }, w.io)
+  return w.jobs.get(job.id) as JobRow
+}
+/** the job as a killed invocation leaves it: moving at `stage`, its deploy at `status`, and nobody touching it for `ms` */
+async function killed(w: ReturnType<typeof world>, stage: JobRow['stage'], status: DeployRow['status'] = 'checking', ms = STALLED_MS + 60_000) {
+  const job = await begin(w)
+  w.jobs.set(job.id, { ...job, stage })
+  const id = job.deploy_id as string
+  w.deploys.set(id, { ...(w.deploys.get(id) as DeployRow), status })
+  w.advance(ms)
+  return w.jobs.get(job.id) as JobRow
+}
+
+test('7.31 key refused: ONE email in the window\'s own words — the site, the sentence, its fix, "hasn\'t changed" and the button to the site\'s keys — and one `failed` row linking there; both after the site\'s lock is left', async () => {
+  const w = world({ upload: [bad(401, { errors: [{ type: 'UnauthorizedError' }] })] })
+  const job = await shipped(w)
+  assert.equal(codeOf(w, job.id), 'ghost_key_refused')
+  assert.equal(statusOf(w, job), 'failed')
+  assert.deepEqual(toldOf(w), FAILED)
+  const mail = w.mails[0]!
+  assert.equal(mail.to, U, 'the job\'s own user')
+  for (const said of [DEPLOY_WORDS.keyRefused, DEPLOY_WORDS.keyRefusedBody, DEPLOY_MAIL.unchanged, `${DEPLOY_WORDS.reconnect}: https://app.inflozo.com/sites/keys?site=${S}`, DEPLOY_MAIL.only]) assert.ok(mail.text.includes(said), said)
+  const row = w.notices[0]!
+  assert.deepEqual({ ...row, data: undefined }, { user_id: U, kind: 'deploy', title: `Deploy failed on ${HOST}`, body: DEPLOY_WORDS.keyRefused, link: `/sites/keys?site=${S}`, data: undefined })
+  assert.deepEqual(deployOutcomeData.parse(row.data), { event: 'deploy_outcome', outcome: 'failed', deploy_id: job.deploy_id, site_id: S, project_id: P, code: 'ghost_key_refused' })
+  const left = w.events.indexOf(`lock:leave:${S}`)
+  assert.ok(left >= 0 && left < w.events.indexOf('tell:row') && left < w.events.indexOf('tell:mail'), w.events.join(' '))
+})
+
+test('7.31 refused before the upload — the link moved, a library release, a compatibility redeploy that is no longer only the fix: each emails its own sentence with Open your project, the deploy failed', async () => {
+  const link = world({ link: { now: null, was: `https://${HOST}` } })
+  const moved = await shipped(link)
+  assert.equal(codeOf(link, moved.id), 'site_unlinked')
+  const library = world({ hash: ['h1', 'h2'], changelog: LOG })
+  const l = await begin(library)
+  library.deploys.set(l.deploy_id as string, { ...(library.deploys.get(l.deploy_id as string) as DeployRow), library_version: '1' })
+  accepted(library, '1', [{ sectionId: 'grid0001', designId: 'a17/1', template: 'index.hbs' }])
+  await ship({ jobId: l.id, userId: U, mode: 'activate' }, library.io)
+  assert.equal(codeOf(library, l.id), 'library_update')
+  const compat = world({ hash: ['h1', 'h2'], changelog: FIX_LOG })
+  shippedAt1(compat, await editsHash(EDITS))
+  const c = await beginCompat(compat)
+  compat.io.read = async () => ({ ...compat.baseRead(), edits: { ...EDITS, templates: [{ template_key: 'home', doc: { edited: true } }] } })
+  await ship({ jobId: c.id, userId: U, mode: 'activate' }, compat.io)
+  assert.equal(codeOf(compat, c.id), 'compat_changed')
+  for (const [w, job] of [[link, moved], [library, l], [compat, c]] as const) {
+    const said = w.jobs.get(job.id)?.error?.message as string
+    assert.equal(w.calls.length, 0, 'nothing uploaded')
+    assert.equal(statusOf(w, job), 'failed', said)
+    assert.deepEqual(toldOf(w), FAILED, said)
+    assert.ok(w.mails[0]!.text.includes(said) && w.mails[0]!.text.includes(DEPLOY_MAIL.unchanged) && w.mails[0]!.text.includes(`${DEPLOY_MAIL.open}: https://app.inflozo.com/projects/${P}`), w.mails[0]!.text)
+    assert.equal(w.notices[0]!.link, `/projects/${P}`)
+  }
+})
+
+test('7.31 re-made and blocked at Ship it: the email carries the finding\'s message alone, the deploy failed, one row', async () => {
+  let blocked = false
+  const w = world({ hash: ['h1', 'h2', 'h2'] })
+  w.io.gscan = async () => (blocked ? verdict([finding('error')]) : verdict())
+  const job = await begin(w)
+  blocked = true
+  await ship({ jobId: job.id, userId: U, mode: 'activate' }, w.io)
+  assert.equal(w.jobs.get(job.id)?.stage, 'failed')
+  assert.equal(statusOf(w, job), 'failed')
+  assert.deepEqual(toldOf(w), FAILED)
+  assert.ok(w.mails[0]!.text.includes('markup_invalid said') && !w.mails[0]!.text.includes('home.hbs'), 'the message, never its files')
+  assert.equal(w.notices[0]!.body, 'markup_invalid said')
+})
+
+test('7.31 the lock: not got, one email without "hasn\'t changed" (another deploy was running) — a press whose row another invocation moved meanwhile tells NOTHING; not taken at all, ours and nothing sent, so it says the site has not changed', async () => {
+  const w = world({ lock: 'never' })
+  const job = await shipped(w)
+  assert.equal(codeOf(w, job.id), 'deploy_running')
+  assert.equal(statusOf(w, job), 'failed')
+  assert.deepEqual(toldOf(w), FAILED)
+  assert.ok(w.mails[0]!.text.includes(DEPLOY_WORDS.running) && !w.mails[0]!.text.includes(DEPLOY_MAIL.unchanged))
+  const v = world({ lock: 'never', duringWait: (jobs) => {
+    for (const [id, j] of jobs) if (j.stage === 'awaiting_ship') jobs.set(id, { ...j, stage: 'uploading' })
+  } })
+  await shipped(v)
+  assert.deepEqual(toldOf(v), NOTHING)
+  // …nor one that other invocation already FAILED, and told of: the row agrees, but this press did not end it
+  const f = world({ lock: 'never', duringWait: (jobs) => {
+    for (const [id, j] of jobs) if (j.stage === 'awaiting_ship') jobs.set(id, { ...j, stage: 'failed', error: { code: 'ghost_key_refused', message: 'm' } })
+  } })
+  await shipped(f)
+  assert.deepEqual(toldOf(f), NOTHING)
+  const x = world({ lock: 'throws' })
+  const xj = await shipped(x)
+  assert.equal(codeOf(x, xj.id), 'deploy_infrastructure')
+  assert.equal(statusOf(x, xj), 'failed')
+  assert.deepEqual(toldOf(x), FAILED)
+  assert.ok(x.mails[0]!.text.includes(DEPLOY_WORDS.infrastructure) && x.mails[0]!.text.includes(DEPLOY_MAIL.unchanged))
+})
+
+test('7.31 ours, BEFORE the upload began (the stored zip fails twice, the job already at `uploading`): the existing sentence, true here — the deploy failed, one email saying the site has not changed, one row', async () => {
+  const w = world({})
+  w.io.artifacts.get = async () => {
+    throw dbDown()
+  }
+  const job = await shipped(w)
+  assert.ok(w.jobs.get(job.id)?.stage_timings.uploading?.at !== undefined, 'the stage alone does not say the upload began')
+  assert.deepEqual(w.jobs.get(job.id)?.error, { code: 'deploy_infrastructure', message: DEPLOY_WORDS.infrastructure })
+  assert.equal(w.calls.length, 0)
+  assert.equal(statusOf(w, job), 'failed', 'DW-376: never left at `checking`')
+  assert.deepEqual(toldOf(w), FAILED)
+  assert.ok(w.mails[0]!.text.includes(DEPLOY_MAIL.unchanged))
+})
+
+test('7.31 (DW-376, R-316) ours, AFTER the upload began — the call threw infrastructure twice, an off-list write, the binding or the row\'s write failing twice after Ghost took it: `deploy_lost` in its own sentence, the deploy failed and never at `checking`, one email that never says the site has not changed', async () => {
+  const cases: [string, () => ReturnType<typeof world>][] = [
+    ['the chokepoint threw twice', () => world({ upload: [adminError('audit_unavailable'), adminError('audit_unavailable')] })],
+    ['the off-list write', () => world({ upload: [adminError('write_not_allowed')] })],
+    ['the binding\'s write', () => {
+      const w = world({})
+      w.io.bind = async () => {
+        throw dbDown()
+      }
+      return w
+    }],
+    ['the deploy\'s row', () => {
+      const w = world({})
+      const update = w.io.deploys.update
+      w.io.deploys.update = async (id, u, patch) => {
+        if (patch.status === 'uploaded') throw dbDown()
+        await update(id, u, patch)
+      }
+      return w
+    }],
+    ['the plan mark after a refusal (routine call 5)', () => {
+      const w = world({ upload: [bad(403, { errors: [{ type: 'HostLimitError', message: 'Upgrade' }] })] })
+      w.io.capability = async () => {
+        throw dbDown()
+      }
+      return w
+    }],
+  ]
+  for (const [name, make] of cases) {
+    const w = make()
+    const job = await shipped(w)
+    assert.deepEqual(w.jobs.get(job.id)?.error, { code: 'deploy_lost', message: LOST }, name)
+    assert.equal(stepOf(w.jobs.get(job.id)!.stage, w.jobs.get(job.id)!.stage_timings), 'ship', `${name}: S8d′ on Ship`)
+    assert.equal(statusOf(w, job), 'failed', name)
+    assert.deepEqual(toldOf(w), FAILED, name)
+    const { html, text } = w.mails[0]!
+    assert.ok(text.includes(LOST), name)
+    for (const untrue of [DEPLOY_MAIL.unchanged, 'before anything reached your site']) assert.ok(!text.includes(untrue) && !html.includes(untrue), `${name}: ${untrue}`)
+  }
+  // the control: the same throw one attempt only is retried and ships, nothing lost
+  const once = world({ upload: [adminError('audit_unavailable'), okAnswer()] })
+  const ok = await shipped(once)
+  assert.equal(ok.stage, 'done')
+  assert.deepEqual(toldOf(once), { rows: ['live'], mails: [] })
+})
+
+test('7.31 ours after Ghost HOLDS the theme: the job is `deploy_lost`, its deploy keeps `uploaded` or `live`, one row by that status and NO email', async () => {
+  const up = world({})
+  const jobs = up.io.jobs.claim
+  up.io.jobs.claim = async (...a) => {
+    if (a[3].stage === 'activating') throw dbDown()
+    return jobs(...a)
+  }
+  const update = up.io.jobs.update
+  up.io.jobs.update = async (id, u, patch) => {
+    if (patch.stage === 'activating') throw dbDown()
+    await update(id, u, patch)
+  }
+  const uj = await shipped(up)
+  assert.equal(codeOf(up, uj.id), 'deploy_lost')
+  assert.equal(statusOf(up, uj), 'uploaded')
+  assert.deepEqual(toldOf(up), PARTIAL)
+  assert.equal(up.notices[0]!.body, LOST)
+  // live already (R-264 (b): the upload's own answer), the job's last write failing
+  const live = world({ upload: [okAnswer({ themes: [{ name: 'inflozo-notes', active: true }] })] })
+  const write = live.io.jobs.update
+  live.io.jobs.update = async (id, u, patch) => {
+    if (patch.stage === 'done') throw dbDown()
+    await write(id, u, patch)
+  }
+  const lj = await shipped(live)
+  assert.equal(statusOf(live, lj), 'live')
+  assert.deepEqual(toldOf(live), { rows: ['live'], mails: [] })
+})
+
+test('7.31 the deploy\'s row that cannot be settled — ours, or Ghost\'s refusal our write of it lost (routine call 5): logged, the job left moving and nothing told yet — the stall rule settles both and tells once', async () => {
+  for (const upload of [[adminError('audit_unavailable'), adminError('audit_unavailable')], [bad(401)]]) {
+    const w = world({ upload })
+    const job = await begin(w)
+    const read = w.io.deploys.read
+    const before = w.calls.length
+    w.io.deploys.read = async (id, u) => {
+      if (w.calls.length >= before + upload.length) throw dbDown()
+      return read(id, u)
+    }
+    await ship({ jobId: job.id, userId: U, mode: 'activate' }, w.io)
+    assert.ok(w.logged.includes('deploy: the deploy was not settled'))
+    assert.equal(w.jobs.get(job.id)?.stage, 'uploading')
+    assert.deepEqual(toldOf(w), NOTHING)
+    w.io.deploys.read = read
+    w.advance(STALLED_MS + 60_000)
+    assert.equal((await view({ jobId: job.id, userId: U }, w.io))?.job.error?.message, LOST)
+    assert.equal(statusOf(w, job), 'failed')
+    assert.deepEqual(toldOf(w), FAILED)
+  }
+})
+
+test('7.31 told only what the row says: the failure that could not be written tells nothing — the stall rule does, later', async () => {
+  const w = world({ upload: [bad(401)] })
+  const job = await begin(w)
+  const update = w.io.jobs.update
+  w.io.jobs.update = async (id, u, patch) => {
+    if (patch.stage === 'failed') throw dbDown()
+    await update(id, u, patch)
+  }
+  await ship({ jobId: job.id, userId: U, mode: 'activate' }, w.io)
+  assert.equal(w.jobs.get(job.id)?.stage, 'uploading')
+  assert.deepEqual(toldOf(w), NOTHING)
+})
+
+test('7.31 killed mid-ship, WATCHED: the poll that wins the claim writes `deploy_lost`, settles the deploy and tells once — two polls at once, and every poll after, read it; slow but alive is the control, untouched', async () => {
+  const w = world({})
+  const job = await killed(w, 'uploading')
+  const [a, b] = await Promise.all([view({ jobId: job.id, userId: U }, w.io), view({ jobId: job.id, userId: U }, w.io)])
+  for (const seen of [a, b, await view({ jobId: job.id, userId: U }, w.io)]) {
+    assert.equal(seen?.job.stage, 'failed')
+    assert.deepEqual(seen?.job.error, { code: 'deploy_lost', message: LOST })
+    assert.equal(seen?.deploy?.status, 'failed')
+  }
+  assert.deepEqual(toldOf(w), FAILED)
+  const alive = world({})
+  const aj = await killed(alive, 'uploading', 'checking', STALLED_MS - 60_000)
+  assert.equal((await view({ jobId: aj.id, userId: U }, alive.io))?.job.stage, 'uploading')
+  assert.equal(await settleStalled(alive.io, aj), false)
+  assert.equal(statusOf(alive, aj), 'checking')
+  assert.deepEqual(toldOf(alive), NOTHING)
+})
+
+test('7.31 killed mid-ship, the TAB CLOSED: the night\'s `settleStalled` does the same, once — a second run, and a run racing it on the same read, find nothing', async () => {
+  const w = world({})
+  const job = await killed(w, 'uploading')
+  assert.deepEqual(await Promise.all([settleStalled(w.io, job), settleStalled(w.io, job)]), [true, false], 'one compare-and-set wins')
+  assert.equal(await settleStalled(w.io, w.jobs.get(job.id) as JobRow), false, 'the next night')
+  assert.deepEqual(w.jobs.get(job.id)?.error, { code: 'deploy_lost', message: LOST })
+  assert.equal(statusOf(w, job), 'failed')
+  assert.deepEqual(toldOf(w), FAILED)
+  // an export has no site and no deploy: never this rule's, however long it stood
+  const e = world({})
+  const x = await startExport({ projectId: P, userId: U }, e.io)
+  e.jobs.set(x.id, { ...(e.jobs.get(x.id) as JobRow), stage: 'compiling' })
+  e.advance(STALLED_MS + 60_000)
+  assert.equal(await settleStalled(e.io, e.jobs.get(x.id) as JobRow), false)
+  assert.equal(e.jobs.get(x.id)?.stage, 'compiling')
+})
+
+test('7.31 killed, by the stage: archiving sent nothing (infrastructure, one email saying so); activating had uploaded (lost, a row, NO email, the deploy stays `uploaded`); Run checks\' three stages are settled and tell nobody', async () => {
+  const archive = world({})
+  const a = await killed(archive, 'snapshotting')
+  assert.equal(await settleStalled(archive.io, a), true)
+  assert.equal(codeOf(archive, a.id), 'deploy_infrastructure')
+  assert.equal(statusOf(archive, a), 'failed')
+  assert.deepEqual(toldOf(archive), FAILED)
+  assert.ok(archive.mails[0]!.text.includes(DEPLOY_MAIL.unchanged))
+  const activating = world({})
+  const b = await killed(activating, 'activating', 'uploaded')
+  assert.equal(await settleStalled(activating.io, b), true)
+  assert.equal(codeOf(activating, b.id), 'deploy_lost')
+  assert.equal(statusOf(activating, b), 'uploaded')
+  assert.deepEqual(toldOf(activating), PARTIAL)
+  for (const stage of ['queued', 'compiling', 'checking'] as const) {
+    const w = world({})
+    const job = stage === 'queued' ? await start({ projectId: P, siteId: S, userId: U }, w.io) : await killed(w, stage, stage)
+    w.advance(STALLED_MS + 60_000)
+    assert.equal(await settleStalled(w.io, w.jobs.get(job.id) as JobRow), true, stage)
+    assert.equal(w.jobs.get(job.id)?.stage, 'failed', stage)
+    assert.equal(codeOf(w, job.id), 'deploy_infrastructure', stage)
+    if (stage !== 'queued') assert.equal(statusOf(w, job), 'failed', stage)
+    assert.deepEqual(toldOf(w), NOTHING, stage)
+  }
+})
+
+test('7.31 not live yet — Deploy only (D2f), an activation Ghost did not take (D2e), one it refused: NO email, one row `uploaded` with the refusal\'s sentence or "not live"', async () => {
+  const cases: [string, ReturnType<typeof world>, 'upload' | 'activate', string][] = [
+    ['D2f', world({}), 'upload', DEPLOY_WORDS.notLiveTitle],
+    ['D2e', world({ activate: [bad(422, { errors: [{ type: 'ValidationError', message: 'no such theme' }] })] }), 'activate', DEPLOY_WORDS.notLiveTitle],
+    ['D2e, the call threw', world({ activate: [adminError('ghost_unreachable')] }), 'activate', DEPLOY_WORDS.notLiveTitle],
+    ['refused', world({ activate: [bad(401)] }), 'activate', DEPLOY_WORDS.keyRefused],
+    ['ours', world({ activate: [adminError('write_not_allowed')] }), 'activate', LOST],
+  ]
+  for (const [name, w, mode, body] of cases) {
+    const job = await shipped(w, mode)
+    assert.equal(statusOf(w, job), 'uploaded', name)
+    assert.deepEqual(toldOf(w), PARTIAL, name)
+    assert.equal(w.notices[0]!.title, `v1 is on ${HOST} but isn't live yet`, name)
+    assert.equal(w.notices[0]!.body, body, name)
+  }
+})
+
+test('7.31 live: NO email, one row `live` with the warnings of both checkers', async () => {
+  const w = world({ gscan: verdict([], [finding('warning', 'page_switch_unused')]), quality: quality([], [finding('warning')]) })
+  const job = await shipped(w)
+  assert.equal(statusOf(w, job), 'live')
+  assert.deepEqual(toldOf(w), { rows: ['live'], mails: [] })
+  assert.equal(w.notices[0]!.title, `${HOST} is live`)
+  assert.equal(w.notices[0]!.body, 'Deploy v1 finished — 0 errors, 2 warnings.')
+  assert.equal(w.notices[0]!.link, `/projects/${P}`)
+})
+
+test('7.31 Re-activate never emails, however it ends — live, not live, refused, another deploy running, ours: one row by the deploy\'s status', async () => {
+  const run = async (act: Array<Answer | Error>, before: (w: ReturnType<typeof world>) => void = () => {}) => {
+    const w = world({ activate: act })
+    const job = await shipped(w, 'upload')
+    w.notices.length = 0
+    before(w)
+    await activate({ jobId: job.id, userId: U }, w.io)
+    return { w, code: codeOf(w, job.id), told: toldOf(w) }
+  }
+  assert.deepEqual((await run([okAnswer()])).told, { rows: ['live'], mails: [] })
+  assert.deepEqual((await run([bad(422)])).told, PARTIAL)
+  const refused = await run([bad(401)])
+  assert.equal(refused.code, 'ghost_key_refused')
+  assert.deepEqual(refused.told, PARTIAL)
+  const held = await run([], (w) => (w.locking.mode = 'never'))
+  assert.equal(held.code, 'deploy_running')
+  assert.deepEqual(held.told, PARTIAL)
+  // ours: the theme is on the site already, so never "before anything reached your site"
+  const lock = await run([], (w) => (w.locking.mode = 'throws'))
+  assert.equal(lock.code, 'deploy_lost')
+  assert.deepEqual(lock.told, PARTIAL)
+  const read = await run([], (w) => {
+    w.io.link = async () => {
+      throw dbDown()
+    }
+  })
+  assert.equal(read.code, 'deploy_lost')
+  assert.deepEqual(read.told, PARTIAL)
+  // a stored doc the editor's door refuses, read again here: the compile's own words say nothing reached the site
+  const doc = await run([], (w) => {
+    w.io.read = async () => {
+      throw new Error('a doc the door refuses')
+    }
+  })
+  assert.equal(doc.code, 'deploy_lost')
+  assert.deepEqual(doc.told, PARTIAL)
+})
+
+test('7.31 a double press tells once — two Ship it on one row, shipped or refused, and two Re-activates', async () => {
+  const twicePress = async (w: ReturnType<typeof world>) => {
+    const job = await begin(w)
+    const press = () => ship({ jobId: job.id, userId: U, mode: 'upload' }, w.io)
+    await Promise.all([press(), press()])
+    return job
+  }
+  const ok = world({})
+  const job = await twicePress(ok)
+  assert.deepEqual(toldOf(ok), PARTIAL)
+  ok.notices.length = 0
+  await Promise.all([activate({ jobId: job.id, userId: U }, ok.io), activate({ jobId: job.id, userId: U }, ok.io)])
+  assert.deepEqual(toldOf(ok), { rows: ['live'], mails: [] })
+  const refused = world({ upload: [bad(401), bad(401)] })
+  await twicePress(refused)
+  assert.deepEqual(toldOf(refused), FAILED)
+  // refused before the claim (its `end` is unconditional): the lock serialises them and the second reads the row again
+  const link = world({ link: { now: null, was: `https://${HOST}` } })
+  await twicePress(link)
+  assert.deepEqual(toldOf(link), FAILED)
+})
+
+test('7.31 no deploy happened, so nobody is told: Run checks that fail, find errors or are cancelled; a job resting on B12b, on D3a or on a refused Deploy only; a Cancel over Ship it; Download theme', async () => {
+  const silent = async (name: string, w: ReturnType<typeof world>, run: () => Promise<unknown>, stage: string) => {
+    const job = (await run()) as JobRow
+    assert.equal(w.jobs.get(job.id)?.stage, stage, name)
+    assert.deepEqual(toldOf(w), NOTHING, name)
+  }
+  const ours = world({ put: [dbDown(), dbDown()] })
+  await silent('Run checks, ours', ours, () => begin(ours), 'failed')
+  const errors = world({ gscan: verdict([finding('error')]) })
+  await silent('Run checks, errors', errors, () => begin(errors), 'failed')
+  const stopped = world({})
+  await silent('Run checks, cancelled', stopped, async () => {
+    const job = await start({ projectId: P, siteId: S, userId: U }, stopped.io)
+    await cancel({ jobId: job.id, userId: U }, stopped.io)
+    await preflight({ jobId: job.id, userId: U }, stopped.io)
+    return job
+  }, 'cancelled')
+  const b12b = world({ siteBound: false, snapshot: [{ ok: false, code: 'snapshot_needs_token', request: 'GET /ghost/api/admin/themes/', status: 403 }] })
+  await silent('B12b', b12b, () => shipped(b12b), 'awaiting_ship')
+  const { w: d3a, state } = project({ live: [liveOf({ ...SHIPPED, 'README.md': '# Edited in Ghost\n' })] })
+  await shipOnce(d3a)
+  state.bound = 'inflozo-notes'
+  d3a.notices.length = 0
+  await silent('D3a', d3a, () => shipped(d3a), 'awaiting_ship')
+  const only = world({ liveProject: P })
+  await silent('R-264 (a)', only, () => shipped(only, 'upload'), 'awaiting_ship')
+  const flagged = world({})
+  await silent('Cancel over Ship it', flagged, async () => {
+    const job = await begin(flagged)
+    flagged.jobs.set(job.id, { ...job, cancel_requested: true })
+    await ship({ jobId: job.id, userId: U, mode: 'activate' }, flagged.io)
+    return job
+  }, 'cancelled')
+  const download = world({ gscan: verdict([finding('error')]) })
+  await silent('Download theme', download, async () => {
+    const job = await startExport({ projectId: P, userId: U }, download.io)
+    await exportTheme({ jobId: job.id, userId: U }, download.io)
+    return job
+  }, 'failed')
+})
+
+test('7.31 telling never changes the deploy: the row or the email failing does not stop the other, and neither — nor a read of ours — throws or touches how it ended', async () => {
+  const end = async (over: Parameters<typeof world>[0], before: (w: ReturnType<typeof world>) => void = () => {}) => {
+    const w = world({ upload: [bad(401)], ...over })
+    const job = await begin(w)
+    before(w)
+    await ship({ jobId: job.id, userId: U, mode: 'activate' }, w.io)
+    assert.equal(codeOf(w, job.id), 'ghost_key_refused')
+    assert.equal(statusOf(w, job), 'failed')
+    return w
+  }
+  assert.deepEqual(toldOf(await end({ notify: [new Error('db')] })), { rows: [], mails: FAILED.mails }, 'the email goes without the row')
+  assert.deepEqual(toldOf(await end({ mail: [new Error('resend')] })), { rows: ['failed'], mails: [] }, 'the row stands without the email')
+  const both = await end({ notify: [new Error('db')], mail: [new Error('resend')] })
+  assert.deepEqual(toldOf(both), NOTHING)
+  assert.equal(both.logged.filter((m) => m === 'deploy: telling the customer failed').length, 2)
+  // our own read of the ended row: logged, nothing thrown
+  const unread = await end({}, (w) => {
+    const read = w.io.jobs.read
+    w.io.jobs.read = async (id, u) => {
+      if (w.jobs.get(id)?.stage === 'failed') throw dbDown()
+      return read(id, u)
+    }
+  })
+  assert.deepEqual(toldOf(unread), NOTHING)
+  // the site's record gone: "your site", and the customer is told all the same
+  const gone = await end({}, (w) => (w.io.limits.site = async () => null))
+  assert.deepEqual(toldOf(gone), { rows: ['failed'], mails: ['Deploy failed on your site'] })
 })

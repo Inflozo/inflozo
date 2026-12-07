@@ -706,11 +706,12 @@ export function DeployWizard({
      on its own `at`, so a stale artefact's second Compiling is said again and a read that changes nothing says nothing. */
   // a refusal in AD-24's envelope after the checks finished (DW-374's two, Ship it's own) is said in its own words — the checks'
   // outcome was said already (the Review, 2026-10-19)
+  // Story 7.31: S8d′ is said with its sentence, as it is shown — "Uploading to Ghost failed" alone leaves out what to do
   const envelope = error !== null && !isFinding(error)
   const ending: string | null =
     stage === 'awaiting_ship' ? (captureFailed ? SNAP.failedTitle : [W.sayChecked(checked.errors, checked.warnings), ...(drift === null || drift.kind === 'reading' ? [] : [driftSaid(drift, { host, declined: site?.declined === true })])].join(' '))
     : stage === 'done' ? (ending_ === 'live' ? W.liveTitle : ending_ === 'notLive' ? W.notLiveTitle : W.uploadOnlyTitle)
-    : stage === 'failed' ? (at === 'ship' ? W.stageFailed(STAGE_NAMES[failedAt]) : checksDone && !envelope ? W.sayChecked(checked.errors, checked.warnings) : block?.reason ?? null)
+    : stage === 'failed' ? (at === 'ship' ? [W.stageFailed(STAGE_NAMES[failedAt]), ...(envelope ? [error.message] : [])].join('. ') : checksDone && !envelope ? W.sayChecked(checked.errors, checked.warnings) : block?.reason ?? null)
     : null
   const starts = entered(timings)
   const startsKey = starts.map(([st, t]) => `${st}@${t}`).join(',')

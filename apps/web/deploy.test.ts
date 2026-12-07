@@ -162,6 +162,9 @@ test('deployError: each code its sentence and fix (S8d′), the host named; the 
   assert.equal(deployError('ghost_version_unsupported', ctx).message, 'Inflozo ships to Ghost 5 and 6. ghost6.inflozo.com runs Ghost 4.48.9.')
   assert.equal(deployError('ghost_theme_refused', { ...ctx, detail: 'Theme is not compatible' }).detail, 'Theme is not compatible')
   for (const code of ['deploy_infrastructure', 'write_not_allowed'] as const) assert.equal(deployError(code, ctx).message, DEPLOY_WORDS.infrastructure, code)
+  // Story 7.31 (R-316): once an upload began, never "before anything reached your site" — the site named, or "your site"
+  assert.deepEqual(deployError('deploy_lost', ctx), { code: 'deploy_lost', message: "We lost track of this deploy part-way, so your new theme may already be on ghost6.inflozo.com. Check your site, and ship again if it isn't there." })
+  assert.equal(deployError('deploy_lost', { host: '' }).message, "We lost track of this deploy part-way, so your new theme may already be on your site. Check your site, and ship again if it isn't there.")
 })
 
 test('refusalWords: every REFUSAL class in its plain words with its link; anything else our fault, the compile\'s words only as detail', () => {

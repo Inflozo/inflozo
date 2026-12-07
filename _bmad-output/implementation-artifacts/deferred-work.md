@@ -10416,7 +10416,13 @@ resolution: Story 7.18b's Dev (2026-10-19), as R-270 ruled — `ShipState.site.s
 plain: If the deploy loses track after Ghost accepted the upload — the server's time ran out mid-ship, or a database write
   after the upload failed twice — the wizard says "Something went wrong on our side before anything reached your site",
   which is then untrue (the theme may be on the site, even live), and the deploy's own row stays at "checking".
-status: open
+status: done 2026-12-07 (Story 7.31)
+resolution: Story 7.31's Dev — from the moment before `sendUpload` a failure of ours is `deploy_lost`, in R-316's sentence
+  (`shipSteps`' `began`; the chokepoint's own audit write throwing after Ghost answered, the road found at 7.31's Create, included),
+  and so is every failure of ours at an activation or a Re-activate, whose theme is on the site already. Wherever a site job ends
+  `failed`, `settleDeploy` settles its row by the stage it reached: `compiling`/`checking` → `failed`; `uploaded`/`live` kept. The
+  stall rule is `settleStalled`, run by the wizard's poll and by `prune-artifacts` each night (`deploy-run.test.ts`' 7.31 rows). What an
+  upload whose answer was lost should do next is DW-397's (Story 7.32).
 severity: low
 origin: Story 7.18a's Review (2026-10-19), the Blind Hunter, Edge Case Hunter and Acceptance Auditor layers — `run.ts`'
   `failInfra` and `view`'s stall rule write `deploy_infrastructure` whatever stage the job reached. The Review made the

@@ -41,6 +41,9 @@
 //   STEP131_PLANT=<email> T1_WRITES=1 …   # Story 7.30: step 131 as Deploy's plant, in a cut copy (steps 1–5 and 131): a NEW
 //                   address — "Binding test" linked to T1 with Long Read and Landing designed (one section each) and no route, its
 //                   Safety net answered Not now and its Backup confirmed. NOTHING is uploaded to T1
+//   STEP132_PLANT=<email> T1_WRITES=1 …   # Story 7.31: step 132 as Deploy's plant, in a cut copy (steps 1–5 and 132): a NEW
+//                   address — "Email test" linked to T1, its Safety net answered Not now and its Backup confirmed. NOTHING is
+//                   uploaded to T1
 //   STEP124_PLANT=<a email>,<b email> T1_WRITES=1 …   # Story 7.24: step 124 as Deploy's plant, in a cut copy (steps 1–5 and 124):
 //                   two NEW addresses — A's "Name test" shipped Deploy only (`inflozo-name-test` on T1, unused); B's "Name test" linked
 //                   to T1, nothing shipped, its staff token stored through Manage keys and its Backup confirmed — B's Destination
@@ -575,6 +578,14 @@
 // hands focus back to the row; (d) Sites' disclosure open at "1 of 2 done", closed at "2 of 2 done"; (e) shipped again all ticked: no
 // card, ticks carried, the row with no count; (f) the control, "Bare test" (no custom template) shipped in its place: nothing anywhere.
 // `STEP131_PLANT=<address>` is Deploy's plant instead, and uploads nothing.
+// Story 7.31 adds step 132, WRITING TO T1 and to production and SENDING REAL EMAILS, so it runs only with `T1_WRITES=1` on the owner's
+// in-session go: THE DEPLOY-FAILURE EMAIL (FR-P1's (5), R-316; DW-376). A Free throwaway on a `+deploy-harness-…` alias of
+// `RESEND_TEST_INBOX` with "Email test" linked to T1: (a) its stored Admin key replaced by a well-formed wrong one, Ship it — T1 answers
+// 401, S8d′, and read back the deploy `failed`, one `deploy` notification parsing under `deployOutcomeData` and exactly one email in
+// Resend, the app's own words; (b) the controls, the right key back — a blocked Run checks leaves neither, a Deploy only a row and no
+// email; (c) `prune-artifacts` called twice over jobs planted untouched for ten minutes (uploading, activating, checking), a fresh one the
+// control — refused unless the planted ones are the only stalled site jobs on production. `STEP132_PLANT=<address>` is Deploy's plant
+// instead, and uploads nothing.
 // Story 7.12 also RE-EXPECTS STEP 52: the rail's Theme settings and Translations are drawn, and only Credits and the rail's
 // three Ghost links (absent on a project with no site) stay absent. Story 7.28 RE-EXPECTS IT AGAIN: Credits is drawn — on the seeded
 // Free project, D6b's greyed switch ON with its reason and Go Pro — and only the three Ghost links stay absent.
@@ -697,7 +708,7 @@ async function main() {
   const ids = []
   let browser = null
   let entitlementBack = null
-  // what a Deploy plant leaves on purpose (STEP120_PLANT, STEP121_PLANT, STEP122_PLANT, STEP123_PLANT, STEP124_PLANT, STEP126_PLANT, STEP127_PLANT, STEP128_PLANT, STEP129_PLANT, STEP130_PLANT, STEP131_PLANT), so the end-of-run counts expect it
+  // what a Deploy plant leaves on purpose (STEP120_PLANT, STEP121_PLANT, STEP122_PLANT, STEP123_PLANT, STEP124_PLANT, STEP126_PLANT, STEP127_PLANT, STEP128_PLANT, STEP129_PLANT, STEP130_PLANT, STEP131_PLANT, STEP132_PLANT), so the end-of-run counts expect it
   const plantKept = { users: 0, projects: 0 }
   try {
     // ── step 1 — the fixtures ──
@@ -20532,6 +20543,420 @@ async function main() {
         }
       }
       check('step 131 — the step\'s contexts recorded zero CSP violations', csp131.length === 0, JSON.stringify(csp131.slice(0, 3)))
+    }
+
+    /* ── step 132 — Story 7.31: THE DEPLOY-FAILURE EMAIL (FR-P1's (5), R-316; AD-25; DW-376), WRITING TO T1 ──
+       Runs only with `T1_WRITES=1`, on the owner's in-session go worded for the whole run: one ship T1 refuses (401) and one Deploy only
+       it takes, both through the product, with the put-back of T1; one throwaway account's stored Admin key replaced and put back by the
+       product's own `store` (the pooler, in a child process, its values on stdin alone); planted jobs and two calls of
+       `prune-artifacts` on PRODUCTION; and real emails through Resend, read back with `RESEND_READ_API_KEY`. One throwaway Free account
+       U on a `+deploy-harness-…` alias of `RESEND_TEST_INBOX` connects T1 through the wizard, its Safety net answered Not now and its
+       Backup confirmed by the service key, with "Email test" linked.
+       (a) A REAL FORCED FAILURE AND A REAL SEND: Run checks, then the stored Admin key replaced by a well-formed wrong one (its own id
+           half, another secret), then Ship it (and B12b's Deploy without a snapshot): T1 answers 401. The window is S8d′ on "Uploading
+           to Ghost failed", its sentence shown and said. Read back: the deploy `failed`; ONE `deploy` notification parsing under
+           `deployOutcomeData`; and exactly ONE email Resend holds for the address, its subject and text the app's own over the job's
+           stored envelope, its button the site's keys, its last event read. T1 holds no theme of it.
+       (b) THE CONTROLS, the right key stored back: a blocked Run checks (a right-to-left language, unacknowledged) leaves neither a
+           row nor an email; a Deploy only ends `uploaded` with one `uploaded` row and no email.
+       (c) THE NIGHTLY PASS: jobs planted untouched for ten minutes at `uploading`, `activating` (its deploy `uploaded`) and `checking`,
+           and one at `uploading` touched now (the control). THE SAFETY CONTROL FIRST: no other site job on production stands stalled,
+           or the route is not called. Without the secret 401; with `CRON_SECRET` it settles the three; called again, none. Read back
+           after both: `deploy_lost` with its deploy failed, one email in R-316's sentence (never "hasn't changed") and one row; the
+           activating one a row `uploaded` and no email; the checking one `failed` and neither; the control untouched.
+       FINALLY: as step 131's — every job at rest, T1 put back with the staff token and read back, objects removed, T1 disconnected, U
+       deleted, users and projects counted back. The start refuses a T1 holding an `inflozo-email-test*` theme or binding.
+       `STEP132_PLANT=<email>` (with `T1_WRITES=1`, in a cut copy of steps 1–5 and this one) is Deploy's plant for the owner's test
+       instead, and UPLOADS NOTHING: a Free address with "Email test" linked to T1, its Safety net answered Not now and its Backup
+       confirmed. Keys are read in-process by NAME and scrubbed; never printed, and no address is. */
+    if (process.env.T1_WRITES !== '1') {
+      note('step 132 — NOT RUN', 'it writes to T1 (one refused upload, one Deploy only and the put-back) and to production (a throwaway account, its stored key, planted jobs, two calls of prune-artifacts), and sends real emails: set T1_WRITES=1 on the owner\'s in-session go')
+    } else {
+      const imp132 = (f) => import(require('node:url').pathToFileURL(path.join(REPO, f)).href)
+      const [DEP132, CR132, PR132, AR132, RU132, DE132, SW132, RUN132] = await Promise.all([
+        imp132('apps/web/lib/deploy.ts'), imp132('apps/web/lib/connect-rule.ts'), imp132('apps/web/lib/probe-rule.ts'), imp132('apps/web/server/ghost-admin/admin-rule.ts'),
+        imp132('apps/web/lib/routes-upload.ts'), imp132('apps/web/lib/deploy-email.ts'), imp132('apps/web/lib/artifact-sweep.ts'), imp132('apps/web/server/deploy/run.ts'),
+      ])
+      const W132 = DEP132.DEPLOY_WORDS
+      const until132 = async (read, test, ms) => {
+        const by = Date.now() + ms
+        for (;;) {
+          const v = await read()
+          if (test(v) || Date.now() > by) return v
+          await new Promise((r) => setTimeout(r, 500))
+        }
+      }
+      const wait132 = (ms) => new Promise((r) => setTimeout(r, ms))
+      const ENV132 = {}
+      const NAMES132 = ['GHOST6_URL', 'GHOST6_ADMIN_API_KEY', 'GHOST6_CONTENT_API_KEY', 'GHOST6_STAFF_ACCESS_TOKEN', 'SUPABASE_DB_POOLER_URL', 'CRON_SECRET', 'RESEND_READ_API_KEY', 'RESEND_TEST_INBOX']
+      for (const line of fs.readFileSync(path.join(REPO, 'tools/probe/.env'), 'utf8').split('\n')) {
+        const m = /^([A-Z0-9_]+)=(.*)$/.exec(line)
+        if (m && NAMES132.includes(m[1]) && m[2].trim()) ENV132[m[1]] = m[2].trim()
+      }
+      const missing132 = NAMES132.filter((k) => !ENV132[k])
+      if (missing132.length) throw new Error(`step 132: ${missing132.join(', ')} not in tools/probe/.env`)
+      const [KID132] = ENV132.GHOST6_ADMIN_API_KEY.split(':')
+      /** well formed and wrong: T1's own key id with another secret, so Ghost knows the key and refuses its signature */
+      const WRONG132 = `${KID132}:${require('node:crypto').randomBytes(32).toString('hex')}`
+      const SECRETS132 = [ENV132.GHOST6_ADMIN_API_KEY, ENV132.GHOST6_STAFF_ACCESS_TOKEN, WRONG132].flatMap((k) => [k, k.split(':')[1] ?? ''])
+        .concat([ENV132.GHOST6_CONTENT_API_KEY, ENV132.SUPABASE_DB_POOLER_URL, (() => { try { return decodeURIComponent(new URL(ENV132.SUPABASE_DB_POOLER_URL).password) } catch { return '' } })(), ENV132.CRON_SECRET, ENV132.RESEND_READ_API_KEY, ENV132.RESEND_TEST_INBOX, SECRET ?? '']).filter((x) => x.length >= 8)
+      const URL132 = CR132.normaliseSiteUrl(ENV132.GHOST6_URL)
+      const ORIGIN132 = new URL(ENV132.GHOST6_URL).origin
+      const HOST132 = new URL(ENV132.GHOST6_URL).host
+      const SLUG132 = 'email-test'
+      const BASE132 = DEP132.themeNameFor({ slug: SLUG132, bound: null, held: [] })
+      const ours132 = (name) => name === BASE132 || name.startsWith(`${BASE132}-`)
+      const PLANT132 = (process.env.STEP132_PLANT ?? '').trim().toLowerCase()
+      const STOP132 = Symbol('step 132 planted')
+      const [LOCAL132, DOMAIN132] = ENV132.RESEND_TEST_INBOX.toLowerCase().split('@')
+      const U132 = { email: PLANT132 || `${LOCAL132}+deploy-harness-${stamp}@${DOMAIN132}`, id: null, site: null, project: null, pg: null }
+      const scrub132 = (x) => SECRETS132.concat(PLANT132 ? [] : [U132.email]).reduce((t, k) => t.split(k).join('<key>'), String(x))
+      const staff132 = async (method, p, body) => {
+        const { url, init } = AR132.adminRequest({ credential: ENV132.GHOST6_STAFF_ACCESS_TOKEN, siteUrl: ENV132.GHOST6_URL, method, path: p, body, major: 6 })
+        const r = await fetch(url, { ...init, signal: AbortSignal.timeout(90_000) })
+        const bytes = Buffer.from(await r.arrayBuffer())
+        let parsed = null
+        try { parsed = JSON.parse(bytes.toString('utf8')) } catch {}
+        return { ok: r.ok, status: r.status, body: parsed, bytes }
+      }
+      const themes132 = async () => {
+        const r = await staff132('GET', 'themes/').catch(() => null)
+        return r?.ok && Array.isArray(r.body?.themes) ? r.body.themes.map((t) => ({ name: t.name, active: t.active === true })) : null
+      }
+      const routesFile132 = async () => {
+        const r = await staff132('GET', RU132.ROUTES_PATH).catch(() => null)
+        return r?.ok ? r.bytes : null
+      }
+      const heldAtT1_132 = async () => {
+        const records = (await call('/rest/v1', `/sites?url=eq.${encodeURIComponent(URL132)}&select=id`)).body
+        if (!Array.isArray(records)) return null
+        if (records.length === 0) return []
+        const held = (await call('/rest/v1', `/project_site_bindings?site_id=in.(${records.map((r) => r.id).join(',')})&select=theme_name`)).body
+        return Array.isArray(held) ? held.map((b) => b.theme_name).filter(ours132).sort() : null
+      }
+      const storage132 = { apikey: SECRET, Authorization: `Bearer ${SECRET}` }
+      const listed132 = (bucket, prefix) => fetch(`${SB}/storage/v1/object/list/${bucket}`, { method: 'POST', headers: { ...storage132, 'Content-Type': 'application/json' }, body: JSON.stringify({ prefix, limit: 100, offset: 0 }) })
+        .then((r) => r.json()).then((l) => (Array.isArray(l) ? l.filter((o) => typeof o?.name === 'string' && o.id !== null) : [])).catch(() => [])
+      const removeObject132 = (bucket, key) => fetch(`${SB}/storage/v1/object/${bucket}/${key}`, { method: 'DELETE', headers: storage132 }).then((r) => r.status).catch(() => 0)
+      /** U's stored Admin key replaced by the PRODUCT's own `store` (Vault, `private.site_credentials`, the audit row), in a child
+       *  process: every value goes in on stdin — never argv, never an environment — and only its last word comes out */
+      const storeKey132 = (secret) => {
+        const href = (f) => require('node:url').pathToFileURL(path.join(REPO, f)).href
+        const script = `let body = ''; for await (const c of process.stdin) body += c
+          const a = JSON.parse(body); process.env.SUPABASE_DB_POOLER_URL = a.pooler
+          const [g, d] = await Promise.all([import(a.index), import(a.db)])
+          const said = await g.store({ siteId: a.siteId, userId: a.userId, kind: 'admin', secret: a.secret, route: 'probe/walk-132' }).then(() => 'stored', (e) => 'refused ' + (e?.code ?? e?.name ?? 'unknown'))
+          await d.sql().end({ timeout: 5 }).catch(() => {}); console.log(said)`
+        const r = require('node:child_process').spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+          input: JSON.stringify({ pooler: ENV132.SUPABASE_DB_POOLER_URL, index: href('apps/web/server/ghost-admin/index.ts'), db: href('apps/web/server/ghost-admin/db.ts'), siteId: U132.site, userId: U132.id, secret }),
+          encoding: 'utf8', timeout: 60_000,
+        })
+        return scrub132((r.stdout ?? '').trim().split('\n').at(-1) || `no answer (exit ${r.status})`)
+      }
+      /** Resend's API with the READING key; its Cloudflare front refuses a bare client's User-Agent (`run-verify-snapshot-orphans.py`) */
+      const resend132 = (p) => fetch(`https://api.resend.com${p}`, { headers: { Authorization: `Bearer ${ENV132.RESEND_READ_API_KEY}`, 'User-Agent': 'inflozo-probe/1.0' }, signal: AbortSignal.timeout(30_000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+      /** every email Resend holds for U's address, oldest first; null when it cannot be read */
+      const mails132 = async () => {
+        const l = await resend132('/emails?limit=100')
+        return Array.isArray(l?.data) ? l.data.filter((e) => (e.to ?? []).map((t) => String(t).toLowerCase()).includes(U132.email)).reverse() : null
+      }
+      const rows132 = async () => {
+        const r = (await call('/rest/v1', `/notifications?user_id=eq.${U132.id}&kind=eq.deploy&select=title,body,link,data&order=created_at`)).body
+        return Array.isArray(r) ? r : null
+      }
+      const outcomes132 = (rows) => (rows ?? []).map((r) => r.data?.outcome ?? null)
+
+      const usersBefore132 = (await users())?.length ?? null
+      const projectsBefore132 = await projectCount()
+      let prev132 = null
+      let start132 = []
+      let routesBefore132 = null
+      let planted132 = false
+      /** 132c's planted jobs, put to rest in the end: a step that stopped there would leave them "in flight" for tonight's run */
+      const jobs132 = []
+      const ctxs132 = []
+      const csp132 = []
+
+      const jobById132 = async (id) => (id == null ? null : (await call('/rest/v1', `/deploy_jobs?id=eq.${id}&select=id,stage,error,deploy_id,updated_at`)).body?.[0] ?? null)
+      const lastJob132 = async () => (U132.project === null ? null : (await call('/rest/v1', `/deploy_jobs?project_id=eq.${U132.project}&site_id=not.is.null&select=id,stage,error,deploy_id&order=started_at.desc&limit=1`)).body?.[0] ?? null)
+      const deploy132 = async (id) => (id == null ? null : (await call('/rest/v1', `/deploys?id=eq.${id}&select=id,status,version`)).body?.[0] ?? null)
+      const siteRow132 = async () => (U132.site === null ? null : (await call('/rest/v1', `/sites?id=eq.${U132.site}&select=id,disconnected_at`)).body?.[0] ?? null)
+      const atRest132 = (j) => j === null || !DEP132.MOVING.includes(j.stage)
+      const handBack132 = () => (U132.pg === null || U132.project === null ? Promise.resolve() : U132.pg.evaluate(async (url) => {
+        const id = sessionStorage.getItem('inflozo-lock-session')
+        if (!id) return
+        await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ intent: 'release', session: id }) })
+      }, `${PREFIX}/projects/${U132.project}/lock`).catch(() => {}))
+      const wiz132 = () => U132.pg.evaluate(() => {
+        const d = document.querySelector('dialog[data-deploy-wizard]')
+        if (!d) return null
+        const box = d.querySelector('[data-check-rows]')
+        return {
+          at: d.getAttribute('data-deploy-wizard'), reading: d.querySelector('#deploy-drift-reading') !== null, passes: box ? [...box.children].filter((c) => !c.hasAttribute('data-finding')).length : 0,
+          title: d.querySelector('#deploy-title')?.textContent ?? null, text: d.textContent ?? '', said: document.querySelector('[data-deploy-said]')?.textContent ?? null,
+        }
+      }).catch(() => null)
+      /** a press of one of the wizard's buttons that POSTs, once it is live; pressed once more where no POST went (step 131's two runs) */
+      const pressed132 = async (selector) => {
+        const b = U132.pg.locator(selector)
+        await b.waitFor({ state: 'visible', timeout: 30000 })
+        await until132(() => b.getAttribute('aria-disabled').catch(() => 'true'), (v) => v !== 'true', 60000)
+        const sent = () => U132.pg.waitForRequest((r) => r.method() === 'POST' && new URL(r.url()).pathname.endsWith(`/projects/${U132.project}/deploy`), { timeout: 10000 }).then(() => true, () => false)
+        const went = sent()
+        await b.click()
+        if (!(await went)) {
+          note(`step 132 — ${selector} sent nothing in 10 s, pressed once more`, scrub132(JSON.stringify({ ...(await wiz132()), text: undefined })))
+          await b.click()
+        }
+      }
+      /** the editor opened afresh, Ship it's Destination (Deploy only where asked) and Run checks, to where the checks ended */
+      const checks132 = async (mode = 'activate') => {
+        const pg = U132.pg
+        await pg.goto(at(`/projects/${U132.project}`), { waitUntil: 'load' })
+        await pg.waitForFunction(() => document.querySelector('section[aria-label="Canvas"] iframe')?.dataset.painted === 'home', null, { timeout: 30000 }).catch(() => {})
+        await pg.locator('#editor-ship').click()
+        await until132(wiz132, (w) => w?.at === 'destination', 20000)
+        if (mode === 'upload') await pg.locator('dialog[data-deploy-wizard] input[name="deploy-mode"][value="upload"]').click({ force: true })
+        const was = (await lastJob132())?.id ?? null
+        await pressed132('#deploy-run')
+        const pre = await until132(lastJob132, (j) => j !== null && j.id !== was && ['awaiting_ship', 'failed', 'cancelled'].includes(j.stage), 180000)
+        if (pre?.stage === 'awaiting_ship') await until132(wiz132, (w) => w?.at === 'check' && !w.reading && w.passes > 0, 60000)
+        return pre
+      }
+      /** Ship it pressed on resting checks, past B12b on the site's first uploads (no token is stored), to the job's end */
+      const ended132 = async (pre) => {
+        await pressed132('#deploy-ship')
+        const done = (j) => j?.stage === 'done' || j?.stage === 'failed'
+        const rest = await until132(() => jobById132(pre.id), (j) => done(j) || (j?.stage === 'awaiting_ship' && String(j.error?.code ?? '').startsWith('snapshot_')), 300000)
+        if (done(rest)) return rest
+        await pressed132('#deploy-without')
+        return until132(() => jobById132(pre.id), done, 300000)
+      }
+
+      try {
+        start132 = (await themes132()) ?? []
+        prev132 = start132.find((t) => t.active)?.name ?? null
+        routesBefore132 = await routesFile132()
+        const held0 = await heldAtT1_132()
+        const oursBefore = start132.map((t) => t.name).filter(ours132)
+        check(`step 132 — T1's live theme read with the staff token at the start (${prev132 ?? 'unread'}), not an Inflozo theme, routes.yaml read, and no ${BASE132}* theme on T1 nor any binding of that name at its address`,
+          prev132 !== null && !/^inflozo-/.test(prev132) && routesBefore132 !== null && oursBefore.length === 0 && Array.isArray(held0) && held0.length === 0,
+          JSON.stringify({ themes: start132.map((t) => `${t.name}${t.active ? '*' : ''}`), held: held0 }))
+        if (prev132 === null || /^inflozo-/.test(prev132) || routesBefore132 === null) throw new Error('step 132: T1 is not on its own theme — ask the owner before restoring it')
+        if (oursBefore.length !== 0 || !Array.isArray(held0) || held0.length !== 0) throw new Error('step 132: an email-test theme is already on T1 or held at its address — ask the owner')
+        if (PLANT132) {
+          const all = await users()
+          if (all === null) throw new Error('step 132: the user list is unreadable, so the plant cannot tell its address is new')
+          if (all.some((u) => (u.email ?? '').toLowerCase() === PLANT132)) throw new Error('step 132: the plant\'s address must be new, and it already has an account')
+        }
+
+        // ── the fixture: U Free, T1 connected through the wizard, "Email test" linked ──
+        const made = await admin('/admin/users', { method: 'POST', body: JSON.stringify({ email: U132.email, email_confirm: true }) })
+        U132.id = made.status === 200 ? made.body.id ?? null : null
+        if (!UUID.test(U132.id ?? '')) throw new Error('step 132: the account was not made')
+        const ctx = steadyRequests(await browser.newContext({ viewport: { width: 1440, height: 900 } }))
+        ctxs132.push(ctx)
+        await recorder(ctx, csp132)
+        U132.pg = steady(await ctx.newPage())
+        U132.pg.on('pageerror', (e) => note('pageerror 132', scrub132(String(e))))
+        await U132.pg.goto(await magic(U132.email), { waitUntil: 'load' })
+        await U132.pg.goto(at('/sites/connect?step=keys'), { waitUntil: 'load' })
+        await U132.pg.locator('#s2b-api-url').fill(ENV132.GHOST6_URL)
+        await U132.pg.locator('#s2b-admin-key').fill(ENV132.GHOST6_ADMIN_API_KEY)
+        await U132.pg.locator('#s2b-content-key').fill(ENV132.GHOST6_CONTENT_API_KEY)
+        await U132.pg.locator('form:has(#s2b-api-url) button[type="submit"]').click()
+        await U132.pg.waitForURL((u) => !u.pathname.endsWith('/sites/connect'), { timeout: 60000 })
+        const use = U132.pg.getByRole('button', { name: PR132.BRAND_COPY.use, exact: true })
+        if (await use.waitFor({ state: 'visible', timeout: 20000 }).then(() => true, () => false)) await use.click()
+        const linked = await until132(async () => (await call('/rest/v1', `/projects?user_id=eq.${U132.id}&select=id,linked_site_id`)).body ?? [], (ps) => ps.some((p) => p.linked_site_id !== null), 45000)
+        U132.site = linked.find((p) => p.linked_site_id !== null)?.linked_site_id ?? null
+        if (U132.site === null) throw new Error('step 132: T1 did not connect')
+        for (const p of linked) await call('/rest/v1', `/projects?id=eq.${p.id}`, { method: 'DELETE' })
+        const seeded = await seed({ email: U132.email, name: 'Email test' })
+        if (!seeded?.created) throw new Error('step 132: "Email test" was not seeded')
+        U132.project = seeded.id
+        await call('/rest/v1', `/projects?id=eq.${U132.project}`, { method: 'PATCH', body: JSON.stringify({ linked_site_id: U132.site }) })
+        const answered = await call('/rest/v1', `/sites?id=eq.${U132.site}`, { method: 'PATCH', body: JSON.stringify({ staff_token_declined_at: new Date().toISOString(), backup_confirmed_at: new Date().toISOString() }) })
+        const linkedP = (await call('/rest/v1', `/projects?id=eq.${U132.project}&select=slug,linked_site_id`)).body?.[0] ?? null
+        const theme132 = linkedP?.slug === SLUG132 ? await productThemeName(DEP132, { projectId: U132.project, siteId: U132.site, slug: linkedP.slug }) : null
+        const fixture132 = check(`step 132 — the fixture: U Free with T1 connected and "Email test" linked (theme ${theme132}), the Safety net answered Not now and Backup confirmed (the service key)`,
+          linkedP?.linked_site_id === U132.site && typeof theme132 === 'string' && [200, 204].includes(answered.status), JSON.stringify({ slug: linkedP?.slug ?? null, answered: answered.status }))
+        if (!fixture132) throw new Error('step 132: the fixture did not hold')
+
+        if (PLANT132) {
+          await handBack132()
+          planted132 = true
+          plantKept.users += 1
+          plantKept.projects += 1
+          note('step 132 — PLANT for the owner\'s test', `${U132.email} (Free) · "Email test" <project id> = ${U132.project} · editor ${at(`/projects/${U132.project}`)} · linked to ${ORIGIN132}, Safety net answered Not now and Backup confirmed, so its Ship it is Destination → Run checks → Ship it → Deploy without a snapshot (B12b); theme ${theme132}. Nothing uploaded to T1`)
+          throw STOP132
+        }
+        const mails0 = await mails132()
+        const rows0 = await rows132()
+        check('step 132 — the control: before anything ships, Resend (read with RESEND_READ_API_KEY) holds no email for the address and the account has no deploy notification',
+          Array.isArray(mails0) && mails0.length === 0 && Array.isArray(rows0) && rows0.length === 0, JSON.stringify({ mails: mails0?.length ?? null, rows: rows0?.length ?? null }))
+        if (!Array.isArray(mails0)) throw new Error('step 132: Resend cannot be read, so no count of emails would be a result')
+
+        // ── 132a — T1 really refuses the key: S8d′, one email, one row, the deploy failed ──
+        const preA = await checks132()
+        if (preA?.stage !== 'awaiting_ship') throw new Error(`step 132: the checks ended ${preA?.stage ?? 'unread'} (${JSON.stringify(preA?.error ?? null)})`)
+        const wrong = storeKey132(WRONG132)
+        if (wrong !== 'stored') throw new Error(`step 132: the wrong key was not stored (${wrong})`)
+        const endA = await ended132(preA)
+        const winA = await until132(wiz132, (w) => w?.title === W132.stageFailed(W132.uploadingRow), 30000)
+        check(`step 132a — T1 refused the upload (401): the job is failed ghost_key_refused and the window is S8d′ — "${W132.stageFailed(W132.uploadingRow)}", "${W132.keyRefused}" with its fix and ${W132.reconnect} — its stage and sentence said politely`,
+          endA?.stage === 'failed' && endA.error?.code === 'ghost_key_refused' && winA?.at === 'ship' && [W132.keyRefused, W132.keyRefusedBody, W132.reconnect].every((x) => winA.text.includes(x)) && (winA.said ?? '').includes(`${W132.stageFailed(W132.uploadingRow)}. ${W132.keyRefused}`),
+          scrub132(JSON.stringify({ stage: endA?.stage ?? null, code: endA?.error?.code ?? null, title: winA?.title ?? null, said: winA?.said ?? null })))
+        const rowsA = await until132(rows132, (r) => (r ?? []).length > 0, 30000)
+        const depA = await deploy132(endA?.deploy_id)
+        const dataA = DE132.deployOutcomeData.safeParse(rowsA?.[0]?.data)
+        check('step 132a — read back: the deploy is failed and the account holds ONE deploy notification — "Deploy failed on" the host, the sentence, a link to the site\'s keys — whose payload parses under deployOutcomeData',
+          depA?.status === 'failed' && rowsA?.length === 1 && rowsA[0].title === DE132.DEPLOY_MAIL.failed(HOST132) && rowsA[0].body === W132.keyRefused && rowsA[0].link === `/sites/keys?site=${U132.site}` &&
+          dataA.success && dataA.data.outcome === 'failed' && dataA.data.deploy_id === endA?.deploy_id && dataA.data.code === 'ghost_key_refused',
+          scrub132(JSON.stringify({ deploy: depA?.status ?? null, rows: rowsA })))
+        const wantA = endA?.error ? DE132.deployFailedEmail({ host: HOST132, error: endA.error, projectId: U132.project }) : null
+        await until132(mails132, (m) => (m ?? []).length > 0, 60000)
+        await wait132(10000) // a second send would be here by now
+        const mailsA = await mails132()
+        const oneA = mailsA?.length ? await until132(() => resend132(`/emails/${mailsA[0].id}`), (e) => e?.last_event === 'delivered', 60000) : null
+        check('step 132a — Resend holds exactly ONE email for the address: subject and text are the app\'s own over the job\'s stored envelope, "Your live site hasn\'t changed." said, its button the site\'s keys',
+          mailsA?.length === 1 && wantA !== null && oneA?.subject === wantA.subject && oneA.text === wantA.text && oneA.text.includes(DE132.DEPLOY_MAIL.unchanged) &&
+          (oneA.html ?? '').includes(`href="https://app.inflozo.com/sites/keys?site=${U132.site}"`),
+          scrub132(JSON.stringify({ emails: mailsA?.length ?? null, subject: oneA?.subject ?? null, last_event: oneA?.last_event ?? null, text: oneA?.text ?? null })))
+        check('step 132a — and it was delivered (Resend\'s last event)', oneA?.last_event === 'delivered', String(oneA?.last_event ?? null))
+        const themesA = await themes132()
+        check(`step 132a — T1 took nothing: no ${BASE132}* theme on it, and ${prev132} still active`, themesA !== null && !themesA.some((t) => ours132(t.name)) && themesA.find((t) => t.active)?.name === prev132, JSON.stringify(themesA))
+        await U132.pg.keyboard.press('Escape').catch(() => {})
+
+        // ── 132b — the controls, the right key back: a blocked Run checks leaves neither; Deploy only a row and no email ──
+        const right = storeKey132(ENV132.GHOST6_ADMIN_API_KEY)
+        if (right !== 'stored') throw new Error(`step 132: the right key was not stored back (${right})`)
+        await call('/rest/v1', `/projects?id=eq.${U132.project}`, { method: 'PATCH', body: JSON.stringify({ language: 'ar', rtl_ack_at: null }) })
+        const blocked = await checks132()
+        await wait132(10000)
+        const mailsB0 = await mails132()
+        const rowsB0 = await rows132()
+        check('step 132b — a blocked Run checks (a right-to-left language, unacknowledged) fails and leaves neither a notification nor an email',
+          blocked?.stage === 'failed' && blocked.error?.code === 'rtl_unacknowledged' && mailsB0?.length === 1 && rowsB0?.length === 1,
+          JSON.stringify({ stage: blocked?.stage ?? null, code: blocked?.error?.code ?? null, mails: mailsB0?.length ?? null, rows: rowsB0?.length ?? null }))
+        await call('/rest/v1', `/projects?id=eq.${U132.project}`, { method: 'PATCH', body: JSON.stringify({ language: 'en', rtl_ack_at: null }) })
+        const preB = await checks132('upload')
+        if (preB?.stage !== 'awaiting_ship') throw new Error(`step 132: the Deploy only's checks ended ${preB?.stage ?? 'unread'} (${JSON.stringify(preB?.error ?? null)})`)
+        const endB = await ended132(preB)
+        const depB = await deploy132(endB?.deploy_id)
+        const rowsB = await until132(rows132, (r) => (r ?? []).length > 1, 30000)
+        await wait132(20000)
+        const mailsB = await mails132()
+        check('step 132b — Deploy only, the right key: the job is done and its deploy uploaded, ONE more notification says the version is on the site but not live, and NO second email was sent',
+          endB?.stage === 'done' && depB?.status === 'uploaded' && rowsB?.length === 2 && outcomes132(rowsB).at(-1) === 'uploaded' && rowsB[1].title === DE132.DEPLOY_MAIL.uploaded(DEP132.versionNumber(depB.version), HOST132) && mailsB?.length === 1,
+          scrub132(JSON.stringify({ stage: endB?.stage ?? null, error: endB?.error ?? null, deploy: depB?.status ?? null, rows: rowsB?.slice(1), mails: mailsB?.length ?? null })))
+        await U132.pg.keyboard.press('Escape').catch(() => {})
+        await handBack132()
+
+        // ── 132c — the nightly pass settles and tells the deploys that died unseen, once ──
+        const ago = new Date(Date.now() - 600_000).toISOString()
+        const plant = async (version, status, stage, updated_at) => {
+          const d = (await call('/rest/v1', '/deploys', { method: 'POST', body: JSON.stringify({ project_id: U132.project, user_id: U132.id, site_id: U132.site, version, theme_name: theme132, status }) })).body?.[0] ?? null
+          const j = (await call('/rest/v1', '/deploy_jobs', { method: 'POST', body: JSON.stringify({ project_id: U132.project, user_id: U132.id, site_id: U132.site, stage, deploy_id: d?.id, started_at: updated_at, updated_at }) })).body?.[0] ?? null
+          if (j?.id) jobs132.push(j.id)
+          return { deploy: d?.id ?? null, job: j?.id ?? null }
+        }
+        const lostP = await plant('91.0.0', 'checking', 'uploading', ago)
+        const upP = await plant('92.0.0', 'uploaded', 'activating', ago)
+        const checkP = await plant('93.0.0', 'checking', 'checking', ago)
+        const fresh = await plant('94.0.0', 'checking', 'uploading', new Date().toISOString())
+        const due = [lostP, upP, checkP].map((p) => p.job)
+        // THE SAFETY CONTROL: what the route would settle — every site job on production moving and untouched past the stall rule —
+        // is exactly the three planted, or it is not called (a stranger's would be emailed)
+        const standing = (await call('/rest/v1', `/deploy_jobs?stage=in.(${DEP132.MOVING.join(',')})&site_id=not.is.null&updated_at=lt.${encodeURIComponent(new Date(Date.now() - RUN132.STALLED_MS).toISOString())}&select=id`)).body
+        const strangers = Array.isArray(standing) ? standing.filter((j) => !due.includes(j.id)).length : null
+        const readyC = check('step 132c — planted: jobs untouched for ten minutes at uploading, activating (its deploy uploaded) and checking, one at uploading touched now; and no OTHER site job on production stands stalled',
+          [...due, fresh.job].every((id) => UUID.test(id ?? '')) && strangers === 0 && standing.length === due.length, JSON.stringify({ due: due.length, strangers, standing: standing?.length ?? null }))
+        if (!readyC) throw new Error('step 132: the stalled jobs on production are not the planted ones, so prune-artifacts was not called — ask the owner')
+        // THE CRON LIVES ON THE APEX (step 120's note)
+        const cron = `${LOCAL ? APP : 'https://inflozo.com'}${SW132.CRON_PATH}`
+        const night = async () => {
+          const r = await fetch(cron, { headers: { Authorization: `Bearer ${ENV132.CRON_SECRET}` }, signal: AbortSignal.timeout(300_000) })
+          return { status: r.status, totals: await r.json().catch(() => null) }
+        }
+        const shut = await fetch(cron).then((r) => r.status).catch(() => 0)
+        const first = await night()
+        const second = await night()
+        check('step 132c — the route: 401 without the secret; with CRON_SECRET the first run settles the three and the second none',
+          shut === 401 && first.status === 200 && first.totals?.settled === due.length && second.status === 200 && second.totals?.settled === 0, scrub132(JSON.stringify({ shut, first, second })))
+        await until132(mails132, (m) => (m ?? []).length > 1, 60000)
+        await wait132(10000)
+        const [lostJ, upJ, checkJ, freshJ] = await Promise.all([lostP, upP, checkP, fresh].map((p) => jobById132(p.job)))
+        const [lostD, upD, checkD, freshD] = await Promise.all([lostP, upP, checkP, fresh].map((p) => deploy132(p.deploy)))
+        const rowsC = await rows132()
+        const mailsC = await mails132()
+        const told = (p) => (rowsC ?? []).filter((r) => r.data?.deploy_id === p.deploy)
+        const lostMail = (mailsC ?? []).length === 2 ? await resend132(`/emails/${mailsC[1].id}`) : null
+        const sentence = W132.lost(HOST132)
+        check(`step 132c — killed at uploading: failed deploy_lost in R-316's sentence, its deploy failed, one row and one email after both calls — "${sentence}", never "${DE132.DEPLOY_MAIL.unchanged}"`,
+          lostJ?.stage === 'failed' && lostJ.error?.code === 'deploy_lost' && lostJ.error.message === sentence && lostD?.status === 'failed' && told(lostP).length === 1 && told(lostP)[0].data.outcome === 'failed' &&
+          mailsC?.length === 2 && lostMail?.subject === DE132.DEPLOY_MAIL.failed(HOST132) && (lostMail.text ?? '').includes(sentence) && !lostMail.text.includes(DE132.DEPLOY_MAIL.unchanged) && !lostMail.text.includes('before anything reached your site'),
+          scrub132(JSON.stringify({ stage: lostJ?.stage ?? null, error: lostJ?.error ?? null, deploy: lostD?.status ?? null, rows: told(lostP).length, mails: mailsC?.length ?? null, text: lostMail?.text ?? null })))
+        check('step 132c — killed at activating: failed deploy_lost, its deploy still uploaded, one row saying uploaded and no email; killed in Run checks: failed, its deploy failed, neither',
+          upJ?.stage === 'failed' && upJ.error?.code === 'deploy_lost' && upD?.status === 'uploaded' && told(upP).length === 1 && told(upP)[0].data.outcome === 'uploaded' &&
+          checkJ?.stage === 'failed' && checkJ.error?.code === 'deploy_infrastructure' && checkD?.status === 'failed' && told(checkP).length === 0,
+          JSON.stringify({ up: [upJ?.stage, upJ?.error?.code, upD?.status, told(upP).length], check: [checkJ?.stage, checkJ?.error?.code, checkD?.status, told(checkP).length] }))
+        check('step 132c — the control: the job touched just now is left moving, its deploy at checking, nobody told', freshJ?.stage === 'uploading' && freshD?.status === 'checking' && told(fresh).length === 0, JSON.stringify({ stage: freshJ?.stage ?? null, deploy: freshD?.status ?? null }))
+      } catch (e) {
+        if (e !== STOP132) check('step 132 — the step ran to its end', false, scrub132(String(e?.message ?? e).split('\n')[0]))
+      } finally {
+        await handBack132()
+        for (const ctx of ctxs132) await ctx.close().catch(() => {})
+        for (const id of jobs132) await call('/rest/v1', `/deploy_jobs?id=eq.${id}`, { method: 'PATCH', body: JSON.stringify({ stage: 'cancelled' }) })
+        if (!planted132 && U132.project !== null) await until132(lastJob132, atRest132, 330000).catch(() => {})
+        if (planted132) {
+          note('step 132 — the plant is left in place', `${U132.email} keeps T1's site record and "Email test"; nothing was uploaded to T1, which still serves ${prev132}; the owner's test ships to T1 (Deploy only) and ends with its theme and the account deleted on his go`)
+        } else {
+          if (prev132 !== null) {
+            try {
+              const now = await themes132()
+              if (now !== null && now.find((t) => t.active)?.name !== prev132) await staff132('PUT', `themes/${encodeURIComponent(prev132)}/activate/`)
+              const startNames = new Set(start132.map((t) => t.name))
+              for (const t of (await themes132()) ?? []) if (/^inflozo-/.test(t.name) && !startNames.has(t.name)) await staff132('DELETE', `themes/${encodeURIComponent(t.name)}/`)
+              const routesNow = await routesFile132()
+              if (routesBefore132 !== null && routesNow !== null && Buffer.compare(routesBefore132, routesNow) !== 0) await staff132('POST', RU132.ROUTES_PATH, RU132.routesForm(routesBefore132.toString('utf8')))
+              const afterThemes = await themes132()
+              const routesAfter = await routesFile132()
+              check(`step 132 — finally: T1 put back with the staff token — ${prev132} active, every inflozo- theme the run uploaded deleted, routes.yaml byte for byte as at the start, read back`,
+                afterThemes !== null && afterThemes.find((t) => t.active)?.name === prev132 && afterThemes.every((t) => !/^inflozo-/.test(t.name) || startNames.has(t.name)) &&
+                routesAfter !== null && routesBefore132 !== null && Buffer.compare(routesAfter, routesBefore132) === 0,
+                JSON.stringify({ themes: (afterThemes ?? []).map((t) => `${t.name}${t.active ? '*' : ''}`), routes: `${routesBefore132?.length ?? 'unread'} → ${routesAfter?.length ?? 'unread'} bytes` }))
+            } catch (e) {
+              check('step 132 — finally: T1 put back', false, scrub132(String(e?.message ?? e).split('\n')[0]))
+            }
+          }
+          const prefixes = U132.project === null ? [] : [U132.project, `${U132.project}/live`]
+          if (U132.id !== null && U132.site !== null) for (const o of await listed132('site-snapshots', `${U132.id}/${U132.site}`)) await removeObject132('site-snapshots', `${U132.id}/${U132.site}/${o.name}`)
+          for (const prefix of prefixes) for (const o of await listed132('deploy-artifacts', prefix)) await removeObject132('deploy-artifacts', `${prefix}/${o.name}`)
+          const row = await siteRow132().catch(() => null)
+          if (row !== null && row.disconnected_at === null) {
+            const ctx = steadyRequests(await browser.newContext({ viewport: { width: 1440, height: 900 } }))
+            try {
+              const pd = steady(await ctx.newPage())
+              await pd.goto(await magic(U132.email), { waitUntil: 'load' })
+              await pd.goto(at(`/sites/disconnect?site=${U132.site}`), { waitUntil: 'load' })
+              await pd.locator('form').getByRole('button', { name: CR132.DISCONNECT.menu, exact: true }).first().click()
+              await until132(siteRow132, (r) => r?.disconnected_at != null, 30000)
+            } catch {} finally {
+              await ctx.close().catch(() => {})
+            }
+          }
+          const leftObjects = [...(U132.id === null || U132.site === null ? [] : await listed132('site-snapshots', `${U132.id}/${U132.site}`)), ...(await Promise.all(prefixes.map((p) => listed132('deploy-artifacts', p)))).flat()]
+          const disconnected = U132.site === null || (await siteRow132().catch(() => null))?.disconnected_at != null
+          const del = U132.id === null ? 200 : (await admin(`/admin/users/${U132.id}`, { method: 'DELETE', body: '{}' })).status
+          const usersAfter = (await users())?.length ?? null
+          const projectsAfter = await projectCount()
+          check(`step 132 — finally: no object left under the project's prefixes, T1 disconnected, ${PLANT132 ? 'the failed plant\'s account' : 'U'} deleted (its sites, project, jobs, deploys and notifications with it), users and projects counted back`,
+            leftObjects.length === 0 && disconnected && del === 200 && usersBefore132 !== null && usersAfter === usersBefore132 && projectsBefore132 !== null && projectsAfter === projectsBefore132,
+            `objects ${leftObjects.length}, disconnected ${disconnected}, HTTP ${del}, users ${usersBefore132} → ${usersAfter}, projects ${projectsBefore132} → ${projectsAfter}`)
+        }
+      }
+      check('step 132 — the step\'s contexts recorded zero CSP violations', csp132.length === 0, JSON.stringify(csp132.slice(0, 3)))
     }
 
     // ── step 9 — the skeleton streams first ──

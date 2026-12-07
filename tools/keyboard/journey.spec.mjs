@@ -9111,6 +9111,34 @@ test('7.18a · a refused key while shipping: S8d′ says Ghost\'s no in health\'
   await expect(wizard(page)).toHaveCount(0)
 })
 
+test('7.31 · a deploy lost after its upload began (R-316): S8d′ shows and announces that the theme may already be on the site — never "before anything reached your site" — with Close and no fix; lost while activating, the same under "Activating failed"', async ({ page }) => {
+  await page.setExtraHTTPHeaders({ 'x-inflozo-harness-ship': 'full' })
+  const words = "We lost track of this deploy part-way, so your new theme may already be on harness.example. Check your site, and ship again if it isn't there."
+  const error = DEPLOY.deployError('deploy_lost', { host: 'harness.example' })
+  for (const [stage, timings, status] of [[DEPLOY.STAGE_NAMES.uploading, { uploading: { at: AT } }, 'failed'], [DEPLOY.STAGE_NAMES.activating, { uploading: TIMED.uploading, activating: { at: AT } }, 'uploaded']]) {
+    await plantDeploy(page, { preflight: PREFLIGHT, ship: [UPLOADING, viewOf('failed', { ...CHECKED, ...timings }, { error, deploy: deployOf({ status }) })] })
+    await open(page)
+    await openWizard(page)
+    await runChecks(page)
+    const ship = page.locator('#deploy-ship')
+    await expect(ship).not.toHaveAttribute('aria-disabled', 'true', { timeout: 15_000 })
+    await ship.focus()
+    await page.keyboard.press('Enter')
+    await expect(wizard(page).locator('#deploy-title')).toHaveText(DW.stageFailed(stage), { timeout: 15_000 })
+    await expect(wizard(page)).toHaveAttribute('data-deploy-wizard', 'ship')
+    // shown: the sentence in the tinted box, and no fix of its own
+    await expect(wizard(page).getByText(words, { exact: true }).and(wizard(page).locator('.bg-danger-tint *'))).toBeVisible()
+    await expect(wizard(page)).not.toContainText('before anything reached your site')
+    await expect(wizard(page).getByRole('link')).toHaveCount(0)
+    // announced: the stage and the sentence, politely
+    await expect.poll(() => deploySaid(page), { message: 'said politely' }).toContain(`${DW.stageFailed(stage)}. ${words}`)
+    await wizard(page).getByRole('button', { name: DW.close, exact: true }).last().focus()
+    await page.keyboard.press('Enter')
+    await expect(wizard(page)).toHaveCount(0)
+    await page.unrouteAll()
+  }
+})
+
 test('7.18a · Deploy only ends on D2f, "Activating · Not requested"; Re-activate says "Activating…", activates the same job and ends Live', async ({ page }) => {
   await page.setExtraHTTPHeaders({ 'x-inflozo-harness-ship': 'shipped' })
   const d2f = viewOf('done', { ...CHECKED, uploading: TIMED.uploading }, { deploy: deployOf({ version: '3.0.0', status: 'uploaded' }), previous: 2 })

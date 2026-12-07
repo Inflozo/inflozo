@@ -6,14 +6,16 @@ import { themeBudget } from '@inflozo/theme-compiler/budget'
 import type { RoutesOutcome } from '../../lib/routes-upload.ts'
 import {
   ACCOUNT_COMPILES_PER_HOUR, activateAnswer, budgetFinding, CANCELLABLE, deployError, DEPLOY_WORDS, editsHash, EXPORT_WORDS, exportPath, HOUR_MS, isMoving, isSnapshotError, overLimit, refusalWords, ROUTES_REASONS, SITE_DEPLOYS_PER_HOUR, snapshotError, thrownCode, uploadAnswer, versionNumber,
-  type DeployCode, type DeployError, type DeployKind, type DeployStatus, type DeployView, type ExportView, type Locked, type Mode, type PreflightFacts, type RoutesEnding, type SnapshotTiming, type Stage, type Timings,
+  type DeployError, type DeployKind, type DeployStatus, type DeployView, type ExportView, type Locked, type Mode, type PreflightFacts, type RoutesEnding, type SnapshotTiming, type Stage, type Timings,
 } from '../../lib/deploy.ts'
 import { hostOf } from '../../lib/connect-rule.ts'
 import { compareManifests, contentManifest, labelOf, LIVE_COPY_MAX_BYTES, liveCopyPath, liveManifest, type ContentManifest, type DriftCause, type DriftFile, type DriftRecord, type ManifestEntry } from '../../lib/drift.ts'
 import { compatOn, pendingEntries, type Baseline } from '../library-updates.ts'
 import { bindingOf, checklistFiles, emittedOf } from '../../lib/template-binding.ts'
+import { deployFailedEmail, deployNotice, outcomeOf } from '../../lib/deploy-email.ts'
 import type { Snapshot, SnapshotAnswer, SnapshotProgress } from '../snapshot.ts'
 import type { ProjectRead } from './project-input.ts'
+import type { TellIo } from './tell-io.ts'
 import { unzipTheme } from './zip.ts'
 
 /**
@@ -30,8 +32,8 @@ import { unzipTheme } from './zip.ts'
  * object (objects first, AD-29).
  *
  * THE RETRY RULE (AD-20): an infrastructure failure — storage, the database, a thrown chokepoint error that is not Ghost's
- * own answer — is retried once, then the job fails `deploy_infrastructure`. A gate result, a compile refusal and every
- * answer Ghost gives are RESULTS, never retried.
+ * own answer — is retried once, then the job fails `deploy_infrastructure` (`deploy_lost` once the upload began,
+ * Story 7.31). A gate result, a compile refusal and every answer Ghost gives are RESULTS, never retried.
  *
  * STORY 7.25 — THE SITE'S LOCK (AD-19, `server/site-lock.ts` through `io.lock`, keyed on the site's address): Ship it and
  * Re-activate run everything after their first read inside it, so two writers to one Ghost serialize and each decision's read —
@@ -70,6 +72,13 @@ import { unzipTheme } from './zip.ts'
  * drawn). A blocked compile writes neither; a stale re-make replaces both. At the upload Ghost accepts, beside the freeze, the
  * emitted files join `deployed_template_names` (DW-423, FR-I3's "a name this project has deployed can never be reused"), logged and
  * never fatal. `view` hands the Live ending the live deploy's rows (`DeployView.binding`).
+ *
+ * STORY 7.31 — A DEPLOY THAT ENDED IS TOLD, ONCE (FR-P1's email (5), AD-25): the invocation that ended a Ship it or a Re-activate calls
+ * `tell` after the site's lock is left — one `deploy` notification for every outcome, and one email when a Ship it failed and Ghost
+ * does not hold the theme. It never changes the deploy and never throws. DW-376: from the moment before `sendUpload` a failure of ours
+ * is `deploy_lost` (R-316), never "before anything reached your site", and wherever a site job ends `failed` its deploy's row is
+ * settled (`settleDeploy`, inside `fail`). THE STALL RULE is `settleStalled`: the wizard's poll and the nightly `prune-artifacts` both
+ * run it, so a deploy whose invocation died with nobody watching is still recorded and told — once, by the compare-and-set's winner.
  */
 
 export type JobRow = {
@@ -248,6 +257,8 @@ export type DeployIo = {
   /** STORY 7.30 (DW-423) — each emitted file into `deployed_template_names`, `on conflict do nothing`: written at the upload Ghost
    *  accepts, so 7.16a's naming step (and the database's guard) refuses the name in this project for good */
   deployedNames: (a: { projectId: string; userId: string; files: readonly string[] }) => Promise<void>
+  /** STORY 7.31 — how an ended deploy is told (`tell-io.ts`): the `deploy` notification and FR-P1's email (5), each best effort */
+  tell: TellIo
   now: () => Date
   log: (message: string, fields: Record<string, string | number | undefined>) => void
   /** STORY 7.27a — the library's record (`packages/library/CHANGELOG.json`), the one bundled with this release unless a test hands in
@@ -340,12 +351,17 @@ const shipsTo = (version: string | null): 5 | 6 | null => {
   return major === 5 || major === 6 ? major : null
 }
 
+/** STORY 7.31 — how an invocation left its job: ended `failed` or `done`, or null when it did not end it (it moved nothing, or the job
+ *  rests at `awaiting_ship` or was cancelled) */
+type Ended = 'failed' | 'done' | null
+
 /** The job's edges: `enter(stage)` closes the stage before (its `ms`) and opens this one. */
 function clock(io: DeployIo, job: JobRow) {
   const timings: Timings = { ...(job.stage_timings ?? {}) }
   /** every stage's record by its name — `snapshotting`'s carries the capture's fields beside the same `at` and `ms` */
   const edges = timings as Record<string, { at?: string; ms?: number } | undefined>
   let current: Stage = job.stage
+  let ended: Ended = null
   const close = () => {
     const open = edges[current]
     if (open?.at !== undefined && open.ms === undefined) edges[current] = { ...open, ms: Math.max(0, io.now().getTime() - Date.parse(open.at)) }
@@ -354,6 +370,11 @@ function clock(io: DeployIo, job: JobRow) {
     timings,
     get stage() {
       return current
+    },
+    /** STORY 7.31 — where THIS invocation ended the job, or null. `end` sets it before its write, so it alone does not prove the row
+     *  moved: `tell` reads the row again */
+    get ended() {
+      return ended
     },
     async enter(stage: Stage, extra: Partial<JobRow> = {}) {
       close()
@@ -388,6 +409,7 @@ function clock(io: DeployIo, job: JobRow) {
     async end(stage: Stage, extra: Partial<JobRow> = {}) {
       close()
       current = stage
+      ended = stage === 'failed' || stage === 'done' ? stage : null
       if (stage !== 'failed' && stage !== 'cancelled' && stage !== 'awaiting_ship' && stage !== 'done') edges[stage] = { at: io.now().toISOString() }
       await twice(io, `stage ${stage}`, () => io.jobs.update(job.id, job.user_id, { stage, stage_timings: { ...timings }, ...extra }))
     },
@@ -409,8 +431,95 @@ function clock(io: DeployIo, job: JobRow) {
 }
 type Clock = ReturnType<typeof clock>
 
-/** The one way a job fails: its envelope stored, the stage `failed`. */
-const fail = (c: Clock, error: DeployError | Finding): Promise<void> => c.end('failed', { error })
+/** The one way a job fails: its deploy's row settled, its envelope stored, the stage `failed`. At `uploading` a row that could not be
+ *  settled — whatever Ghost answered — leaves the job moving: the stall rule settles it and tells, so it never stays at `checking`
+ *  (DW-376). Before that nothing was sent; from `activating` on the row is `uploaded` already. */
+async function fail(io: DeployIo, job: JobRow, c: Clock, error: DeployError | Finding): Promise<void> {
+  if (!(await settleDeploy(io, job)) && c.stage === 'uploading') return
+  await c.end('failed', { error })
+}
+
+/** What settling a job needs of the world — the nightly sweep builds no more than this (`app/api/cron/prune-artifacts`) */
+export type SettleIo = {
+  jobs: Pick<DeployIo['jobs'], 'read' | 'claim'>
+  deploys: Pick<DeployIo['deploys'], 'read' | 'update'>
+  limits: { site: (a: { siteId: string; userId: string }) => Promise<{ url: string } | null> }
+  tell: TellIo
+  now: DeployIo['now']
+  log: DeployIo['log']
+}
+
+/** STORY 7.31 (DW-376) — A FAILED JOB'S DEPLOY, SETTLED BY THE STAGE IT REACHED: one still at `compiling` or `checking` is `failed`;
+ *  one Ghost holds (`uploaded`, `live`) keeps its status. An upload whose answer was lost is therefore `failed` (Story 7.32's DW-397).
+ *  Never throws: a row that cannot be read or written is logged, and answered false. An export's job has no deploy. */
+async function settleDeploy(io: Pick<SettleIo, 'deploys' | 'log'>, job: Pick<JobRow, 'id' | 'user_id' | 'deploy_id'>): Promise<boolean> {
+  const id = job.deploy_id
+  if (id === null) return true
+  try {
+    await twice(io, 'deploy settle', async () => {
+      const deploy = await io.deploys.read(id, job.user_id)
+      if (deploy?.status === 'compiling' || deploy?.status === 'checking') await io.deploys.update(id, job.user_id, { status: 'failed' })
+    })
+    return true
+  } catch {
+    io.log('deploy: the deploy was not settled', { job: job.id })
+    return false
+  }
+}
+
+/** A job's site as a sentence names it: its host, or '' when its record is gone or cannot be read */
+const hostOfJob = async (io: Pick<SettleIo, 'limits'>, job: Pick<SiteJob, 'site_id' | 'user_id'>): Promise<string> =>
+  hostOf((await io.limits.site({ siteId: job.site_id, userId: job.user_id }).catch(() => null))?.url)
+
+/** STORY 7.31 — TELL THE CUSTOMER HOW A SHIP IT OR A RE-ACTIVATE ENDED, once: called by the invocation that ended the job (`ended`),
+ *  after the site's lock is left. The job and its deploy are read again, and only a row that agrees is told: one `deploy`
+ *  notification by the deploy's status, and — failed while Ghost does not hold its theme, watched or not — one email. That is a Ship
+ *  it's alone: a Re-activate's deploy is `uploaded` or `live` however it ends. The two are independent, and nothing here throws or
+ *  changes the deploy.
+ *  ponytail: a send lost to a crash after the failure was recorded stays lost (a missed email beats two); a `told_at` column if it
+ *  ever matters. */
+async function tell(io: SettleIo, job: JobRow, ended: Ended): Promise<void> {
+  if (ended === null) return
+  try {
+    const now = await twice(io, 'tell job', () => io.jobs.read(job.id, job.user_id))
+    const { site_id, deploy_id } = now ?? {}
+    if (!now || now.stage !== ended || !site_id || !deploy_id) return
+    const deploy = await twice(io, 'tell deploy', () => io.deploys.read(deploy_id, now.user_id))
+    if (deploy === null) return
+    const host = (await hostOfJob(io, { site_id, user_id: now.user_id })) || 'your site'
+    const { error } = now
+    const mail = ended === 'failed' && outcomeOf(deploy.status) === 'failed' && error !== null
+    const told = await Promise.allSettled([
+      (async () => io.tell.notify(deployNotice({ job: { ...now, site_id }, deploy, host })))(),
+      (async () => (mail ? io.tell.mail(now.user_id, deployFailedEmail({ host, error, projectId: now.project_id })) : undefined))(),
+    ])
+    for (const t of told) if (t.status === 'rejected') io.log('deploy: telling the customer failed', { job: job.id, code: (t.reason as { code?: string } | null)?.code })
+  } catch {
+    io.log('deploy: the ended deploy could not be read to tell the customer', { job: job.id })
+  }
+}
+
+/** A moving job no invocation has touched past AD-11's budget: the one running it was killed */
+const isStalled = (io: Pick<SettleIo, 'now'>, job: JobRow): boolean => isMoving(job.stage) && io.now().getTime() - Date.parse(job.updated_at) > STALLED_MS
+
+/** STORY 7.31 — THE STALL RULE, for the wizard's poll and the nightly `prune-artifacts` alike: a deploy's job a killed invocation left
+ *  moving is claimed off the stage it was read at to `failed`, its deploy settled, and the customer told. True when this call moved it,
+ *  so of two callers one does it all and the other nothing. The sentence is by the stage: from `uploading` on the theme may be on the
+ *  site (`deploy_lost`); before it nothing was sent. Run checks (`queued`, `compiling`, `checking`) tells nobody.
+ *  ponytail: a Ship it killed while re-making a stale theme stands at Run checks' own stages, so it is settled and not told; a stage
+ *  timing would tell them apart if it ever matters. */
+export async function settleStalled(io: SettleIo, job: JobRow): Promise<boolean> {
+  if (job.site_id === null || !isStalled(io, job)) return false
+  const began = job.stage === 'uploading' || job.stage === 'activating'
+  const error = began ? await lost(io, job as SiteJob) : deployError('deploy_infrastructure', { host: '' })
+  if (!(await io.jobs.claim(job.id, job.user_id, job.stage, { stage: 'failed', error }))) return false
+  await settleDeploy(io, job)
+  if (began || job.stage === 'snapshotting') await tell(io, job, 'failed')
+  return true
+}
+
+/** R-316 — a failure of ours once the upload began: the theme may already be on the site */
+const lost = async (io: Pick<SettleIo, 'limits'>, job: SiteJob): Promise<DeployError> => deployError('deploy_lost', { host: await hostOfJob(io, job) })
 
 /** What `clear` needs of the world — the nightly sweep builds no more than this (`app/api/cron/prune-artifacts`) */
 export type AbandonIo = {
@@ -487,19 +596,19 @@ async function compileAndCheck(io: DeployIo, job: SiteJob, c: Clock, existing: D
   await c.enter('compiling')
   const read = await readProject(io, at)
   if (read === null || read.site === null) {
-    await fail(c, { code: 'site_not_found', message: DEPLOY_WORDS.noSite })
+    await fail(io, job, c, { code: 'site_not_found', message: DEPLOY_WORDS.noSite })
     return { kind: 'stopped' }
   }
   const major = shipsTo(read.site.ghost_version)
   if (major === null) {
-    await fail(c, deployError('ghost_version_unsupported', errorCtx(read, job.site_id)))
+    await fail(io, job, c, deployError('ghost_version_unsupported', errorCtx(read, job.site_id)))
     return { kind: 'stopped' }
   }
   // Story 7.18b (FR-Q6) and the routing — server verdicts before any compile, so nothing is stored (`beforeCompile`, Story 7.26's
   // one helper, which the export asks too)
   const refused = beforeCompile(read, job.project_id, errorCtx(read, job.site_id))
   if (refused !== null) {
-    await fail(c, refused)
+    await fail(io, job, c, refused)
     return { kind: 'stopped' }
   }
 
@@ -529,7 +638,7 @@ async function compileAndCheck(io: DeployIo, job: SiteJob, c: Clock, existing: D
   if (read.tooBig !== null) {
     const finding = budgetFinding(read.tooBig)
     await twice(io, 'deploy blocked', () => io.deploys.update(deploy!.id, job.user_id, { status: 'failed', quality: { blocked: true, errors: [finding], warnings: [] } }))
-    await fail(c, finding)
+    await fail(io, job, c, finding)
     return { kind: 'stopped' }
   }
   const hash = await io.hash(read.reads)
@@ -544,8 +653,7 @@ async function compileAndCheck(io: DeployIo, job: SiteJob, c: Clock, existing: D
   } catch (e) {
     const error = refusalWords(e, { projectId: job.project_id, names: read.names, english: io.english })
     if (error.code === 'compile_failed') io.log('deploy: the compile threw', { project: job.project_id })
-    await twice(io, 'deploy failed', () => io.deploys.update(deploy!.id, job.user_id, { status: 'failed' }))
-    await fail(c, error)
+    await fail(io, job, c, error)
     return { kind: 'stopped' }
   }
   const zip = io.zip(theme.files)
@@ -564,7 +672,7 @@ async function compileAndCheck(io: DeployIo, job: SiteJob, c: Clock, existing: D
   if (gscan.blocked || quality.blocked) {
     await twice(io, 'deploy blocked', () => io.deploys.update(deploy!.id, job.user_id, { status: 'failed', gscan, quality, preflight }))
     const first = gscan.errors[0] ?? quality.errors[0] ?? { code: 'theme_check_failed', message: DEPLOY_WORDS.fixErrors(1), level: 'error', fatal: false, refs: [] }
-    await fail(c, first as Finding)
+    await fail(io, job, c, first as Finding)
     return { kind: 'stopped' }
   }
 
@@ -745,13 +853,14 @@ const firstRead = (io: DeployIo, a: { jobId: string; userId: string }): Promise<
   twice(io, 'job read', () => io.jobs.read(a.jobId, a.userId)).then((j) => (j === null || j.site_id === null ? null : (j as SiteJob))).catch(() => null)
 
 /** The last word on a throw no stage answered: infrastructure, said as ours — Story 7.26's export hands its own sentence
- *  (`EXPORT_WORDS.infrastructure`). Never throws itself. */
+ *  (`EXPORT_WORDS.infrastructure`), and Story 7.31 `lost`'s once an upload began. Never throws itself. */
 async function failInfra(io: DeployIo, job: JobRow, c: Clock, e: unknown, infra: DeployError = deployError('deploy_infrastructure', { host: '' })): Promise<void> {
   io.log('deploy: the job failed', { job: job.id, stage: c.stage, infra: isInfra(e) ? 1 : 0 })
-  // a stored doc the editor's door refuses is our fault in the compile's words; anything else is infrastructure
-  const error = e instanceof Ours ? refusalWords(e.thrown, { projectId: job.project_id }) : infra
+  // a stored doc the editor's door refuses is our fault in the compile's words; anything else is infrastructure — and so is that one
+  // once the theme may be on the site (Re-activate's read), because the compile's words say nothing reached it
+  const error = e instanceof Ours && infra.code !== 'deploy_lost' ? refusalWords(e.thrown, { projectId: job.project_id }) : infra
   try {
-    await c.end('failed', { error })
+    await fail(io, job, c, error)
   } catch {
     io.log('deploy: the failure could not be written', { job: job.id })
   }
@@ -780,48 +889,49 @@ async function failInfra(io: DeployIo, job: JobRow, c: Clock, e: unknown, infra:
 export async function ship(a: { jobId: string; userId: string; mode: Mode; withoutSnapshot?: boolean; overwrite?: boolean }, io: DeployIo): Promise<void> {
   const job = await firstRead(io, a)
   if (job === null || job.stage !== 'awaiting_ship' || job.deploy_id === null) return
-  await underLock(io, job, () => shipHeld(a, io), true)
+  await tell(io, job, await underLock(io, job, () => shipHeld(a, io), false))
 }
 
-/** Ship it's work, inside the lock: the row read again (a double press's first invocation may have moved it while this one waited) */
-async function shipHeld(a: { jobId: string; userId: string; mode: Mode; withoutSnapshot?: boolean; overwrite?: boolean }, io: DeployIo): Promise<void> {
+/** Ship it's work, inside the lock: the row read again (a double press's first invocation may have moved it while this one waited).
+ *  Answers how this invocation ended the job (Story 7.31) */
+async function shipHeld(a: Parameters<typeof ship>[0], io: DeployIo): Promise<Ended> {
   const job = await firstRead(io, a)
-  if (job === null || job.stage !== 'awaiting_ship' || job.deploy_id === null) return
-  const at = { projectId: job.project_id, siteId: job.site_id, userId: job.user_id }
+  if (job === null || job.stage !== 'awaiting_ship' || job.deploy_id === null) return null
   const c = clock(io, job)
+  await shipSteps(a, io, job, c)
+  return c.ended
+}
+
+async function shipSteps(a: Parameters<typeof ship>[0], io: DeployIo, job: SiteJob, c: Clock): Promise<void> {
+  const at = { projectId: job.project_id, siteId: job.site_id, userId: job.user_id }
   let read: ProjectRead | null = null
+  // Story 7.31 (DW-376): whether the upload began. The stage does not say it — `uploading` is claimed before the zip is read back
+  let began = false
   try {
     // a Cancel that reached the row on its way to awaiting_ship is honoured, never shipped over
     if (job.cancel_requested) return void (await clear(io, job, c))
     // R-264 (a), asked again on this invocation: a Deploy only that would go live at once is never uploaded — the job rests
     if (a.mode === 'upload' && (await twice(io, 'live project', () => uploadOnlyRefused(at, io)))) return
     let deploy = await twice(io, 'deploy read', () => io.deploys.read(job.deploy_id as string, job.user_id))
-    if (deploy === null || deploy.artifact_path === null) return void (await fail(c, deployError('deploy_infrastructure', { host: '' })))
+    if (deploy === null || deploy.artifact_path === null) return void (await fail(io, job, c, deployError('deploy_infrastructure', { host: '' })))
     // DW-374 (R-269): the project's link, read NOW — a project switched or moved away since its Pre-flight sends nothing, and
     // says which sites. Before the claim, so a refused Ship it leaves no stage it never entered
     const moved = await linkRefusal(io, job)
-    if (moved !== null) {
-      await twice(io, 'deploy failed', () => io.deploys.update(deploy!.id, job.user_id, { status: 'failed' }))
-      return void (await fail(c, moved))
-    }
+    if (moved !== null) return void (await fail(io, job, c, moved))
     read = await readProject(io, at)
-    if (read === null) return void (await fail(c, { code: 'site_not_found', message: DEPLOY_WORDS.noSite }))
+    if (read === null) return void (await fail(io, job, c, { code: 'site_not_found', message: DEPLOY_WORDS.noSite }))
     const stale = (await io.hash(read.reads)) !== deploy.inputs_sha256
     // Story 7.27a — a stale re-make compiles against the library as it stands NOW. A release since the one the checks were built
     // from (and the customer consented to) that touches what the site carries is never shipped unasked: nothing is uploaded, and
     // the checks run again, where the route's 409 lists what changed. Before the claim, as DW-374's refusal, so no stage is entered
-    if (stale && (await libraryMoved(io, job, deploy, read))) {
-      await twice(io, 'deploy failed', () => io.deploys.update(deploy!.id, job.user_id, { status: 'failed' }))
-      return void (await fail(c, deployError('library_update', { host: '' })))
-    }
+    if (stale && (await libraryMoved(io, job, deploy, read))) return void (await fail(io, job, c, deployError('library_update', { host: '' })))
     // Story 7.27c — a compatibility redeploy is asked again at EVERY Ship it (the review: not only a stale one — an edit synced
     // between the route's verdict and Pre-flight's read is in the artefact while its hash is unmoved, and a Roll back since moves
     // the baseline): nothing edited since the baseline and nothing but the fix pending — the stored artefact's own fingerprint, or
     // a stale one's rows as they stand — else it is no longer only the fix, and nothing is uploaded (the checks again are the
     // ordinary deploy, which asks). An app release alone leaves it the fix, and it ships as `compat_redeploy`
     if (job.kind === 'compat_redeploy' && !(await stillCompat(io, job, deploy, read.preset, stale ? await editsHash(read.edits) : deploy.edits_sha256 ?? null))) {
-      await twice(io, 'deploy failed', () => io.deploys.update(deploy!.id, job.user_id, { status: 'failed' }))
-      return void (await fail(c, deployError('compat_changed', { host: '' })))
+      return void (await fail(io, job, c, deployError('compat_changed', { host: '' })))
     }
     // Story 7.21 — the server is the control: a found drift is never shipped over without the customer's word
     if (!stale && job.stage_timings?.drift?.kind === 'found' && a.overwrite !== true) return
@@ -844,8 +954,7 @@ async function shipHeld(a: { jobId: string; userId: string; mode: Mode; withoutS
       // Story 7.27c (the review) — the re-made artefact judged by its own fingerprint: an edit synced after the re-ask above and
       // before the re-make's read is in it, and is never shipped as the fix
       if (job.kind === 'compat_redeploy' && !(await stillCompat(io, job, deploy, read.preset, deploy.edits_sha256 ?? null))) {
-        await twice(io, 'deploy failed', () => io.deploys.update(deploy!.id, job.user_id, { status: 'failed' }))
-        return void (await fail(c, deployError('compat_changed', { host: '' })))
+        return void (await fail(io, job, c, deployError('compat_changed', { host: '' })))
       }
       // Story 7.21 — re-made and re-read: a drift found now, without the customer's word, rests on D3a and ships nothing
       if (c.timings.drift?.kind === 'found' && a.overwrite !== true) return void (await c.end('awaiting_ship', { error: null }))
@@ -870,25 +979,20 @@ async function shipHeld(a: { jobId: string; userId: string; mode: Mode; withoutS
       await c.enter('uploading')
     }
     const bytes = await twice(io, 'artifact get', () => io.artifacts.get(deploy!.artifact_path as string))
+    began = true
     const posted = await sendUpload(io, { siteId: job.site_id, themeName: deploy.theme_name, bytes, route: ROUTE })
     const ctx = errorCtx(read, job.site_id)
-    if ('thrown' in posted) {
-      await twice(io, 'deploy failed', () => io.deploys.update(deploy!.id, job.user_id, { status: 'failed' }))
-      return void (await fail(c, deployError(posted.thrown as DeployCode, ctx)))
-    }
+    // ours is `deploy_lost` from here on: the chokepoint's own audit write can throw after Ghost took the theme
+    if ('thrown' in posted) return void (await fail(io, job, c, deployError(posted.thrown === 'ghost_unreachable' ? posted.thrown : 'deploy_lost', ctx)))
     const upload = uploadAnswer(posted)
     if ('failed' in upload) {
       if (upload.failed === 'ghost_plan_refused') await twice(io, 'capability', () => io.capability({ siteId: job.site_id, userId: job.user_id, refused: true }))
-      await twice(io, 'deploy failed', () => io.deploys.update(deploy!.id, job.user_id, { status: 'failed' }))
-      return void (await fail(c, deployError(upload.failed, { ...ctx, ...(upload.detail === undefined ? {} : { detail: upload.detail }) })))
+      return void (await fail(io, job, c, deployError(upload.failed, { ...ctx, ...(upload.detail === undefined ? {} : { detail: upload.detail }) })))
     }
     // accepted: the name is claimed at the first upload Ghost accepts (deploy-only included), then the deploy is `uploaded`
     if (read.bound === null) {
       const bound = await twice(io, 'bind', () => io.bind({ projectId: job.project_id, siteId: job.site_id, userId: job.user_id, themeName: deploy!.theme_name, at: io.now().toISOString() }))
-      if (bound === 'taken') {
-        await twice(io, 'deploy failed', () => io.deploys.update(deploy!.id, job.user_id, { status: 'failed' }))
-        return void (await fail(c, deployError('deploy_running', ctx)))
-      }
+      if (bound === 'taken') return void (await fail(io, job, c, deployError('deploy_running', ctx)))
     }
     // Story 7.26 (FR-Q2): the shipped setting keys freeze at the upload Ghost accepts, before either ending. Ghost already holds the
     // theme, so this is bookkeeping: a stamp that fails twice is logged, never the job's failure
@@ -911,7 +1015,7 @@ async function shipHeld(a: { jobId: string; userId: string; mode: Mode; withoutS
     if (a.mode === 'upload') return void (await c.end('done', { error: null }))
     await activateStep(io, job, c, deploy, read)
   } catch (e) {
-    await failInfra(io, job, c, e)
+    await failInfra(io, job, c, e, began ? await lost(io, job) : undefined)
   }
 }
 
@@ -936,25 +1040,29 @@ async function stillCompat(io: DeployIo, job: SiteJob, deploy: DeployRow, preset
 
 /** STORY 7.25 — A DOOR'S WORK UNDER ITS SITE'S LOCK (`io.lock`, keyed on the job's site). Not held within `LOCK_WAIT_MS` — or the
  *  lock not taken at all (no connection: ours) — the row is CLAIMED off the stage it was read at to `failed`, and only when this call
- *  moved it is anything more written: Ship it's deploy `failed` (`failDeploy`); Re-activate's stays `uploaded`. A row another
+ *  moved it is anything more written: its deploy settled (Ship it's `failed`; Re-activate's stays `uploaded`). A row another
  *  invocation moved meanwhile (a double press) is left alone. Nothing is sent to Ghost, and the wait is never retried. The work
- *  never throws (each door's own `failInfra` answers), so a throw here is the lock's own. */
-async function underLock(io: DeployIo, job: SiteJob, work: () => Promise<void>, failDeploy: boolean): Promise<void> {
+ *  never throws (each door's own `failInfra` answers), so a throw here is the lock's own. STORY 7.31: it answers how this invocation
+ *  ended the job, and `uploaded` says the theme reached Ghost before this door (Re-activate), so a failure of ours is `deploy_lost`. */
+async function underLock(io: DeployIo, job: SiteJob, work: () => Promise<Ended>, uploaded: boolean): Promise<Ended> {
   let error: DeployError
   try {
-    if ((await io.lock(job.site_id, work)).held) return
+    const got = await io.lock(job.site_id, work)
+    if (got.held) return got.value
     io.log('deploy: the site\'s lock was not held in time', { job: job.id })
     error = deployError('deploy_running', { host: '' })
   } catch (e) {
     io.log('deploy: the site\'s lock could not be taken', { job: job.id, code: (e as { code?: string } | null)?.code })
-    error = deployError('deploy_infrastructure', { host: '' })
+    error = uploaded ? await lost(io, job) : deployError('deploy_infrastructure', { host: '' })
   }
   try {
-    const moved = await twice(io, 'lock refusal', () => io.jobs.claim(job.id, job.user_id, job.stage, { stage: 'failed', error }))
-    if (moved && failDeploy) await twice(io, 'deploy failed', () => io.deploys.update(job.deploy_id as string, job.user_id, { status: 'failed' }))
+    if (!(await twice(io, 'lock refusal', () => io.jobs.claim(job.id, job.user_id, job.stage, { stage: 'failed', error })))) return null
   } catch {
     io.log('deploy: the lock\'s refusal could not be written', { job: job.id })
+    return null
   }
+  await settleDeploy(io, job)
+  return 'failed'
 }
 
 /** the hour both counts read, as `since` */
@@ -1009,27 +1117,33 @@ export async function activate(a: { jobId: string; userId: string }, io: DeployI
   // twice leaves it to the work, which answers it as before
   const deploy = await twice(io, 'deploy read', () => io.deploys.read(job.deploy_id as string, job.user_id)).catch(() => undefined)
   if (deploy !== undefined && deploy?.status !== 'uploaded') return
-  await underLock(io, job, () => activateHeld(a, io), false)
+  await tell(io, job, await underLock(io, job, () => activateHeld(a, io), true))
 }
 
-async function activateHeld(a: { jobId: string; userId: string }, io: DeployIo): Promise<void> {
+async function activateHeld(a: { jobId: string; userId: string }, io: DeployIo): Promise<Ended> {
   const job = await firstRead(io, a)
-  if (job === null || job.deploy_id === null || (job.stage !== 'done' && job.stage !== 'failed')) return
+  if (job === null || job.deploy_id === null || (job.stage !== 'done' && job.stage !== 'failed')) return null
   const c = clock(io, job)
+  await activateSteps(io, job, c)
+  return c.ended
+}
+
+async function activateSteps(io: DeployIo, job: SiteJob, c: Clock): Promise<void> {
   try {
     const deploy = await twice(io, 'deploy read', () => io.deploys.read(job.deploy_id as string, job.user_id))
     if (deploy === null || deploy.status !== 'uploaded') return
     // DW-374 at Re-activate too (the Review, 2026-10-19): a theme goes live only on the project's CURRENT site — never on one
     // another project took since the upload. The theme stays uploaded where it is; nothing is sent
     const moved = await linkRefusal(io, job)
-    if (moved !== null) return void (await fail(c, moved))
+    if (moved !== null) return void (await fail(io, job, c, moved))
     const read = await readProject(io, { projectId: job.project_id, siteId: job.site_id, userId: job.user_id })
-    if (read === null) return void (await fail(c, { code: 'site_not_found', message: DEPLOY_WORDS.noSite }))
+    if (read === null) return void (await fail(io, job, c, { code: 'site_not_found', message: DEPLOY_WORDS.noSite }))
     // one re-activate per row, as one Ship it (above): a double press's second invocation finds it `activating`
     if (!(await c.claim('activating', { error: null }))) return
     await activateStep(io, job, c, deploy, read)
   } catch (e) {
-    await failInfra(io, job, c, e)
+    // Story 7.31: Re-activate's theme is on the site already, so ours is never "before anything reached your site"
+    await failInfra(io, job, c, e, await lost(io, job))
   }
 }
 
@@ -1041,13 +1155,13 @@ async function activateStep(io: DeployIo, job: SiteJob, c: Clock, deploy: Deploy
   const answer = await sendActivate(io, { siteId: job.site_id, themeName: deploy.theme_name, route: ROUTE })
   if ('thrown' in answer) {
     // the theme is on the site whatever happened here — D2e, never "nothing reached your site"
-    if (answer.thrown === 'write_not_allowed') return void (await fail(c, deployError('write_not_allowed', ctx)))
+    if (answer.thrown === 'write_not_allowed') return void (await fail(io, job, c, deployError('deploy_lost', ctx)))
     return void (await c.end('done'))
   }
   const activated = activateAnswer(answer)
   if ('failed' in activated) {
     if (activated.failed === 'ghost_plan_refused') await twice(io, 'capability', () => io.capability({ siteId: job.site_id, userId: job.user_id, refused: true }))
-    return void (await fail(c, deployError(activated.failed, ctx)))
+    return void (await fail(io, job, c, deployError(activated.failed, ctx)))
   }
   if ('notLive' in activated) return void (await c.end('done'))
   await goLive(io, job, c, deploy)
@@ -1144,16 +1258,18 @@ export async function cancel(a: { jobId: string; userId: string }, io: DeployIo)
 
 /** THE WIZARD'S READ: the job, its deploy, the version the site serves from this project, B16's file and — Story 7.30 — once the job
  *  is done with its deploy live, that deploy's template checklist (null when it has none, or its rows cannot be read). A moving job
- *  untouched past AD-11's budget belonged to a killed invocation and is failed here, so no wizard polls for ever. */
+ *  untouched past AD-11's budget belonged to a killed invocation and is failed here (`settleStalled`), so no wizard polls for ever. */
 export async function view(a: { jobId: string; userId: string }, io: DeployIo): Promise<DeployView | null> {
   const read = await io.jobs.read(a.jobId, a.userId)
   // Story 7.26: an export's row is `exportView`'s, never a deploy's
   if (read === null || read.site_id === null) return null
   let job = read as SiteJob
-  if (isMoving(job.stage) && io.now().getTime() - Date.parse(job.updated_at) > STALLED_MS) {
-    const error = deployError('deploy_infrastructure', { host: '' })
-    await io.jobs.update(job.id, job.user_id, { stage: 'failed', error })
-    job = { ...job, stage: 'failed', error }
+  // Story 7.31: settled (and told) by whichever poll or nightly run wins it; every other reads the row it left
+  if (isStalled(io, job)) {
+    await settleStalled(io, job)
+    const settled = await io.jobs.read(a.jobId, a.userId)
+    if (settled === null) return null
+    job = settled as SiteJob
   }
   const deploy = job.deploy_id === null ? null : await io.deploys.read(job.deploy_id, job.user_id)
   const routes = job.stage_timings?.routes
@@ -1208,11 +1324,11 @@ export async function exportTheme(a: { jobId: string; userId: string }, io: Depl
     await c.enter('compiling')
     const read = await readProject(io, { projectId: job.project_id, siteId: null, userId: job.user_id })
     // the project is no longer the caller's (deleted meanwhile): nothing to build, said as ours
-    if (read === null) return void (await fail(c, exportInfra()))
+    if (read === null) return void (await fail(io, job, c, exportInfra()))
     const refused = beforeCompile(read, job.project_id, { host: '' })
-    if (refused !== null) return void (await fail(c, refused))
+    if (refused !== null) return void (await fail(io, job, c, refused))
     // Story 7.29 — the guard, as Pre-flight's: over the budget before any picture is downloaded, nothing compiles or is stored
-    if (read.tooBig !== null) return void (await fail(c, budgetFinding(read.tooBig)))
+    if (read.tooBig !== null) return void (await fail(io, job, c, budgetFinding(read.tooBig)))
     await twice(io, 'pictures read', () => read.loadPictures())
     let theme: CompiledTheme
     try {
@@ -1220,14 +1336,14 @@ export async function exportTheme(a: { jobId: string; userId: string }, io: Depl
     } catch (e) {
       const error = refusalWords(e, { projectId: job.project_id, names: read.names, english: io.english })
       if (error.code === 'compile_failed') io.log('export: the compile threw', { project: job.project_id })
-      return void (await fail(c, error))
+      return void (await fail(io, job, c, error))
     }
     const zip = io.zip(theme.files)
     c.note('compiling', { bytes: zip.length })
     // Story 7.29 — the zip it would store, weighed: over the budget, the export fails on the same finding and nothing is stored —
     // before the checkers, so a checker's error beside it never takes its place (the Review: the export says one finding)
     const over = themeBudget(theme.files, zip.length, theme)
-    if (over !== null) return void (await fail(c, budgetFinding(over)))
+    if (over !== null) return void (await fail(io, job, c, budgetFinding(over)))
 
     await c.enter('checking')
     const five = await io.gscan(theme.files, 5)
@@ -1236,7 +1352,7 @@ export async function exportTheme(a: { jobId: string; userId: string }, io: Depl
     c.note('checking', { warnings: new Set([...six.warnings, ...five.warnings, ...quality.warnings].map((f) => f.code)).size })
     if (five.blocked || six.blocked || quality.blocked) {
       const first = six.errors[0] ?? five.errors[0] ?? quality.errors[0] ?? { code: 'theme_check_failed', message: DEPLOY_WORDS.fixErrors(1), level: 'error', fatal: false, refs: [] }
-      return void (await fail(c, first as Finding))
+      return void (await fail(io, job, c, first as Finding))
     }
 
     const path = exportPath(job.project_id)

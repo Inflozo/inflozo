@@ -242,6 +242,8 @@ export type DeployCode =
   | 'library_update'
   // Story 7.27c: a compatibility redeploy's project changed after the checks, so it is no longer only the fix and sent nothing (FR-C5)
   | 'compat_changed'
+  // Story 7.31 (DW-376, R-316): a failure of ours once the upload began, so the theme may already be on the site
+  | 'deploy_lost'
 
 /** STORY 7.27a — `deploy_kind` (the schema's enum): `library_update` is a deploy the customer consented to pending library updates
  *  for; STORY 7.27c — `compat_redeploy` is FR-C5's compatibility redeploy (every pending entry a `compatibility fix`, nothing edited
@@ -492,7 +494,10 @@ export const DEPLOY_WORDS = {
   overIcons: 'Icons',
   overFonts: 'Fonts',
   overOther: 'Everything else',
+  /** said only while no upload began (Story 7.31): from then on it is `lost` */
   infrastructure: 'Something went wrong on our side before anything reached your site. Try again.',
+  /** STORY 7.31 (R-316) — Inflozo lost track of a deploy once its upload began */
+  lost: (host: string) => `We lost track of this deploy part-way, so your new theme may already be on ${host}. Check your site, and ship again if it isn't there.`,
   /** STORY 7.27a — Ship it's stale re-make found a library release since the checks that touches this site: nothing was sent */
   libraryMoved: "Inflozo's library was updated after your checks ran. Run checks again to review what changed.",
   /** STORY 7.27c — a compatibility redeploy's stale re-make found the project changed since the checks: nothing was sent */
@@ -731,6 +736,9 @@ export function deployError(code: DeployCode, ctx: { host: string; version?: str
       return { code, message: DEPLOY_WORDS.moved(host), action: RAIL_SITES, href: '/sites' }
     case 'theme_too_large':
       return { code, message: DEPLOY_WORDS.tooBig(host) }
+    // Story 7.31 (R-316) — never "nothing reached your site" once an upload began; the site named, or "your site" when it cannot be
+    case 'deploy_lost':
+      return { code, message: DEPLOY_WORDS.lost(host || 'your site') }
     case 'routes_unreadable':
       return { code, message: DEPLOY_WORDS.routesUnreadable, action: DEPLOY_WORDS.routesStartAgain }
     case 'rtl_unacknowledged':
