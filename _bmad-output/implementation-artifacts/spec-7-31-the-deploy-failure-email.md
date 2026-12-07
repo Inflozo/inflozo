@@ -453,3 +453,34 @@ the owner's in-session go; every key by its variable name):**
 | Double press | "a double press tells once…" |
 | Resend down, No address | `deploy-email.test.ts` "tell-io: everything is logged and swallowed…"; "telling never changes the deploy…" |
 | Hostile text | `deploy-email.test.ts` "hostile text…" |
+
+### Review results (2026-12-07)
+
+Walk 132 ran once, on the owner's in-session go, against **production** (`app.inflozo.com`, `dpl_G9nG97ph3WTHfX7iiRrbWcnyV5xb`, READY, built
+from the Review head `738bcddf`) as a cut copy of steps 1–5 and 132 in a detached worktree: **0 FAIL, 59 PASS.**
+
+- **T1 `ghost6.inflozo.com` (6.58):** with the account's stored Admin key replaced by a well-formed wrong one, Ghost answered the upload
+  **401**. The job is `failed` `ghost_key_refused`, the window S8d′ "Uploading to Ghost failed", its sentence announced. T1 held no
+  theme of it and stayed on Casper. The read-only layer had the same 401 from a `GET themes/` first (`INVALID_JWT` for T1's own key id
+  with another secret, `UNKNOWN_ADMIN_API_KEY` for a made-up one; the real key is the control).
+- **Resend (`RESEND_READ_API_KEY`):** none for the address at the start; exactly **one** after that failure, `delivered`, subject and text
+  byte for byte the app's, with "Your live site hasn't changed." and the button to the site's keys. After everything, exactly **two**.
+- **Supabase (production):** one `deploy` row per ending, its payload parsing under `deployOutcomeData`, the failed deploy `failed`. The
+  controls: a blocked Run checks left neither an email nor a row; **Deploy only** ended `uploaded` with a row and no email.
+- **The nightly pass (`CRON_SECRET`, `https://inflozo.com/api/cron/prune-artifacts`):** 401 without the secret. The safety control first: no other
+  site job on production stood stalled, so the first scheduled run has no old deploy to email about. The first call settled **4**, the
+  second **0**.
+
+  | Planted | Ended | Told |
+  |---|---|---|
+  | `uploading`, ten minutes | `failed` `deploy_lost`, deploy `failed` | one email in R-316's sentence, one row |
+  | `activating`, deploy `uploaded` | `failed` `deploy_lost`, deploy `uploaded` | one row, no email |
+  | `checking` | `failed` `deploy_infrastructure`, deploy `failed` | neither |
+  | `uploading`, two hours, overtaken (R-318) | `failed` `deploy_lost`, deploy `failed` | neither |
+  | `uploading`, touched now (the control) | left at `uploading` | neither |
+
+- **Schema (R-99):** no migration. Production's catalogue (`SUPABASE_DB_POOLER_URL`, read-only) holds every enum value, column and grant used.
+- **Vercel and CI:** `check`, `rls`, `deploy` and the render matrix green on the Dev head `2a04a135` and the Review head `738bcddf`.
+- **Put back:** T1 on Casper with its `routes.yaml` byte for byte, no `inflozo-email-test*` left, no object left, users 29 and projects 22 as before.
+- **Local:** `pnpm check` exit 0. The 7.31, 7.25 and Deploy only journeys passed; with `deploy_lost` out of `reactivateRefused` the 7.31 one
+  went red ("Uploading to Ghost failed"). Each of eleven planted reversions in `run.ts` turned a test red.
