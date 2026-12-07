@@ -2590,8 +2590,11 @@ def hook_dev_guard():
 
 
 def _hook_dev_guard(tempfile, subjects):
+    # git hands a hook GIT_DIR and GIT_INDEX_FILE, absolute in a linked worktree: inherited, the `init` and `add` below ran on the
+    # REAL repository (2026-12-07: core.bare=true in the shared config, and this demo spec pushed inside a story's commit)
+    env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
     with tempfile.TemporaryDirectory() as tmp:
-        subprocess.run(['git', 'init', '-q', tmp], check=True, capture_output=True)
+        subprocess.run(['git', 'init', '-q', tmp], check=True, capture_output=True, env=env)
         os.symlink(os.path.join(ROOT, 'tools'), os.path.join(tmp, 'tools'))
         impl = os.path.join(tmp, '_bmad-output', 'implementation-artifacts')
         os.makedirs(impl)
@@ -2601,9 +2604,9 @@ def _hook_dev_guard(tempfile, subjects):
             if tasks is not None:
                 rel = '_bmad-output/implementation-artifacts/spec-9-9-demo.md'
                 open(os.path.join(tmp, rel), 'w', encoding='utf8').write(f'---\nstatus: in-progress\n---\n\n## Tasks & Acceptance\n\n{tasks}')
-                subprocess.run(['git', 'add', rel], cwd=tmp, check=True, capture_output=True)
+                subprocess.run(['git', 'add', rel], cwd=tmp, check=True, capture_output=True, env=env)
             r = subprocess.run(['sh', os.path.join(ROOT, 'tools', 'hooks', 'commit-msg'), msg], cwd=tmp,
-                               capture_output=True, text=True)
+                               capture_output=True, text=True, env=env)
             said = r.stdout + r.stderr
             words = next((w for w in ('no spec matches', '1 unticked task(s)') if w in said), '')
             subjects.append((r.returncode, words))

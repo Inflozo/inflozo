@@ -517,3 +517,7 @@ from the Review head `738bcddf`) as a cut copy of steps 1–5 and 132 in a detac
   `routes.yaml` checked), then `umngkmr+email731@gmail.com` (its site record, keys, deploys and notifications with it). The owner deletes
   the "Email test" integration in Ghost.
 - **The owner's test (R-80): pending.**
+- **A tooling fault found and fixed here:** the Deploy commit `0782f293`, made from a linked worktree, carried a stray `spec-9-9-demo.md`,
+  and its pre-commit run set `core.bare=true` in the shared `.git/config`. The story board's self-test ran `git init` and `git add`
+  under the hook's own `GIT_DIR` and `GIT_INDEX_FILE`. `tools/story-board.py`'s `_hook_dev_guard` now drops `GIT_*`, the file is
+  removed and `core.bare` is `false` again.
