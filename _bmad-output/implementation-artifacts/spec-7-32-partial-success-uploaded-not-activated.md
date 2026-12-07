@@ -2,9 +2,9 @@
 title: 'Story 7.32 — Partial success: uploaded, not activated'
 type: 'feature'
 created: '2026-12-07'
-status: 'in-review'
+status: 'done'
 baseline_commit: '3dcd703f188e12d7826ae092bd0b832e6db1d856'
-owner_test: pending
+owner_test: passed
 review_loop_iteration: 0
 context: ['{project-root}/_bmad-output/implementation-artifacts/epic-7-context.md', '{project-root}/_bmad-output/implementation-artifacts/spec-7-31-the-deploy-failure-email.md', '{project-root}/_bmad-output/implementation-artifacts/spec-7-23a-roll-back-and-re-activate-from-history.md']
 ---
@@ -333,6 +333,22 @@ the phone's Re-activate, by hand, so at Deploy Claude sent you a picture of each
 **When you are done,** say so. On your go, Claude puts Casper back on `ghost6.inflozo.com`, deletes the test theme and deletes the test
 account. You delete the "Partial test" integration in Ghost.
 
+## Owner's test findings
+
+**Owner's test (owner, 2026-12-07): passed.** The owner replied *"passed"* on the deployed site (`dpl_CRbCbfpM248yFz5rNvoCXJkoHsRt`,
+`https://app.inflozo.com`). No findings.
+
+**What production, Resend and the test site showed before the record** (GET only; `SUPABASE_SECRET_KEY`, `RESEND_READ_API_KEY` and
+`GHOST6_STAFF_ACCESS_TOKEN`, read in process; times UTC, 2026-12-07):
+- **Step 1:** the sign-in at 15:44:20.
+- **Step 5:** his own check from 15:45:55, clean since v2; v2 accepted by Ghost at 15:46:16.
+- **Steps 6 and 7:** that job ended on `ghost_key_refused` at 15:46:55, with v2 still on the site.
+- **Steps 8 and 9:** v2 `live` at 15:48:17, with no new job, so nothing was compiled or checked again.
+- **Step 10:** T1's live theme is `inflozo-partial-test`. **Step 11:** the only email to the address is its sign-in link.
+- Step 4 and the words on screen are recorded on the owner's word.
+
+**Still owed, on the owner's go:** the clean-up under `## Owner's manual test`.
+
 ## Verification
 
 **Commands:**
@@ -473,3 +489,4 @@ The owner-test address `umngkmr+partial732@gmail.com` is not on production yet (
 - **Owed after the owner's test, on his go:** `casper` active on T1 again and `inflozo-partial-test` deleted (`GHOST6_STAFF_ACCESS_TOKEN`,
   `routes.yaml` checked), the project's zips and the site's snapshot, then `umngkmr+partial732@gmail.com`. The owner deletes the "Partial
   test" integration in Ghost.
+- **The owner's test (R-80): passed, 2026-12-07** (§ Owner's test findings).
