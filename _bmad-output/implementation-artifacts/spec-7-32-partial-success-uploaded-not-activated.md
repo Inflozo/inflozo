@@ -295,14 +295,15 @@ happened to v4 is only read aloud by a screen reader. On a computer, History sho
 
 ## Owner's manual test
 
-**Before you start:** Deploy plants a new test account on your go, and puts the real values here.
+**Before you start:** Deploy planted a new test account on your go (2026-12-07, about 9:10 PM your time). The story is live on
+`app.inflozo.com` (`dpl_CRbCbfpM248yFz5rNvoCXJkoHsRt`).
 - **`umngkmr+partial732@gmail.com`**, on Free, connected to our test site `ghost6.inflozo.com`. Its emails arrive in your own inbox.
-- Its project, **"Partial test"**, already shipped twice with Deploy only. Our record says v1 worked and v2 failed, though your site has
+- Its project, **"Partial test"** (`a42d086e-0d36-4a0b-ba90-6d7b0fd50472`), already shipped twice with Deploy only. Our record says v1 worked and v2 failed, though your site has
   v2: that is what a lost answer looks like.
 - `ghost6.inflozo.com` still shows Casper.
 
 Use a laptop at full width. You also need your own login to Ghost Admin on `ghost6.inflozo.com`. Nobody can force the two new sentences, or
-the phone's Re-activate, by hand, so at Deploy Claude sends you a picture of each.
+the phone's Re-activate, by hand, so at Deploy Claude sent you a picture of each.
 
 1. **URL:** `https://app.inflozo.com/sign-in`. **Screen:** Sign in. **Do:** sign in, then open the link that arrives. **Type:**
    `umngkmr+partial732@gmail.com`. **See:** Projects, with "Partial test".
@@ -311,19 +312,20 @@ the phone's Re-activate, by hand, so at Deploy Claude sends you a picture of eac
    *Please do not touch the integrations already there: our tools use their keys.*
 3. **URL:** `https://app.inflozo.com/sites`. **Screen:** Sites. **Do:** on the `ghost6.inflozo.com` card press **⋯**, then **Manage API
    keys**. Beside Admin API key press **Paste new**, paste the key from step 2, and press **Save key**. **See:** the key is saved.
-4. **URL:** `https://app.inflozo.com/projects/<id, at Deploy>`. **Screen:** the editor. **Do:** press the clock (**History**). **See:** v1
+4. **URL:** `https://app.inflozo.com/projects/a42d086e-0d36-4a0b-ba90-6d7b0fd50472`. **Screen:** the editor. **Do:** press the clock (**History**). **See:** v1
    with a blue "Uploaded, not live", the line "Your theme is on your site but isn't live yet.", **Re-activate**, and no green Live. Close
    History.
 5. **URL:** the same. **Screen:** the editor. **Do:** press the **▾** beside Ship it, then **Deploy only**, then **Run checks**. **See:**
-   "Nothing changed on your site since v2" among the checks, and no "Something changed on your site". Press **Ship it**. **See:**
-   "Uploaded. Not live yet." Leave this window open.
+   "Nothing changed on your site since v2" among the checks, and no "Something changed on your site" (a yellow "0 errors, 1 warning" is
+   expected). Press **Ship it**. **See:** "Uploaded. Not live yet." Leave this window open. *(It is called v2 again: a failed version's
+   number is used again.)*
 6. **URL:** `https://ghost6.inflozo.com/ghost/#/settings/integrations` (another tab). **Screen:** Ghost's Integrations, the **Custom**
    tab. **Do:** open **Partial test** and **regenerate** its Admin API key. Do not copy it yet. **See:** Ghost shows a new key.
-7. **URL:** `https://app.inflozo.com/projects/<id, at Deploy>` (the window from step 5). **Do:** press **Re-activate v2**. **See:**
+7. **URL:** `https://app.inflozo.com/projects/a42d086e-0d36-4a0b-ba90-6d7b0fd50472` (the window from step 5). **Do:** press **Re-activate v2**. **See:**
    "Activating failed", "Ghost said no — this Admin API key no longer works.", and **Reconnect site**.
 8. **URL:** the same. **Do:** press **Reconnect site**. Beside Admin API key press **Paste new**, paste the new key from step 6's tab, and
    press **Save key**. **See:** the key is saved.
-9. **URL:** `https://app.inflozo.com/projects/<id, at Deploy>`. **Screen:** the editor. **Do:** open **History**. **See:** v2 at the top,
+9. **URL:** `https://app.inflozo.com/projects/a42d086e-0d36-4a0b-ba90-6d7b0fd50472`. **Screen:** the editor. **Do:** open **History**. **See:** v2 at the top,
    "Uploaded, not live", and no green Live. Press its **Re-activate**. **See:** v2 now has the green **Live**, with no checks run again.
 10. **URL:** `https://ghost6.inflozo.com`. **Screen:** the test site. **See:** "Partial test"'s design, not Casper.
 11. **URL:** `https://mail.google.com`. **Do:** look for an email about this. **See:** no "Deploy failed" email.
@@ -444,3 +446,30 @@ gate green twice. **Controls:** ten of the patches' rules reverted one at a time
   - Put back: Casper active, the theme deleted, `routes.yaml` byte for byte; the account, its objects and its keys gone; counts equal.
 
 The owner-test address `umngkmr+partial732@gmail.com` is not on production yet (read by the verifier; Deploy reads it again).
+
+### Deploy results (2026-12-07)
+
+**Deployment: `dpl_CRbCbfpM248yFz5rNvoCXJkoHsRt`** (`inflozo-czmveq0t6-umangkagathara.vercel.app`), READY, target production, built from
+`c96a24c3`, and what `app.inflozo.com` and `inflozo.com` both answer with. Its app code is the Review's `ee6a429a`: nothing under `apps`,
+`packages` or `supabase` changed after it.
+- Read with `VERCEL_TOKEN`, `VERCEL_TEAM_ID` and `VERCEL_PROJECT`, keys read inside the process, none printed.
+  `https://app.inflozo.com/sign-in` and `https://inflozo.com/` answered 200.
+- **CI on `c96a24c3`, green** (`GITHUB_TOKEN`, read only): run 47845433143 (`check`, `rls`, `deploy`) and the Render matrix 47845433126.
+- **Schema:** none. The story has no migration, so nothing was applied.
+
+**The owner's test plant, on his in-session go ("Go (Recommended)", up to 3 tries), run in the main session:**
+- **How:** walk step 133 with `STEP133_PLANT=umngkmr+partial732@gmail.com` and `T1_WRITES=1`, as a cut copy (steps 1–5, hand back, then 133,
+  then the walk's `finally`), from this checkout at `c96a24c3`. The cut and its launcher were deleted after; never committed. The launcher
+  read `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `VERCEL_TOKEN` and `VERCEL_TEAM_ID` inside the process, and the step read its own keys by
+  name. Before the ask, production's users (GET only) held none on that address, and T1 (`GHOST6_STAFF_ACCESS_TOKEN`) was on `casper`.
+- **Run 1 of 3: 0 FAIL, 44 PASS.**
+  - **The fixture:** Free, T1 connected through the wizard, "Partial test" (`a42d086e-0d36-4a0b-ba90-6d7b0fd50472`) linked, the Staff Access
+    Token stored and the Backup confirmed, so no ship rests on B12b.
+  - Two Deploy only ships to T1, then v2's row set as a lost answer leaves it. Read back: History draws D2d on v1 alone; Run checks reads
+    "Nothing changed on your site since v2"; T1 holds `inflozo-partial-test` and still serves `casper`.
+  - Zero CSP violations. The run's two throwaway accounts were deleted: users 29 → 30 and projects 22 → 23 (one each kept by the plant).
+- **The three pictures** (what he cannot force by hand): the window's R-320 words, History's R-319 sentence and the phone's R-321
+  Re-activate, taken in the 7.32 journeys on the local harness (3 passed) and sent to him in the session.
+- **Owed after the owner's test, on his go:** `casper` active on T1 again and `inflozo-partial-test` deleted (`GHOST6_STAFF_ACCESS_TOKEN`,
+  `routes.yaml` checked), the project's zips and the site's snapshot, then `umngkmr+partial732@gmail.com`. The owner deletes the "Partial
+  test" integration in Ghost.
