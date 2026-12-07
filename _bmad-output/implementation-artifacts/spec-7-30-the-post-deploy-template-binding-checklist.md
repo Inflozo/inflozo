@@ -587,14 +587,24 @@ production instead (Verification).
 **Owner's test (owner, recorded 2026-12-07): passed.** The owner replied *"passed"* on the deployed site
 (`dpl_BGEukEovo8pWLVx89RjQ1GyWBbeu`, `https://app.inflozo.com`). No findings.
 
-**What the test site showed before the record** (public pages of `ghost6.inflozo.com`, no key used, 2026-12-07):
-- **Steps 3–5:** `https://ghost6.inflozo.com/binding-test-page/` answers 200, titled "Binding test page", published 2026-12-01 17:27:21Z,
-  about 16 minutes after the plant. It shows the Three Up section (`a17-1`) both planted templates carry. The site's home
-  serves the Inflozo theme, so the ship landed.
-- **Steps 6–10** (the ticks, the Sites card, the second ship, the delete) leave nothing on a public page. Production's rows were not
-  read; they are recorded on the owner's word.
+**What the test site and production showed** (the public pages at the record; then, on the owner's clean-up go, GET-only reads of T1 with
+`GHOST6_STAFF_ACCESS_TOKEN` and of production with `SUPABASE_URL` and `SUPABASE_SECRET_KEY`, keys read in process, before anything was
+deleted). All times UTC, 2026-12-01; the plant ran at about 17:11.
+- **Step 1:** `umngkmr+binding730b@gmail.com` signed in at 17:24:18.
+- **Step 3:** the first ship started 17:25:11 and is `done` (1.0.0); its two checklist rows were there.
+- **Step 5:** "Binding test page" was published at 17:27:21 with `custom-long-read` picked in Ghost, and showed the Three Up section.
+- **Step 6:** Long Read ticked at 17:28:24, 14 seconds after a second ship started (17:28:10, 2.0.0, `done`), one more than the steps ask.
+- **Step 8:** Landing ticked at 17:29:40.
+- **Step 9:** the last ship started 17:30:04 and is `live` (3.0.0), carrying both ticks (R-313).
+- **Step 10:** Long Read is gone from the project's templates, and `deployed_template_names` still holds `custom-long-read.hbs`.
+- Steps 2, 4 and 7 write nothing.
 
-**Still owed, on the owner's go:** the clean-up under `## Owner's manual test`. `ghost6.inflozo.com` still shows the "Binding test" theme.
+**Cleaned up on the owner's go** (2026-12-07, *"1"*: clean up everything), scratchpad scripts:
+- **T1:** "Binding test page" deleted (204, now 404), `casper` activated (200), `inflozo-binding-test` deleted (204). Read back:
+  `casper*`, `racer`, `source`, `inflozo-ghost6`, the plant's starting list. `routes.yaml` is still 130 bytes, so nothing to restore.
+- **Production:** the ships' three zips under `deploy-artifacts/99ae378a-…/` removed (200 each, 0 left), then
+  `umngkmr+binding730b@gmail.com` and `umngkmr+binding730@gmail.com` deleted through the Auth Admin API (200, 200). 0 projects, sites,
+  deploys, jobs, checklist rows, template names or entitlements of either are left. Users 31 to 29, projects 23 to 22.
 
 ## Verification
 
