@@ -4165,7 +4165,8 @@ resolution: Story 7.8's Dev (2026-10-09). `tools/check-baseline.mjs` holds the m
   (`class`, `id`, `type`). Controls, each refused: a planted `popover` (`html.global_attributes.popover`), and
   `fetchpriority` on a `<link>` while it passes on its entry's `<img>`. Today the check sees one Tier-2 key,
   `html.elements.img.fetchpriority`, and prints where. The check runs in CI rather than at deploy because nothing a
-  customer chooses or types can add an element or an attribute (Story 7.8's Readings 5); Story 7.33 runs every design.
+  customer chooses or types can add an element or an attribute (Story 7.8's Readings 5); `pnpm themes` (Story 7.33) runs every
+  design's compiled theme.
 severity: medium
 origin: Story 4.8's Dev run (2026-09-14) — `packages/library/baseline.json` carries `details-name` and
   `fetch-priority` as `html` entries, and `tools/check-baseline.mjs` recomputes their Widely dates; stylelint and
@@ -9447,7 +9448,12 @@ reason: A cap belongs at the input (the Layers panel) so the file and the label 
 
 plain: The checker that keeps builder notes out of a theme looks for patterns like `R-12` or `Story 3` anywhere in
   the files. A customer whose newsletter is called "Story 3" would trip it once the check runs over real projects.
-status: open
+status: done 2026-12-07 (Story 7.33)
+resolution: Story 7.33's Dev — one scan, `internalReferences` (`packages/theme-compiler/src/references.ts`), called by
+  `textFailures` and `compile.test.ts`. In a `.hbs` it reads comments alone (Handlebars', HTML's, a `<style>`'s), a section's
+  boundary comment without its layer's name; in a `.css` comments alone; in `.json` and `.md` nothing; in any other file, module
+  sources included, everything. Letter-bearing ids are seen. `compile.test.ts` holds both halves: a heading, a layer name,
+  `package.json` and `README.md` carrying "Story 3" say nothing, and a note of ours beside each is named.
 severity: low
 origin: Story 7.1's review (2026-10-06). Today the scan runs only over the five pilots with fixed words
   (`tools/pilot-theme.mjs` `themeFailures`, `compile.test.ts`), where it cannot misfire.
@@ -9463,7 +9469,10 @@ reason: Anchor the pattern to comment contexts (`{{!--` and `/*`) when the scan 
 
 plain: When a tag's attributes cannot be read back from the way the browser writes them, the formatter leaves the tag on
   one line however long it is. That is the safe choice, but no test proves the branch does what it says.
-status: open
+status: done 2026-12-07 (Story 7.33)
+resolution: Story 7.33's Dev — `format.test.ts`: an HTML parser takes `a"b` as an attribute's name, the serializer writes it back
+  and the re-spelling cannot read it, so a tag past the budget carrying it ships on one line, exactly as the serializer wrote it;
+  the control, the same tag without it, breaks one attribute per line.
 severity: low
 origin: Story 7.1's review (2026-10-06), the verification-gap layer. `tags()` returns `attrs: null` when re-spelling the
   parts does not reproduce `outerHTML`; `startTag` then keeps the tag whole.

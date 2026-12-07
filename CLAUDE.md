@@ -215,6 +215,10 @@ The stress theme's gscan harness (it prints its own section count) still lives t
 cd tools/stress && npm install && node build.js && node gate.js theme   # expect 0 errors / 0 warnings, both majors
 ```
 
+**Since Story 7.33 every design compiles into a Ghost theme of its own (NFR-6(b)):** `pnpm themes`, or `pnpm themes a17` for one
+category, or `pnpm themes a17/1` (Node 24, no Ghost host). Its own workflow (`themes.yml`) runs it nightly and on a push that
+touches its inputs, never in `deploy`'s `needs` (R-116) and never in `pnpm check`; `ci.yml`'s `check` runs it when the gscan pin moves.
+
 The database proof is `architecture-.../RLS-TEST.sql` — run it against a PostgreSQL 17 container with
 `PRELUDE.sql` then `SCHEMA.sql` first. It is a **gate**: it aborts on failure rather than printing one.
 Since story 1.2 there is one command for it, and CI runs the same one: `bash supabase/tests/run-rls-gate.sh`.

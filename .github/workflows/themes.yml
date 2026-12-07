@@ -1,0 +1,60 @@
+name: Library themes
+
+# NFR-6(b)'s cadence (Story 7.33): `pnpm themes` compiles one synthetic Ghost theme per design and judges each — nightly, on a
+# push that touches what it reads, and on demand. ITS OWN WORKFLOW, and nothing waits on it (R-116): ci.yml's `deploy` keeps
+# `needs: [check, rls]`. The one time it stands before a publish is a gscan pin move, which ci.yml's `check` runs it for.
+# The sheet — a pass or a fail beside each design — is the run's summary page, and what every category gate reads.
+on:
+  push:
+    branches: [main]
+    # the lane's inputs: the library, the two packages that compile it and what they import, the tool and its two helpers,
+    # and the pins
+    paths:
+      - 'packages/library/**'
+      - '!packages/library/baselines/**'
+      - '!packages/library/snapshots/**'
+      - 'packages/section-runtime/**'
+      - 'packages/theme-compiler/**'
+      - 'packages/ghost-shim/**'
+      - 'tools/check-library-themes.mjs'
+      - 'tools/pilot-theme.mjs'
+      - 'tools/theme-floor.mjs'
+      - 'stylelint.config.mjs'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'patches/**'
+      - '.nvmrc'
+      - '.github/workflows/themes.yml'
+  schedule:
+    - cron: '0 21 * * *'   # nightly, 02:30 IST — half an hour before the render matrix
+  workflow_dispatch:
+    inputs:
+      designs:
+        description: 'Only these designs, ids or whole categories (e.g. "a1/1 a17"); empty = every design'
+        required: false
+        default: ''
+
+concurrency:
+  group: library-themes
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  themes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # the input is words, split on spaces and never read as shell or as a file pattern
+      - run: set -f; pnpm themes $DESIGNS
+        env:
+          DESIGNS: ${{ github.event.inputs.designs }}

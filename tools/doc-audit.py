@@ -1454,7 +1454,7 @@ DOCS = [
   "7.4, Paper's pairing, the font pool read from packages/library/fonts/ (poolFonts) and darkEnabled, with A4 #13's "
   "Background set to Contrast in Dark. Since Story 7.4 it also exports cssFailures, the independent oracle CI runs on the "
   "stripped stylesheet (jsdom's CSSOM and Element.matches over the compiled section roots: soundness, the gap as a "
-  "warning, AD-37 and the 50 KB per-template budget; Story 7.33 runs it over the whole library), and textFiles. Also exports "
+  "warning, AD-37 and the 50 KB per-template budget; pnpm themes runs it over every design), and textFiles. Also exports "
   'themeFailures, the check both callers hold a compiled theme to: Handlebars 4.7.9 (the compiler\'s test parser) '
   'parses every template, one {{{body}}} and no other triple-stash but {{{html}}} as partials/content-cta.hbs\'s first '
   "line (Story 7.3), no fingerprint (package.json read without its three named marks — name, author and FR-J13's marker "
@@ -1465,7 +1465,29 @@ DOCS = [
   "reads AD-34's leak assertions — no consumed directive, no expression token or user-text marker, every partial "
   "referenced but the paywall — through the quality gate's leftovers, never spelled here; and it exports axeOn, axeIds "
   "and AXE_VERSION, axe-core over one page with QUALITY_RULES' own axe ids in jsdom, the one spelling check-snapshots and "
-  "the recorder both run. Node 24."),
+  "the recorder both run. Since Story 7.33 it exports compileProject, the one compile input the pilots and every design's "
+  "synthetic theme (tools/check-library-themes.mjs) share, and its internal-reference scan is the compiler package's "
+  "references.ts, anchored to comments (DW-339). Node 24."),
+ ('tools/check-library-themes.mjs', 'tool', 'Compile CI — every design, compiled into a theme of its own',
+  "Story 7.33's lane for NFR-6(b): pnpm themes, or pnpm themes a17 a4/13 for those categories and designs. One synthetic Ghost "
+  "theme per design directory under packages/library/designs/ — its section on every file it targets, at its starting values, "
+  "every content field with no start filled (an unset picture or link ships no markup, so no check would read it) — compiled "
+  "through tools/pilot-theme.mjs's compileProject and judged by one function: the compile's own placed record names the section "
+  "on each file; themeFailures; FR-G7's scripts; every size= an image size package.json declares; every {{#if}} and {{#unless}} "
+  "on a field the context matrix resolves where it stands (Handlebars 4.7.9, partials followed in place — the one check written "
+  "here); cssFailures at the start, and again over a second compile with one copy of the section per other control value; both "
+  "pinned gscans with no result at either level; qualityGate at either level and axe-core over every page it reads; and the "
+  "Baseline floor's markup and emitted-CSS rows. Controls first: each a broken copy of a passing theme handed to that same "
+  "function, one that is not caught failing the run, and so does a check with no control. Prints one sheet, a pass or a fail "
+  "beside each design under its category — what a category's owner gate reads — and appends it to GITHUB_STEP_SUMMARY; WARNING "
+  "FR-G7 and WARNING NFR-2 lines (the run's heaviest main.js) never fail it. Until Story 10.79 gscan alone is handed a stand-in "
+  "page-switch.hbs, counted on the sheet. Runs in .github/workflows/themes.yml — nightly, on a push to its inputs, on demand — "
+  "and in ci.yml's check only when the gscan pin moves; never in pnpm check, never in deploy's needs (R-116). No Ghost host, no "
+  "network. It stores no count: it prints them. Node 24."),
+ ('tools/theme-floor.mjs', 'tool', 'The Baseline floor over a compiled theme',
+  "Story 7.33: the markup (DW-137), emitted-CSS and size-limit (DW-140) helpers, moved out of tools/check-baseline.mjs, which "
+  "runs on import, so that tools/check-library-themes.mjs calls the same ones: judgeMarkup, emitted, lintSheets, measured, "
+  "sizeRow. Imported, never run. Node 24."),
  ('tools/quality-gate.mjs', 'tool', 'The quality gate over any Ghost theme',
   "Story 7.8's door for FR-J17's negative control: node tools/quality-gate.mjs <theme-dir> reads any Ghost theme "
   "directory (never node_modules or .git; text where the gate reads text, bytes otherwise) and prints one JSON object — "

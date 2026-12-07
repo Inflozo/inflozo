@@ -1008,10 +1008,9 @@ scripts, one function each, started together at the end of this file: core · li
 byte else, `core` first, then `core(window, rows)`. **A module's comments ship with it** *(Story 7.5)*: nothing strips them,
 because a lexical stripper would share `bundle`'s own scanner's ceiling and could cut code. So write them for the theme's
 reader — no ruling or story id, no repo path, no builder's name, no `ponytail:` marker — and CI holds every module file to
-the theme's own text scan (`textFailures`). That scan does not see a letter-bearing id such as `FR-G7(4)` (DW-339), so
-review holds that part. It is a **classic** script loaded `defer` (FR-J4) — never an
-ES module, because an `export` left in it would be a SyntaxError that silently turns every site to its
-no-JS state — and nothing in it lands on `window`. `checkThemeJs` compares a theme's `main.js` with `bundle`'s
+the theme's own text scan (`textFailures`), letter-bearing ids such as `FR-G7(4)` included (DW-339, Story 7.33). It is a
+**classic** script loaded `defer` (FR-J4) — never an ES module, because an `export` left in it would be a SyntaxError that
+silently turns every site to its no-JS state — and nothing in it lands on `window`. `checkThemeJs` compares a theme's `main.js` with `bundle`'s
 bytes over the same sources, so the keyword can never reach a theme. A module that appends markup carrying `data-module`
 (`load-more` is the first) must add a rescan of what it inserted to `core`; today `core` scans once.
 
@@ -1931,13 +1930,13 @@ both pinned checkers (gscan 4.49.7 for Ghost 5, 6.4.2 for Ghost 6), and an `/ass
 warning (`GS030-ASSET-REQ`) unless `{{asset}}` writes it. So **a design's own markup never holds any of the five words, or
 an `/assets/` address outside `{{asset}}`**: a design that did would trip Ghost's checker on every theme that places it,
 and the gate would show it in its verbatim format. The validator does not refuse them; a design meets both checkers in CI
-(`check-snapshots` for the pilots, Story 7.33's lane for the whole library). A customer's words are the runtime's to make
+(`check-snapshots` for the pilots, `pnpm themes` for every design). A customer's words are the runtime's to make
 safe, not the design's: `escapeUserText` writes one character of each trigger as its numeric entity (`GSCAN_INERT`,
 AD-36), and a visitor reads exactly what was typed.
 
 **The quality gate's authoring rules** *(Story 7.8, FR-J17, NFR-5)*. `qualityGate` reads every compiled theme as Ghost
 assembles it, and four of its rules are a design's to keep, because the gate holds each on every compiled theme and CI holds
-the compiled pilot theme at zero findings of either level today (`check-snapshots`); Story 7.33 extends that to every design:
+the compiled pilot theme (`check-snapshots`) and every design's own theme (`pnpm themes`) at zero findings of either level:
 
 - **a link whose only content is a picture carries a never-empty `alt`** — NFR-5's chain
   (`{{#if feature_image_alt}}{{feature_image_alt}}{{else}}{{title}}{{/if}}`), a field Ghost always fills (a post's
@@ -1953,6 +1952,15 @@ the compiled pilot theme at zero findings of either level today (`check-snapshot
 
 A finding a customer's own choice causes — emptying a title, leaving a picture undescribed — is a warning that names the
 section and the fix; the same finding on a design as authored is a library defect.
+
+**Every design, compiled into a theme of its own** *(Story 7.33, NFR-6(b))*. `pnpm themes a17/1` (or `a17`, or nothing for the
+whole library) compiles the design's section, at its starting values with every content field filled, on every file it targets,
+and holds the theme to everything a customer's deploy would meet: both gscans with nothing to say at either level, the quality
+gate and axe-core, the Baseline floor, the text, script and image-size checks, the dead-CSS strip at the start and at every other
+control value, and every `{{#if}}` and `{{#unless}}` on a field that exists where it stands. **Run it before a design is
+committed.** GitHub runs it every night and on a push that touches the library (`.github/workflows/themes.yml`), and its sheet,
+a pass or a fail beside each design, is what the category's owner gate reads. A failure names the design, the check and the file;
+it is the design's or a shared primitive's to fix, never the lane's to excuse.
 
 The ceiling is written down rather than left to be rediscovered; a `ponytail:` comment at the head of
 `validate.ts` names it and the upgrade path.

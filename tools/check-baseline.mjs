@@ -36,8 +36,7 @@
 
 import { createRequire } from 'node:module'
 import { execFileSync } from 'node:child_process'
-import { existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { gzipSync } from 'node:zlib'
+import { existsSync, globSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -57,6 +56,8 @@ const webFeatures = require('web-features/data.json')
 const WEB_FEATURES = JSON.parse(readFileSync(join(dirname(require.resolve('web-features/data.json')), 'package.json'), 'utf8')).version
 const BASELINE = JSON.parse(readFileSync(join(REPO, 'packages/library/baseline.json'), 'utf8'))
 const { PIN, clean, addMonths, widelyOnPin, tier2Keys, isTier2Key, functionName, atRuleForm } = await import(join(REPO, 'stylelint.config.mjs'))
+// Story 7.33: the markup, emitted-CSS and size helpers, shared with tools/check-library-themes.mjs — after the chdir above
+const { emitted, judgeMarkup, lint, lintSheets, MARKUP_KEYS, measured, NFR2_WORDS, sizeLimit, sizeRow } = await import(join(REPO, 'tools/theme-floor.mjs'))
 // Two preconditions every row below rests on (review of 4.8): a pin that is not a date makes every date compare
 // silently wrong, and a BROWSERSLIST / BROWSERSLIST_CONFIG variable overrides every config file, so nothing below
 // would be testing the pin.
@@ -188,8 +189,6 @@ const tier2Rows = (tier2) => {
 }
 
 // ── stylelint ──────────────────────────────────────────────────────────────────────────────────────────────
-const PROBE = join(REPO, 'packages/library/fixtures/baseline-probe.css') // never written: a filename for config lookup
-const lint = async (code) => (await stylelint.lint({ code, codeFilename: PROBE })).results[0].warnings
 /** A row: `sheet` through the repo config is refused by `rule`, and no other custom rule fires. */
 const refusedCheck = (group, sheet, rule) =>
   check(`${group} refused by ${rule}: ${sheet}`, async () => {
@@ -385,63 +384,24 @@ await check('a Tier-2 date altered is refused, naming the entry and both dates',
   if (!refusals.some((r) => r.includes(first.feature) && r.includes('2099-01-01') && r.includes(first.widely))) fail(`not refused: ${JSON.stringify(refusals)}`)
 })
 
-// NFR-2's JS budget, in the one unit that cannot be misread (DW-140): `size-limit`'s own default is brotli, and its
-// `kB` is 1,024 bytes, so "40 KB" named neither the base nor the metric. The config file is how `gzip: true` reaches it —
-// its CLI takes no metric flag — and `@size-limit/file` gzips at level 9.
-const NFR2_BYTES = 40960
-const NFR2_WORDS = `${NFR2_BYTES.toLocaleString('en-US')} bytes, gzip level 9`
-/** size-limit over one config entry — its files' sizes summed, as `@size-limit/file` does — at `limit`. */
-const sizeLimit = (limit, config) => {
-  let out
-  try {
-    out = execFileSync(join(REPO, 'node_modules/.bin/size-limit'), ['--json', '--limit', limit, '--config', config], { cwd: REPO, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
-  } catch (e) {
-    out = e.stdout || e.message // size-limit exits 1 over its limit; NFR-2 wants a warning, so the JSON decides
-  }
-  let parsed
-  try {
-    parsed = JSON.parse(out)
-  } catch {
-    fail(`size-limit did not run: ${String(out).slice(0, 400)}`)
-  }
-  if (!Array.isArray(parsed) || parsed.length !== 1 || typeof parsed[0].size !== 'number') fail(`size-limit printed no one-entry result: ${out}`)
-  return parsed[0]
-}
 const tmp = mkdtempSync(join(tmpdir(), 'check-baseline-'))
 try {
   // Story 7.5 — NFR-2's maximal design: every registry module with a file in one main.js, and every vendored Ghost chunk
   // in one cards.js — measured as the two files a theme carries. The second row is what a compiled theme ships: the pilot
-  // theme as CI compiles it (tools/pilot-theme.mjs's words and theme), its assets/js/ files. Story 7.33 measures the library.
+  // theme as CI compiles it (tools/pilot-theme.mjs's words and theme), its assets/js/ files. Every design's is Story 7.33's
+  // lane's (`pnpm themes`).
   const pilots = await import(join(REPO, 'tools/pilot-theme.mjs'))
   const present = MODULES.map((m) => m.name).filter((n) => existsSync(join(REPO, `packages/library/modules/${n}.js`)))
   const sources = pilots.moduleSources()
   const ghost = pilots.ghostCards()
-  /** One size-limit config entry over `files` (name → text), written to its own directory; `{ config, files }`. */
-  const measured = (dir, files) => {
-    const at = join(tmp, dir)
-    mkdirSync(at)
-    for (const [name, text] of Object.entries(files)) writeFileSync(join(at, name), text)
-    const config = join(at, 'size-limit.json')
-    writeFileSync(config, JSON.stringify([{ path: Object.keys(files), gzip: true }]))
-    return { config, files }
-  }
-  /** One size row: size-limit's sum held equal to zlib's level-9 gzip of each file, summed. Under the budget the size is
-   *  the row's note; past it, `warning` is NFR-2's WARNING line — never a failure. */
-  const sizeRow = ({ config, files }, what, limit = `${NFR2_BYTES} B`) => {
-    const r = sizeLimit(limit, config)
-    const zlib = Object.values(files).reduce((n, text) => n + gzipSync(Buffer.from(text), { level: 9 }).length, 0)
-    if (r.size !== zlib) fail(`size-limit measured ${r.size} B and zlib's gzip at level 9, summed over ${Object.keys(files).join(' and ')}, is ${zlib} B — the gate is not measuring NFR-2's metric`)
-    const said = `${what} is ${r.size} B gzipped`
-    return { said, warning: r.passed === false ? `WARNING NFR-2: ${said}, over the ${limit === `${NFR2_BYTES} B` ? NFR2_WORDS : limit} budget — a warning, not a failure (no customer can act on it)` : null }
-  }
   /** A row's note: its size, with its WARNING line printed above when it is over. */
   const shownSize = ({ said, warning }) => {
     if (warning !== null) console.log(`  ${warning}`)
     return said
   }
-  const maximal = measured('maximal', { 'main.js': bundle(present, sources), 'cards.js': cardsJs(Object.keys(ghost.scripts), ghost.scripts) })
+  const maximal = measured(join(tmp, 'maximal'), { 'main.js': bundle(present, sources), 'cards.js': cardsJs(Object.keys(ghost.scripts), ghost.scripts) })
   const compiled = pilots.compilePilots(pilots.CI_WORDS, { theme: pilots.PILOT_THEME }).files
-  const theme = measured('theme', Object.fromEntries(Object.entries(compiled).filter(([p]) => p.startsWith('assets/js/')).map(([p, b]) => [p.slice('assets/js/'.length), b])))
+  const theme = measured(join(tmp, 'theme'), Object.fromEntries(Object.entries(compiled).filter(([p]) => p.startsWith('assets/js/')).map(([p, b]) => [p.slice('assets/js/'.length), b])))
 
   await check('the size control: the maximal design at --limit "1 B" reports passed: false, and the row prints its WARNING line rather than fail', () => {
     const r = sizeLimit('1 B', maximal.config)
@@ -641,49 +601,6 @@ try {
   // here, on every library release, rather than at deploy (spec 7.8, "Why the floors are checked in CI").
   console.log('\nmarkup (DW-137)')
 
-  // parse5 is the gate's own parser, declared by packages/theme-compiler; it is ESM, so it is resolved there and imported
-  const { parse } = await import(createRequire(join(REPO, 'packages/theme-compiler/package.json')).resolve('parse5'))
-  const MARKUP_KEYS = new Map() // every html.* and svg.* element or attribute key → Widely on the pin
-  for (const f of Object.values(webFeatures.features)) {
-    if (f.kind !== 'feature') continue
-    for (const [key, s] of Object.entries(f.status?.by_compat_key ?? {})) if (/^(html|svg)\.(elements|global_attributes)\./.test(key)) MARKUP_KEYS.set(key, widelyOnPin(s))
-  }
-  const NS = { 'http://www.w3.org/1999/xhtml': 'html', 'http://www.w3.org/2000/svg': 'svg' }
-  /** Every element and attribute in `text` with its key, undefined where web-features maps none. A mustache reads `x`, so one
-   *  inside a start tag (`href="{{asset "x"}}"`, `{{#if}}checked{{/if}}`) never breaks the attributes around it.
-   *  ponytail: an attribute's VALUE is not judged (`rel="dns-prefetch"`, `html.elements.link.rel.dns-prefetch`) — the ceiling
-   *  beside the keys web-features does not map; a value check is the next step if a design reaches for one. */
-  const markup = (text) => {
-    const out = []
-    const walk = (node) => {
-      const ns = NS[node.namespaceURI]
-      if (ns !== undefined && node.tagName !== undefined) {
-        const el = `${ns}.elements.${node.tagName}`
-        out.push({ name: `<${node.tagName}>`, key: MARKUP_KEYS.has(el) ? el : undefined })
-        for (const { name } of node.attrs) out.push({ name, key: [`${el}.${name}`, `${ns}.global_attributes.${name}`].find((k) => MARKUP_KEYS.has(k)) })
-      }
-      for (const child of node.childNodes ?? []) walk(child)
-      if (node.content !== undefined) walk(node.content) // a <template>'s
-    }
-    walk(parse(text.replace(/\{\{!--[\s\S]*?--\}\}|\{\{\{?[\s\S]*?\}?\}\}/g, 'x')))
-    return out
-  }
-  /** `sources` (where → text) against the pin: each key below Widely that no Tier-2 entry names is refused; a named key is
-   *  that element's attribute, so on any other element it is another key and refused. */
-  const judgeMarkup = (sources) => {
-    const refused = []
-    const tier2 = new Map() // key → where
-    const unmapped = new Set()
-    for (const [where, text] of Object.entries(sources)) {
-      for (const { name, key } of markup(text)) {
-        if (key === undefined) unmapped.add(name)
-        else if (MARKUP_KEYS.get(key)) continue
-        else if (isTier2Key(key)) tier2.set(key, [...new Set([...(tier2.get(key) ?? []), where])])
-        else refused.push(`${where}: ${key}`)
-      }
-    }
-    return { refused, tier2, unmapped }
-  }
   const designs = Object.fromEntries(globSync('packages/library/designs/*/*/index.html', { cwd: REPO }).sort().map((p) => [p, readFileSync(join(REPO, p), 'utf8')]))
   const templates = Object.fromEntries(Object.entries(compiled).filter(([p, b]) => p.endsWith('.hbs') && typeof b === 'string'))
 
@@ -723,26 +640,6 @@ try {
 
   // ── Story 7.8: the emitted CSS ──────────────────────────────────────────────────────────────────────────────
   console.log('\nthe emitted CSS')
-
-  /** The compiled theme's stylesheets as a browser reads them: screen.css, cards.css when the theme has one, and every
-   *  template `<style>` body with `{{asset "…"}}` read as `/assets/…`. Story 7.11: `default.hbs`'s settings `<style>`
-   *  guards each custom property in `{{#if}}` (`{{else if}}`), which Ghost resolves before a browser reads the sheet — so
-   *  every branch is read as present and every other mustache as `x`, the worst case: every declaration at once. */
-  const emitted = (files) => {
-    const out = {}
-    if (typeof files['assets/css/screen.css'] === 'string') out['assets/css/screen.css'] = files['assets/css/screen.css']
-    // Story 7.13: Inflozo's half of cards.css — the widths and this theme's card settings — never Ghost's copy
-    if (typeof files['assets/css/cards.css'] === 'string') out['assets/css/cards.css (its own rules)'] = ownCardsCss(files['assets/css/cards.css'])
-    for (const [p, text] of Object.entries(files)) {
-      if (!p.endsWith('.hbs') || typeof text !== 'string') continue
-      for (const [i, [, body]] of [...text.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)].entries()) {
-        out[`${p} <style> ${i + 1}`] = body.replace(/\{\{\s*asset\s+"([^"]+)"\s*\}\}/g, '/assets/$1').replace(/\{\{(?:#if|else|\/if)\b[^}]*\}\}/g, '').replace(/\{\{[^}]*\}\}/g, 'x')
-      }
-    }
-    return out
-  }
-  /** Every warning the root config gives `sheets`, as `where:line rule`. */
-  const lintSheets = async (sheets) => (await Promise.all(Object.entries(sheets).map(async ([where, code]) => (await lint(code)).map((w) => `${where}:${w.line} ${w.rule}: ${w.text}`)))).flat()
 
   await check('the emitted-CSS control: @container style(--x: 1) {} planted in screen.css is refused by inflozo/tier3-by-name', async () => {
     if (typeof compiled['assets/css/screen.css'] !== 'string') fail('the compiled pilot theme carries no assets/css/screen.css, so the emitted-CSS row reads nothing')

@@ -2,7 +2,8 @@
 title: 'Story 7.33 — Compile CI: synthetic themes over the whole library'
 type: 'feature'
 created: '2026-12-07'
-status: 'ready-for-dev'
+status: 'in-progress'
+baseline_commit: 'bc7567448ce7d11b2ae28e4765d545a615ebf398'
 owner_test: none
 review_loop_iteration: 0
 context: ['{project-root}/_bmad-output/implementation-artifacts/epic-7-context.md']
@@ -85,14 +86,14 @@ Ghost (Story 7.34); the stress harness (DW-296, Story 7.35); every Style Pack (t
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `tools/pilot-theme.mjs` -- split `compilePilots` so the pilots and the lane hand `compileTheme` one shared input; return `placed` -- one compile input.
-- [ ] `tools/theme-floor.mjs` (new), `tools/check-baseline.mjs` -- move the markup, emitted-CSS and size helpers there; `check-baseline` imports them, its rows and output unchanged.
-- [ ] `tools/check-library-themes.mjs` (new), `package.json` (`"themes"`) -- the lane: build, judge, controls, sheet (also appended to `$GITHUB_STEP_SUMMARY`), exit code.
-- [ ] `.github/workflows/themes.yml` (new) -- nightly, `workflow_dispatch` with a `designs` input, and push to `main` on the lane's inputs; `contents: read`, a timeout, no `needs` from anything.
-- [ ] `.github/workflows/ci.yml` -- in `check`: when the push's diff touches `gate/gscan.ts`, `theme-compiler/package.json` or its `vendor/`, run `pnpm themes`; a diff that cannot be read runs it too.
-- [ ] `packages/theme-compiler/src/references.ts` (new), `compile.test.ts`, `tools/pilot-theme.mjs` -- DW-339: one scan, anchored to comments, letter-bearing ids included (Design Notes).
-- [ ] `packages/section-runtime/src/format.test.ts`, `format.ts` -- DW-340: a long tag with the attribute name `a"b` ships on one line, as the serializer wrote it; the control, the same tag without it, breaks. Answer the `ponytail:` note with the measured time.
-- [ ] `fixtures/gscan/README.md` step 4, `docs/section-authoring.md` §4, `CLAUDE.md` ("Verify the ground"), `tools/doc-audit.py` (rows), `prd.md` NFR-6(b), `VERIFY-AT-BUILD.md` row 49, the card, `epic-7-context.md`, `deferred-work.md` -- name the command; then grep the repo for "7.33" and settle every line that promises it.
+- [x] `tools/pilot-theme.mjs` -- split `compilePilots` so the pilots and the lane hand `compileTheme` one shared input; return `placed` -- one compile input.
+- [x] `tools/theme-floor.mjs` (new), `tools/check-baseline.mjs` -- move the markup, emitted-CSS and size helpers there; `check-baseline` imports them, its rows and output unchanged.
+- [x] `tools/check-library-themes.mjs` (new), `package.json` (`"themes"`) -- the lane: build, judge, controls, sheet (also appended to `$GITHUB_STEP_SUMMARY`), exit code.
+- [x] `.github/workflows/themes.yml` (new) -- nightly, `workflow_dispatch` with a `designs` input, and push to `main` on the lane's inputs; `contents: read`, a timeout, no `needs` from anything.
+- [x] `.github/workflows/ci.yml` -- in `check`: when the push's diff touches `gate/gscan.ts`, `theme-compiler/package.json` or its `vendor/`, run `pnpm themes`; a diff that cannot be read runs it too.
+- [x] `packages/theme-compiler/src/references.ts` (new), `compile.test.ts`, `tools/pilot-theme.mjs` -- DW-339: one scan, anchored to comments, letter-bearing ids included (Design Notes).
+- [x] `packages/section-runtime/src/format.test.ts`, `format.ts` -- DW-340: a long tag with the attribute name `a"b` ships on one line, as the serializer wrote it; the control, the same tag without it, breaks. Answer the `ponytail:` note with the measured time.
+- [x] `fixtures/gscan/README.md` step 4, `docs/section-authoring.md` §4, `CLAUDE.md` ("Verify the ground"), `tools/doc-audit.py` (rows), `prd.md` NFR-6(b), `VERIFY-AT-BUILD.md` row 49, the card, `epic-7-context.md`, `deferred-work.md` -- name the command; then grep the repo for "7.33" and settle every line that promises it.
 
 **Acceptance Criteria:**
 - Given the library on disk, when the lane runs, then each design's synthetic theme scans 0 errors and 0 warnings on gscan 4.49.7 at `v5` and 6.4.2 at `v6`, with no Ghost host.
@@ -149,3 +150,42 @@ text: a name the compiler never writes, so it cannot hide a compiled `page.hbs`.
 **Real infrastructure (R-82):** the lane reads no Supabase, Vercel, Resend, Dodo or Ghost; its real infrastructure is GitHub
 Actions. After the push (`GITHUB_TOKEN`, read only): the workflow's run on the Dev head is green and its log carries the sheet;
 `deploy` ran without it. The Review reads the first nightly run, or says that it has not come yet.
+
+### Dev results (2026-12-07)
+
+**Real services.** The lane reads no Supabase, Vercel, Resend, Dodo or Ghost (T1 or T3), so none was called. GitHub Actions is its
+one real service, and it can only be read after this commit is pushed: the result is below, under "GitHub Actions".
+
+**Local gates on the final tree, run by the main session (Node 24.18.1):**
+- `pnpm themes`: exit 0 in 24 s. Every control caught, every design `ok`, no warning; the stand-in was handed to gscan for every theme.
+- `pnpm themes a99`: exit 1, naming `a99`. `pnpm themes a17 a4/13`: exit 0, those two designs, the controls run first.
+- **Each check taken out of the judge in turn:** exit 1 every time, on that check's own controls and no other's. A check added with
+  no control: exit 1, "it has no control".
+- `node tools/check-baseline.mjs`, `HEAD`'s copy and the new one: the same output byte for byte, PASS.
+- `ci.yml`'s diff: runs over `f11efbeb` (it touched `gate/gscan.ts`), skips over `4d9bde5d..7d5c37e3`, and runs on a `before` git
+  cannot read (all zeros, and empty).
+- `pnpm check`: exit 0. `python3 tools/doc-audit.py --check`: green on its second run.
+
+**The matrix, row by row (step-03's audit).** The faults were planted in memory as the tool read its files; no design was edited.
+
+| Row | What ran |
+|---|---|
+| The whole library | `pnpm themes`, exit 0 |
+| One category or design | `pnpm themes a17 a4/13`, exit 0; `a99`, exit 1, named; a `designs/` with nothing in it, exit 1 |
+| A design fails a check | A17 #1 given a stylesheet feature below the floor: FAIL, with its check and file, every design still judged, exit 1 |
+| A compile refuses | the `compile` control (a target that is no Ghost template); A22 #1 with an `!important`, refused before the compile: its own FAIL, the others `ok`, exit 1 |
+| A section draws nothing | A17 #1's `tag.hbs` taken out of `placed`: `tag.hbs: a17/1 draws nothing here`, the others `ok`, exit 1 |
+| Every control value | the `values` control, and every design's second compile |
+| A dead rule ships | one planted in A17 #1's compiled sheet: its `WARNING FR-G7` line, exit 0 |
+| `main.js` past 40,960 B | a 63,678 B one: its `WARNING NFR-2` line, exit 0 |
+| A guard on no field | the two `guards` controls, in a template and in a partial |
+| A customer's words · our notes (DW-339) | `compile.test.ts`' DW-339 test, inside `pnpm check`; the two `text` controls |
+| The gscan pin moves | `ci.yml`'s diff command, above |
+
+**For the Review:**
+- **A defect in A17 #1 or A24 #1 can fail every theme**, because an untouched template is synthesized with them. When nothing passes, no
+  control can run; the sheet says so, and the run is red either way.
+- **A guard between a `{{#get}}` and its `{{#foreach}}`** may also be any field of the place around the `{{#get}}`, as the Design Notes
+  list it. Whether Ghost resolves one there was not executed.
+- **The `pictures` check is proved on the controls fixture alone:** no design in the library draws an owner's picture yet.
+- **Filled beyond the Design Notes' "top-level":** a list item's empty fields too, because the frozen text says every field.

@@ -15,7 +15,7 @@
 // strings, no assets. The theme's identity is handed in (Story 7.2): CI's is `PILOT_THEME`, the recorder's its probe name.
 // Story 7.4: Paper's pairing and the font pool's own files (read here, the shell — the compile reads none), on a Light + Dark
 // project, so the theme carries fonts, licences, AD-18's variables and one section's dark hook; and `cssFailures`, the
-// check CI runs on the stripped stylesheet (Story 7.33 runs it over the whole library).
+// check CI runs on the stripped stylesheet — over the pilots here, and over every design's theme in `pnpm themes`.
 // Story 7.5: the module files of `packages/library/modules/` and Ghost's vendored card scripts and licence, read here and
 // handed in, so the theme carries `main.js` (core, the pilots' two declared modules having no file yet) and, for CI's cards
 // row, `cards.js`; and `textFailures`, the per-file scan CI also holds every module file to.
@@ -38,6 +38,9 @@
 // reads Ghost's card stylesheets beside its scripts — the compiler emits `cards.css` on every theme, so §73's scaffold keeps
 // only Story 10.79's stand-in `page.hbs`; `CARDS_DESIGNED` is CI's and the recorder's every-panel record.
 //
+// Story 7.33: `compileProject` is the one compile input, the pilots' and every synthetic theme's
+// (`tools/check-library-themes.mjs`).
+//
 // Node 24 (it imports the packages' TypeScript). Reads the designs, the font pool, the modules and Ghost's card scripts
 // from disk; the compile itself is pure.
 
@@ -57,6 +60,7 @@ const { BUNDLED_PICTURE_RE } = rt
 const { REFERENCE_PACK } = await import(join(REPO, 'packages/section-runtime/src/reference.ts'))
 const { presetOf } = await import(join(REPO, 'packages/library/src/packs.ts'))
 const { checkTripleStashes, compileTheme, CREDIT_MARKS, CSS_BUDGET_BYTES, README_MARK, THEME_MARKS } = await import(join(REPO, 'packages/theme-compiler/src/index.ts'))
+const { internalReferences } = await import(join(REPO, 'packages/theme-compiler/src/references.ts'))
 // Story 7.8: AD-34's leak assertions have one spelling, the quality gate's `leftovers`
 const { leftovers } = await import(join(REPO, 'packages/theme-compiler/gate/index.ts'))
 const { JSDOM } = createRequire(join(REPO, 'packages/theme-compiler/package.json'))('jsdom')
@@ -87,11 +91,18 @@ function entry(id, base = DESIGNS) {
   return e
 }
 
-/** Every design on disk, by id — the library the compile is handed. */
-export function library() {
+/** Every design on disk, by id — the library the compile is handed. A design that does not validate throws, or, handed
+ *  `refused` (Story 7.33's lane, which judges the others), is left out of the library with its sentence there, by id. */
+export function library(refused) {
   const ids = readdirSync(DESIGNS).flatMap((c) => (statSync(join(DESIGNS, c)).isDirectory()
     ? readdirSync(join(DESIGNS, c)).filter((n) => /^\d+$/.test(n)).map((n) => `${c}/${n}`) : []))
-  const entries = Object.fromEntries(ids.map((id) => [id, entry(id)]))
+  const entries = Object.fromEntries(ids.flatMap((id) => {
+    try { return [[id, entry(id)]] } catch (e) {
+      if (refused === undefined) throw e
+      refused[id] = e.message
+      return []
+    }
+  }))
   const find = (id) => (Object.hasOwn(entries, id) ? entries[id] : undefined)
   // Story 7.4: every id too, so AD-37's check knows each library design's root
   find.ids = ids
@@ -146,8 +157,8 @@ export const SCAFFOLD = {
  *  no picture of its own and promotes it, so T1 renders a picture setting (Question 4: built now, proved by machine). */
 export const FIXTURE_PICTURE = 'controls/1'
 const FIXTURES = join(REPO, 'packages/library/fixtures')
-/** `find`, also resolving the fixture */
-const withFixture = (find) => {
+/** `find`, also resolving the fixture — Story 7.33's control on filled pictures reads it too */
+export const withFixture = (find) => {
   // the sample predates DW-349's rule (an emptied typed text hides), so its archive title's authored fallback would ship as
   // English V1 refuses at compile — read here as the library's designs write it, `data-empty="hide"`; the file stays as
   // the harness and /controls draw it
@@ -222,39 +233,40 @@ export const PILOT_DE = { 'nav.more': 'Mehr', 'post.reading_time': '{minutes} Mi
 /** CI's fixed theme identity — `package.json`'s name, version and description. */
 export const PILOT_THEME = { name: 'inflozo-pilots', version: '1.0.0', description: 'Pilot sections' }
 
-/** The compiled theme — path → text, or a font's bytes — with AD-14's record (`css`), and the project it came from.
+/** STORY 7.33 — THE ONE COMPILE INPUT: what every project of this file's readers hands `compileTheme` — Paper and its pairing, the
+ *  font pool, the module files and Ghost's cards as vendored, Light + Dark, the credit on — so the pilots (CI's and the T1
+ *  recorder's) and the library's synthetic themes (`tools/check-library-themes.mjs`) differ in their docs alone. `over` is any
+ *  other field of `CompileInput`. Answers everything the compile does, with the project it came from; the instance ids are
+ *  read from BOTH maps, since a page 2 is keyed by its page-1 file and the two can share `home.hbs`. */
+export function compileProject(project, { theme, postsPerPage = 12, find = library(), modules = moduleSources(), darkEnabled = true, credit = true, ...over } = {}) {
+  const { templates, pageTwo } = project
+  const compiled = compileTheme(new JSDOM('<body></body>').window.document, {
+    templates, pageTwo, library: find, pack: REFERENCE_PACK, postsPerPage, theme, pairing: PAPER.pairing, packName: PAPER.name, fonts: poolFonts, darkEnabled,
+    // Story 7.28 — the credit on, as every Free theme and every Pro theme with its switch on: the site doc places no footer, so
+    // default.hbs carries the credit's line; `credit: false` compiles it white-labelled, which `textFailures` reads with no exemption
+    credit,
+    modules, ghostCards: ghostCards(), ...over,
+  })
+  return { ...compiled, templates, pageTwo, find, credit, instanceIds: [...Object.values(templates), ...Object.values(pageTwo)].flatMap((d) => d.instances.map((i) => i.instanceId)) }
+}
+
+/** The pilots' compiled theme — path → text, or a font's bytes — with AD-14's record (`css`), and the project it came from.
  *  Story 7.5: `modules` replaces the files read, for CI's controls. Story 7.13: `cardDesigns` is a stored
  *  `project_treatments.card_designs` record, reaching `package.json`, `cards.css` and `cards.js`.
- *  Story 7.11: `darkEnabled: false` compiles the project Light only — the same three dark built-ins, Color scheme on Light. */
-export function compilePilots(words, { theme, postsPerPage = 12, find: given = library(), pageTwo: overTwo, cardDesigns, modules = moduleSources(), settings = false, fixture = false, edit, darkEnabled = true, language, strings, routed, lists, routes, credit = true, pictures, pictureBytes } = {}) {
+ *  Story 7.11: `darkEnabled: false` compiles the project Light only — the same three dark built-ins, Color scheme on Light.
+ *  Every other option is `CompileInput`'s own, handed straight on (Story 7.33: `compileProject`): `language` and `strings`
+ *  (7.12), `routed` (7.16b, §83), `lists` (7.16c, §84), `routes` (7.17, README's routes file), `pictures` and `pictureBytes`
+ *  (7.29, §94); and the answer carries `sections`, the fingerprint beside the files (7.21, FR-J16), `pictures` and `iconBytes`,
+ *  the facts `themeBudget` weighs (7.29), and `placed` (7.27a). */
+export function compilePilots(words, { theme, find: given = library(), pageTwo: overTwo, settings = false, fixture = false, edit, ...over } = {}) {
   if (!theme) throw new Error('compilePilots needs a theme { name, version, description } — CI passes PILOT_THEME')
   const find = fixture ? withFixture(given) : given
   const project = pilotProject(words, find, { fixture })
   // Story 7.10: the recorder's redeploys change the canvas (a control's value, a new start) before compiling again
   edit?.(project)
-  const templates = project.templates
-  const pageTwo = overTwo ?? project.pageTwo
-  // Story 7.21 — and `sections`, the fingerprint beside the files (FR-J16), so the drift recorder keeps the manifest the deploy keeps
-  // Story 7.29 — and the shipped pictures' record and the inline icons' bytes, the facts `themeBudget` weighs (the recorder's §94)
-  const { files, css, js, custom, sections, pictures: shipped, iconBytes } = compileTheme(new JSDOM('<body></body>').window.document, {
-    templates, pageTwo, library: find, pack: REFERENCE_PACK, postsPerPage, theme, pairing: PAPER.pairing, packName: PAPER.name, fonts: poolFonts, darkEnabled,
-    // Story 7.28 — the credit on, as every Free theme and every Pro theme with its switch on: the site doc places no footer, so
-    // default.hbs carries the credit's line; `credit: false` compiles it white-labelled, which `textFailures` reads with no exemption
-    credit,
-    modules, ghostCards: ghostCards(), ...(cardDesigns === undefined ? {} : { cardDesigns }),
-    ...(settings === false ? {} : { settings: settings === true ? pilotSettings(templates) : settings }),
-    ...(language === undefined ? {} : { language }), ...(strings === undefined ? {} : { strings }),
-    // Story 7.16b — the Routes Manager templates a route names (the recorder's §83 routes its probe template)
-    ...(routed === undefined ? {} : { routed }),
-    // Story 7.16c — the listed ones and their contexts (`listsOf`; the recorder's §84 lists a collection's and a channel's)
-    ...(lists === undefined ? {} : { lists }),
-    // Story 7.17 — the routes file README.md carries (CI's themeFailures row over a routed README)
-    ...(routes === undefined ? {} : { routes }),
-    // Story 7.29 — the owner's pictures and their objects' bytes (the recorder's §94 probe design); the pilots carry none
-    ...(pictures === undefined ? {} : { pictures, pictureBytes }),
+  return compileProject({ templates: project.templates, pageTwo: overTwo ?? project.pageTwo }, {
+    ...over, theme, find, ...(settings === false ? {} : { settings: settings === true ? pilotSettings(project.templates) : settings }),
   })
-  const docs = [...Object.values(templates), ...Object.values(pageTwo)]
-  return { files, css, js, custom, sections, pictures: shipped, iconBytes, templates, pageTwo, find, credit, instanceIds: docs.flatMap((d) => d.instances.map((i) => i.instanceId)) }
 }
 
 /** A compiled theme's text files alone — a font is bytes, and no text check reads it (Story 7.4). */
@@ -329,7 +341,9 @@ export function textFailures(path, raw, instanceIds = [], { credit = true } = {}
   }
   if (/inflozo/i.test(body)) out.push(`${path}: the builder's name`)
   for (const id of instanceIds) if (body.includes(id)) out.push(`${path}: the instance id ${id}`)
-  if (/\b(?:DW|AD|FR|NFR|R)-\d+\b|\bStory \d|ponytail/.test(body)) out.push(`${path}: an internal reference`)
+  // DW-339 (Story 7.33): the one scan, anchored to where a note of ours could be — a customer's "Story 3" is theirs
+  const notes = internalReferences(path, body)
+  if (notes.length > 0) out.push(`${path}: an internal reference (${notes.join(', ')})`)
   if (/generated by|built with/i.test(body)) out.push(`${path}: a generator line`)
   if (path.endsWith('.hbs')) {
     const Handlebars = createRequire(join(REPO, 'packages/theme-compiler/package.json'))('handlebars')

@@ -2943,7 +2943,7 @@ overwritten, routes uploaded automatically, and every theme setting and translat
 > 3. `GET /themes/` without the staff token (`501` on Ghost 5, `403` on Ghost 6) read as one Inflozo code — **Story 7.20a**;
 > 4. a theme setting's key at least two characters long, so gscan's visibility test can read it — **Story 7.10**;
 > 5. a gscan pin moving only as a library release — **Story 7.27a** *(R-300)*; and re-running the whole library's lane before a
->    pin move lands — **Story 7.33**.
+>    pin move lands — **Story 7.33** *(built 2026-12-07: `ci.yml`'s `check` runs `pnpm themes` when a push touches the pin)*.
 >
 > **Moved from Story 7.8 by its Question 1 (owner, 2026-10-09), word for word, so none is missed (R-195).**
 >
@@ -2957,8 +2957,8 @@ overwritten, routes uploaded automatically, and every theme setting and translat
 > 1. showing the quality verdict in Pre-flight, storing it with the deploy (`deploy_jobs.error` for a blocking finding;
 >    a new column beside `deploys.gscan`, a `Schema` push first), recording the gate's time per deploy
 >    (`deploy_jobs.stage_timings`, AD-34) and showing `refs[0]` by its canvas label — **Story 7.18a**;
-> 2. the gate over every design's synthetic theme at zero findings of either level — **Story 7.33**;
-> 3. axe-core's agreement with the gate over every design's pages — **Story 7.33**.
+> 2. the gate over every design's synthetic theme at zero findings of either level — **Story 7.33** *(built 2026-12-07)*;
+> 3. axe-core's agreement with the gate over every design's pages — **Story 7.33** *(built 2026-12-07)*.
 >
 > **Given owners by Story 7.9's Create (owner, 2026-10-09), so none is missed (R-195).**
 >
@@ -5211,6 +5211,17 @@ and 6.4.2 at `v6` (AD-34).
 (`themeFailures`) reads `R-1`, `Story 3` or `ponytail` in any text, so it is anchored to comment contexts before it
 meets user text; and rule 5's `attrs === null` branch (a start tag the formatter cannot re-spell is left whole) gains
 the test the library-wide compile can first supply.
+
+*(As landed, Story 7.33's Dev, 2026-12-07.)* `pnpm themes [a17 | a17/1 …]` (`tools/check-library-themes.mjs`) compiles **one
+synthetic theme per design**, never one per category: a failure names its design. The section stands on every file it targets at
+its starting values, every content field with no start filled; a second compile, one copy per other control value, holds the strip.
+`assets/js/`, `size=`, AD-37, the CSS gap and budget, both gscans, FR-J17, axe-core and the Baseline rows are the checks that
+already existed, called; **every emitted guard resolves to a real field** is the new one. Each check stands behind a control run
+first. The sheet — a pass or a fail beside each design — is the category gate's, and the GitHub run's summary page:
+`.github/workflows/themes.yml`, nightly, on a push that touches its inputs and on demand, never in `deploy`'s `needs` (R-116).
+Until Story 10.79 reads Ghost's page switch, gscan alone is handed one stand-in template that does, and the sheet says for how
+many themes. **DW-339** is `packages/theme-compiler/src/references.ts`, one scan anchored to comments, letter-bearing ids
+included; **DW-340** is `format.test.ts`' row on an attribute named `a"b`.
 
 ### Story 7.34: The canvas-vs-real-Ghost comparison harness
 

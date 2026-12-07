@@ -247,7 +247,8 @@ export type CompileSetting = {
 }
 
 /** NFR-2's per-template CSS budget, gzipped at level 9 — the one figure, read by CI's `cssFailures` (tools/pilot-theme.mjs)
- *  and by whatever Story 7.33 measures. The theme-size budget (Story 7.29) is `budget.ts`' `THEME_BUDGET`. */
+ *  over the pilots and over every design's synthetic theme (`pnpm themes`, Story 7.33). The theme-size budget (Story 7.29) is
+ *  `budget.ts`' `THEME_BUDGET`. */
 export const CSS_BUDGET_BYTES = 50 * 1024
 
 /** AD-14's reachability record (Story 7.4): what `screen.css` is made of, and which designs each template reaches —

@@ -205,3 +205,14 @@ test('Story 7.1 (review) · rule 5 measures the widest LINE of a start tag: a va
   // the control: the same characters on one line pass the budget, and the tag breaks
   assert.match(k.ship(k.tree(`<img srcset="${'a'.repeat(141)}" alt="">`)), /^<img\n  srcset=/)
 })
+
+test('Story 7.33 (DW-340) · rule 5 leaves a start tag it cannot re-spell whole: past the budget, on one line, exactly as the serializer wrote it', () => {
+  const tag = (extra: string) => `<img class="${'a'.repeat(60)}" ${extra}src="${'b'.repeat(60)}" alt="">`
+  const k = kase()
+  // an HTML parser takes `a"b` as an attribute's name and the serializer writes it back, where the re-spelling reads no name
+  const odd = k.tree(tag('a"b="x" '))
+  assert.ok(odd.innerHTML.length > LINE_BUDGET && odd.innerHTML.includes(' a"b="x" '), odd.innerHTML)
+  assert.equal(k.ship(odd), odd.innerHTML)
+  // the control: the same tag without it is one attribute per line
+  assert.equal(k.ship(k.tree(tag(''))), `<img\n  class="${'a'.repeat(60)}"\n  src="${'b'.repeat(60)}"\n  alt="">`)
+})

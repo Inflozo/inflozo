@@ -833,8 +833,8 @@ check('Story 7.2 — the builder\'s name in package.json outside its named marks
 
 // ── Story 7.4: fonts, licences, Ghost's font variables, the hook and the strip, over the pilot theme ────────────────────
 // The pilots compile with Paper's pairing and the pool's own files on a Light + Dark project, A4 #13's Background set to
-// Contrast in Dark (tools/pilot-theme.mjs). Each row behind its control; `cssFailures` is the independent oracle Story
-// 7.33 runs over the whole library.
+// Contrast in Dark (tools/pilot-theme.mjs). Each row behind its control; `cssFailures` is the independent oracle
+// `pnpm themes` runs over the whole library (Story 7.33).
 const packs = await import(join(REPO, 'packages/library/src/packs.ts'))
 const { createHash } = await import('node:crypto')
 const pilots74 = pilots.compilePilots(WORDS, THEME)
@@ -1070,8 +1070,8 @@ check('Story 7.5 — every vendored scripted card designed: cards.js is cardsJs 
 })
 check('control — Story 7.5: planted module sources carrying R-21, ponytail: and the builder\'s name are each named by the theme\'s text scan', () => {
   const core = MODULE_SRC.core
-  mustFail(pilots.textFailures('core.js', `${core}// R-21: held still\n`), /^core\.js: an internal reference$/, 'R-21')
-  mustFail(pilots.textFailures('core.js', `${core}// ponytail: one scan\n`), /^core\.js: an internal reference$/, 'ponytail:')
+  mustFail(pilots.textFailures('core.js', `${core}// R-21: held still\n`), /^core\.js: an internal reference \(R-21\)$/, 'R-21')
+  mustFail(pilots.textFailures('core.js', `${core}// ponytail: one scan\n`), /^core\.js: an internal reference \(ponytail\)$/, 'ponytail:')
   return mustFail(pilots.textFailures('core.js', `// The Inflozo runtime\n${core}`), /^core\.js: the builder's name$/, 'the builder\'s name')
 })
 check('Story 7.5 — every module file passes the theme\'s text scan: its comments ship inside every theme\'s main.js', () => {

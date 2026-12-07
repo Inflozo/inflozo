@@ -64,8 +64,9 @@ function tags(el: RuntimeElement): { start: string; end: string; name: string; a
 function startTag(el: RuntimeElement, level: number, c: Ctx): string {
   const { start, name, attrs } = tags(el)
   // the widest LINE of the final text: an attribute value may hold a line break, and a tag that spans two short lines is
-  // not past the budget. ponytail: resolve + substitute per start tag, O(elements × tokens) a section — resolve once per
-  // section and measure on the landed text if Story 7.33's library-wide compile ever shows it
+  // not past the budget. ponytail: resolve + substitute per start tag, O(elements × tokens) a section — measured over the
+  // library's synthetic themes (Story 7.33, 2026-12-07): at most 27 ms of the 620 a design's two compiles took, under 5% on
+  // every design, so it stays; resolve once per section and measure on the landed text if a longer section ever shows it
   const width = ind(level).length + Math.max(...c.users.substitute(c.tokens.resolve(start)).split('\n').map((l) => l.length))
   return width > LINE_BUDGET && attrs !== null && attrs.length > 0
     ? `${name}${attrs.map((a) => `\n${ind(level + 1)}${keep(a)}`).join('')}>`
