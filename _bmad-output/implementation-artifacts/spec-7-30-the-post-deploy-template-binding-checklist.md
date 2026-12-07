@@ -2,9 +2,9 @@
 title: 'Story 7.30 — The post-deploy template-binding checklist'
 type: 'feature'
 created: '2026-12-01'
-status: 'in-review'
+status: 'done'
 baseline_commit: '2589b339e8e6e5b95983bab50132899291291970'
-owner_test: pending
+owner_test: passed
 review_loop_iteration: 1
 context: ['{project-root}/_bmad-output/implementation-artifacts/epic-7-context.md', '{project-root}/_bmad-output/implementation-artifacts/spec-7-17-uploading-routes-yaml-and-the-guided-fallback.md', '{project-root}/_bmad-output/implementation-artifacts/spec-7-18a-the-deploy-wizard.md']
 ---
@@ -581,6 +581,20 @@ Use a laptop at full width. You also need to sign in to Ghost Admin on `ghost6.i
 
 The one-day reminder is not shown anywhere yet, because the notifications bell is Story 13.4's. Claude checks its row on
 production instead (Verification).
+
+## Owner's test findings
+
+**Owner's test (owner, recorded 2026-12-07): passed.** The owner replied *"passed"* on the deployed site
+(`dpl_BGEukEovo8pWLVx89RjQ1GyWBbeu`, `https://app.inflozo.com`). No findings.
+
+**What the test site showed before the record** (public pages of `ghost6.inflozo.com`, no key used, 2026-12-07):
+- **Steps 3–5:** `https://ghost6.inflozo.com/binding-test-page/` answers 200, titled "Binding test page", published 2026-12-01 17:27:21Z,
+  about 16 minutes after the plant. It shows the Three Up section (`a17-1`) both planted templates carry. The site's home
+  serves the Inflozo theme, so the ship landed.
+- **Steps 6–10** (the ticks, the Sites card, the second ship, the delete) leave nothing on a public page. Production's rows were not
+  read; they are recorded on the owner's word.
+
+**Still owed, on the owner's go:** the clean-up under `## Owner's manual test`. `ghost6.inflozo.com` still shows the "Binding test" theme.
 
 ## Verification
 
