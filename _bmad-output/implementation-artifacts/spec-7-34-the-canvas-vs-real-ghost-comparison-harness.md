@@ -1,0 +1,221 @@
+---
+title: 'Story 7.34 — The canvas-vs-real-Ghost comparison harness'
+type: 'feature'
+created: '2026-12-08'
+status: 'ready-for-dev'
+owner_test: none
+review_loop_iteration: 0
+context: ['{project-root}/_bmad-output/implementation-artifacts/epic-7-context.md', '{project-root}/docs/render-matrix.md']
+---
+
+## In plain English
+
+A machine now puts each design on your real test site, photographs the page, and lays the photograph over what the editor shows for
+that same page. A design that looks different on a live site from how it looked in the editor is caught here, and from Epic 9 on no
+category can be signed off until its designs match. The only thing that changes on a screen is one sentence in the editor, about a
+collection that lists few posts.
+
+<frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
+
+## Intent
+
+**Problem:** "The canvas is the page" is the product's central claim, and no check compares the two. The render matrix photographs the
+canvas alone, and the T1 recorders read HTML. Every category gate from Epic 9 asks for that comparison (PRD §4, NFR-6(c3)), so Story 9.1
+cannot open without it.
+
+**Approach:** One tool, `pnpm fidelity`. For each design it compiles a theme, uploads it to T1, photographs the live page and the canvas
+drawn from T1's own content, and compares the two in the render matrix's image at its 1%. It prints one sheet and puts T1 back. A workflow of
+its own runs a rotating batch every night. DW-333, DW-347, DW-365 and DW-368 close with it.
+
+**Three questions are open** (below). The spec is written on each one's recommended option. **Dev starts once all three are ruled.**
+
+**Frame (R-74): none for the harness, which draws no surface.** DW-365 changes the words of the panel's existing note and nothing about how it
+looks; the owner reads it in Story 7.35's hand test, so this story has none.
+
+## Boundaries & Constraints
+
+**Always:**
+- **Each side is the product's own code.** The canvas comes from the functions the editor's `paint()` calls; the theme from
+  `compileProject`, zipped by `zipTheme`. No second spelling of either, nor of the matrix's two numbers, its image or its viewports.
+- **T1 is left as it was found.** A run starts only while T1 wears Ghost's own theme, Casper or Source. It puts that theme back and reads
+  it back whatever failed. If another theme turns up mid-run, someone is using T1: stop, and leave theirs on.
+- **A result stands behind its control.** Each run first plants a change on a live page, and the comparison must fail it. Every live
+  page must prove it is this run's theme.
+- **The exclusions are one closed list**, found by Ghost's own anchors and hidden on both sides: `#announcement-bar-root`,
+  `#ghost-portal-root`, `#sodo-search-root`, Ghost's comments, the post and page body, and the canvas's `[data-ghost-surface]`. The credit is
+  compiled off. T1 holding code injection, or a font chosen in Ghost Admin, refuses the run.
+- **Nothing is listed that can be derived:** the designs, the risky ones and every total.
+- **Keys are read in-process, and never printed.** GitHub holds T1's Admin and Content API keys, never the staff token.
+- **R-116:** `ci.yml`'s `deploy` keeps `needs: [check, rls]`.
+
+**Ask First:** a change to either emitter beyond DW-333's; an exclusion beyond the list; anything left on T1 beyond the `inflozo-fidelity`
+theme (inactive) and two probe members; an edit under `packages/library/designs/` (AD-35).
+
+**Never:** Ghost 5 (R-238: its half joins DW-326); a committed photograph or a new dependency; a network call in `pnpm check`; a commit made
+by CI.
+
+## I/O & Edge-Case Matrix
+
+| Scenario | Input / State | Expected Output / Behavior | Error Handling |
+|----------|--------------|---------------------------|----------------|
+| Everything, or some | `pnpm fidelity`, `pnpm fidelity a17 a4/13` | the control, then a line per design under its category, totals; exit 0 | an unknown name: exit 1, naming it, T1 untouched |
+| Tonight's batch | `pnpm fidelity --tonight` | the date's designs; over any 30 nights every design at least twice | past its time budget: FAIL, naming what was left |
+| A design differs | over 1%, or another size | `FAIL a17/1`, with page, width, mode and ratio; canvas, Ghost and difference pictures kept; the rest still compared | exit 1 |
+| An approved difference | in `approved.json`, the design's files unchanged | `ok`, with the reason | the design changes: FAIL again |
+| T1 is in use | its theme is not Ghost's own | "T1 is wearing {theme}, so nothing was compared"; nothing written | exit 1 |
+| Someone ships mid-run | another theme is active | the run stops and leaves it | exit 1 |
+| The run dies | killed, or timed out | a second step puts T1's theme back | exit 1 |
+| The control is missed | the planted change passes | the run is void | exit 1 |
+| A live page is not ours | its sections are not the canvas's, in order | that design FAILs; no photograph is compared | exit 1 |
+| No page for a design | none of its targets has one on T1 | `FAIL`, naming the targets | exit 1 |
+| A module with no file (DW-347) | A1 #1 | compared at rest on both sides; the line says `nav-drawer has no file yet` | — |
+| A route's list is short (DW-365) | linked site, `/tutorials/` lists 2, page size 3 | Question 3's sentence; with no collection, today's | — |
+
+</frozen-after-approval>
+
+## Code Map
+
+- `tools/check-library-themes.mjs` -- the project to share: `filled:74`, `rowsFor:99`, `projectOf:131`. It runs on import, so they move out.
+- `tools/pilot-theme.mjs` -- `library()`, `compileProject()` (the one compile input; `credit: false`), `pageStacks()`. `js.atRest` in its answer names modules with no file.
+- `apps/web/server/deploy/zip.ts` `zipTheme` · `server/ghost-admin/admin-rule.ts` `adminRequest` · `lib/deploy.ts` `uploadAnswer`, `activateAnswer`.
+- `tools/probe/record-deploy.mjs` -- T1 from Node: keys in-process, upload, activate, restore, and `homeLeg`'s routes restore. The pattern to copy.
+- `apps/web/lib/live-client.ts` `liveStore` (the reads) · `lib/canvas.ts` `sitePage`, `renderSection`, `rowsFor` · `lib/page-two.ts` `stackOf`, `pageFileOf` · `lib/preflight.ts` `queriesFor` · `editor.tsx:3745` `paint()` -- the order to follow. Read-only.
+- `packages/section-runtime/src/routes.ts` `listsOf`, `routeList`, `homeList`, `routesYaml` · `editor.tsx:968` `routeLists`.
+- `tools/matrix/` -- `Dockerfile`, `serve.mjs` (canvas document, fonts), `run-matrix-gate.sh` (image, drift refusal), `playwright.config.mjs` (the two numbers), `cases.mjs` (`MODES`, `VIEWPORTS`).
+- `packages/section-runtime/src/core.ts:2061` `expandRepeats` -- DW-333, the canvas's half; the theme's is `:2040`.
+- `editor.tsx:4961` `shortfall` · `lib/live-content.ts` `SHORTFALL.feed`, `feedShortfall` · `live-content.test.ts:748` -- DW-365.
+- `tools/keyboard/journey.spec.mjs:5267` `answeringSite` and `x-inflozo-harness-routes: on` -- DW-368's editor half, both already there.
+- `.github/workflows/matrix.yml` -- the workflow's shape.
+
+## Tasks & Acceptance
+
+**Execution:**
+- [ ] DW-429 -- if no push has cleared GitHub's alerts on `next`, `sharp` and `zod`, do that first, as a push of its own. At Create another session had it in this working tree, uncommitted.
+- [ ] `tools/synthetic-project.mjs` (new), `tools/check-library-themes.mjs` -- move the shared project there; `pnpm themes` prints the same sheet.
+- [ ] `tools/fidelity/cases.mjs` (new) -- pure: a design's pages and cases, what is risky, tonight's batch, an approval's standing.
+- [ ] `tools/fidelity/t1.mjs` (new) -- T1's door: at rest or not, the premises, upload, the mid-run check, restore, the probe members, the routes.
+- [ ] `tools/fidelity/fidelity.test.mjs` (new), `package.json` (`test`) -- offline: the batch over 30 nights, approvals, and every guard and restore row against a fake Ghost.
+- [ ] `tools/fidelity/fidelity.spec.mjs`, `playwright.config.mjs`, `run-fidelity.sh`, `approved.json` (new), `package.json` (`"fidelity"`) -- the two photographs, the comparison, the control, the sheet (also `$GITHUB_STEP_SUMMARY`), `--approve`.
+- [ ] `packages/library/fixtures/inline/` (new), `packages/section-runtime/src/core.ts` and its test -- DW-333: a fixture whose repeat is inline; measure it, then make the two agree.
+- [ ] `apps/web/lib/live-content.ts`, `editor.tsx`, `live-content.test.ts` -- DW-365: Question 3's sentence.
+- [ ] `tools/keyboard/journey.spec.mjs` -- DW-368: on a linked site with a collection, Home's read carries `homeList`'s filter, the collection's its own filter and `limit`, and the panel says the sentence.
+- [ ] `.github/workflows/fidelity.yml` (new) -- nightly `--tonight` at `23 16 * * *`, `workflow_dispatch` with `designs`; `contents: read`, concurrency group `ghost-t1` that never cancels, a timeout, an always-run restore, the pictures kept on failure.
+- [ ] `docs/render-matrix.md` (a section), `docs/section-authoring.md` (§ what the theme carries; whitespace between rows), `CLAUDE.md`, `tools/probe/RESET-PROTOCOL.md`, `tools/doc-audit.py` (rows), `prd.md` NFR-6(c3) and Appendix F's CI row, the spine's AD-33 (this story, no longer E15) and tree, `MEASUREMENTS.md` (the run), the cards of 7.34, 7.35 (it reads DW-365's sentence) and 15.3, `epic-7-context.md`, `deferred-work.md` -- then grep for "7.34" and settle every line that promises it.
+
+**Acceptance Criteria:**
+- Given T1 at rest, when `pnpm fidelity` runs, then every design on disk is compared on every page its targets have there, animations frozen, in the matrix's image, and T1 wears the theme it wore before, read back.
+- Given A17 #1, then Home's `/page/2/` and page 2 of an archive whose posts run past one page are each compared with the canvas's page 2.
+- Given `pnpm fidelity routes`, then a collection's listed template and Home under it match the canvas drawn by `sitePage` handed the routes' lists, and T1's `routes.yaml` is back byte for byte. The control: handed no lists, they differ.
+- Given the inline fixture, when it is compared before DW-333's change and after, then it fails, and then passes, with the gap measured.
+- Given `lists: routeLists` taken out of `editor.tsx`'s call, then the journey fails.
+- Given a design that gates by member, then it is also compared as a Free and a Paid member signed in on T1.
+- Given an owner's yes to a difference, when `pnpm fidelity --approve` records it, then the next run passes it with its reason.
+- Given the workflow on `main`, when it is started by hand, then it is green on GitHub, and `deploy` neither waits for it nor reads it.
+- Given the PRD's Appendix F, then the CI row carries this lane's measured minutes and what they cost.
+
+## Design Notes
+
+**What the Create run executed** (2026-12-08; T1 read only, nothing written):
+- **The canvas half works in the matrix's image.** A scratch script drew the pilots' Home, Home page 2, Tag page 2 and a post from T1's Content
+  API through the functions above, then ran the theme's own `main.js` on the canvas: 8 reads, about 1.2 s a photograph.
+- **Playwright compares two photographs with no baseline:** the canvas's written to `testInfo.snapshotPath()` in a temporary folder, then
+  `expect(ghost).toMatchSnapshot()`. Identical passes; another mode and another size fail, with the ratio and a difference picture.
+- **T1 is available:** Casper active, no code injection, no Ghost Admin font, the Portal button off, the announcement bar on. Its three roots
+  stand where MEASUREMENTS §55 says, and hiding the bar's leaves no gap.
+- **The Admin key alone is enough for the nightly.** Its `GET settings/` names `active_theme` (executed); uploading and activating are §86.
+  It cannot delete a theme (`admin/middleware.js`, 6.58.0), which is why the theme is `inflozo-fidelity`, outside the recorders'
+  `inflozo-probe-` guard, and stays installed. `GET members/{id}/signin_urls/` is read in source only: execute it first.
+- **The Library themes nightly (DW-431)** had not started by 03:24 UTC, due 21:00; nor had the render matrix's, whose last four began between
+  02:32 and 10:43 UTC. Dev reads it again.
+
+**Pages.** A design's first page is compared at 1440, 834 and 390 in light and dark; its other pages, and each member's, at 1440 light. Dark is the
+device's preference on T1 and `data-mode` on the canvas.
+
+| Target | Page on T1 |
+|---|---|
+| `default.hbs`, `home.hbs` | `/` |
+| `index.hbs` | `/page/2/` |
+| `tag.hbs`, `author.hbs` | the busiest archive, and its page 2 for a feed |
+| `post.hbs`, `page.hbs` | the newest public post; a published page |
+| `error.hbs` | an address that does not exist |
+| `custom-{name}.hbs` | under `pnpm fidelity routes` only (the staff token, so never on GitHub) |
+
+`posts_per_page` is set low enough that every page 2 exists. The table grows with the category that first needs a row: a design with no page fails.
+Pictures are a real WebP made in the browser, the same bytes on both sides.
+
+**One theme name, one upload a design.** An upload under the active theme's name is live at once (§86), so only the first is activated. Ask for the
+active theme before each upload. The theme to put back is saved to a file before the first write, so the second restore step knows it.
+
+**Tonight's batch is a function of the date.** Ring = the risky designs, then every design; batch = a fourteenth of it, at least 10; tonight starts at
+(day number × batch). So a night GitHub drops costs nothing, and no state is stored. Risky is read off a design's own files: `position: sticky` or
+`fixed`, `data-members=`, or the announcement bar and card categories. Story 15.3 proves the coverage.
+
+**Approval (Question 2).** `approved.json` maps a case to `{ why, date, design }`, `design` the sha256 of its folder, so an edited design asks again.
+
+**DW-333, planned and then measured:** the canvas writes the line break Ghost renders, around each row (`expandRepeats`). The theme's other way, `~`,
+would rewrite every snapshot and make the code the customer edits harder to read.
+
+**DW-347:** the canvas half runs the theme's own `main.js`, so a module with no file rests on both sides, and the sheet says so from `js.atRest`.
+Preview keeps its no-op until Story 9.1 writes `nav-drawer`.
+
+**Cost.** The repository is public, where GitHub's standard runners are free; a private one pays $0.006 a Linux minute past $12 a month (GitHub's
+billing page, read 2026-12-08). GitHub may delay or drop a scheduled run, and stops them after 60 days with no activity.
+
+## Verification
+
+**Commands** (Node 24):
+- `node tools/fidelity/fidelity.test.mjs` -- expected: every row held; each guard taken out in turn fails its own row
+- `pnpm fidelity`, `pnpm fidelity routes` -- expected: the control caught, every design `ok`, T1 restored and read back, exit 0
+- `pnpm fidelity a99` -- expected: exit 1, naming it, no request to T1
+- `pnpm themes` before and after the move -- expected: the same sheet
+- `pnpm check`, `pnpm keyboard`, `pnpm matrix` -- expected: green, with no baseline changed; `python3 tools/doc-audit.py --check`, twice -- expected: PASS
+
+**Real infrastructure (R-82):**
+- **T1** `ghost6.inflozo.com` (6.58.0), by `GHOST6_URL`, `GHOST6_ADMIN_API_KEY`, `GHOST6_CONTENT_API_KEY` and, for `routes`,
+  `GHOST6_STAFF_ACCESS_TOKEN`: the owner's go in that session, in the main session (RESET-PROTOCOL.md). Ghost 5's half joins DW-326.
+- **GitHub Actions** (`GITHUB_TOKEN`, read only): a run by hand on the Dev head, then the first nightly, and DW-431's.
+
+## Questions for the owner
+
+### Question 1 — May GitHub try designs on your test site every night?
+
+The plan promises that every design is checked against a real Ghost site at least once every 30 days. To do that on its own, GitHub has to change
+the theme on `ghost6.inflozo.com` each night, and put it back.
+
+**Example:** at 4 in the morning GitHub puts a test theme on `ghost6.inflozo.com`, photographs some pages for anything from a few minutes to an hour,
+and puts Casper back. If one of your own themes is on the site that night, it touches nothing and reports that it skipped. It also keeps two
+made-up members there, one free and one paid, to see pages as they would.
+
+1. **Yes, every night. (RECOMMENDED)** You do one thing, once, when I ask in Dev: copy two of the test site's keys into GitHub's locked settings. I will
+   give you the steps. GitHub never shows them again, and they open the test site only.
+2. No. I run it from this computer before each category's sign-off, and you add nothing. Between sign-offs nothing checks older designs, so the
+   30-day promise goes.
+
+**Ruled:** _(awaiting the owner)_
+
+### Question 2 — When a difference is fine by you, where do you press Approve?
+
+The plan says you approve an intended difference "in one click".
+
+**Example:** Ghost changes how it draws a form. Your newsletter section now looks slightly different on the live site than in the editor, and you are
+happy with it. The check stays red until you say so.
+
+1. **Here, in our chat. (RECOMMENDED)** I show you the two pictures side by side with an Approve button. I record your answer, and the check turns green.
+2. On GitHub. You download the pictures from the failed run, open another page there, type the design's name and press Run.
+
+**Ruled:** _(awaiting the owner)_
+
+### Question 3 — What should the editor say when a collection has few posts?
+
+When your project is linked to your site, a note under the post grid says when there are too few posts to fill the page. On a collection it gets this
+wrong: it gives the collection's number and calls it your whole site's.
+
+**Example:** your site has 40 posts and your collection `/tutorials/` lists 2. The note says "This site has 2 posts; this section shows up to 3 per page."
+
+1. **"/tutorials/ lists 2 posts; this section shows up to 3 per page." (RECOMMENDED)** On Home, once you have a collection: "Home lists 2 posts; …". With
+   none: "/tutorials/ lists no posts yet, so this section shows its empty state." It names the page, as the Routes & Templates screen does.
+2. "This page lists 2 posts; this section shows up to 3 per page." One sentence everywhere.
+
+With either, you will see it in Story 7.35's test, so this story has no test of its own.
+
+**Ruled:** _(awaiting the owner)_
