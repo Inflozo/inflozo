@@ -325,7 +325,9 @@ nowhere in the markup a filter could be composed. A key is a lowercase identifie
 name (`posts`), which a `data-repeat` would read as a context path; every declared query must be
 referenced by a `data-repeat`, so a misspelt key (`latst`) fails as an unreferenced declaration. The
 query's `limit` is the only limit: a `data-repeat-limit` on the same element is refused as a second
-copy of one number. **R-20's hand-picked order** is `"ids": ["…", "…"]` in place of `filter`,
+copy of one number. **Rows are a space apart where they are inline** *(Story 7.34, DW-333)*: Ghost prints a line break before each
+row and after the last, however the source touches, and since 7.34 the canvas writes the same. It shows only between inline
+rows; where a design wants none, its rows are flex or grid items. **R-20's hand-picked order** is `"ids": ["…", "…"]` in place of `filter`,
 `limit` and `order` — one single-id get per entry, in that order, with no cap; the panel warns
 past 25 (Story 5.19's Source panel), the validator does not.
 
@@ -1021,7 +1023,8 @@ its names with it. **A declared module with no file yet ships at rest:** it is l
 browser console, and CI prints it as a `WARNING FR-G7` line until the file lands. It is never stubbed — a no-op would let
 `core` set `js-enabled`, and the section's CSS would then hide content behind a control that does nothing (A1 #1's phone
 nav). The canvas runs a no-op for such a module instead (`apps/web/lib/behaviours.ts`), so Preview draws the JavaScript
-branch where the theme draws the no-JS one; DW-347 gives that difference to Story 7.34. `compileTheme` returns the two
+branch where the theme draws the no-JS one. `pnpm fidelity` (Story 7.34, DW-347) compares the two at rest, by running the
+theme's own `main.js` on its canvas, and its sheet says `nav-drawer has no file yet`. `compileTheme` returns the two
 lists beside AD-14's record — `js.bundled` and `js.atRest`, in registry order — and CI's warning reads them. Both tags sit in
 `default.hbs`'s head after the stylesheet, `defer`, in Ghost's own attribute order: `MAIN_JS_TAG`, then `CARDS_JS_TAG`
 when `cards.js` ships.

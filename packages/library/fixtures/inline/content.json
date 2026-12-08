@@ -1,0 +1,8 @@
+{
+  "category": "inline",
+  "title": "Inline rows",
+  "props": {
+    "lead": { "label": "Words before", "type": "text", "maxChars": 40, "default": "Lately:" },
+    "tail": { "label": "Words after", "type": "text", "maxChars": 40, "default": "and the archive." }
+  }
+}

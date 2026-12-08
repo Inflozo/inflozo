@@ -1,0 +1,7 @@
+<!-- Story 7.34 (DW-333): a repeat whose rows are INLINE, so the whitespace Ghost prints around each of them shows. Not a
+     library design: it lives outside `designs/`, its category id `inline` names no category, and only `pnpm fidelity` and
+     the tools' checks read it (AD-35). The row touches the words on both its sides here, because `{{#foreach}}` prints a
+     gap there all the same, and the canvas must draw it. -->
+<section class="inline-1" data-bg="base" data-spacing="comfortable" data-divider="none">
+  <p class="inline-1__line"><span class="inline-1__words" data-prop="lead">Lately:</span><a class="inline-1__row" data-repeat="latest" data-bind-attr="href:url" data-bind="title" data-empty="hide">A post title</a><span class="inline-1__words" data-prop="tail">and the archive.</span></p>
+</section>

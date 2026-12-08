@@ -99,6 +99,12 @@ failed to restore, and this one would restore the probe and call the site clean.
 tools/probe/record-shim.py --self-check` holds both offline, in `pnpm test`. The one exception is
 `run-verify-ghostpro.py`, which writes to a Ghost(Pro) trial and never to T1 or T3.
 
+**`pnpm fidelity` is the one lane that leaves something on T1** (Story 7.34, R-322): its theme `inflozo-fidelity`, installed and
+inactive, because GitHub's Admin key cannot delete a theme, and two probe members (`inflozo-fidelity-free@example.com`,
+`inflozo-fidelity-paid@example.com`). The name is outside `inflozo-probe-*`, so no recorder refuses over it. It starts only while T1 wears
+Casper or Source, so activate one of them after a test of your own; a run that died is put back by `pnpm fidelity --restore`.
+GitHub runs it every night (`.github/workflows/fidelity.yml`); on a computer it is a T1 write like any other, below.
+
 **The writes are made in the session the owner approves them in, never handed to a helper** (Story 5.24c,
 2026-10-01). A ruling written into a spec is not something the session's permission check can see: there, a subagent's
 approved T1/T3 writes were refused as a change to a shared resource, and the story stopped until the owner said go in

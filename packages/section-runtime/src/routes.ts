@@ -857,6 +857,14 @@ export function homeList(c: RoutesConfig | null, now: string): orbitWeekly.Route
   return node === null ? undefined : { base: '/', filter: writeNql(node), window: (post) => holdsFor(node, post, now, true), keep: () => true }
 }
 
+/** The routes' lists by the file drawn, as the canvas reads them: Home's and its page 2's, and each listed template's by its first
+ *  listing. The editor's, and since Story 7.34 the canvas half of `pnpm fidelity`. */
+export function routeListsOf(c: RoutesConfig | null, listed: Lists, now: string): orbitWeekly.RouteLists {
+  const home = homeList(c, now)
+  const byFile = new Map([...listed].map(([file, [first]]) => [file, first === undefined ? undefined : routeList(first, now)]))
+  return (target) => (target === 'home.hbs' || target === 'index.hbs' ? home : byFile.get(target))
+}
+
 /** One post R-260's check names: its title and its slug, as the Content API sent them. */
 export type UnlistedPost = { title: string; slug: string }
 

@@ -2,7 +2,8 @@
 title: 'Story 7.34 — The canvas-vs-real-Ghost comparison harness'
 type: 'feature'
 created: '2026-12-08'
-status: 'ready-for-dev'
+status: 'in-progress'
+baseline_commit: '305bd1d41c46e7550c1451b119c07cae07b67d51'
 owner_test: none
 review_loop_iteration: 0
 context: ['{project-root}/_bmad-output/implementation-artifacts/epic-7-context.md', '{project-root}/docs/render-matrix.md']
@@ -94,16 +95,16 @@ by CI.
 
 **Execution:**
 - [x] DW-429 *(done by hotfix `933bc5be`, 2026-12-08)* -- if no push has cleared GitHub's alerts on `next`, `sharp` and `zod`, do that first, as a push of its own. At Create another session had it in this working tree, uncommitted.
-- [ ] `tools/synthetic-project.mjs` (new), `tools/check-library-themes.mjs` -- move the shared project there; `pnpm themes` prints the same sheet.
-- [ ] `tools/fidelity/cases.mjs` (new) -- pure: a design's pages and cases, what is risky, tonight's batch, an approval's standing.
-- [ ] `tools/fidelity/t1.mjs` (new) -- T1's door: at rest or not, the premises, upload, the mid-run check, restore, the probe members, the routes.
-- [ ] `tools/fidelity/fidelity.test.mjs` (new), `package.json` (`test`) -- offline: the batch over 30 nights, approvals, and every guard and restore row against a fake Ghost.
-- [ ] `tools/fidelity/fidelity.spec.mjs`, `playwright.config.mjs`, `run-fidelity.sh`, `approved.json` (new), `package.json` (`"fidelity"`) -- the two photographs, the comparison, the control, the sheet (also `$GITHUB_STEP_SUMMARY`), `--approve`.
-- [ ] `packages/library/fixtures/inline/` (new), `packages/section-runtime/src/core.ts` and its test -- DW-333: a fixture whose repeat is inline; measure it, then make the two agree.
-- [ ] `apps/web/lib/live-content.ts`, `editor.tsx`, `live-content.test.ts` -- DW-365: R-324's sentences, below.
-- [ ] `tools/keyboard/journey.spec.mjs` -- DW-368: on a linked site with a collection, Home's read carries `homeList`'s filter, the collection's its own filter and `limit`, and the panel says the sentence.
-- [ ] `.github/workflows/fidelity.yml` (new) -- nightly `--tonight` at `23 16 * * *`, `workflow_dispatch` with `designs`; `contents: read`, concurrency group `ghost-t1` that never cancels, a timeout, an always-run restore, the pictures kept on failure.
-- [ ] `docs/render-matrix.md` (a section), `docs/section-authoring.md` (§ what the theme carries; whitespace between rows), `CLAUDE.md`, `tools/probe/RESET-PROTOCOL.md`, `tools/doc-audit.py` (rows), `prd.md` NFR-6(c3) and Appendix F's CI row, the spine's AD-33 (this story, no longer E15) and tree, `MEASUREMENTS.md` (the run), the cards of 7.34, 15.3, 10.83, 10.107 and 10.110 (each adds its row to the harness's pages), `epic-7-context.md`, `deferred-work.md` -- then grep for "7.34" and settle every line that promises it.
+- [x] `tools/synthetic-project.mjs` (new), `tools/check-library-themes.mjs` -- move the shared project there; `pnpm themes` prints the same sheet.
+- [x] `tools/fidelity/cases.mjs` (new) -- pure: a design's pages and cases, what is risky, tonight's batch, an approval's standing.
+- [x] `tools/fidelity/t1.mjs` (new) -- T1's door: at rest or not, the premises, upload, the mid-run check, restore, the probe members, the routes.
+- [x] `tools/fidelity/fidelity.test.mjs` (new), `package.json` (`test`) -- offline: the batch over 30 nights, approvals, and every guard and restore row against a fake Ghost.
+- [x] `tools/fidelity/fidelity.spec.mjs`, `playwright.config.mjs`, `run-fidelity.sh`, `approved.json` (new), `package.json` (`"fidelity"`) -- the two photographs, the comparison, the control, the sheet (also `$GITHUB_STEP_SUMMARY`), `--approve`.
+- [x] `packages/library/fixtures/inline/` (new), `packages/section-runtime/src/core.ts` and its test -- DW-333: a fixture whose repeat is inline; measure it, then make the two agree.
+- [x] `apps/web/lib/live-content.ts`, `editor.tsx`, `live-content.test.ts` -- DW-365: R-324's sentences, below.
+- [x] `tools/keyboard/journey.spec.mjs` -- DW-368: on a linked site with a collection, Home's read carries `homeList`'s filter, the collection's its own filter and `limit`, and the panel says the sentence.
+- [x] `.github/workflows/fidelity.yml` (new) -- nightly `--tonight` at `23 16 * * *`, `workflow_dispatch` with `designs`; `contents: read`, concurrency group `ghost-t1` that never cancels, a timeout, an always-run restore, the pictures kept on failure.
+- [x] `docs/render-matrix.md` (a section), `docs/section-authoring.md` (§ what the theme carries; whitespace between rows), `CLAUDE.md`, `tools/probe/RESET-PROTOCOL.md`, `tools/doc-audit.py` (rows), `prd.md` NFR-6(c3) and Appendix F's CI row, the spine's AD-33 (this story, no longer E15) and tree, `MEASUREMENTS.md` (the run), the cards of 7.34, 15.3, 10.83, 10.107 and 10.110 (each adds its row to the harness's pages), `epic-7-context.md`, `deferred-work.md` -- then grep for "7.34" and settle every line that promises it.
 
 **Acceptance Criteria:**
 - Given T1 at rest, when `pnpm fidelity` runs, then every design on disk is compared on every page its targets have there, animations frozen, in the matrix's image, and T1 wears the theme it wore before, read back.
@@ -182,6 +183,52 @@ billing page, read 2026-12-08). GitHub may delay or drop a scheduled run, and st
 - **T1** `ghost6.inflozo.com` (6.58.0), by `GHOST6_URL`, `GHOST6_ADMIN_API_KEY`, `GHOST6_CONTENT_API_KEY` and, for `routes`,
   `GHOST6_STAFF_ACCESS_TOKEN`: the owner's go in that session, in the main session (RESET-PROTOCOL.md). Ghost 5's half joins DW-326.
 - **GitHub Actions** (`GITHUB_TOKEN`, read only): a run by hand on the Dev head, then the first nightly, and DW-431's.
+
+### Dev results (2026-12-08)
+
+**Real services.** T1 and GitHub Actions. Supabase, Vercel, Resend and Dodo were not called: the lane reads none of them.
+
+**T1** (`ghost6.inflozo.com`, 6.58.0; the owner's go in the session, every write from the main session; `GHOST6_URL`,
+`GHOST6_ADMIN_API_KEY`, `GHOST6_CONTENT_API_KEY`, and `GHOST6_STAFF_ACCESS_TOKEN` for `routes`; MEASUREMENTS §96):
+- `pnpm fidelity`: the control caught, every design on disk `ok` on every page its targets have there, exit 0 in 3.4 minutes. Casper read back.
+- `pnpm fidelity routes`: a collection's template and Home under it `ok`; the canvas handed no routes caught; `routes.yaml` back byte for byte.
+- `pnpm fidelity inline/1` without DW-333's change: FAIL at every width, 7 to 10%, the rows 9 px apart on Ghost and 0 on the canvas. With it: `ok`.
+- The Admin key made both probe members and signed each in; Ghost's `members/api/member/` named them.
+
+**GitHub Actions:** Library themes' first nightly, run 48006297438, is green (DW-431). **Fidelity's run by hand waits for this push** (a workflow
+can only be started once it is on `main`, and `GITHUB_TOKEN` is read only, so the owner starts it); its result is recorded here.
+
+**Two changes the real runs brought:**
+- **A page's 1% hid a header.** A1 #1's links turned red on the canvas alone passed the whole page's 1%, so the design's own section is
+  now photographed and held to it too. The same fault then fails at 834 and 390, and at 1440 is under R-117's limit.
+- **The first run failed A24 #1 by one blank row of pixels.** Stripe's script, which Ghost loads on T1, leaves a transparent one-pixel frame under the
+  page. A photograph's height now counts only what is visible. Nothing is hidden for it, so the exclusion list is unchanged.
+
+**The matrix, row by row (step-03's audit).** Faults were planted in the tool and taken out again.
+
+| Row | What ran |
+|---|---|
+| Everything, or some | on T1: `pnpm fidelity`; `a1 a17`; `a99`, exit 1, named, T1 not asked |
+| Tonight's batch | `fidelity.test.mjs`, any thirty nights over five library sizes; on T1, a budget of 0 minutes: FAIL, naming what was left |
+| A design differs | on T1: `inline/1` before DW-333, by ratio; A24 #1's first run, by size; the rest still compared |
+| An approved difference | on T1: A1 #1's red links approved by `--approve`, `ok` with the reason (then taken out); an edited design asks again, `fidelity.test.mjs` |
+| T1 is in use · someone ships mid-run | `fidelity.test.mjs`, against a fake Ghost |
+| The run dies | on T1: the container killed with the theme on; the second step put Casper back |
+| The control is missed | on T1: the planted change not planted; the run void, exit 1 |
+| A live page is not ours | on T1: the canvas without the design's section; FAIL, nothing compared |
+| No page for a design | on T1: `post.hbs`'s row taken out; FAIL, naming it |
+| A module with no file | on T1: A1 #1 `ok`, "nav-drawer has no file yet" |
+| A route's list is short | `live-content.test.ts`, and the DW-368 journey |
+
+**Local gates on the final tree (Node 24.18.1):**
+- `node tools/fidelity/fidelity.test.mjs`: every row held. `pnpm check`: exit 0. `pnpm themes`: the same sheet before and after the move. `pnpm matrix`:
+  green, no baseline changed. `python3 tools/doc-audit.py --check`, twice: PASS.
+- The DW-368 journey passes, and with `lists: routeLists` taken out of `editor.tsx`'s call it fails ("Home's read: the posts no collection owns").
+- **`pnpm keyboard` was not wholly green here.** Two whole runs failed on one journey and then on three others, each at the same wait: the canvas
+  not painted five seconds after its page loaded, on a machine in use. Each passes every time alone (36 of 36 for the last three and
+  DW-368's). CI runs the whole gate on this push, and publishes nothing unless it is green; the Review reads it.
+
+**For the Review:** an approval covers its case whatever the size of a later difference, until the design's own files change, as planned (Design Notes).
 
 ## Questions for the owner
 

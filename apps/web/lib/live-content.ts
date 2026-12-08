@@ -718,11 +718,18 @@ export const SHORTFALL = {
   /** the main feed, where the whole list fits one page and does not fill it — a short page 2 is ordinary pagination */
   feed: (whose: 'site' | 'tag' | 'author', n: number, m: number): string =>
     n === 0 ? `This ${whose} has no posts yet, so this section shows its empty state.` : `This ${whose} has ${plural(n, 'posts')}; this section shows up to ${m} per page.`,
+  /** Story 7.34 (DW-365, R-324) — the same, where a ROUTE decides the list: its page is named, by its address or as Home */
+  route: (base: string, n: number, m: number): string => {
+    const page = base === '/' ? 'Home' : base
+    return n === 0 ? `${page} lists no posts yet, so this section shows its empty state.` : `${page} lists ${plural(n, 'posts')}; this section shows up to ${m} per page.`
+  },
 } as const
 
-/** The main feed's note, or null where it has none: only a list that fits one page and does not fill it. */
-export function feedShortfall(whose: 'site' | 'tag' | 'author', total: number, pages: number, perPage: number): string | null {
-  return pages <= 1 && total < perPage ? SHORTFALL.feed(whose, total, perPage) : null
+/** The main feed's note, or null where it has none: only a list that fits one page and does not fill it. `whose` is the
+ *  route's list (`RouteList`) where one decides it (Story 7.34, R-324). */
+export function feedShortfall(whose: 'site' | 'tag' | 'author' | { base: string }, total: number, pages: number, perPage: number): string | null {
+  if (pages > 1 || total >= perPage) return null
+  return typeof whose === 'string' ? SHORTFALL.feed(whose, total, perPage) : SHORTFALL.route(whose.base, total, perPage)
 }
 
 /** A `{{#get}}` binding's note, or null where it is full. `limit` is what the section asked for after its stored Count. */

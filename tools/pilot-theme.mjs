@@ -75,7 +75,7 @@ export const HOSTILE_TEXT = {
 }
 
 /** One design from disk, validated and assembled — loudly. Story 7.10: from `packages/library/fixtures/` too. */
-function entry(id, base = DESIGNS) {
+export function entry(id, base = DESIGNS) {
   const [category, n] = id.split('/')
   const dir = join(base, category, n)
   if (!existsSync(dir) || !statSync(dir).isDirectory()) throw new Error(`the pilot ${id} is not in ${base.slice(REPO.length + 1)}/`)
@@ -156,7 +156,7 @@ export const SCAFFOLD = {
  *  shipped library — AD-35), the one section here with a picture a customer chooses: the recorder places it on Home with
  *  no picture of its own and promotes it, so T1 renders a picture setting (Question 4: built now, proved by machine). */
 export const FIXTURE_PICTURE = 'controls/1'
-const FIXTURES = join(REPO, 'packages/library/fixtures')
+export const FIXTURES = join(REPO, 'packages/library/fixtures')
 /** `find`, also resolving the fixture — Story 7.33's control on filled pictures reads it too */
 export const withFixture = (find) => {
   // the sample predates DW-349's rule (an emptied typed text hides), so its archive title's authored fallback would ship as

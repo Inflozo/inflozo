@@ -118,7 +118,7 @@ export type RuntimeElement = {
   append(node: RuntimeNode): void
   /** Story 7.1 — a secondary feed's get is put around the whole section, as markers the theme serializer places */
   prepend(...nodes: RuntimeNode[]): void
-  before(node: RuntimeNode): void
+  before(node: RuntimeNode | string): void
   after(node: RuntimeNode): void
   replaceWith(node: RuntimeNode): void
 }
@@ -2096,7 +2096,11 @@ function expandRepeats(
       : query.ids !== undefined ? String(query.ids.length) : (query.limit === undefined ? null : String(query.limit))
     const rows = Array.isArray(raw) ? raw.slice(0, cap === null ? undefined : Number(cap)) : []
     const inner = [...where, repeatEntry(source, input)]
+    // Story 7.34 (DW-333) — the line break Ghost prints before each row and after the last: `{{#foreach}}` and its body stand
+    // on lines of their own, so inline rows are a space apart on the live site, touching in the source or not. A `{{#get}}`
+    // prints it with no row too (its block runs at zero, MEASUREMENTS §53); one with nothing picked is no block.
     for (const row of rows) {
+      el.before('\n')
       // Inserted BEFORE it is walked, so a guard that removes the clone (a `hide` on the repeated
       // element itself) is final rather than undone by a later insert.
       const clone = el.cloneNode(true)
@@ -2105,6 +2109,7 @@ function expandRepeats(
       emitBindings(doc, clone, input, tokens, null, row, inner)
       applyProps(doc, clone, input, null, tokens)
     }
+    if (rows.length > 0 || (query !== undefined && query.ids?.length !== 0)) el.before('\n')
     el.remove()
   }
 }

@@ -208,6 +208,25 @@ test('the two intended differences are present: foreach-vs-rows, mustache-vs-val
   assert.ok(/\{\{title\}\}/.test(theme), 'theme did not defer the bound value to Ghost')
 })
 
+// ── Story 7.34 (DW-333): `{{#foreach}}` prints whitespace around every row, so the canvas's rows stand apart too, where the
+//    design's source touches them as well. What Handlebars itself prints is compared in theme-compiler's
+//    `repeat-rows.test.ts`, where Handlebars may be loaded; this holds the canvas's half beside the other differences. ──
+test('Story 7.34 (DW-333) — a repeat\'s rows stand apart on the canvas, nested too; no row is no gap, and a {{#get}} at zero is one', () => {
+  const draw = (src: string, input: RenderInput) => collapsed(renderCanvas(doc(), src, input))
+  const src = '<p><b>In</b><a data-repeat="posts" data-bind="title">t</a><b>.</b></p>'
+  assert.equal(draw(src, { ghost: { posts: [{ title: 'One' }, { title: 'Two' }] } }), '<p><b>In</b> <a>One</a> <a>Two</a> <b>.</b></p>')
+  assert.equal(draw(src, { ghost: { posts: [] } }), '<p><b>In</b><b>.</b></p>')
+  assert.equal(
+    draw('<p><a data-repeat="posts"><i data-repeat="tags" data-bind="name">g</i></a></p>', { ghost: { posts: [{ tags: [{ name: 'A' }, { name: 'B' }] }, { tags: [] }] } }),
+    '<p> <a> <i>A</i> <i>B</i> </a> <a></a> </p>',
+  )
+  const get = src.replace('posts', 'latest')
+  const none = (ids?: string[]): RenderInput => ({ dataBindings: { latest: { source: 'posts', ...(ids === undefined ? {} : { ids }) } }, getRows: { latest: [] } })
+  assert.equal(draw(get, none()), '<p><b>In</b> <b>.</b></p>')
+  // nothing picked is no block at all on the theme, so there is nothing to print a gap
+  assert.equal(draw(get, none([])), '<p><b>In</b><b>.</b></p>')
+})
+
 // ── AD-4/AD-5, the half that reads backwards. The canvas must show the user their own literal
 //    braces; the theme must ship them inert. Same serializer, opposite correct outcomes. ──
 test('AD-4/AD-5 — the canvas decodes and the theme ships inert, from one serializer', () => {
@@ -1038,7 +1057,8 @@ test('a hide guard on the repeat root sits inside {{#foreach}} and hides the row
   assert.equal((canvas.match(/<li/g) ?? []).length, 2, `a row with no url must be hidden: ${canvas}`)
   const prop = '<ul class="l"><li class="r" data-repeat="posts" data-prop="label" data-empty="hide">x</li></ul>'
   const { canvas: pc, theme: pt } = bothWays(prop, { ghost: { posts: [{}, {}] } })
-  assert.equal(pc, '<ul class="l"></ul>')
+  // Story 7.34 (DW-333): two hidden rows, and the line break Ghost still prints for each (moved on purpose)
+  assert.equal(pc, '<ul class="l">\n</ul>')
   assert.ok(pt.includes('{{#foreach posts}}') && !/<li/.test(pt), pt)
 })
 

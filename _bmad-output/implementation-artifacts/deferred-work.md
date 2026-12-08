@@ -9176,6 +9176,8 @@ note (Story 7.2's Dev, 2026-10-06): the pass gains MEASUREMENTS §71's Ghost 5 h
   0.2.9: `card_assets: { exclude: [] }` becomes the glob `css/!().css`, which matches nothing, so no card bundle is built
   while `{{ghost_head}}` still links one. 7.2 writes `card_assets: true` while no card is designed (its Question 2), so
   the empty list is never emitted; the pass checks that the reason holds.
+note (Story 7.34's Dev, 2026-12-08): the pass gains `pnpm fidelity`'s Ghost 5 half: MEASUREMENTS §96's comparison, pointed at the fresh
+  server by its three `GHOST6_*` values and, in `t1.mjs`, the major its requests name.
 
 ## Deferred from: code review of spec-6-4-editing-tokens-per-mode-with-contrast-checked-live (2026-10-04)
 
@@ -9330,7 +9332,10 @@ plain: When a section repeats something — a list of posts, a row of tag chips 
   to each other, while your live site puts a line break and some spaces between them. For cards in a grid or a column
   that makes no difference you can see. For small items sitting side by side in a line of text, the live site would
   show a gap the editor did not.
-status: open
+status: done 2026-12-08 (Story 7.34)
+resolution: measured on T1 (MEASUREMENTS §96): the fixture `inline/1`'s rows stood 9 px apart on the live page and touching on the
+  canvas, a difference of 7 to 10% at every width. The canvas now writes the line break Ghost prints before each row and after the last
+  (`expandRepeats`), and the same comparison passes. `repeat-rows.test.ts` holds it against Handlebars 4.7.9.
 severity: low
 origin: Story 7.1's Create (2026-10-05). Executed on handlebars 4.7.9 in the scratchpad with Ghost's own compile
   option (`preventIndent: true`): two rows rendered as `</li>\n    <li`. Read in `core.ts`: `expandRepeats` inserts each
@@ -9657,7 +9662,10 @@ reason: The README is read by whoever opens the zip (Ghost serves no root `.md`)
 plain: Until a section's script is written, the editor's Preview shows it as if the script were there — your header's
   menu button on a phone — while the theme Inflozo builds shows it without — the menu links as a plain list. The two
   differ for A1 #1 on a phone until Story 9.1 writes the menu button's script.
-status: open
+status: done 2026-12-08 (Story 7.34)
+resolution: `pnpm fidelity` runs the theme's own `main.js` on its canvas, so a module with no file rests on both sides, and the
+  sheet says which. Compared on T1 (§96): A1 #1 and A22 #1 match, with `nav-drawer has no file yet` and `member-form has no file yet`.
+  Preview keeps its no-op until Story 9.1 writes `nav-drawer`.
 severity: low
 origin: Story 7.5's Create (2026-10-08). The theme leaves a declared module with no file out of `main.js`, so `core`
   mounts nothing there and the section stays in its no-JS state (FR-G7(3)); the canvas runs a no-op for it
@@ -10175,7 +10183,9 @@ resolution: Story 7.18a's Dev (2026-10-18), MEASUREMENTS §86 on T1, before any 
 plain: When your project is linked to your Ghost site and a collection's template (or Home, once a collection exists) has
   fewer posts than fit on one page, the note under its post grid says "This site has 2 posts", but 2 is how many that
   collection lists, not your whole site.
-status: open
+status: done 2026-12-08 (Story 7.34)
+resolution: R-324's sentences are `SHORTFALL.route` (`apps/web/lib/live-content.ts`), said where `routeLists` answers for the file; unit-tested,
+  and read on a linked site by the keyboard journey. The owner reads it in Story 7.35's hand test.
 severity: low
 origin: Story 7.16c's Review (2026-10-18), the Blind Hunter and Verification Gap layers: `editor.tsx`'s shortfall note passes
   `whose = 'site'` for every file but `tag.hbs` and `author.hbs`, while `pagination.total` is now the route's window on a
@@ -10243,7 +10253,9 @@ resolution: Story 7.17's Dev — `saveRoutes` answers `{ error: listedStartFaile
 plain: When your project is linked to your Ghost site, the editor cuts Home's list and each collection's list from your
   site's real posts by your routes. The automatic checks and the production walk both draw the sample posts, so a later
   change could break the site path without anything going red.
-status: open
+status: done 2026-12-08 (Story 7.34)
+resolution: the editor's half is a keyboard journey, red with `lists: routeLists` taken out of the page's call; the live half is
+  `pnpm fidelity routes`, run on T1 (§96): a collection's template and Home under it match the canvas, which handed no routes differs.
 severity: medium
 origin: Story 7.16c's Review (2026-10-18), the Verification Gap layer: `editor.tsx` hands `lists: routeLists` to `sitePage` (the
   page and the picker's cards) and sizes the shortfall note by `perPageOn`, but `live-content.test.ts` calls `sitePage`
@@ -11556,7 +11568,8 @@ reason: AD-34 pins each gscan to the copy its Ghost major bundles, so its tree c
 
 plain: The new nightly check on every design had not run by the time its story closed, because GitHub starts nightly jobs late. Someone
   has to look once and confirm that it runs on its own.
-status: open
+status: done 2026-12-08 (Story 7.34)
+resolution: it runs on its own. GitHub started run 48006297438 (`schedule`) at 06:55 UTC, ten hours after it was due, and it is green.
 severity: low
 origin: Story 7.33's Deploy (2026-12-08). No `schedule` run of `themes.yml` by 03:10 UTC, due 21:00 UTC; the render matrix's nightly had
   not started either. Its two push runs are green.

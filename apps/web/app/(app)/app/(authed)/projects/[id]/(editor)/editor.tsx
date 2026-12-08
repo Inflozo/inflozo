@@ -64,7 +64,7 @@ import {
   REFUSED_COPY, refusalOf, SENT_CHANNEL, takeMoves, undo as undoIn, SYNC_TIMEOUT_MS, unsynced, unsyncedEdits, vanishedDesign, withoutDoc, type FlushCall, type Journal,
   type Move, type Refusal, type Restore, type SyncState,
 } from '@/lib/journal'
-import { ghostLabel, homeList, listsOf, routeList, routesYaml, type Lists } from '@inflozo/section-runtime/routes'
+import { ghostLabel, listsOf, routeListsOf, routesYaml, type Lists } from '@inflozo/section-runtime/routes'
 import {
   askedNow, edgePoll, HEARTBEAT_MS, isStale, LOCK_COPY, NUDGE_MS, partyOf, type AskedOf, type LockRow,
 } from '@/lib/lock'
@@ -965,11 +965,7 @@ function EditorShell({
   /** STORY 7.18a — the project's routing file, or null while it has none (Ghost's default, or unreadable): the ▾ menu's
    *  Download routes.yaml is there only while this is, and Pre-flight's "routes.yaml is valid" row reads it too */
   const shipRoutes = useMemo(() => (routes === null ? null : routesYaml(routes)), [routes])
-  const routeLists = useMemo<orbitWeekly.RouteLists>(() => {
-    const home = homeList(routes, now)
-    const byFile = new Map([...listed].map(([file, [first]]) => [file, first === undefined ? undefined : routeList(first, now)]))
-    return (target) => (target === 'home.hbs' || target === 'index.hbs' ? home : byFile.get(target))
-  }, [routes, listed, now])
+  const routeLists = useMemo<orbitWeekly.RouteLists>(() => routeListsOf(routes, listed, now), [routes, listed, now])
   /** STORY 7.16c — the page size in force on a file (F5): its route's own `limit:` where a collection or channel lists it,
    *  else the theme's Posts per page */
   const perPageOn = (file: string): number => routeLists(file)?.limit ?? postsPerPage
@@ -4962,13 +4958,15 @@ function EditorShell({
     if (livePage === null || chosen === undefined || entry === undefined || reads.current === null) return null
     const r = reader(reads.current.peek)
     const notes: string[] = []
-    const pagination = livePage.contexts[chosen.target]?.ghost['pagination'] as { total?: number; pages?: number } | undefined
+    const { posts = [], pagination } = (livePage.contexts[chosen.target]?.ghost ?? {}) as { posts?: readonly unknown[]; pagination?: { pages?: number } }
     // Story 5.19: every query this section ASKS — its folded declared ones and a secondary feed's own — so the main feed's
     // note is the main feed's alone, and a secondary feed's is its own query's ("This site has 9 posts…")
     const queries = queriesOf(chosen)
     if (entry.bindingContext.includes('posts') && queries[FEED_KEY] === undefined && pagination !== undefined) {
-      const whose = canvas.file === 'tag.hbs' ? 'tag' : canvas.file === 'author.hbs' ? 'author' : 'site'
-      const note = feedShortfall(whose, pagination.total ?? 0, pagination.pages ?? 1, perPageOn(chosen.target))
+      // Story 7.34 (DW-365, R-324): where a route decides this file's list, the note names that route's page. The count is the
+      // rows in hand, not `total`: the note is for a list on one page, and a collection's drops what an earlier one owns (F4)
+      const whose = canvas.file === 'tag.hbs' ? 'tag' : canvas.file === 'author.hbs' ? 'author' : routeLists(chosen.target) ?? 'site'
+      const note = feedShortfall(whose, posts.length, pagination.pages ?? 1, perPageOn(chosen.target))
       if (note !== null) notes.push(note)
     }
     for (const binding of Object.values(queries)) {

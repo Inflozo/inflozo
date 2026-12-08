@@ -9223,3 +9223,40 @@ hypothesis until read in its source (standing rule 1). The Create read them; the
   WITHOUT `.hbs`** — named "Archive", "Landing", "Long Read" (`ghostLabel`'s words), the routed one included; and
   `https://ghost6.inflozo.com/ghost/` answered 200 with the admin. T1 was put back to `casper` and `routes.yaml` byte for byte both
   times. The owner's test executes the dropdown itself.
+
+## 96. The canvas against a real Ghost — each design on disk uploaded to T1, its live pages photographed and compared with the editor's canvas drawn from T1's own content, page 2, each member and a collection included; a repeat's inline rows 9 px apart on Ghost and touching on the canvas until the canvas wrote Ghost's line break; every failure executed, and T1 put back each time · T1 · 2026-12-08
+
+**Why.** NFR-6(c3), built by Story 7.34. "The canvas is the page" had never been compared with a page.
+
+**Command.** `pnpm fidelity`, `pnpm fidelity routes` and `pnpm fidelity inline/1` (Node 24), in the render matrix's image, with `GHOST6_URL`,
+`GHOST6_ADMIN_API_KEY`, `GHOST6_CONTENT_API_KEY` and, for `routes`, `GHOST6_STAFF_ACCESS_TOKEN`; the owner's go in the session, in the main
+session. T1 wore Casper before and after every run, read back by each.
+
+| Run | Result |
+|---|---|
+| `pnpm fidelity` | the control caught; A1 #1 (8 comparisons), A4 #13 (6), A17 #1 (11: Home, `/page/2/`, the busiest tag and author, and page 2 of each), A22 #1 (10), A24 #1 (6): all `ok`; `nav-drawer` and `member-form` "has no file yet"; **3.4 minutes** |
+| `pnpm fidelity routes` | a collection's template and Home under it, for A4 #13, A17 #1 and A22 #1: all `ok`; the control, a canvas handed no routes, caught; **T1's `routes.yaml` back byte for byte**; 1.5 minutes |
+| `pnpm fidelity inline/1`, the canvas as it was | FAIL at every width in both modes, 7 to 10% of the picture. On T1's page the filled rows stood **9 px** apart (a space at 32 px Inter); on the canvas they were one block |
+| `pnpm fidelity inline/1`, the canvas writing Ghost's line break (DW-333) | `ok` |
+
+**The ways it fails, executed on T1** (each fault planted in the tool and taken out again):
+
+| Fault | What it said |
+|---|---|
+| the planted change not planted | "THE CONTROL WAS MISSED", exit 1, T1 put back |
+| A1 #1's links red on the canvas | FAIL at 834 and 390 by the design's own section (2%); **the whole page alone passed**, which is why the section is compared too. At 1440 it is under 1% of the section, and passes (R-117's limit) |
+| the same, approved by `--approve` | `ok`, each line carrying its reason; the approvals were then taken out |
+| the canvas without the design's section | FAIL, "T1's sections are a1-1, a17-1, and the canvas's a17-1, so it was not compared" |
+| no page for `post.hbs` | FAIL, "T1 has no page for post.hbs" |
+| a budget of 0 minutes | FAIL, naming every design left |
+| the container killed with the theme on | the second step put Casper back, read back |
+| `pnpm fidelity a99` | exit 1, naming it, T1 not asked |
+
+- **The Admin key is enough for a night:** it read `settings/` (`active_theme`), uploaded and activated the theme, made the two probe
+  members, and `GET members/{id}/signin_urls/` answered an address that signs the member in: `members/api/member/` then named the
+  probe's own email. §86's rule held: each later upload under the active name was live with no activation.
+- **Ghost's pages carry what no theme draws, beyond §55's three roots:** Ghost loads `js.stripe.com/v3/` on T1's pages, and that script leaves
+  a transparent one-pixel `<iframe>` at the end of `<body>`, some of the time. It draws nothing and made a photograph one pixel taller, so what is
+  invisible is not measured. It is no exclusion: nothing is hidden for it.
+- **What this does NOT say.** Ghost 5's half is DW-326's (R-238). No post body, paywall or card is compared until Stories 10.83, 10.107 and
+  10.110 add their pages.

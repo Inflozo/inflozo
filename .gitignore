@@ -18,6 +18,9 @@ tools/probe/out/
 # the render matrix's run output: diff images and error context (Story 4.11)
 tools/matrix/test-results/
 tools/keyboard/test-results/
+# Story 7.34: the comparison's pictures and sheet, and the theme T1 gets back
+tools/fidelity/test-results/
+tools/fidelity/.t1-state.json
 __pycache__/
 *.pyc
 _bmad-output/planning-artifacts/design/claude-design-export/unpacked/

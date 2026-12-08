@@ -1,0 +1,15 @@
+/* Story 7.34's inline rows (DW-333). Each row is a filled block of ink in a line of text, so a gap that is missing joins two
+   blocks and moves every word after it. `var(--…)` over the reference tokens only (AD-3). */
+
+.inline-1 { padding: var(--space-section) var(--site-margin); background: var(--inline-1-ground); color: var(--inline-1-ink); font-family: var(--font-body); }
+/* the Background role is mode-scoped: one root rule per value, which every other rule reads (AD-30's authoring rule) */
+.inline-1[data-bg="base"] { --inline-1-ground: var(--bg-page); --inline-1-ink: var(--text-body); }
+.inline-1[data-bg="surface"] { --inline-1-ground: var(--bg-surface); --inline-1-ink: var(--text-body); }
+.inline-1[data-bg="contrast"] { --inline-1-ground: var(--bg-contrast); --inline-1-ink: var(--text-on-contrast); }
+.inline-1[data-spacing="compact"] { padding-block: var(--space-section-compact); }
+.inline-1[data-spacing="spacious"] { padding-block: var(--space-section-spacious); }
+.inline-1[data-divider="line"] { border-block-start: 1px solid var(--border-hairline); }
+.inline-1[data-divider="fade"] { border-block-start: 1px solid var(--border-fade); }
+
+.inline-1__line { margin: 0; font-size: 2rem; line-height: 1.75; }
+.inline-1__row { background: var(--accent); color: var(--text-on-accent); font-weight: 600; text-decoration: none; }

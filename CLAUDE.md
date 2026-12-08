@@ -219,6 +219,10 @@ cd tools/stress && npm install && node build.js && node gate.js theme   # expect
 category, or `pnpm themes a17/1` (Node 24, no Ghost host). Its own workflow (`themes.yml`) runs it nightly and on a push that
 touches its inputs, never in `deploy`'s `needs` (R-116) and never in `pnpm check`; `ci.yml`'s `check` runs it when the gscan pin moves.
 
+**Since Story 7.34 every design is compared with a real Ghost (NFR-6(c3)):** `pnpm fidelity`, or `pnpm fidelity a17`. It changes T1's
+theme and puts it back, so on a computer it needs the owner's go in that session; its own workflow (`fidelity.yml`) runs it every
+night (R-322), never in `deploy`'s `needs`. The rules are `docs/render-matrix.md` § The canvas against a real Ghost.
+
 The database proof is `architecture-.../RLS-TEST.sql` — run it against a PostgreSQL 17 container with
 `PRELUDE.sql` then `SCHEMA.sql` first. It is a **gate**: it aborts on failure rather than printing one.
 Since story 1.2 there is one command for it, and CI runs the same one: `bash supabase/tests/run-rls-gate.sh`.

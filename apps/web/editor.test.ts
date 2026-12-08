@@ -12,6 +12,7 @@ import { DESKTOP, DEVICES, deviceShown, fitFor, MOBILE, TABLET, viewportWords, t
 import { COMPACT, isCompact, isPhone, PHONE } from './lib/floor.ts'
 import { PACK_KEY, PACK_RECORDS_KEY } from './lib/journal.ts'
 import { ROUTES_WORDS } from './lib/routes.ts'
+import { listsOf, parseRoutesConfig, routeListsOf, type Filter } from '@inflozo/section-runtime/routes'
 import { templateKeyOfFile } from '@inflozo/library'
 
 // Story 5.1's URL scheme, held by the module the route, the Shell, the switcher and the harness read it from.
@@ -650,7 +651,20 @@ test('Story 7.16c: read.ts hands the parsed routing and designates with listsOf;
 
 test('Story 7.16c (routine call 4): a shared template previews its FIRST list — listsOf\'s order, collections before channels — in its rows, its Count and its Layers note', () => {
   const editor = readFileSync(join(import.meta.dirname, 'app', '(app)', 'app', '(authed)', 'projects', '[id]', '(editor)', 'editor.tsx'), 'utf8')
-  assert.match(editor, /\[\.\.\.listed\]\.map\(\(\[file, \[first\]\]\) => \[file, first === undefined \? undefined : routeList\(first, now\)\]\)/)
+  // Story 7.34: the rule is the runtime's `routeListsOf`, which `pnpm fidelity`'s canvas reads too — so it is run here, not read
+  assert.match(editor, /routeListsOf\(routes, listed, now\)/)
+  const filter = (slug: string): Filter => ({ match: 'all', conditions: [{ field: 'tag', op: 'any', values: [slug] }] })
+  const parsed = parseRoutesConfig({
+    collections: [{ path: '/first/', filter: filter('a'), template: 'custom-shared.hbs', limit: 2 }],
+    routes: [{ path: '/second/', channel: filter('b'), template: 'custom-shared.hbs', limit: 5 }],
+    taxonomies: { tag: 'tag', author: 'author' },
+  })
+  assert.ok(parsed.ok)
+  const lists = routeListsOf(parsed.config, listsOf(parsed.config), '2026-12-08T00:00:00.000Z')
+  assert.equal(listsOf(parsed.config).get('custom-shared.hbs')?.length, 2)
+  assert.deepEqual([lists('custom-shared.hbs')?.base, lists('custom-shared.hbs')?.limit], ['/first/', 2])
+  assert.deepEqual([lists('home.hbs') === lists('index.hbs'), lists('home.hbs')?.base], [true, '/'])
+  assert.equal(lists('tag.hbs'), undefined)
   assert.match(editor, /const first = listed\.get\(file\)\?\.\[0\]/)
   assert.match(editor, /FEEDLESS_ROUTE\(listed\.get\(canvas\.file\)\?\.\[0\]\?\.path \?\? '\/'\)/)
 })

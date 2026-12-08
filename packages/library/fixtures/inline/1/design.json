@@ -1,0 +1,25 @@
+{
+  "name": "Inline rows",
+  "tier": "free",
+  "bindingContext": ["none"],
+  "compileTarget": ["home.hbs"],
+  "controlSchema": [],
+  "universals": {
+    "bg": { "values": ["base", "surface", "contrast"], "reason": "This fixture is drawn for plain grounds, so accent and image are not offered." }
+  },
+  "dataBindings": {
+    "latest": { "source": "posts", "limit": 12, "order": "published_at desc" }
+  },
+  "ghostCompat": { "minVersion": "5.0.0", "helpers": ["get", "foreach"] },
+  "darkCapabilities": ["tokens", "background"],
+  "previewSeed": "orbit-weekly",
+  "provisional": true,
+  "descriptor": {
+    "archetype": "inline-rows",
+    "containment": "none",
+    "ground": "base",
+    "itemCount": "many",
+    "mediaPlacement": "none",
+    "emphasis": "a fixture that proves the gaps around a repeat's inline rows, never a library design"
+  }
+}

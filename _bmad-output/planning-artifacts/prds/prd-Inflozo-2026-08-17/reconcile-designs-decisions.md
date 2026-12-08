@@ -6933,7 +6933,7 @@ the steps. GitHub never shows them again, and they open the test site only. (REC
   - ✅ this entry;
   - ✅ Story 7.34's spec (Question 1's Ruled line, the Intent);
   - ✅ `epics.md`: Story 7.34's card (a dated note); `prd.md` NFR-6(c3)'s dated note; `epic-7-context.md`;
-  - ☐ `.github/workflows/fidelity.yml`, `tools/fidelity/`, `tools/probe/RESET-PROTOCOL.md`, the spine's AD-33 — Story 7.34's Dev.
+  - ✅ `.github/workflows/fidelity.yml`, `tools/fidelity/`, `tools/probe/RESET-PROTOCOL.md`, the spine's AD-33 — Story 7.34's Dev.
 
 **R-323 — An intended difference is approved in the chat.** Story 7.34's Create, Question 2, ruled **option 1** (owner, 2026-12-08): *"Here, in our
 chat. I show you the two pictures side by side with an Approve button. I record your answer, and the check turns green. (RECOMMENDED)"*
@@ -6946,7 +6946,7 @@ chat. I show you the two pictures side by side with an Approve button. I record 
   - ✅ this entry;
   - ✅ Story 7.34's spec (Question 2's Ruled line, the Intent, Design Notes);
   - ✅ `epics.md`: Story 7.34's card (a dated note); `prd.md` NFR-6(c3)'s dated note; `epic-7-context.md`;
-  - ☐ `tools/fidelity/approved.json`, `docs/render-matrix.md` — Story 7.34's Dev.
+  - ✅ `tools/fidelity/approved.json`, `docs/render-matrix.md` — Story 7.34's Dev.
 
 **R-324 — The note under a short list names the page it lists.** Story 7.34's Create, Question 3, ruled **option 1** (owner, 2026-12-08): *""/tutorials/
 lists 2 posts; this section shows up to 3 per page." On Home, once you have a collection: "Home lists 2 posts; …". With none: "/tutorials/ lists no
@@ -6960,7 +6960,7 @@ posts yet, so this section shows its empty state." It names the page, as the Rou
   - ✅ this entry;
   - ✅ Story 7.34's spec (Question 3's Ruled line, the Intent, the matrix, Design Notes);
   - ✅ `epics.md`: Story 7.34's card (a dated note) and Story 7.35's (R-195); `deferred-work.md` DW-365's note; `epic-7-context.md`;
-  - ☐ `apps/web/lib/live-content.ts` `SHORTFALL` — Story 7.34's Dev.
+  - ✅ `apps/web/lib/live-content.ts` `SHORTFALL` — Story 7.34's Dev.
 
 ## B · Approved decisions superseded by this session
 

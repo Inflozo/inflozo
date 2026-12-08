@@ -2927,7 +2927,7 @@ overwritten, routes uploaded automatically, and every theme setting and translat
 > 1. §7.4's README install steps, the Style Pack and font pairing in use, and where to re-import — **Story 7.26**
 >    (DW-346); Story 7.5 writes the README's Scripts section, 7.17 its routes step and 7.28 its credit;
 > 2. the canvas drawing the JavaScript branch of a module with no file yet, where the theme ships it at rest —
->    **Story 7.34** (DW-347); Story 9.1's `nav-drawer` file ends A1 #1's case.
+>    **Story 7.34** (DW-347, done 2026-12-08); Story 9.1's `nav-drawer` file ends A1 #1's case.
 >
 > **Moved from Story 7.7 by its Question 2 (owner, 2026-10-09), word for word, so none is missed (R-195).**
 >
@@ -5259,7 +5259,8 @@ bars and edge rails
 queue and never interleave
 **And** **the T1 droplet is confirmed available to it**, which is the other half of §4's precondition
 **And** *(from Story 7.33's Deploy, 2026-12-08)* this story's Create reads **the first nightly run of Library themes**
-(`themes.yml`, event `schedule`), which GitHub had not started when 7.33 closed: green, or its cause recorded (DW-431)
+(`themes.yml`, event `schedule`), which GitHub had not started when 7.33 closed: green, or its cause recorded (DW-431) *(read at its Dev, 2026-12-08: green,
+run 48006297438, ten hours late)*
 **And** *(the same)* unless a hotfix has done it first, the live app's `next`, `sharp` and `zod` are at versions that clear GitHub's
 security alerts on them, pushed on their own ahead of the harness (DW-429) *(done by hotfix `933bc5be`, 2026-12-08)*
 **And** it exercises **a page-2 URL**, which FR-D21 promised and no story carried (Story 5.16's Create): Home's
@@ -5284,9 +5285,13 @@ rather than "This site" — its words asked of the owner at this story's Create 
 (**R-322**); the one click is in the chat, with both pictures side by side (**R-323**); and the note says "/tutorials/ lists 2 posts; this
 section shows up to 3 per page.", "Home lists …" on Home under a collection, and at none "/tutorials/ lists no posts yet, so this section
 shows its empty state." (**R-324**), read by the owner in Story 7.35's hand test
+**And** *(Story 7.34's Dev, 2026-12-08)* it is `pnpm fidelity` (`tools/fidelity/`, `.github/workflows/fidelity.yml`, `docs/render-matrix.md` § The
+canvas against a real Ghost): one theme a design, uploaded as `inflozo-fidelity`; the credit compiled off; the canvas half running the
+theme's own `main.js` (DW-347); the canvas writing the line break Ghost renders between a repeat's rows (DW-333); `pnpm fidelity routes`
+for a collection and Home under it (DW-368); and A25, A32 and A33 adding their own rows to its pages (Stories 10.83, 10.107, 10.110)
 
-**FRs:** none — this builds NFR-6(c3). · **Owner test:** none (a harness). · **Verification:** T1 (6.58.0) and
-T3 (5.130.6), a real deploy compared against a real canvas (R-82). · **Blocks:** E9 Story 9.1 cannot open until
+**FRs:** none — this builds NFR-6(c3). · **Owner test:** none (a harness). · **Verification:** T1 (6.58.0),
+a real deploy compared against a real canvas (R-82); Ghost 5's half is DW-326's (R-238). · **Blocks:** E9 Story 9.1 cannot open until
 this is done. · **Rulings:** R-322, R-323, R-324.
 
 ### Story 7.35: The E4/E7 joint compile gate — E7's closing story
@@ -8364,6 +8369,9 @@ and C1d's "Open Paywall →" at `:1064`): a navigation to the Paywall canvas Sto
 Template switcher's Template surfaces group
 **And** the render matrix's accessibility scan stops at the post body's edge: each case excludes the element bound to `{{content}}`, derived from the binding, and a case carrying the binding with nothing excluded fails (DW-170).
 **And** the post body's caption inset is the frame's, not the page margin Story 6.1's stand-in gives it, and the first design to read `--negative` holds it at 4.5:1 on the elevated ground too (DW-321, from Story 6.1's Review, 2026-10-03).
+**And** *(from Story 7.34, 2026-12-08)* **this category's pages join the comparison with a real Ghost**: the post and page body is its exclusion, so the row says what of A25 is
+compared. The row is `pagesAt`'s in `tools/fidelity/cases.mjs`; until it is there, every
+design that targets the file FAILS
 
 **FRs:** FR-G1, FR-G4, FR-G5, FR-G6 (for A25), FR-Q10 (from Story 7.15). · **Frame:** `A25-<n> <Name>.dc.html` · `A25-0 Category Proof.dc.html`. · **Owner test:** yes. · **Verification:** deployed and rendered on T1 and T3 (R-82).
 
@@ -9054,6 +9062,8 @@ So that I can start using Paywall on my own site.
 **And** *(given an owner by Story 7.27b's Review, 2026-11-30)* a stored paywall design id the app does not hold (a rollback past
 one of these designs) opens as the nearest paywall design with FR-J14's note, as a placed section does: `resolveDoc` ranks
 `paywallRing`'s designs for the Paywall canvas's key instead of skipping the non-placeable id, tested with the stand-ins (DW-415)
+**And** *(from Story 7.34, 2026-12-08)* **the paywall joins the comparison with a real Ghost**: a members-only post on T1, as each visitor meets it. The row is `pagesAt`'s in `tools/fidelity/cases.mjs`; until it is there, every
+design that targets the file FAILS
 
 **FRs:** FR-G1, FR-G4, FR-G5, FR-G6 (for A32). · **Frame:** `A32-<n> <Name>.dc.html` · `A32-0 Category Proof.dc.html`. · **Owner test:** yes. · **Verification:** deployed and rendered on T1 and T3 (R-82).
 
@@ -9150,6 +9160,8 @@ block (plane · space around · corners) in every card's panel (`S14 Editor Card
 that a new treatment claims is dropped with a one-line notice in the panel — never silently kept and outvoted**
 **And** *(from Story 7.13's Create, 2026-10-15 — word for word)* **the HTML card emits no wrapper element** so it cannot
 be a target of the **Rules** values
+**And** *(from Story 7.34, 2026-12-08)* **the cards join the comparison with a real Ghost**, through T1's style-guide page (NFR-6(c3)). The row is `pagesAt`'s in `tools/fidelity/cases.mjs`; until it is there, every
+design that targets the file FAILS
 
 **FRs:** FR-G1, FR-G4, FR-G5, FR-G6 (for A33). · **Frame:** `A33-<n> <Name>.dc.html` · `A33-0 Category Proof.dc.html` · `S14 Editor Cards.dc.html` S14b. · **Owner test:** yes. · **Verification:** deployed and rendered on T1 and T3 (R-82).
 
@@ -10356,6 +10368,8 @@ treatments, member-state-dependent sections, announcement bars and edge rails
 Ghost's announcement strip, native comments, the search overlay, and any region the site's own code injection
 touches
 **And** animations are frozen for the comparison
+**And** *(from Story 7.34, 2026-12-08)* the proof is read off `fidelity.yml`'s own nightly runs: the batch is a function of the date (`tonight`
+in `tools/fidelity/cases.mjs`), tested to bring every design up twice in any thirty nights, so what is proved here is that GitHub ran them
 **And** **the CI lane is a costed line item, not an aside**.
 
 **Owner test:** none. · **Verification:** T1 and T3 (R-82).

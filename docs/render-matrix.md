@@ -153,6 +153,44 @@ story (AD-35):
 4. The owner approves or rejects. Approved: commit the baselines and the manifest alone (rule above). Rejected: the
    cause is a defect — fix it where it lives, and the matrix goes green again with no rebaseline.
 
+## The canvas against a real Ghost
+
+Story 7.34 — NFR-6(c3). **In plain English:** the matrix compares a section with yesterday's photograph of itself. This compares
+it with the live site: a machine puts each design on the owner's test site, photographs the page, and lays the photograph over what
+the editor shows for that page. **From Epic 9 on, no category can be approved until its designs match.**
+
+```bash
+pnpm fidelity                    # every design
+pnpm fidelity a17 a4/13          # these categories and designs (a fixture too, named whole: inline/1)
+pnpm fidelity routes             # the Routes Manager's pages, under a collection; the staff token, so never on GitHub
+pnpm fidelity --tonight          # the date's designs, as GitHub runs it
+pnpm fidelity --restore          # the test site's theme put back, after a run that died
+pnpm fidelity --approve a22/1/home/1440/light "why"   # the owner's yes to a difference (R-323)
+node tools/fidelity/fidelity.test.mjs                 # its rules, offline (part of pnpm test)
+```
+
+**It writes to T1** (`ghost6.inflozo.com`): on a computer, on the owner's go in the main session
+(`tools/probe/RESET-PROTOCOL.md`); on GitHub, every night (R-322). It needs `docker`, Node 24, and T1's Admin and Content API keys.
+
+| Question | Answer |
+|---|---|
+| What is compared | one theme per design (`tools/synthetic-project.mjs`, the project `pnpm themes` judges) uploaded as `inflozo-fidelity`, against the canvas drawn from T1's own content by the functions the editor's `paint()` calls, running the theme's own `main.js` — so a module with no file yet rests on both sides, and the sheet names it |
+| On which pages | the ones a design's targets have on T1 (`pagesAt` in `tools/fidelity/cases.mjs`): its first at 1440, 834 and 390 in light and dark; the others at 1440 light; and where it gates by member, its first again as a Free and a Paid member. **A design with no page FAILS**, so the category that first needs a row adds it |
+| At what limit | the matrix's two numbers, read from its configuration, in its image. Another size fails whatever the ratio. A photograph is as tall as what the page draws, never the window, and where the page holds other sections the design's own is photographed and held to the 1% too: a header is a few rows of a long page, and a wrong colour across all its links passed the page's 1% (executed 2026-12-08) |
+| What is left out | one closed list, `EXCLUDED` in `tools/fidelity/fidelity.spec.mjs`, hidden on both sides: Ghost's announcement bar, Portal, search and comments, the post and page body, and the canvas's `[data-ghost-surface]`. The credit is compiled off. T1 holding code injection, or a font chosen in Ghost Admin, refuses the run. Adding to the list is the owner's |
+| What a result stands behind | a change planted on the first live page must fail, or the run is void; and every live page must carry the uploaded stylesheet byte for byte and the canvas's sections in order. A member's page is photographed only once Ghost itself says who is signed in |
+| What T1 is left as | as it was found. A run starts only while T1 wears Casper or Source, saves that name to a file before its first write, and puts it back and reads it back whatever failed; a second step does so if the run died. Another theme turning up means someone is using T1: the run stops and leaves it on. `inflozo-fidelity` stays installed, inactive (an Admin key cannot delete a theme), and so do two probe members |
+
+**The cadence** is `.github/workflows/fidelity.yml`, its own workflow, which nothing waits on (R-116). A night's designs are a function
+of the date (`tonight`): the risky designs — sticky or fixed, gated by member, announcement bars, cards — then every design, a fourteenth
+of that ring a night and at least ten. Nothing is stored, so a night GitHub drops costs nothing, and over any thirty nights every
+design is compared at least twice.
+
+**When a design differs,** the line is `FAIL`, naming the case and the ratio, and `tools/fidelity/test-results/` holds three pictures
+of it: the canvas (`-expected`), Ghost (`-actual`) and the difference (`-diff`) — on GitHub, the `fidelity-pictures` artifact. Either it is
+a defect, fixed where it lives, or the owner says it is fine: Claude shows him the three in the chat and, on his yes, runs
+`--approve`, which writes `tools/fidelity/approved.json`. It stands until the design's own files change.
+
 ## Proving it against the editor (R-82)
 
 The matrix claims to draw what the editor draws. The claim is checked against the deployed page: run

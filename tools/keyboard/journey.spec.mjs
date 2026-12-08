@@ -5278,13 +5278,15 @@ const commentsKept = (page) =>
  *  date and paged, as Ghost does. `revise()` retitles the newest post from then on, so a read that lands afterwards
  *  carries words no drawing made before it holds; `finished()` counts the answers the page has received. `capped`: the
  *  site holds more posts than the newest `LIST_LIMIT` the posts list reads, so DW-248's search at Ghost is live — and it
- *  answers one post no list holds, titled `found(term)`. */
+ *  answers one post no list holds, titled `found(term)`. `holds` (DW-368): the site's own posts in place of the sample's; a
+ *  route's Primary tag filter cuts them as Ghost's SQL lists it (`routes.ts`' `holdsFor`, held to Ghost by its own tests). */
 const SAMPLE = JSON.parse(readFileSync(new URL('../../packages/library/orbit-weekly/dataset.json', import.meta.url), 'utf8'))
 const LIVE = await import(new URL('../../apps/web/lib/live-content.ts', import.meta.url).href)
-async function answeringSite(page, { capped = false } = {}) {
+const ROUTING = await import(new URL('../../packages/section-runtime/src/routes.ts', import.meta.url).href)
+async function answeringSite(page, { capped = false, holds = SAMPLE.posts } = {}) {
   const newest = SAMPLE.posts.toSorted((a, b) => b.published_at.localeCompare(a.published_at))[0]
   const revised = `${newest.title} (revised)`
-  let posts = SAMPLE.posts
+  let posts = holds
   let finished = 0
   const found = (term) => `${term} — found at Ghost`
   page.on('requestfinished', (r) => {
@@ -5311,6 +5313,7 @@ async function answeringSite(page, { capped = false } = {}) {
       : field === 'tags' ? (r.tags ?? []).some((t) => among.includes(t.slug))
       : field === 'authors' ? (r.authors ?? []).some((a) => among.includes(a.slug))
       : field === 'visibility' ? r.visibility === value
+      : field === 'primary_tag' ? ROUTING.holdsFor(ROUTING.readNql(q.filter), r, newest.published_at, true)
       : true)
     const dated = rows.every((r) => typeof r.published_at === 'string')
     // `include=count.posts` on a tag or a writer: each row's post count, as Ghost adds it
@@ -8763,6 +8766,68 @@ test('7.16c · the CONTROL: without the routes header Home lists the posts the c
   expect(onFirstPage.length, 'Home\'s first page holds a post the collection owns').toBeGreaterThan(0)
   await open(page)
   for (const title of onFirstPage) await expect(canvasFrame(page).locator('#canvas')).toContainText(title)
+})
+
+test('7.34 (DW-368) · a LINKED SITE under a collection: Home\'s read carries the index collection\'s filter, the collection\'s its own filter and limit, each panel names its page (R-324), and the Section Picker\'s card lists the collection\'s posts', async ({ page }) => {
+  // the routing `x-inflozo-harness-routes: on` gives (`harness/editor/layout.tsx`), so each read's filter is derived, never written
+  const collection = { path: '/harness-list/', filter: { match: 'all', conditions: [{ field: 'primary_tag', op: 'any', values: ['tools'] }] }, template: 'custom-harness-list.hbs', limit: 3 }
+  const routing = { ...ROUTING.EMPTY_ROUTES, collections: [collection] }
+  const now = new Date().toISOString()
+  const home = ROUTING.homeList(routing, now)
+  const list = ROUTING.routeList(ROUTING.listsOf(routing).get(collection.template)[0], now)
+  const perPage = LIB.orbitWeekly.postsPerPage()
+  // the site: two posts the collection owns and one it does not — titles the sample never holds, so a drawing of them is the site's
+  const sample = LIB.orbitWeekly.posts()
+  const ofSite = (p) => ({ ...p, title: `${p.title} (on the site)` })
+  const owned = sample.filter((p) => p.primary_tag?.slug === 'tools').slice(0, 2).map(ofSite)
+  const other = sample.filter((p) => p.primary_tag?.slug !== 'tools').slice(0, 1).map(ofSite)
+  await answeringSite(page, { holds: [...owned, ...other] })
+  let asked = []
+  page.on('request', (r) => {
+    if (r.method() === 'GET' && r.url().includes('/ghost/api/content/posts/')) asked.push(new URL(r.url()).searchParams)
+  })
+  /** every list read the canvas's page asked: its filter and its size (a list read is the one that says which page) */
+  const reads = () => asked.filter((q) => q.get('page') === '1' && q.get('limit') !== String(LIVE.LIST_LIMIT)).map((q) => [q.get('filter'), q.get('limit')])
+  const drawn = async (address, canvas, headers) => {
+    asked = []
+    await page.setExtraHTTPHeaders({ 'x-inflozo-harness-site': 'surfaces', ...headers })
+    await page.goto(address)
+    await expect(page.locator('iframe[title$="canvas"]')).toHaveAttribute('data-painted', canvas)
+    await expect(page.locator('iframe[title$="canvas"]'), 'the control: drawn from the site').toHaveAttribute('data-source', 'site')
+  }
+  const note = page.locator('#editor-controls [data-shortfall]')
+  const feed = canvasFrame(page).locator('#canvas section.a17-1')
+
+  // ── HOME UNDER THE COLLECTION: the index collection's filter, at Posts per page, and the panel says Home
+  await drawn(HARNESS, 'home', ROUTES_ON)
+  expect(reads(), 'Home\'s read: the posts no collection owns').toContainEqual([home.filter, String(perPage)])
+  expect(reads(), 'and never every post').not.toContainEqual([null, String(perPage)])
+  for (const p of other) await expect(feed).toContainText(p.title)
+  for (const p of owned) await expect(feed).not.toContainText(p.title)
+  await select(page, await mainKey(page))
+  await expect(note).toContainText(`Home lists 1 post; this section shows up to ${perPage} per page.`)
+
+  // ── THE COLLECTION'S OWN TEMPLATE: its filter and its limit, and the panel says its address
+  await drawn(`${HARNESS}/custom-harness-list`, 'custom-harness-list', ROUTES_ON)
+  expect(reads(), 'the collection\'s read: its own filter and limit').toContainEqual([list.filter, String(collection.limit)])
+  for (const p of owned) await expect(feed).toContainText(p.title)
+  for (const p of other) await expect(feed).not.toContainText(p.title)
+  await select(page, await mainKey(page))
+  await expect(note).toContainText(`${collection.path} lists 2 posts; this section shows up to ${collection.limit} per page.`)
+  // …and the Section Picker's card there lists the same posts (`cardLive`)
+  await page.locator('section[aria-label="Canvas"]').focus()
+  await page.keyboard.press('ControlOrMeta+k')
+  await expect(picker(page)).toBeVisible()
+  const cell = picker(page).locator('[data-cell][data-design="a17/1"]').first()
+  await cell.focus()
+  await expect.poll(() => cell.evaluate((b) => b.closest('.group')?.querySelector('iframe')?.contentDocument?.querySelector('#canvas')?.textContent ?? ''),
+    { message: 'Three Up\'s card, drawn from the collection\'s posts', timeout: 30_000 }).toContain(owned[0].title)
+
+  // ── THE CONTROL: the same site with no collection — every post, in today's words
+  await drawn(HARNESS, 'home', {})
+  expect(reads()).toContainEqual([null, String(perPage)])
+  await select(page, await mainKey(page))
+  await expect(note).toContainText(`This site has 3 posts; this section shows up to ${perPage} per page.`)
 })
 
 /* ── Story 7.18a — Ship it and the deploy wizard (FR-J8, S4/S4d, S8, D2e/D2f, D8g; R-98, R-145) ─────────────────────────────

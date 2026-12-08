@@ -1484,6 +1484,33 @@ DOCS = [
   "page-switch.hbs, counted on the sheet. Runs in .github/workflows/themes.yml — nightly, on a push to its inputs, on demand — "
   "and in ci.yml's check only when the gscan pin moves; never in pnpm check, never in deploy's needs (R-116). No Ghost host, no "
   "network. It stores no count: it prints them. Node 24."),
+ ('tools/synthetic-project.mjs', 'tool', 'The synthetic project — one design on every file it targets',
+  "Story 7.33's project, a file of its own since Story 7.34, so that pnpm themes (tools/check-library-themes.mjs) and pnpm fidelity "
+  "(tools/fidelity/) compile the same one: the design's section on each file it targets, a feed twice, every content field with no "
+  "start filled. It runs nothing on import. Node 24."),
+ ('tools/fidelity/run-fidelity.sh', 'tool', 'The canvas against a real Ghost — NFR-6(c3)',
+  "Story 7.34's lane, pnpm fidelity: each design uploaded to T1 as a theme, its live pages photographed and compared with the canvas "
+  "drawn from T1's own content, at the render matrix's two numbers and in its image. IT WRITES TO T1 and puts its theme back: the "
+  "owner's go on a computer, every night on GitHub (R-322, .github/workflows/fidelity.yml, never in deploy's needs). pnpm fidelity "
+  "a17 a4/13 narrows it; --tonight is the date's designs; routes is the Routes Manager's pages; --restore puts T1's theme back "
+  "after a run that died; --approve records the owner's yes to a difference (R-323). The rules are docs/render-matrix.md's."),
+ ('tools/fidelity/fidelity.spec.mjs', 'tool', 'The canvas against a real Ghost, the run itself',
+  "Story 7.34: one Playwright test. The control first — a change planted on a live page must fail — then a line per design under its "
+  "category, each live page proved this run's by its stylesheet and its sections, T1 put back and read back whatever failed."),
+ ('tools/fidelity/cases.mjs', 'tool', 'The fidelity case list, derived',
+  "Story 7.34, pure: a design's pages on T1 and its cases, which designs are risky, the date's batch, and whether an approval stands."),
+ ('tools/fidelity/draw.mjs', 'tool', "The fidelity lane's canvas half",
+  "Story 7.34: one page as the editor's canvas draws it from T1's content, through the functions the editor's paint() calls."),
+ ('tools/fidelity/t1.mjs', 'tool', "The fidelity lane's door to T1",
+  "Story 7.34: the one place the lane reads or writes the test server — when a run may start, the upload and its check that nobody "
+  "else is using T1, the theme and routes.yaml put back, the two probe members. Keys are read in-process and never printed."),
+ ('tools/fidelity/approve.mjs', 'tool', "The owner's yes to a difference, recorded",
+  "Story 7.34, R-323: pnpm fidelity --approve writes tools/fidelity/approved.json; an approval stands until the design's files change."),
+ ('tools/fidelity/fidelity.test.mjs', 'tool', 'The fidelity lane, checked offline',
+  "Story 7.34, part of pnpm test: the batch over any thirty nights, approvals, and every guard and way back of T1's door against a "
+  "fake Ghost. No network."),
+ ('tools/fidelity/playwright.config.mjs', 'tool', 'The fidelity runner configuration',
+  "Story 7.34: the render matrix's two numbers, read from its own configuration; one test, one worker."),
  ('tools/theme-floor.mjs', 'tool', 'The Baseline floor over a compiled theme',
   "Story 7.33: the markup (DW-137), emitted-CSS and size-limit (DW-140) helpers, moved out of tools/check-baseline.mjs, which "
   "runs on import, so that tools/check-library-themes.mjs calls the same ones: judgeMarkup, emitted, lintSheets, measured, "

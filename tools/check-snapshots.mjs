@@ -475,6 +475,17 @@ check('DW-121 — the controls sample renders through both emitters at each of i
   return entry.compileTarget.join(' · ')
 })
 
+// Story 7.34: the bytes `pnpm fidelity` puts on T1; the gaps themselves are held in theme-compiler's repeat-rows.test.ts
+check('DW-333 — the inline fixture renders through both emitters, its rows touching in the source and apart on the canvas', () => {
+  const entry = assemble(loadDesign({ category: 'inline', n: '1' }, join(REPO, 'packages/library/fixtures')))
+  if (!/><a class="inline-1__row"/.test(entry.html)) throw new Error('its repeat no longer touches what stands before it, so it proves less')
+  const canvas = rt.renderCanvas(doc(), entry.html, input(entry, 'home.hbs'))
+  const rows = canvas.match(/\s<a class="inline-1__row"/g)?.length ?? 0
+  if (rows < 2 || rows !== canvas.split('inline-1__row').length - 1) throw new Error(`${rows} rows stand apart in:\n${canvas}`)
+  if (!rt.renderTheme(doc(), entry.html, input(entry, 'home.hbs')).template.includes('{{#get "posts"')) throw new Error('the theme carries no {{#get}}')
+  return `${rows} rows`
+})
+
 check('review 5.24c — the paywall fixtures hold their minVersion to the fields they read, as every design does (DW-168)', () => {
   const root = join(REPO, 'packages/library/fixtures')
   const out = []
