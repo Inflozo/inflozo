@@ -101,8 +101,10 @@ tools/probe/record-shim.py --self-check` holds both offline, in `pnpm test`. The
 
 **`pnpm fidelity` is the one lane that leaves something on T1** (Story 7.34, R-322): its theme `inflozo-fidelity`, installed and
 inactive, because GitHub's Admin key cannot delete a theme, and two probe members (`inflozo-fidelity-free@example.com`,
-`inflozo-fidelity-paid@example.com`). The name is outside `inflozo-probe-*`, so no recorder refuses over it. It starts only while T1 wears
-Casper or Source, so activate one of them after a test of your own; a run that died is put back by `pnpm fidelity --restore`.
+`inflozo-fidelity-paid@example.com`). The name is outside `inflozo-probe-*`, so no recorder refuses over it while it is only installed;
+while it is ON, each refuses, because a run is going on and that theme is nobody's to put back. It starts only while T1 wears
+Casper or Source, so activate one of them after a test of your own. A run that died is put back by `pnpm fidelity --restore` on the
+machine it ran on; where that machine is gone (GitHub's), the command says so, and Casper is activated by hand in Ghost Admin.
 GitHub runs it every night (`.github/workflows/fidelity.yml`); on a computer it is a T1 write like any other, below.
 
 **The writes are made in the session the owner approves them in, never handed to a helper** (Story 5.24c,

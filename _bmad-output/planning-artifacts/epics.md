@@ -3351,7 +3351,7 @@ no lever to pull in response to it.
 **And** *(as landed, Story 7.5's Dev, 2026-10-08 — DW-134, DW-135 and DW-146 are done)* `main.js` ships on every theme
 as `bundle()` of `core` and each module a placed, visible design declares **that has a file**; a declared module with
 no file yet (the pilots' `nav-drawer` and `member-form`) ships at rest, its mount in its no-JS state, and CI prints it as
-a warning (the canvas difference is DW-347, Story 7.34's). `main.js`'s header and `core.js`'s comments name no builder
+a warning (the canvas difference was DW-347, settled by Story 7.34). `main.js`'s header and `core.js`'s comments name no builder
 and carry no internal reference, and CI holds every module file to the theme's text scan. `cards.js` is `cardsJs()` —
 one header, then Ghost's chunks unchanged — with `LICENSE-ghost.txt` beside it; both tags are `defer` in
 `default.hbs`'s head after the stylesheet (`MAIN_JS_TAG`, `CARDS_JS_TAG`); `README.md` opens with its Scripts section,
@@ -5326,6 +5326,8 @@ the scale proof compiles what the compiler itself would ship (DW-296)
 **And** *(from Story 7.34's Create, owner, 2026-12-08, R-324)* this story's hand test reads, on a project linked to T1 with a collection that lists
 too few posts to fill a page, the panel's note naming that collection ("/tutorials/ lists 2 posts; this section shows up to 3 per page."),
 and Home's under it
+**And** *(from Story 7.34's Review, 2026-12-08)* unless Story 7.34's Deploy has, this story's Create reads **the first nightly run of Fidelity**
+(`fidelity.yml`, event `schedule`): green and T1's own theme read back, or its cause recorded (DW-433)
 **And** **neither E4 nor E7 exits until this gate is green.**
 
 **FRs:** the joint exit proof. · **Frame:** no new surface — the gate is walked through `S8 Deploy.dc.html` S8a–e and the five pilots' own frames. · **Owner test:** yes. · **Verification:** T1 (6.58.0) and T3 (5.130.6), real
@@ -8369,9 +8371,10 @@ and C1d's "Open Paywall →" at `:1064`): a navigation to the Paywall canvas Sto
 Template switcher's Template surfaces group
 **And** the render matrix's accessibility scan stops at the post body's edge: each case excludes the element bound to `{{content}}`, derived from the binding, and a case carrying the binding with nothing excluded fails (DW-170).
 **And** the post body's caption inset is the frame's, not the page margin Story 6.1's stand-in gives it, and the first design to read `--negative` holds it at 4.5:1 on the elevated ground too (DW-321, from Story 6.1's Review, 2026-10-03).
-**And** *(from Story 7.34, 2026-12-08)* **this category's pages join the comparison with a real Ghost**: the post and page body is its exclusion, so the row says what of A25 is
-compared. The row is `pagesAt`'s in `tools/fidelity/cases.mjs`; until it is there, every
-design that targets the file FAILS
+**And** *(from Story 7.34, 2026-12-08)* **this category's pages join the comparison with a real Ghost**. Post and Page have their rows in `tools/fidelity/cases.mjs` already, but the
+post and page body is left out of it (`.gh-content`), and that body is most of what A25 draws: **as it stands the lane would pass an A25 design
+with its body uncompared**, and its sheet says so ("not compared inside it: .gh-content"). So this story gives the body that class in the theme and
+on the canvas, and says in `docs/render-matrix.md` what of A25 the comparison does cover *(restated by Story 7.34's Review, 2026-12-08)*
 
 **FRs:** FR-G1, FR-G4, FR-G5, FR-G6 (for A25), FR-Q10 (from Story 7.15). · **Frame:** `A25-<n> <Name>.dc.html` · `A25-0 Category Proof.dc.html`. · **Owner test:** yes. · **Verification:** deployed and rendered on T1 and T3 (R-82).
 
@@ -8863,6 +8866,10 @@ So that I can start using Members Pages on my own site.
 | 8 | the same page | Editor | Place a second section, then delete one of the two. | — | No warning: one section is still there. |
 | 9 | `https://app.inflozo.com/projects/<id>/post` | Editor, Post | Delete every section on Post, one by one. | — | No warning. Post goes back to its standard recipe, marked Auto-generated. |
 
+**And** *(from Story 7.34's Review, 2026-12-08)* **the membership pages join the comparison with a real Ghost**: a page on T1 that wears each of `custom-signup.hbs`,
+`custom-signin.hbs` and `custom-member-home.hbs`, its row `pagesAt`'s in `tools/fidelity/cases.mjs`; until it is there, every A30 design FAILS
+`pnpm fidelity`, every night it is tonight's
+
 **FRs:** FR-G1, FR-G4, FR-G5, FR-G6 (for A30). · **Frame:** `A30-<n> <Name>.dc.html` · `A30-0 Category Proof.dc.html`. · **Owner test:** yes. · **Verification:** deployed and rendered on T1 and T3 (R-82).
 
 #### Story 10.101: A30 — designs #5–7
@@ -8970,6 +8977,9 @@ So that I can start using Error and Utility on my own site.
 **And** each renders in the NFR-6(a) matrix, compiles into a sample theme passing gscan, holds a screenshot baseline, and passes the FR-G8 Baseline checks in **both CSS and JS**
 **And** each design **matches its frame** — `A31-<n> <Name>.dc.html` — and the category's `A31-0 Category Proof.dc.html` tokenisation proof, stress frame and roster
 **And** the Private canvas becomes reachable: the Admin settings snapshot records Ghost's `is_private` (read in source or on T1/T3 first), the switcher offers Private only for a linked site that reports it, and a refused `/private` still answers the app's 404 synchronously (DW-192).
+**And** *(from Story 7.34's Review, 2026-12-08)* **this category joins the comparison with a real Ghost**: `error.hbs` has its row in `tools/fidelity/cases.mjs`; `private.hbs`, and the
+utility pages' `custom-{name}.hbs` outside `pnpm fidelity routes`, have none, so until `pagesAt` gives them one #8 and #9 (Story 10.106) FAIL every night they
+are tonight's. A private site is a setting of T1's, so how `private.hbs` is compared is asked of the owner
 
 **FRs:** FR-G1, FR-G4, FR-G5, FR-G6 (for A31). · **Frame:** `A31-<n> <Name>.dc.html` · `A31-0 Category Proof.dc.html`. · **Owner test:** yes. · **Verification:** deployed and rendered on T1 and T3 (R-82).
 
@@ -9160,8 +9170,9 @@ block (plane · space around · corners) in every card's panel (`S14 Editor Card
 that a new treatment claims is dropped with a one-line notice in the panel — never silently kept and outvoted**
 **And** *(from Story 7.13's Create, 2026-10-15 — word for word)* **the HTML card emits no wrapper element** so it cannot
 be a target of the **Rules** values
-**And** *(from Story 7.34, 2026-12-08)* **the cards join the comparison with a real Ghost**, through T1's style-guide page (NFR-6(c3)). The row is `pagesAt`'s in `tools/fidelity/cases.mjs`; until it is there, every
-design that targets the file FAILS
+**And** *(from Story 7.34, 2026-12-08)* **the cards join the comparison with a real Ghost**, through T1's style-guide page (NFR-6(c3)): its row is `pagesAt`'s in `tools/fidelity/cases.mjs`. **A card stands inside the post body, which the
+comparison leaves out (`.gh-content`)**, so on an ordinary post the lane would pass a treatment with nothing of it compared; on the style-guide
+page the body must be compared *(restated by Story 7.34's Review, 2026-12-08)*
 
 **FRs:** FR-G1, FR-G4, FR-G5, FR-G6 (for A33). · **Frame:** `A33-<n> <Name>.dc.html` · `A33-0 Category Proof.dc.html` · `S14 Editor Cards.dc.html` S14b. · **Owner test:** yes. · **Verification:** deployed and rendered on T1 and T3 (R-82).
 
@@ -10370,6 +10381,7 @@ touches
 **And** animations are frozen for the comparison
 **And** *(from Story 7.34, 2026-12-08)* the proof is read off `fidelity.yml`'s own nightly runs: the batch is a function of the date (`tonight`
 in `tools/fidelity/cases.mjs`), tested to bring every design up twice in any thirty nights, so what is proved here is that GitHub ran them
+**And** *(from Story 7.34's Review, 2026-12-08)* an approved difference (`tools/fidelity/approved.json`) does not pass a later, bigger one (DW-434)
 **And** **the CI lane is a costed line item, not an aside**.
 
 **Owner test:** none. · **Verification:** T1 and T3 (R-82).

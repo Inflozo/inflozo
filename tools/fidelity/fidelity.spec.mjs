@@ -4,7 +4,8 @@
 // docs/render-matrix.md's § The canvas against a real Ghost. Run it through `pnpm fidelity` (run-fidelity.sh).
 //
 // THE CONTROL RUNS FIRST: a change planted on the first live page must fail the comparison, or the run is void. And every live page
-// proves it is this run's: its stylesheet is the uploaded one byte for byte, and its sections are the canvas's, in order.
+// proves it is this run's: its stylesheet is the uploaded one byte for byte, and its sections are the canvas's, in order. And a design
+// drawn on none of its pages is a FAIL: two pages without it are alike.
 
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -32,6 +33,8 @@ const EXCLUDED = ['#announcement-bar-root', '#ghost-portal-root', '#sodo-search-
 
 const folders = (base) => readdirSync(base, { withFileTypes: true }).filter((c) => c.isDirectory()).flatMap((c) =>
   readdirSync(join(base, c.name)).filter((n) => /^\d+$/.test(n)).map((n) => `${c.name}/${n}`))
+/** An error for the sheet, which is public on GitHub: Playwright's call log holds a request's cookies. */
+const why = (e) => e.message.replace(/\u001b\[[0-9;]*m/g, '').split(/call log:/i)[0].trim()
 const filesIn = (dir) => Object.fromEntries(readdirSync(dir).map((f) => [f, readFileSync(join(dir, f))]))
 
 test('the canvas against T1', async ({ browser }, info) => {
@@ -58,9 +61,7 @@ test('the canvas against T1', async ({ browser }, info) => {
     const batch = want.tonight ? tonight(ids.filter((id) => find(id)).map(find), new Date()) : ids
     subject = [...want.ids.filter((id) => batch.includes(id) || refused[id] !== undefined), ...own.keys()]
       .filter((id) => !want.routes || refused[id] !== undefined || find(id).compileTarget.includes(lib.ROUTE_TEMPLATE_TARGET))
-    // a fixture named alone is compared alone
-    if (own.size > 0 && ARGS.every((a) => own.has(a.toLowerCase()))) subject = [...own.keys()]
-    if (subject.length === 0) throw new Error('no design named has a Routes Manager page, so nothing was compared')
+    if (subject.length === 0) throw new Error(`no design named ${want.routes ? 'has a Routes Manager page' : 'is tonight’s'}, so nothing was compared`)
 
     const key = keys(want.routes)
     t1 = door(key)
@@ -70,6 +71,7 @@ test('the canvas against T1', async ({ browser }, info) => {
     // ── what T1 holds ────────────────────────────────────────────────────────────────────────────────────────
     const first = async (resource, q) => {
       const x = (await t1.content(`${resource}/?${q}&limit=1`))[resource][0]
+      if (x?.codeinjection_head || x?.codeinjection_foot) throw new Error(`T1 holds code injection on ${x.url}, which no theme draws, so nothing was compared`)
       return x && { slug: x.slug, path: new URL(x.url).pathname, posts: x.count?.posts }
     }
     const busiest = 'include=count.posts&filter=visibility:public&order=count.posts%20desc'
@@ -111,8 +113,8 @@ test('the canvas against T1', async ({ browser }, info) => {
       await page.addStyleTag({ content: `${EXCLUDED.join(',')}{display:none!important}` })
       await page.evaluate(async () => {
         for (const img of document.images) img.loading = 'eager'
-        await document.fonts.ready
-        await Promise.all([...document.images].map((img) => img.decode().catch(() => {})))
+        const ready = document.fonts.ready.then(() => Promise.all([...document.images].map((img) => img.decode().catch(() => {}))))
+        await Promise.race([ready, new Promise((r) => setTimeout(r, 60_000))])
       })
       const sections = await page.evaluate((sel) => [...document.querySelectorAll(sel)].map((el) => el.classList[0]), roots)
       // as tall as what is drawn, never the window: blank below a short page would thin the 1%, and hide a change of size. What is
@@ -129,8 +131,10 @@ test('the canvas against T1', async ({ browser }, info) => {
         const top = Math.floor(Math.min(...at.map((r) => r.top)) + scrollY)
         return { x: 0, y: top, width: document.documentElement.scrollWidth, height: Math.ceil(Math.max(...at.map((r) => r.bottom)) + scrollY) - top }
       }, root)
+      // what the exclusions hide INSIDE it, which the sheet says: a post body's design is mostly that
+      const hidden = await page.evaluate(([sel, list]) => list.filter((x) => document.querySelector(`${sel} ${x}`)), [root, EXCLUDED])
       const shot = (c) => page.screenshot({ fullPage: true, clip: c, animations: 'disabled', caret: 'hide', scale: 'css' })
-      return { sections, png: await shot(clip), own: own === null || own.height >= clip.height ? null : await shot(own) }
+      return { sections, hidden, stands: own !== null, png: await shot(clip), own: own === null || own.height >= clip.height ? null : await shot(own) }
     }
     const onGhost = async (c, theme, root, plant) => {
       const context = await opened(c)
@@ -188,13 +192,15 @@ test('the canvas against T1', async ({ browser }, info) => {
       if (n === 0 || subject[n - 1].split('/')[0] !== category) say(`\n${category}${find(id) === undefined ? '' : ` ${find(id).categoryTitle}`}`)
       if (Date.now() > deadline) {
         failed.push('time')
-        say(`  FAIL past the ${MINUTES}-minute budget, with ${subject.slice(n).join(', ')} left`)
+        say(`  FAIL past the ${MINUTES}-minute budget (FIDELITY_MINUTES), with ${subject.slice(n).join(', ')} left`)
         break
       }
       const entry = find(id)
       const bad = []
       const notes = []
+      const hidden = new Set()
       let compared = 0
+      let stood = 0
       try {
         if (entry === undefined) throw new Error(refused[id])
         const cases = casesOf(entry, found, { routes: want.routes })
@@ -224,9 +230,13 @@ test('the canvas against T1', async ({ browser }, info) => {
         const root = `.${lib.rootClassOf(entry.html)}`
 
         if (!controlled) {
-          // THE CONTROL: the first design's first page, inverted on T1 — the size the same, the colours not
+          // THE CONTROL: the first design's first page, inverted on T1 — the size the same, the colours not — against the same page as it
+          // is, so nothing else can be what was caught; and its own section, where that is photographed
           const [c] = cases
-          if (difference('control.png', (await onGhost(c, theme, root, true)).png, (await onCanvas(c, await draw(c), theme, root)).png) === null) throw Object.assign(new Error('THE CONTROL WAS MISSED: a page changed on T1 compared as the same, so this run proves nothing'), { void: true })
+          const plain = await onGhost(c, theme, root)
+          const planted = await onGhost(c, theme, root, true)
+          const missed = difference('control.png', planted.png, plain.png) === null || (plain.own !== null && difference('control-own.png', planted.own, plain.own) === null)
+          if (missed) throw Object.assign(new Error('THE CONTROL WAS MISSED: a page changed on T1 compared as the same, so this run proves nothing'), { void: true })
           controlled = true
           say('  ok   control: a change planted on the live page is caught')
         }
@@ -248,14 +258,18 @@ test('the canvas against T1', async ({ browser }, info) => {
             const own = (ghost.own === null) !== (canvas.own === null) ? 'drawn on one side alone' : ghost.own === null ? null : difference(`${name}-own.png`, ghost.own, canvas.own)
             const differs = [whole, own && `its own section: ${own}`].filter(Boolean).join(' · ') || null
             compared++
+            if (canvas.stands) stood++
+            for (const x of [...canvas.hidden, ...ghost.hidden]) hidden.add(x)
             const yes = differs === null ? null : standing(approved, c.id, design)
             if (yes !== null) notes.push(`${c.id}: ${differs} — approved ${yes.date}: ${yes.why}`)
             else if (differs !== null) bad.push(`${c.id}: ${differs}`)
-          } catch (e) { bad.push(`${c.id}: ${e.message}`) }
+          } catch (e) { bad.push(`${c.id}: ${why(e)}`) }
         }
+        if (compared > 0 && stood === 0) bad.push('its own section is drawn on none of its pages, so nothing of it was compared')
+        if (hidden.size > 0) notes.push(`not compared inside it: ${[...hidden].join(', ')}`)
       } catch (e) {
         if (e instanceof InUse || e.void) throw e
-        bad.push(e.message)
+        bad.push(why(e))
       }
       say(`  ${bad.length === 0 ? 'ok  ' : 'FAIL'} ${id}${entry === undefined ? '' : ` ${entry.name} — ${compared} compared`}`)
       for (const line of [...bad, ...notes]) say(`         ${line}`)
@@ -265,7 +279,7 @@ test('the canvas against T1', async ({ browser }, info) => {
     say(`\n${subject.length} design${subject.length === 1 ? '' : 's'}: ${red} failed · ${((Date.now() - deadline) / 60_000 + MINUTES).toFixed(1)} minutes`)
   } catch (e) {
     failed.push('run')
-    say(e.message)
+    say(why(e))
   } finally {
     await server?.close()
     try {

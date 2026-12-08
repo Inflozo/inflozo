@@ -653,6 +653,8 @@ test('Story 7.16c (routine call 4): a shared template previews its FIRST list �
   const editor = readFileSync(join(import.meta.dirname, 'app', '(app)', 'app', '(authed)', 'projects', '[id]', '(editor)', 'editor.tsx'), 'utf8')
   // Story 7.34: the rule is the runtime's `routeListsOf`, which `pnpm fidelity`'s canvas reads too — so it is run here, not read
   assert.match(editor, /routeListsOf\(routes, listed, now\)/)
+  // …and the short list's note counts the rows in hand: a collection's `total` holds posts an earlier one owns (F4, R-324)
+  assert.match(editor, /feedShortfall\(whose, posts\.length, /)
   const filter = (slug: string): Filter => ({ match: 'all', conditions: [{ field: 'tag', op: 'any', values: [slug] }] })
   const parsed = parseRoutesConfig({
     collections: [{ path: '/first/', filter: filter('a'), template: 'custom-shared.hbs', limit: 2 }],

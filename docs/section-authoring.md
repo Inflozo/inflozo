@@ -1770,7 +1770,7 @@ passes **120** columns, measured on its final text, one attribute per line; a bl
 wraps one level in; and an element laid out one child per line **only where your own whitespace already fills every gap
 between its children** — everywhere else it is written exactly as the serializer writes it. So the whitespace you
 author is what decides the layout, and formatting never adds whitespace between two nodes you wrote touching: write
-`<span>a</span><span>b</span>` and it ships touching. At a section's top level — always one node per line — two nodes
+`<span>a</span><span>b</span>` and it ships touching. The one exception is a `data-repeat`'s rows, which Ghost prints apart (DW-333, above). At a section's top level — always one node per line — two nodes
 you wrote touching would be separated, so `check-snapshots` refuses a design whose top-level nodes touch. `pre`, `textarea`, `script`, `style` and `title` ship verbatim,
 and so does every element whose content the serializer writes raw or not at all (`template`, `iframe`, `noscript`,
 `xmp`, `noembed`, `noframes`, `plaintext`), since walking their children would not be the serializer. The long-tag rule

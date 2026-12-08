@@ -9262,4 +9262,8 @@ minutes of comparison in a 3.4-minute job.
   a transparent one-pixel `<iframe>` at the end of `<body>`, some of the time. It draws nothing and made a photograph one pixel taller, so what is
   invisible is not measured. It is no exclusion: nothing is hidden for it.
 - **What this does NOT say.** Ghost 5's half is DW-326's (R-238). No post body, paywall or card is compared until Stories 10.83, 10.107 and
-  10.110 add their pages.
+  10.110 add their pages. One Style Pack (Paper), each design at its starting values, at most four posts a page.
+- **Story 7.34's Review, the same day, on the reviewed tool:** `pnpm fidelity`, `routes`, and `controls/1 inline/1` all `ok` (the first comparison of a
+  customer's own picture). Planted: the collection's wait failing for the first design, after which T1's `routes.yaml` was still its own (sha256
+  `b2d675260a6071be…` before and after); a design hidden on both sides, FAIL; a run killed with the theme on, put back by the next one, and with its
+  saved file gone, refused with the address in Ghost Admin.

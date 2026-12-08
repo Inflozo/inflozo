@@ -2,7 +2,7 @@
 title: 'Story 7.34 — The canvas-vs-real-Ghost comparison harness'
 type: 'feature'
 created: '2026-12-08'
-status: 'in-progress'
+status: 'in-review'
 baseline_commit: '305bd1d41c46e7550c1451b119c07cae07b67d51'
 owner_test: none
 review_loop_iteration: 0
@@ -117,6 +117,40 @@ by CI.
 - Given the workflow on `main`, when it is started by hand, then it is green on GitHub, and `deploy` neither waits for it nor reads it.
 - Given the PRD's Appendix F, then the CI row carries this lane's measured minutes and what they cost.
 
+### Review Findings
+
+*(Five layers, 2026-12-08. Every patch is applied; nothing is left open for the owner.)*
+
+- [x] [Review][Patch] High: `pnpm fidelity routes` could lose T1's own `routes.yaml` and say it was back. Asked twice, after a failure, it saved
+  its own file as T1's; what is saved is now never overwritten [`t1.mjs` `routes`]
+- [x] [Review][Patch] Medium: a failure to put the routes back left the test theme on too; the theme now goes back whatever failed [`restore`]
+- [x] [Review][Patch] Medium: the second step deleted the only copy of T1's `routes.yaml` after a bad read-back, and a new run wrote over
+  what an earlier one had left saved; it is kept, and no run starts while it is there [`restore`, `begin`]
+- [x] [Review][Patch] Medium: after a GitHub machine lost mid-run, every night would refuse and point at a command that did nothing; it now
+  fails and says where to activate Casper [`resting`]
+- [x] [Review][Patch] Medium: "every design twice in thirty nights" was false while the library grows, which is all of Epics 9 and 10: each new
+  design moved every other's night. A design's night is now its own, and a run GitHub starts after midnight is still that night's [`tonight`]
+- [x] [Review][Patch] Medium: a design drawn on neither side passed as a match; it now fails. The sheet also says what the exclusions hide
+  inside a design, and a sign-up closed on T1, which hides every form, refuses the run [`fidelity.spec.mjs`, `begin`]
+- [x] [Review][Patch] Medium: the cards of 10.83 and 10.110 promised a failure that cannot happen (A25 and A33 would pass with their body
+  uncompared), and A30 and A31, which have no page, were told nothing; `epics.md` now says both
+- [x] [Review][Patch] Medium: one page that never loads would have taken the whole night; Playwright's waits are now bounded [`playwright.config.mjs`]
+- [x] [Review][Patch] Medium: a recorder started during a run would have put `inflozo-fidelity` back as T1's own theme; it now refuses
+  [`record-shim.py` `start_guard`, `record-deploy.mjs`, `record-rollback.mjs`]
+- [x] [Review][Patch] Medium: an edit to the moved project no longer started Library themes [`themes.yml`]
+- [x] [Review][Patch] Low: T1's two keys were given to every step of the job, the install included; now to the two that need them [`fidelity.yml`]
+- [x] [Review][Patch] Low: a failed request's message carried the probe member's cookie to a public log (executed) [`why`]
+- [x] [Review][Patch] Low: the control could be "caught" by a difference already there, and the own section had none [`fidelity.spec.mjs`]
+- [x] [Review][Patch] Low: a theme switched on during the first upload was replaced; an activation T1 did not answer read as someone else's [`upload`]
+- [x] [Review][Patch] Low: edge rails, which PRD §4 names, were not risky; the weighting, the routes' saving order and the note's count
+  (R-324) had no test that failed without them [`cases.mjs`, `fidelity.test.mjs`, `editor.test.ts`]
+- [x] [Review][Patch] Low: a forgotten reason approved one case fewer in silence; code injection on one post or tag; a wrong sentence for
+  `--tonight`; the 45-minute budget undocumented; `--restore` asking for things it does not need; a dead line
+- [x] [Review][Patch] Low: the category gate names `pnpm fidelity <category>` (`build-sequence.md`); stale lines in the spine, `epics.md`,
+  `epic-7-context.md`, `docs/section-authoring.md`, `docs/render-matrix.md` and `RESET-PROTOCOL.md`
+- [x] [Review][Defer] Fidelity's first nightly cannot be read yet, due 16:23 UTC (DW-433) — the Deploy reads it
+- [x] [Review][Defer] An approval covers any later difference of its case (DW-434) — deferred: as ruled and planned, and none is recorded
+
 ## Design Notes
 
 **What the Create run executed** (2026-12-08; T1 read only, nothing written):
@@ -151,9 +185,10 @@ Pictures are a real WebP made in the browser, the same bytes on both sides.
 **One theme name, one upload a design.** An upload under the active theme's name is live at once (§86), so only the first is activated. Ask for the
 active theme before each upload. The theme to put back is saved to a file before the first write, so the second restore step knows it.
 
-**Tonight's batch is a function of the date.** Ring = the risky designs, then every design; batch = a fourteenth of it, at least 10; tonight starts at
-(day number × batch). So a night GitHub drops costs nothing, and no state is stored. Risky is read off a design's own files: `position: sticky` or
-`fixed`, `data-members=`, or the announcement bar and card categories. Story 15.3 proves the coverage.
+**Tonight's batch is a function of the date.** *(Restated by the Review.)* A design's night is one in fourteen, by a hash of its own id; a risky one's, one in
+seven; a night with fewer than 10 takes the next ones' too. No state is stored, and a design's night never depends on the others', so the promise
+holds while the library grows. Risky is read off a design's own files: `position: sticky` or `fixed`, `data-members=`, an edge rail, or the
+announcement bar and card categories. Story 15.3 proves the coverage.
 
 **Approval (R-323).** Claude shows the owner both pictures and the difference, and runs `--approve` on his yes. `approved.json` maps a case to `{ why, date, design }`, `design` the sha256 of its folder, so an edited design asks again.
 
@@ -233,6 +268,31 @@ billing page, read 2026-12-08). GitHub may delay or drop a scheduled run, and st
   DW-368's). CI's whole run of it on the Dev head is green (above).
 
 **For the Review:** an approval covers its case whatever the size of a later difference, until the design's own files change, as planned (Design Notes).
+
+### Review results (2026-12-08)
+
+**Schema (R-99):** no migration in the diff, and no database was called.
+
+**T1** (`ghost6.inflozo.com`, 6.58.0; the owner's go in the session, every write from the main session; the four `GHOST6_*` keys by name):
+- **On the reviewed tree:** `pnpm fidelity`, every design `ok` behind the control. `pnpm fidelity routes`, every design `ok`, both controls caught.
+  `pnpm fidelity controls/1 inline/1`, both `ok`: the first is the only design with a picture, which no run had compared. `a99`: exit 1, named.
+- **The High, planted:** the collection's wait failed for the first design, so the second asked for the routes again. T1's `routes.yaml` came back:
+  130 bytes, sha256 `b2d675260a6071be…`, before and after, read apart from the lane.
+- **Other faults, planted and taken out:** a design hidden on both sides, FAIL ("drawn on none of its pages"; it passed before); a change planted
+  outside the header alone, "THE CONTROL WAS MISSED".
+- **A run killed with the theme on:** with its saved file taken away, as on a lost machine, `--restore` exits 1 naming Ghost Admin's page and a run
+  refuses; with the file there, the next run refuses and puts Casper back. T1 ends on `casper`, read apart from the lane.
+- **R-324's sentence over T1's own posts** (read only, by the editor's functions; 33 posts): "/tutorials/ lists 5 posts; …", "Home lists 28 posts; …",
+  and with no routes "This site has 33 posts; …". The owner reads it on a screen in Story 7.35.
+- **Left there:** Casper, `inflozo-fidelity` inactive, the two members (free and comped, no newsletter). **Negative controls:** a wrong signature
+  401; no credential 403; the Admin key on `GET themes/` 403.
+
+**GitHub Actions** (read only): the five runs the Dev names exist with the heads and results it gives; no key's value is in their logs. CI
+48024515076 on `08670bc2` is green. Fidelity has had no `schedule` run yet: DW-433. **Vercel:** `dpl_448fVvT9soNc6qng7k47MuKhUjKy`, the Dev head, READY
+on `app.inflozo.com` and `inflozo.com`.
+
+**Local (Node 24.18.1):** `pnpm check` and `pnpm themes` exit 0. `fidelity.test.mjs`: every row held; 17 faults put in `t1.mjs` and `cases.mjs` one at a
+time each turn it red. In the matrix's image: a page that never answers is given up on, and the cookie is out of the message.
 
 ## Questions for the owner
 

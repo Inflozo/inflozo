@@ -11593,3 +11593,28 @@ origin: the Next.js hotfix's walk of production (2026-12-08): 11 FAIL, 717 PASS,
 owner: Story 15.1 (the E2E suite), whose card carries it with its id (R-195).
 location: `tools/probe/run-verify-editor.cjs` (steps 72, 77, 78, 81, 82, 90, 104 and 114.4)
 reason: each story walks its own steps in a cut copy, so nothing is blocked, and the keyboard journeys cover the same rules in CI.
+
+## Deferred from: code review of spec-7-34-the-canvas-vs-real-ghost-comparison-harness (2026-12-08)
+
+### DW-433: the first nightly run of the comparison with a real Ghost has not been read
+
+plain: The new nightly check on your test site had not run by the time it was reviewed, because GitHub starts nightly jobs late. Someone has
+  to look once and confirm that it runs on its own and puts your site's theme back.
+status: open
+severity: low
+origin: Story 7.34's Review (2026-12-08). No `schedule` run of `fidelity.yml` by 09:39 UTC, first due 16:23 UTC. The one run by hand is green.
+owner: Story 7.34's Deploy, and if GitHub has not started it by then, Story 7.35's Create, whose card carries it with its id (R-195).
+location: `.github/workflows/fidelity.yml`
+reason: only GitHub can start it, and the `GITHUB_TOKEN` we hold is read only.
+
+### DW-434: an approved difference also passes a later, bigger one
+
+plain: When you say a small difference between the editor and the live site is fine, the nightly check stops failing on it, and it would also
+  stop failing if that same page later became much worse, until the design itself is edited. The report still prints the difference.
+status: open
+severity: low
+origin: Story 7.34's Dev, for its Review (2026-12-08): `standing` (`tools/fidelity/cases.mjs`) asks only that the design's own files are unchanged,
+  as the spec's frozen row says; the category's `content.json`, the runtime and the Style Pack are not in the fingerprint.
+owner: Story 15.3 (the rotation's coverage), whose card carries it with its id (R-195), or the first approval, if one is recorded sooner.
+location: `tools/fidelity/approve.mjs` · `tools/fidelity/cases.mjs` `standing`
+reason: no difference has been approved, so nothing is hidden today; what a worse one should do is best judged on a real one.

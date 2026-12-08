@@ -21,5 +21,6 @@ export default defineConfig({
   retries: 0,
   reporter: 'list',
   expect: { toMatchSnapshot: { threshold, maxDiffPixelRatio } },
-  use: { browserName: 'chromium', headless: true },
+  // Playwright waits for ever by default, and one page that never loads would take the whole night
+  use: { browserName: 'chromium', headless: true, navigationTimeout: 60_000, actionTimeout: 60_000 },
 })

@@ -18,7 +18,8 @@ const anywhere = Object.fromEntries(['tag', 'author', 'post', 'page'].map((k) =>
 const path = join(HERE, 'approved.json')
 const approved = JSON.parse(readFileSync(path, 'utf8'))
 try {
-  if (cases.length === 0 || why === '') throw new Error('usage: pnpm fidelity --approve <case> [<case>…] "<why>"')
+  // a case in the last place is a forgotten reason
+  if (cases.length === 0 || why === '' || /^[a-z0-9]+\/\d+\//.test(why)) throw new Error('usage: pnpm fidelity --approve <case> [<case>…] "<why>"')
   for (const id of cases) {
     const design = id.split('/').slice(0, 2).join('/')
     if (!/^[a-z0-9]+\/\d+\//.test(id) || !existsSync(join(DESIGNS, design))) throw new Error(`${id} names no design`)

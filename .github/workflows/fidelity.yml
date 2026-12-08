@@ -1,9 +1,9 @@
 name: Fidelity
 
 # NFR-6(c3) (Story 7.34): the canvas against a real Ghost. Every night GitHub puts some designs on the owner's test site
-# (ghost6.inflozo.com), photographs them beside the editor's canvas, and puts the site's theme back (R-322, owner 2026-12-08). Over any
-# 30 nights every design is compared at least twice (tools/fidelity/cases.mjs, `tonight`). ITS OWN WORKFLOW, and nothing waits
-# on it (R-116): ci.yml's `deploy` keeps `needs: [check, rls]`. Every category's owner gate from Epic 9 on requires it green.
+# (ghost6.inflozo.com), photographs them beside the editor's canvas, and puts the site's theme back (R-322, owner 2026-12-08). Any 30
+# nights bring every design up at least twice (tools/fidelity/cases.mjs, `tonight`). ITS OWN WORKFLOW, and nothing waits on it
+# (R-116): ci.yml's `deploy` keeps `needs: [check, rls]`. From Epic 9 on a category's owner gate reads a run of it that names the category.
 on:
   schedule:
     - cron: '23 16 * * *'   # nightly, 21:53 IST; GitHub may start it hours late, or drop it
@@ -28,9 +28,6 @@ jobs:
     timeout-minutes: 80
     env:
       GHOST6_URL: https://ghost6.inflozo.com
-      # T1's two keys, in the repository's secrets; never the staff token
-      GHOST6_ADMIN_API_KEY: ${{ secrets.GHOST6_ADMIN_API_KEY }}
-      GHOST6_CONTENT_API_KEY: ${{ secrets.GHOST6_CONTENT_API_KEY }}
       FIDELITY_MINUTES: 50
       # read as a variable below, so what is typed into the box is never part of a command
       DESIGNS: ${{ github.event.inputs.designs }}
@@ -44,6 +41,11 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - timeout-minutes: 65   # past the run's own budget, so the step below always has time
+        # T1's two keys, in the repository's secrets; never the staff token. Given to these two steps alone: an install runs other
+        # people's code, and the Admin key can put a theme on T1
+        env:
+          GHOST6_ADMIN_API_KEY: ${{ secrets.GHOST6_ADMIN_API_KEY }}
+          GHOST6_CONTENT_API_KEY: ${{ secrets.GHOST6_CONTENT_API_KEY }}
         run: |
           set -f
           # shellcheck disable=SC2086 — the words are the arguments
@@ -51,6 +53,9 @@ jobs:
 
       # the run's own restore covers a failure; this one a step that was cancelled or timed out
       - if: always()
+        env:
+          GHOST6_ADMIN_API_KEY: ${{ secrets.GHOST6_ADMIN_API_KEY }}
+          GHOST6_CONTENT_API_KEY: ${{ secrets.GHOST6_CONTENT_API_KEY }}
         run: bash tools/fidelity/run-fidelity.sh --restore
 
       - if: failure()

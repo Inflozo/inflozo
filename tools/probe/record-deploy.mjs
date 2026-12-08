@@ -188,7 +188,8 @@ async function t1Half(local) {
   const before = await themesOf(g)
   const previous = before.find((t) => t.active)?.name
   if (!previous) throw new Void('no active theme reported — refusing to upload with nothing to restore')
-  if (previous.startsWith(PROBE_PREFIX)) throw new Void(`the active theme is ${previous}, a probe: an earlier run did not restore. Activate the site's own theme in Ghost admin, then re-run`)
+  // `pnpm fidelity`'s too: it stays installed, but restored here it would stay ON (Story 7.34's Review)
+  if (previous.startsWith(PROBE_PREFIX) || previous === 'inflozo-fidelity') throw new Void(`the active theme is ${previous}, a probe: a run is going on, or an earlier one did not restore. Activate the site's own theme in Ghost admin, then re-run`)
   const left = before.filter((t) => t.name.startsWith(PROBE_PREFIX)).map((t) => t.name)
   if (left.length > 0) throw new Void(`probe themes still installed: ${left.join(', ')} — an earlier run did not clean up. Delete them in Ghost admin, then re-run`)
   const t = { host, previous, version: null, activation: null, concurrent: [], tag: null, untagged: [], untaggedPaths: [], inactiveAnswer: undefined, activeAnswer: undefined }

@@ -73,17 +73,20 @@ export const perPageFor = (found) => Math.max(1, Math.min(4, ...[found.posts, fo
 
 // ── tonight's batch ──────────────────────────────────────────────────────────────────────────────────────────
 
-/** RISKY: what a live page is likeliest to draw otherwise, read off the design's own files. */
-export const risky = (entry) => /position\s*:\s*(?:-webkit-)?(?:sticky|fixed)/.test(entry.css) || gates(entry) || /announcement|koenig/i.test(entry.categoryTitle)
+/** RISKY: what a live page is likeliest to draw otherwise, read off the design's own files (PRD §4's list). */
+export const risky = (entry) => /position\s*:\s*(?:-webkit-)?(?:sticky|fixed)/.test(entry.css) || gates(entry) || /announcement|koenig/i.test(entry.categoryTitle) || /^edge.rail$/i.test(entry.descriptor.archetype)
 
-/** THE DATE'S DESIGNS: the ring is the risky designs and then every design, the batch a fourteenth of it (at least ten), and a
- *  night starts where the night before ended. Nothing is stored, so a night GitHub drops costs nothing: any fourteen nights in a
- *  row go round the ring once, and any thirty at least twice. */
+/** THE DATE'S DESIGNS. A design's night is one of fourteen, by its own id, and a risky one's is every seventh; a night with fewer
+ *  than ten takes the next nights' too. So any thirty nights bring every design up at least twice, HOWEVER THE LIBRARY GROWS
+ *  between them: one design's night never depends on the others. Nothing is stored, and a night GitHub drops comes round again
+ *  in a fortnight. A night is noon to noon, UTC: GitHub has begun one ten hours late. */
 export function tonight(entries, date) {
-  const ring = [...entries.filter(risky), ...entries]
-  const batch = Math.max(10, Math.ceil(ring.length / 14))
-  const start = Math.floor(date.getTime() / 86_400_000) * batch
-  return [...new Set(Array.from({ length: Math.min(batch, ring.length) }, (_, i) => ring[(start + i) % ring.length].id))]
+  const night = Math.floor(date.getTime() / 86_400_000 - 0.5) % 14
+  const own = (id) => createHash('sha256').update(id).digest().readUInt32BE() % 14
+  const turns = entries.flatMap((e) => (risky(e) ? [0, 7] : [0]).map((week) => ({ id: e.id, ahead: (own(e.id) + week - night + 14) % 14 })))
+  const ids = new Set()
+  for (const { id, ahead } of turns.toSorted((a, b) => a.ahead - b.ahead)) if (ahead === 0 || ids.size < 10) ids.add(id)
+  return [...ids]
 }
 
 // ── the command line ─────────────────────────────────────────────────────────────────────────────────────────

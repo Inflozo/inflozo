@@ -9,6 +9,7 @@
 #   pnpm fidelity routes                   the Routes Manager's pages, under a collection — the staff token, so never on GitHub
 #   pnpm fidelity --restore                T1's theme put back after a run that died
 #   pnpm fidelity --approve <case> "why"   the owner's yes to a difference (R-323)
+#   FIDELITY_MINUTES=300 pnpm fidelity     a longer run than its 45 minutes: one is about half a minute a design
 #
 # Exit 0 means the control was caught, every design matched its canvas at the matrix's 1%, and T1 wears what it wore, read back.
 # The sheet and, for a difference, its three pictures are in tools/fidelity/test-results/.
@@ -23,11 +24,6 @@ if [ "${1:-}" = "--approve" ]; then
   shift
   exec node tools/fidelity/approve.mjs "$@"
 fi
-
-# the matrix's own refusal: the Playwright installed must be the one its image was built for
-want="$(sed -nE 's#^FROM mcr\.microsoft\.com/playwright:v([0-9.]+)-.*#\1#p' tools/matrix/Dockerfile)"
-have="$(node -p "require('./node_modules/@playwright/test/package.json').version")"
-[ "$want" = "$have" ] || { echo "DRIFT: the image is Playwright $want (tools/matrix/Dockerfile) and the repository installed @playwright/test $have (package.json)." >&2; exit 1; }
 
 log="$(mktemp)"
 docker build -t "$IMAGE" tools/matrix >"$log" 2>&1 || { cat "$log" >&2; rm -f "$log"; echo "the image did not build — see the log above (tools/matrix/Dockerfile)" >&2; exit 1; }
@@ -46,17 +42,22 @@ if [ "${1:-}" = "--restore" ]; then
   exit
 fi
 
+# the matrix's own refusal: the Playwright installed must be the one its image was built for
+want="$(sed -nE 's#^FROM mcr\.microsoft\.com/playwright:v([0-9.]+)-.*#\1#p' tools/matrix/Dockerfile)"
+have="$(node -p "require('./node_modules/@playwright/test/package.json').version")"
+[ "$want" = "$have" ] || { echo "DRIFT: the image is Playwright $want (tools/matrix/Dockerfile) and the repository installed @playwright/test $have (package.json)." >&2; exit 1; }
 if [ -n "$(docker ps -q -f "name=^$NAME\$")" ]; then
   echo "a run is already going on this computer; pnpm fidelity --restore stops it and puts T1's theme back" >&2
   exit 1
 fi
 export FIDELITY_ARGS="$*"
-# THE SECOND STEP, however the run ended: it knows T1's theme from the file saved before the first write, and finds none once the
-# run has put it back itself
+# THE SECOND STEP, however the run ended: it knows T1's theme from the file saved before the first write, and there is none once
+# the run has put it back itself
 ended() {
   status=$?
   trap - EXIT INT TERM
-  restore || status=1
+  docker rm -f "$NAME" >/dev/null 2>&1 || true
+  if [ -f tools/fidelity/.t1-state.json ]; then restore || status=1; fi
   [ "$status" -eq 0 ] || status=1
   sheet=tools/fidelity/test-results/sheet.txt
   if [ -n "${GITHUB_STEP_SUMMARY:-}" ] && [ -f "$sheet" ]; then { echo '```'; cat "$sheet"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"; fi

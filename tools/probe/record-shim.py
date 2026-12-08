@@ -163,6 +163,8 @@ class Ghost:
 
 # ── the one theme cleanup every T1/T3 uploader runs (DW-147, DW-237; RESET-PROTOCOL.md § Ghost) ──
 PROBE_PREFIX = 'inflozo-probe-'
+# `pnpm fidelity`'s theme (tools/fidelity/t1.mjs): it stays INSTALLED, so only wearing it refuses (Story 7.34's Review)
+FIDELITY_THEME = 'inflozo-fidelity'
 
 
 def active_theme(g):
@@ -176,9 +178,9 @@ def start_guard(g):
     previous = next((t['name'] for t in themes if t.get('active')), None)
     if previous is None:
         raise RuntimeError('no active theme reported — refusing to activate a probe with nothing to restore')
-    if previous.startswith(PROBE_PREFIX):
-        raise RuntimeError(f'the active theme is {previous!r}, a probe theme: an earlier run did not restore. '
-                           'Activate the site\'s own theme in Ghost admin, then re-run')
+    if previous.startswith(PROBE_PREFIX) or previous == FIDELITY_THEME:
+        raise RuntimeError(f'the active theme is {previous!r}, a probe theme: a run is going on, or an earlier one did not '
+                           'restore. Activate the site\'s own theme in Ghost admin, then re-run')
     # review 5.24c: an INSTALLED probe theme is refused too — a run whose upload succeeded and whose cleanup never ran
     # leaves one inactive, and "no probe theme left" is only true if every run starts from none
     left = [t['name'] for t in themes if t['name'].startswith(PROBE_PREFIX)]
@@ -310,6 +312,9 @@ def self_check():
     assert isinstance(e, RuntimeError) and 'inflozo-probe-contexts' in str(e), repr(e)
     assert isinstance(raised(start_guard, Fake(['casper'], None)), RuntimeError)
     assert start_guard(Fake(['casper'], 'casper')) == 'casper'
+    # Story 7.34's Review: `pnpm fidelity`'s theme refuses while it is ON — restoring it would leave it on — and not installed
+    assert FIDELITY_THEME in str(raised(start_guard, Fake(['casper', FIDELITY_THEME], FIDELITY_THEME)))
+    assert start_guard(Fake(['casper', FIDELITY_THEME], 'casper')) == 'casper'
     # review 5.24c: a probe theme merely INSTALLED refuses too, naming it
     e = raised(start_guard, Fake(['casper', P], 'casper'))
     assert isinstance(e, RuntimeError) and P in str(e) and 'installed' in str(e), repr(e)

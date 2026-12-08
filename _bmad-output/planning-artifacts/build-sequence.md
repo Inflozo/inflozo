@@ -1403,7 +1403,7 @@ after 10.58, A17's owner gate, and before A18. The last story of a category *is*
 its owner test plus the automated sheet across the whole category. The Create prompt refuses to plan the
 next story before that, and the story board offers no prompt for it. A category's last story's
 `## Verification` lists §4's automated sheet — live on
-T1 and T3, the real-Ghost comparison, axe, compile CI with FR-J17 (`pnpm themes <category>`), the render matrix, the ring
+T1 and T3, the real-Ghost comparison (`pnpm fidelity <category>`, Story 7.34), axe, compile CI with FR-J17 (`pnpm themes <category>`), the render matrix, the ring
 preservation — as commands with expected results, and Deploy is refused while any is red. The E4/E7
 joint compile gate (§8) is E7's closing story.
 

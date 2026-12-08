@@ -13,7 +13,7 @@ import { door, InUse, Refused, THEME } from './t1.mjs'
 // ── the cases ────────────────────────────────────────────────────────────────────────────────────────────────
 
 const FOUND = { posts: 33, tag: { slug: 't', path: '/tag/t/', posts: 9 }, author: { slug: 'a', path: '/author/a/', posts: 12 }, post: { slug: 'p', path: '/p/' }, page: { slug: 'q', path: '/q/' } }
-const design = (id, compileTarget, over = {}) => ({ id, compileTarget, html: '<section></section>', css: '', categoryTitle: 'Post Grids', bindingContext: ['none'], ...over })
+const design = (id, compileTarget, over = {}) => ({ id, compileTarget, html: '<section></section>', css: '', categoryTitle: 'Post Grids', bindingContext: ['none'], descriptor: { archetype: 'stack' }, ...over })
 const { library } = await import(join(REPO, 'tools/pilot-theme.mjs'))
 const find = library()
 
@@ -46,7 +46,7 @@ test('posts per page leaves every list a page 2', () => {
 
 test('risky is read off the design’s own files', () => {
   assert.equal(risky(design('a9/1', [])), false)
-  for (const over of [{ css: '.x { position: sticky; }' }, { css: '.x{position:fixed}' }, { html: '<p data-members="paid"></p>' }, { categoryTitle: 'Announcement Bars' }, { categoryTitle: 'Koenig Card Treatments' }]) assert.equal(risky(design('a9/1', [], over)), true, JSON.stringify(over))
+  for (const over of [{ css: '.x { position: sticky; }' }, { css: '.x{position:fixed}' }, { html: '<p data-members="paid"></p>' }, { categoryTitle: 'Announcement Bars' }, { categoryTitle: 'Koenig Card Treatments' }, { descriptor: { archetype: 'edge rail' } }]) assert.equal(risky(design('a9/1', [], over)), true, JSON.stringify(over))
 })
 
 test('over ANY thirty nights every design is tonight’s at least twice, whatever the library holds', () => {
@@ -58,10 +58,28 @@ test('over ANY thirty nights every design is tonight’s at least twice, whateve
       assert.ok(entries.every((e) => (seen.get(e.id) ?? 0) >= 2), `${size} designs from day ${from}: ${entries.find((e) => (seen.get(e.id) ?? 0) < 2)?.id}`)
     }
   }
-  // a batch, not the library: a big one is cut to a fourteenth of its ring
-  const many = Array.from({ length: 433 }, (_, i) => design(`a1/${i}`, ['home.hbs']))
-  assert.equal(tonight(many, new Date(0)).length, 31)
-  assert.equal(tonight(many.slice(0, 40), new Date(0)).length, 10)
+})
+
+const DAY = 86_400_000
+test('…and however it GROWS between them: a design added never moves another’s night', () => {
+  const all = Array.from({ length: 400 }, (_, i) => design(`a${1 + (i % 30)}/${i}`, ['home.hbs']))
+  for (const perNight of [1, 3, 4, 10]) {
+    const seen = new Map()
+    for (let d = 0; d < 30; d++) for (const id of tonight(all.slice(0, 100 + d * perNight), new Date((20_000 + d) * DAY))) seen.set(id, (seen.get(id) ?? 0) + 1)
+    assert.deepEqual(all.slice(0, 100).filter((e) => (seen.get(e.id) ?? 0) < 2).map((e) => e.id), [], `${perNight} a night`)
+  }
+})
+
+test('a night is a batch, not the library; a risky design’s comes twice as often; and it is noon to noon, UTC', () => {
+  const many = Array.from({ length: 433 }, (_, i) => design(`a1/${i}`, ['home.hbs'], i < 40 ? { css: 'a{position:sticky}' } : {}))
+  const nights = Array.from({ length: 28 }, (_, d) => tonight(many, new Date((20_000 + d) * DAY)))
+  for (const ids of nights) assert.ok(ids.length >= 10 && ids.length <= 60, `${ids.length} designs`)
+  for (const [i, e] of many.entries()) assert.equal(nights.filter((ids) => ids.includes(e.id)).length, i < 40 ? 4 : 2, e.id)
+  assert.equal(tonight(many.slice(40, 80), new Date(0)).length, 10)
+  assert.equal(tonight(many.slice(40, 43), new Date(0)).length, 3)
+  // due 16:23, and begun the next morning: the same night's
+  assert.deepEqual(tonight(many, new Date('2026-12-09T06:55:00Z')), tonight(many, new Date('2026-12-08T16:23:00Z')))
+  assert.notDeepEqual(tonight(many, new Date('2026-12-09T16:23:00Z')), tonight(many, new Date('2026-12-08T16:23:00Z')))
 })
 
 test('the command line: designs, categories, the routes, a fixture named whole — and a name that is none of them', () => {
@@ -91,7 +109,7 @@ const ROUTES = 'routes:\n\ncollections:\n  /:\n    permalink: /{slug}/\n'
 
 /** A Ghost with what the door asks of one. `before(method, path)` runs first: it can change the site, or answer itself. */
 function fake(over = {}, before = () => undefined) {
-  const site = { active: 'casper', head: null, foot: '', heading: '', body: '', routes: ROUTES, members: [], tiers: [{ id: 'tier' }], calls: [], ...over }
+  const site = { active: 'casper', head: null, foot: '', heading: '', body: '', signup: 'all', routes: ROUTES, members: [], tiers: [{ id: 'tier' }], calls: [], ...over }
   const json = (body, status = 200) => new Response(JSON.stringify(body), { status })
   const answer = async (url, init) => {
     const { pathname, searchParams } = new URL(url)
@@ -101,7 +119,7 @@ function fake(over = {}, before = () => undefined) {
     const own = before(method, path, site)
     if (own !== undefined) return own
     if (path === 'settings/') {
-      return json({ settings: [['active_theme', site.active], ['codeinjection_head', site.head], ['codeinjection_foot', site.foot], ['heading_font', site.heading], ['body_font', site.body]].filter(([, v]) => v !== undefined).map(([key, value]) => ({ key, value })) })
+      return json({ settings: [['active_theme', site.active], ['codeinjection_head', site.head], ['codeinjection_foot', site.foot], ['heading_font', site.heading], ['body_font', site.body], ['members_signup_access', site.signup]].filter(([, v]) => v !== undefined).map(([key, value]) => ({ key, value })) })
     }
     if (path === 'themes/upload/') return json({ themes: [{ name: THEME, active: site.active === THEME }] })
     if (/^themes\/[^/]+\/activate\/$/.test(path)) { site.active = path.split('/')[1]; return json({ themes: [{ name: site.active, active: true }] }) }
@@ -116,7 +134,7 @@ function fake(over = {}, before = () => undefined) {
     return json({ errors: [{ message: 'no such thing' }] }, 404)
   }
   const state = join(mkdtempSync(join(tmpdir(), 'inflozo-fidelity-test-')), 'state.json')
-  return { site, state, open: () => door(KEY, { fetch: answer, state }), writes: () => site.calls.filter((c) => !c.startsWith('GET')) }
+  return { site, state, answer, open: () => door(KEY, { fetch: answer, state }), writes: () => site.calls.filter((c) => !c.startsWith('GET')) }
 }
 const ZIP = new Uint8Array([1])
 
@@ -127,7 +145,7 @@ test('T1 wearing a theme that is not Ghost’s own: refused in the ruled words, 
     assert.deepEqual(g.writes(), [])
     assert.equal(existsSync(g.state), false)
   }
-  await assert.rejects(fake({ active: THEME }).open().begin(), /pnpm fidelity --restore/)
+  await assert.rejects(fake({ active: THEME }).open().begin(), /another run is going on, or one died.*pnpm fidelity --restore/)
   assert.equal(await fake({ active: 'source' }).open().begin(), 'source')
 })
 
@@ -135,6 +153,10 @@ test('code injection or a Ghost Admin font refuses the run, and so does not bein
   for (const over of [{ head: '<style></style>' }, { foot: '<p>' }]) await assert.rejects(fake(over).open().begin(), (e) => e instanceof Refused && /code injection/.test(e.message))
   for (const over of [{ heading: 'Inter' }, { body: 'Lora' }]) await assert.rejects(fake(over).open().begin(), (e) => e instanceof Refused && /font/.test(e.message))
   for (const k of ['head', 'foot', 'heading', 'body']) await assert.rejects(fake({ [k]: undefined }).open().begin(), /did not say/)
+})
+
+test('a sign-up not open to anyone refuses the run: every form would be hidden on both sides', async () => {
+  for (const signup of ['invite', 'none', 'paid', undefined]) await assert.rejects(fake({ signup }).open().begin(), (e) => e instanceof Refused && /sign-up/.test(e.message))
 })
 
 test('nothing is uploaded before the premises are read', async () => {
@@ -189,6 +211,25 @@ test('someone ships mid-run: the run stops before its upload, and theirs stays o
   }
 })
 
+test('someone ships DURING the first upload: theirs is not switched off', async () => {
+  const g = fake({}, (method, path, site) => { if (path === 'themes/upload/') site.active = 'the-owners'; return undefined })
+  const t1 = g.open()
+  await t1.begin()
+  await assert.rejects(t1.upload(ZIP), (e) => e instanceof InUse && /the-owners/.test(e.message))
+  assert.match(await t1.restore(), /the-owners, which is not this run's, and it was left on/)
+  assert.equal(g.site.active, 'the-owners')
+})
+
+test('an activation Ghost carried out and did not answer is this run’s, and the next upload goes on', async () => {
+  let lost = true
+  const g = fake({}, (method, path, site) => { if (lost && path === `themes/${THEME}/activate/`) { lost = false; site.active = THEME; throw new Error('timed out') } return undefined })
+  const t1 = g.open()
+  await t1.begin()
+  await assert.rejects(t1.upload(ZIP), /timed out/)
+  await t1.upload(ZIP)
+  assert.equal(await t1.restore(), 'T1 wears casper, read back')
+})
+
 test('an upload that did not go live on the active name is someone else’s theme, switched to between the check and the upload', async () => {
   const g = fake({}, (method, path, site) => { if (path === 'themes/upload/' && site.active === THEME && site.switch) site.active = 'the-owners'; return undefined })
   const t1 = g.open()
@@ -220,14 +261,15 @@ test('a theme put back that does not read back is said, and the file is kept for
 })
 
 test('routes.yaml: T1’s own saved first and put back byte for byte, and never touched before this run’s theme is on', async () => {
-  const g = fake()
+  let held = null
+  const g = fake({}, (method, path) => { if (method === 'POST' && path === 'settings/routes/yaml/') held ??= JSON.parse(readFileSync(g.state, 'utf8')).routes ?? 'nothing'; return undefined })
   const t1 = g.open()
   await t1.begin()
   await assert.rejects(t1.routes('ours'), /no theme of this run/)
   await t1.upload(ZIP)
   await t1.routes('ours')
   assert.equal(g.site.routes, 'ours')
-  assert.equal(JSON.parse(readFileSync(g.state, 'utf8')).routes, ROUTES)
+  assert.equal(held, ROUTES, 'saved before the upload, not after it')
   assert.equal(await g.open().restore(), "T1's routes.yaml is back, byte for byte · T1 wears casper, read back")
   assert.equal(g.site.routes, ROUTES)
 })
@@ -237,8 +279,14 @@ test('routes.yaml: one that reads back otherwise is said and kept; one changed b
   const a = bent.open()
   await a.begin(); await a.upload(ZIP); await a.routes('ours')
   bent.site.bent = true
-  await assert.rejects(a.restore(), /does not read back/)
-  assert.equal(existsSync(bent.state), true)
+  // and kept by the run's second step too, which always follows; the theme is back either way
+  for (const t1 of [a, bent.open()]) await assert.rejects(t1.restore(), /does not read back.*T1 wears casper, read back/)
+  assert.equal(JSON.parse(readFileSync(bent.state, 'utf8')).routes, ROUTES)
+  assert.equal(bent.site.active, 'casper')
+  bent.site.bent = false
+  bent.site.routes = 'ours, as Ghost wrote it'
+  assert.match(await bent.open().restore(), /byte for byte/)
+  assert.deepEqual([bent.site.routes, existsSync(bent.state)], [ROUTES, false])
 
   const theirs = fake()
   const b = theirs.open()
@@ -247,6 +295,47 @@ test('routes.yaml: one that reads back otherwise is said and kept; one changed b
   assert.match(await b.restore(), /changed by someone else/)
   assert.equal(theirs.site.routes, 'theirs')
   assert.equal(theirs.site.active, 'casper')
+})
+
+test('routes.yaml asked for AGAIN, after an upload T1 took and did not answer: T1’s own is still the one saved', async () => {
+  let lost = true
+  const g = fake({}, (method, path, site) => { if (lost && method === 'POST' && path === 'settings/routes/yaml/') { lost = false; site.routes = 'ours'; throw new Error('timed out') } return undefined })
+  const t1 = g.open()
+  await t1.begin(); await t1.upload(ZIP)
+  await assert.rejects(t1.routes('ours'), /timed out/)
+  await t1.routes('ours')
+  assert.match(await t1.restore(), /byte for byte/)
+  assert.equal(g.site.routes, ROUTES)
+})
+
+test('the theme is put back whatever becomes of the routes, and the file is kept for them', async () => {
+  for (const break_ of [(g) => { g.site.refuse = true; return g.open() }, (g) => door({ ...KEY, staff: undefined }, { fetch: g.answer, state: g.state })]) {
+    const g = fake({}, (method, path, site) => (site.refuse && path === 'settings/routes/yaml/' ? new Response('{}', { status: 403 }) : undefined))
+    const t1 = g.open()
+    await t1.begin(); await t1.upload(ZIP); await t1.routes('ours')
+    await assert.rejects(break_(g).restore(), /routes.*T1 wears casper, read back/)
+    assert.equal(g.site.active, 'casper')
+    assert.equal(JSON.parse(readFileSync(g.state, 'utf8')).routes, ROUTES)
+  }
+})
+
+test('what a run left saved is the only copy: no run starts over it', async () => {
+  const g = fake()
+  const t1 = g.open()
+  await t1.begin(); await t1.upload(ZIP); await t1.routes('ours')
+  g.site.active = 'casper' // put back by hand, the routes forgotten
+  await assert.rejects(g.open().begin(), (e) => e instanceof Refused && /did not put T1 back/.test(e.message))
+  await g.open().restore()
+  assert.equal(g.site.routes, ROUTES)
+  assert.equal(await g.open().begin(), 'casper')
+})
+
+test('--restore where nothing is saved says what T1 wears, and fails while it is this lane’s: the machine that knew is gone', async () => {
+  assert.equal(await fake().open().resting(), 'nothing to put back: T1 wears casper')
+  const g = fake({ active: THEME })
+  assert.equal(await g.open().restore(), null)
+  await assert.rejects(g.open().resting(), /saved nothing to put back.*activate Casper at https:\/\/t1\.example\/ghost\/#\/settings\/design\/change-theme/)
+  assert.deepEqual(g.writes(), [])
 })
 
 test('an empty routes.yaml is never uploaded over', async () => {
