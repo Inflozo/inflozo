@@ -195,8 +195,12 @@ billing page, read 2026-12-08). GitHub may delay or drop a scheduled run, and st
 - `pnpm fidelity inline/1` without DW-333's change: FAIL at every width, 7 to 10%, the rows 9 px apart on Ghost and 0 on the canvas. With it: `ok`.
 - The Admin key made both probe members and signed each in; Ghost's `members/api/member/` named them.
 
-**GitHub Actions:** Library themes' first nightly, run 48006297438, is green (DW-431). **Fidelity's run by hand waits for this push** (a workflow
-can only be started once it is on `main`, and `GITHUB_TOKEN` is read only, so the owner starts it); its result is recorded here.
+**GitHub Actions** (read with `GITHUB_TOKEN`):
+- **Fidelity, started by hand by the owner**, run 48023405619 on the Dev head `91f6dfda`: success. The control caught, every design `ok`, Casper
+  read back: 2.2 minutes of comparison in a 3.4-minute job, with the owner's two secrets and no staff token.
+- **CI**, run 48017781691 on the same head: `check` (the whole keyboard gate in it), `rls` and `deploy` all success. `deploy` had finished before
+  Fidelity began, and its `needs` is still `[check, rls]`. **Render matrix** 48017781505 and **Library themes** 48017781406: success.
+- Library themes' first nightly, run 48006297438, is green (DW-431). **Fidelity's own first nightly has not come yet**; the Review reads it.
 
 **Two changes the real runs brought:**
 - **A page's 1% hid a header.** A1 #1's links turned red on the canvas alone passed the whole page's 1%, so the design's own section is
@@ -226,7 +230,7 @@ can only be started once it is on `main`, and `GITHUB_TOKEN` is read only, so th
 - The DW-368 journey passes, and with `lists: routeLists` taken out of `editor.tsx`'s call it fails ("Home's read: the posts no collection owns").
 - **`pnpm keyboard` was not wholly green here.** Two whole runs failed on one journey and then on three others, each at the same wait: the canvas
   not painted five seconds after its page loaded, on a machine in use. Each passes every time alone (36 of 36 for the last three and
-  DW-368's). CI runs the whole gate on this push, and publishes nothing unless it is green; the Review reads it.
+  DW-368's). CI's whole run of it on the Dev head is green (above).
 
 **For the Review:** an approval covers its case whatever the size of a later difference, until the design's own files change, as planned (Design Notes).
 

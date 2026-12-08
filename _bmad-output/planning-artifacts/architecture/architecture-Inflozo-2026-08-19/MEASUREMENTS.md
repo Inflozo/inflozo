@@ -9239,6 +9239,9 @@ session. T1 wore Casper before and after every run, read back by each.
 | `pnpm fidelity inline/1`, the canvas as it was | FAIL at every width in both modes, 7 to 10% of the picture. On T1's page the filled rows stood **9 px** apart (a space at 32 px Inter); on the canvas they were one block |
 | `pnpm fidelity inline/1`, the canvas writing Ghost's line break (DW-333) | `ok` |
 
+On GitHub, started by hand (`fidelity.yml`, run 48023405619, the two secrets alone): the same sheet, every design `ok`, Casper read back, 2.2
+minutes of comparison in a 3.4-minute job.
+
 **The ways it fails, executed on T1** (each fault planted in the tool and taken out again):
 
 | Fault | What it said |
