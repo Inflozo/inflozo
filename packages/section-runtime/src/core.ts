@@ -80,6 +80,7 @@ import {
 import { escapeUserText, flagOn, isRich, linkAttributes, linkGate, serializeMarks } from './marks.ts'
 import type { PropValue, ThemeSink } from './marks.ts'
 import { resolveControls, withData } from './controls.ts'
+import { PICTURE_EXT, RENDITION_KEYS } from './picture.ts'
 import { SITE_LOGO_ATTR } from './tokens.ts'
 import { customPath, matchChain, type SettingRow } from './custom-settings.ts'
 import { HOOK_RE } from './dark-override.ts'
@@ -267,13 +268,6 @@ export type MemberState = (typeof MEMBER_STATES)[number]
 export type Picture = { src: string; set: readonly { url: string; w: number }[] }
 export const isPicture = (v: unknown): v is Picture =>
   typeof v === 'object' && v !== null && typeof (v as Picture).src === 'string' && Array.isArray((v as Picture).set)
-
-/** FR-J3's fixed rendition set, never `image_sizes` (AD-12): each key is its candidate's width */
-export const RENDITION_KEYS = ['400', '800', '1600'] as const
-
-/** Story 8.1's mime allowlist and the extension each bundled file takes (AD-12) — the compile's names and the shell's contract
- *  check read this one list, and `BUNDLED_PICTURE_RE`'s extensions are its values */
-export const PICTURE_EXT: Readonly<Record<string, string>> = { 'image/webp': 'webp', 'image/svg+xml': 'svg', 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif' }
 
 /** AD-36 — the ONLY bundled path the theme writes into `{{asset}}`: rebuilt by the compile from the row's hash, the key and the
  *  mime allowlist's extension, never a row's text. Built from `RENDITION_KEYS` and `PICTURE_EXT` (the Review), so the three never

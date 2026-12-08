@@ -32,10 +32,9 @@ export {
   // Story 7.29 — an owner's picture: the one rule both sides build it by, and the one path the theme writes
   BUNDLED_PICTURE_RE,
   isPicture,
-  PICTURE_EXT,
   pictureOf,
-  RENDITION_KEYS,
 } from './core.ts'
+export { PICTURE_EXT, RENDITION_KEYS } from './picture.ts'
 export type {
   MemberState,
   Picture,

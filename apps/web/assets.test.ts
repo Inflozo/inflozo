@@ -1,0 +1,77 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { ACCEPT, ASSET_WORDS as W, bytesLabel, fit, kindOf, objectNames, refusal, renditionWidths, toastOf } from './lib/assets.ts'
+import { PLANS } from './lib/plan.ts'
+
+/* STORY 8.1 — the image library's pure half, at each edge of the spec's matrix. */
+
+const KB = 1024
+const MB = 1024 * 1024
+const CAP = PLANS.free.uploadMb
+
+test('the stored size: inside 2400, its shape kept, never enlarged', () => {
+  assert.deepEqual(fit(4000, 3000), { w: 2400, h: 1800 })
+  assert.deepEqual(fit(3000, 4500), { w: 1600, h: 2400 })
+  assert.deepEqual(fit(600, 300), { w: 600, h: 300 })
+  assert.deepEqual(fit(2400, 2400), { w: 2400, h: 2400 })
+  assert.deepEqual(fit(2401, 10), { w: 2400, h: 10 })
+  assert.deepEqual(fit(10000, 1), { w: 2400, h: 1 }, 'never to nothing')
+})
+
+test('its smaller widths: each of 400, 800 and 1600 that is narrower, widest first', () => {
+  assert.deepEqual(renditionWidths(2400), [1600, 800, 400])
+  assert.deepEqual(renditionWidths(1601), [1600, 800, 400])
+  assert.deepEqual(renditionWidths(1600), [800, 400])
+  assert.deepEqual(renditionWidths(800), [400])
+  assert.deepEqual(renditionWidths(600), [400])
+  assert.deepEqual(renditionWidths(400), [])
+})
+
+test('the objects an upload is: a WebP and its widths, or one SVG', () => {
+  assert.deepEqual(objectNames('image/webp', 2400), { original: 'original.webp', 1600: '1600.webp', 800: '800.webp', 400: '400.webp' })
+  assert.deepEqual(objectNames('image/webp', 400), { original: 'original.webp' })
+  assert.deepEqual(objectNames('image/svg+xml', 2400), { original: 'original.svg' })
+  assert.deepEqual(objectNames('image/svg+xml', null), { original: 'original.svg' })
+})
+
+test('what may be chosen, by its type — or by its name, where the system gives it none', () => {
+  for (const [name, type] of [['a.jpg', 'image/jpeg'], ['a.png', 'image/png'], ['a.webp', 'image/webp'], ['a.JPEG', ''], ['a.b.webp', '']] as const) assert.equal(kindOf({ name, type }), 'raster', name)
+  assert.equal(kindOf({ name: 'logo.svg', type: 'image/svg+xml' }), 'svg')
+  assert.equal(kindOf({ name: 'logo.SVG', type: '' }), 'svg')
+  for (const [name, type] of [['a.gif', 'image/gif'], ['a.pdf', 'application/pdf'], ['a.mp4', 'video/mp4'], ['a.heic', 'image/heic'], ['a.avif', 'image/avif'], ['holiday', ''], ['jpg', 'text/plain'], ['a.constructor', ''], ['constructor', 'constructor']] as const) {
+    assert.equal(kindOf({ name, type }), null, name)
+  }
+  assert.equal(ACCEPT, 'image/jpeg,image/png,image/webp,image/svg+xml')
+})
+
+test('what stops a file before it is read, in the spec’s words', () => {
+  const file = (name: string, type: string, size: number) => refusal({ name, type, size }, CAP)
+  assert.equal(file('photo.jpg', 'image/jpeg', 4 * MB), null)
+  assert.equal(file('photo.jpg', 'image/jpeg', CAP * MB), null, 'exactly the cap passes')
+  assert.equal(file('photo.jpg', 'image/jpeg', CAP * MB + 1), `photo.jpg is ${CAP}.1 MB. Images can be up to ${CAP} MB each.`, 'and one byte more never reads as the cap')
+  assert.equal(file('photo.jpg', 'image/jpeg', 14 * MB), 'photo.jpg is 14 MB. Images can be up to 10 MB each.')
+  assert.equal(file('notes.pdf', 'application/pdf', 4 * KB), "notes.pdf isn't a JPG, PNG, SVG or WebP.")
+  assert.equal(file('film.mp4', 'video/mp4', 90 * MB), "film.mp4 isn't a JPG, PNG, SVG or WebP.", 'its type before its size')
+  assert.equal(file('photo.jpg', 'image/jpeg', 0), "We couldn't read photo.jpg. The file may be damaged.")
+  assert.equal(W.types(CAP), 'JPG, PNG, SVG or WebP · up to 10 MB each')
+})
+
+test('a size, as a person reads one', () => {
+  assert.equal(bytesLabel(380 * KB), '380 KB')
+  assert.equal(bytesLabel(4.2 * MB), '4.2 MB')
+  assert.equal(bytesLabel(14 * MB), '14 MB')
+  assert.equal(bytesLabel(12), '1 KB')
+  assert.equal(bytesLabel(0), '1 KB')
+  assert.equal(bytesLabel(MB - 1), '1 MB', 'never "1024 KB"')
+  assert.equal(W.count(240 * KB, 610 * KB), '240 KB of 610 KB')
+})
+
+test('the toast: one image, several, and none that became smaller', () => {
+  const image = (name: string, from: number, to: number) => ({ name, from, to })
+  assert.deepEqual(toastOf([image('photo.jpg', 4.2 * MB, 380 * KB)]), { words: 'Optimized:', sizes: '4.2 MB → 380 KB' })
+  assert.deepEqual(toastOf([image('a', 4.2 * MB, 380 * KB), image('b', 4.2 * MB, 380 * KB), image('c', 4.2 * MB, 366.4 * KB)]), { words: 'Optimized 3 images:', sizes: '12.6 MB → 1.1 MB' })
+  assert.deepEqual(toastOf([image('small.png', 2 * KB, 3 * KB)]), { words: 'Uploaded small.png', sizes: null })
+  assert.deepEqual(toastOf([image('same.png', 3 * KB, 3 * KB)]), { words: 'Uploaded same.png', sizes: null })
+  assert.deepEqual(toastOf([image('nearly.png', 3 * KB, 3 * KB - 9)]), { words: 'Uploaded nearly.png', sizes: null }, 'never "3 KB → 3 KB"')
+  assert.deepEqual(toastOf([image('a', KB, 2 * KB), image('b', KB, 2 * KB)]), { words: 'Uploaded 2 images', sizes: null })
+})

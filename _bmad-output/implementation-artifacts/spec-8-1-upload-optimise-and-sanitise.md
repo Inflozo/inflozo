@@ -2,7 +2,8 @@
 title: 'Story 8.1 — Upload, optimise and sanitise'
 type: 'feature'
 created: '2026-12-08'
-status: 'ready-for-dev'
+status: 'in-progress'
+baseline_commit: '74bf11ca33b0649bd23b222979892767211e347e'
 owner_test: pending
 review_loop_iteration: 0
 context: ['{project-root}/_bmad-output/implementation-artifacts/epic-8-context.md']
@@ -113,24 +114,24 @@ Story 7.29 reads (AD-12, DW-345).
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `apps/web/package.json` — pin `dompurify` 3.5.1 and `@jsquash/webp` 1.5.0, exact, after reading their advisories.
-- [ ] `apps/web/lib/assets.ts` (new) — the pure half: the accepted types, `fit(w, h)`, `renditionWidths(w)`, `objectNames`, `bytesLabel` ("380 KB", "4.2 MB"),
+- [x] `apps/web/package.json` — pin `dompurify` 3.5.1 and `@jsquash/webp` 1.5.0, exact, after reading their advisories.
+- [x] `apps/web/lib/assets.ts` (new) — the pure half: the accepted types, `fit(w, h)`, `renditionWidths(w)`, `objectNames`, `bytesLabel` ("380 KB", "4.2 MB"),
   the toast's sentence, `UPLOADS_PER_HOUR`, and `ASSET_WORDS` — one list, so every place says a thing one way (R-170).
-- [ ] `apps/web/lib/svg-clean.ts` (new) — `cleanSvg(text, purify, dom)`: Design Notes' order. Returns the XML, `w`, `h` and whether a drawn part was lost, or
+- [x] `apps/web/lib/svg-clean.ts` (new) — `cleanSvg(text, purify, dom)`: Design Notes' order. Returns the XML, `w`, `h` and whether a drawn part was lost, or
   null. The DOM is handed in, so a test runs it on jsdom.
-- [ ] `apps/web/lib/prepare-image.ts`, `lib/webp.worker.ts` (new) — the browser half: decode, step the canvas down, encode, hash the original (SHA-256). DOMPurify
+- [x] `apps/web/lib/prepare-image.ts`, `lib/webp.worker.ts` (new) — the browser half: decode, step the canvas down, encode, hash the original (SHA-256). DOMPurify
   loads on the first SVG, the worker on the first blob that is not WebP.
-- [ ] `apps/web/assets.test.ts`, `apps/web/svg-clean.test.ts` (new) — the matrix's sizes, types and sentences at each edge; the cleaner over the vectors of
+- [x] `apps/web/assets.test.ts`, `apps/web/svg-clean.test.ts` (new) — the matrix's sizes, types and sentences at each edge; the cleaner over the vectors of
   ROUND-3-REPORT F7, the styled logo, a DOCTYPE with entities, and a non-breaking space. Each seen red under its planted reversion.
-- [ ] `{A}/assets/upload/route.ts`, `apps/web/server/asset-io.ts` (new) — `POST`, two intents, one zod schema:
+- [x] `{A}/assets/upload/route.ts`, `apps/web/server/asset-io.ts` (new) — `POST`, two intents, one zod schema:
   - `sign` — the hour's count, the hash already held (answers `already`), else a new id and a signed link per object, on the caller's session;
   - `done` — lists `{userId}/{id}`, and only if it holds exactly the objects that `w` and `mime` call for, each of that type, inserts the row on the service
     role. A repeat answers the row; a hash taken meanwhile empties the folder and answers `already`.
-- [ ] `apps/web/asset-upload.test.ts`, `server-wiring.test.ts` — both intents over a fake client: the matrix's last-call rows, the forged id, the limit; and
+- [x] `apps/web/asset-upload.test.ts`, `server-wiring.test.ts` — both intents over a fake client: the matrix's last-call rows, the forged id, the limit; and
   `asset-io.ts` on the list, its one call an insert.
-- [ ] `{A}/assets/page.tsx`, `uploader.tsx`, `loading.tsx` (new), `shell.tsx` — the page, below.
-- [ ] `tools/probe/run-verify-assets.mjs` (new, with its `doc-audit.py` row) — the walk, under Verification.
-- [ ] Propagate, dated: AD-12 (the fallback), AD-32 (the signed link is how the browser writes), EXPERIENCE's Assets rows, MEASUREMENTS (the walk), the comments at
+- [x] `{A}/assets/page.tsx`, `uploader.tsx`, `loading.tsx` (new), `shell.tsx` — the page, below.
+- [x] `tools/probe/run-verify-assets.mjs` (new, with its `doc-audit.py` row) — the walk, under Verification.
+- [x] Propagate, dated: AD-12 (the fallback), AD-32 (the signed link is how the browser writes), EXPERIENCE's Assets rows, MEASUREMENTS (the walk), the comments at
   `image-picker.tsx:12` and `[...unbuilt]/page.tsx:8`; DW-345 closed.
 
 **Acceptance Criteria:**
@@ -199,6 +200,30 @@ upload limit, which no story had; the same photo uploaded from two kinds of brow
 
 **Manual checks:**
 - The photographs beside the frames. Nobody here has a Safari: the walk proves the path Safari takes, and step 7 below is the only look at Safari itself.
+
+**Dev's results (2026-12-08):**
+- **The encoder, tried first (Design Notes, Safari): it runs.** On a production build the worker compiled the wasm and answered a WebP with the content-security policy unchanged, while the
+  page itself, the control, was refused the same compile. Nothing under Ask First was needed.
+- **The walk, on the owner's go in the session: green.** A local production build (`pnpm build`, `next start`, port 3100) against the hosted Supabase project: 0 FAIL, 135 PASS, at the first
+  run there. It read back from Storage and decoded every file it sent; a signed link took its file (200) and refused a second write (400) and another account's folder (400); the forged `done`
+  was 409 and the owner's own, sent again, 200; the signed-out call 401. Its two accounts, their rows and files are gone, users 29 before and after. MEASUREMENTS §99.
+- **The matrix:** every row ran. In the walk, all but these, which are the unit tests': "No smaller" and the three-image toast (`assets.test.ts`), two tabs at once (`asset-upload.test.ts`). A
+  folder reaches the page as a file with no type, which `assets.test.ts` refuses.
+- **The frames:** the walk's pictures were read beside S10a, S10b and D8d. They match, less what Never leaves to 8.2, 8.3, 8.4 and 8.5 (and S10a's bell, which the shell does
+  not draw). axe found nothing at 1440, 834 and 390.
+- **7.29's contract:** `asset-upload.test.ts` hands the row `done` writes to the real `readPictures`, which accepts it, for a photo and for a logo of no known size.
+- **Locally:** `pnpm check` and `pnpm build` exit 0; `tools/check-traces.mjs` all PASS; the doc gate PASS twice.
+- **Planted reversions:** each seen red but one. `svg-clean.ts`'s `parsererror` guard cannot fail on jsdom, whose parse error is the whole file; the walk's `cut.svg` is its check.
+
+**Added beyond the list:** `server/asset-upload.ts` (both intents, so `node --test` can load them without the route); `@inflozo/section-runtime/picture` (AD-12's two lists, since reaching them
+through the index put 86 KB on every page); the Kit's `Progress` truncates a long name; and the keyboard's place is kept when a line goes (Try again's passes to the new tile, the last Dismiss's
+to the page).
+
+**For the Review to read:** the walk on `app.inflozo.com`, which is also the first time the worker's file is served by Vercel; and the full `pnpm keyboard`, of which Dev ran only the skip link
+(CI runs it all).
+
+**Real infrastructure (R-82):** Supabase's Auth, database and Storage (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`). Vercel serves nothing of this until the Dev push deploys. Resend,
+Dodo and the Ghost test server T1 are not touched by this story.
 
 ## Owner's manual test
 

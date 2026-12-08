@@ -6,7 +6,7 @@ import { notFound } from 'next/navigation'
  *
  * An UNMATCHED url renders the ROOT not-found, never a nested one. That is why DW-17 stayed open
  * through two stories that each added a `not-found.tsx`-shaped file to their own segment: the
- * drawn-but-unbuilt nav destinations (`/assets`, `/billing`, `/suggestions` today — the list is
+ * drawn-but-unbuilt nav destinations (`/billing`, `/suggestions` today — the list is
  * DERIVED from the shell's own hrefs by `run-verify-dashboard.py`, never written down; the docs
  * row is an external link and never reaches this route — and anything typed) matched no route at
  * all, so nothing inside `(authed)` was ever asked. This route matches

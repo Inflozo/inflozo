@@ -42,6 +42,7 @@ const PUT_BACK_IO = join('server', 'deploy', 'put-back-io.ts')
 const HELD_NAMES_IO = join('server', 'deploy', 'held-names-io.ts')
 const EXPORT_DOWNLOAD_ROUTE = join('app', '(app)', 'app', '(authed)', 'projects', '[id]', 'export', 'download', 'route.ts')
 const SITE_LOCK = join('server', 'site-lock.ts')
+const ASSET_IO = join('server', 'asset-io.ts')
 const MIGRATIONS = '../../supabase/migrations'
 
 /** Every `.ts`/`.tsx` under `apps/web`, minus the build output and the tests themselves. */
@@ -226,6 +227,10 @@ test('the service-role client is imported by the flag reader and by nothing else
   //   one export object (`deploy-artifacts/{projectId}/export.zip`), and that bucket has NO Storage policy at all (server-only, AD-29),
   //   so the service role is its only reader. It never touches a user ROW: whose export it is — the project and its newest `exports`
   //   row — is read on the caller's own session (RLS), and it signs only that project's key.
+  // The TWENTY-FIRST, added by Story 8.1 with its reason: an uploaded image's row (`server/asset-io.ts`). The client may read, rename
+  //   and delete its own `assets` rows and may not insert one (`…complete_schema.sql:1063-1083` — a row it could write is a size it
+  //   could understate), so the service role writes what the upload route read off Storage's own listing. ONE CALL, AN INSERT (held
+  //   below): the listing, the signed links and any clearing up are the caller's own session's, under `assets_owner`.
   const allowed = [
     join('lib', 'flags.ts'),
     SNAPSHOT_ROUTE,
@@ -247,6 +252,7 @@ test('the service-role client is imported by the flag reader and by nothing else
     HISTORY_LIVE_ROUTE,
     HELD_NAMES_IO,
     EXPORT_DOWNLOAD_ROUTE,
+    ASSET_IO,
   ]
   const importers = sources()
     .map((p) => p.replace(/^\.\//, ''))
@@ -921,4 +927,13 @@ test('Story 7.22: the one prune decides and is handed its world — `server/rete
   assert.ok(io.includes('@/lib/supabase/server') && io.includes('@/lib/plan'), `${RETENTION_IO} is the real io: the service role and plan.ts`)
   // the plan is decided in plan.ts alone (AD-28): no SQL here reads `entitlements`, and no file but plan.ts compares a plan state
   assert.doesNotMatch(readFileSync(RETENTION_IO, 'utf8'), /from\('entitlements'\)/, 'the plan is read through readEntitlement, never queried here')
+})
+
+test('Story 8.1: an image\'s row is the service role\'s one call, an insert — everything else an upload does is the caller\'s own session\'s', () => {
+  const bare = (file: string) => readFileSync(file, 'utf8').replace(/\/\/[^\n]*|\/\*[^]*?\*\//g, ' ')
+  const io = bare(ASSET_IO)
+  assert.deepEqual([...io.matchAll(/supabaseAdmin\(\)([^\n]*)/g)].map((m) => m[1]), [".from('assets').insert(row)"], `${ASSET_IO} does more than insert`)
+  assert.doesNotMatch(io, /\.(select|update|upsert|delete|rpc|storage)\b/)
+  // and the rule it writes for never reaches for a client of its own
+  assert.doesNotMatch(bare(join('server', 'asset-upload.ts')), /supabase\/server/)
 })

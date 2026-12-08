@@ -765,6 +765,14 @@ DOCS = [
   'the first execution of the list-v2 hypothesis lib/storage-drain.ts rests on — and needs no '
   'deployment. --url points a Review run at a deployment URL; it defaults to the apex, which '
   'routing.ts passes through to the same handler Vercel invokes. Story 2.6.'),
+ ('tools/probe/run-verify-assets.mjs', 'tool', 'Image library walk',
+  "Story 8.1's I/O matrix in a browser against the app and the live Supabase (R-82): a photo, a see-through PNG, a photo "
+  'its camera turned and a hostile SVG go up through the page, and each row is held to the bucket\'s own listing and to the '
+  'bytes read back and decoded; the same photo again with toBlob made to answer a PNG, so Safari\'s path and its wasm encoder '
+  'run under the real content-security policy; a cut connection and Try again, the same image twice, a forged last call '
+  'beside the true one, the hour\'s limit, every refusal; S10a, S10b and D8d photographed, axe at 1440, 834 and 390. WRITES '
+  'TO PRODUCTION (two throwaway accounts and their files, all deleted at the end), so it needs the owner\'s go in that '
+  'session. APP_ORIGIN and APP_PREFIX point it at a local build.'),
  ('tools/probe/run-verify-first-run.mjs', 'tool', 'First Run harness',
   "Story 3.8's I/O matrix executed against the DEPLOYED app and the live Supabase (R-82): a GoTrue "
   'fixture account with nothing answers 307 -> /start on a bare /, 200 on any query string, the doors '

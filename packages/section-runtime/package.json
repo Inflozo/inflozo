@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./custom-settings": "./src/custom-settings.ts",
     "./fonts": "./src/fonts.ts",
+    "./picture": "./src/picture.ts",
     "./reference": "./src/reference.ts",
     "./routes": "./src/routes.ts",
     "./tokens": "./src/tokens.ts",

@@ -9328,3 +9328,30 @@ Beside it, the same day: `pnpm fidelity` (every pilot's live page matches the ca
 - **How the claim got in.** The first review (2026-08-17) had it right; a later one called that stale and FR-K2 was rewritten, with nobody reading either.
 - **What this does NOT say.** Read, not executed: no Safari is here. Playwright's WebKit is not evidence, its image code not being Apple's. Story 8.1's walk runs the encoder in Chromium
   with `toBlob` made to answer PNG; the owner's test asks for a real Safari if he has one.
+
+## 99. The fallback WebP encoder runs in a worker under the app's own content-security policy, and an upload goes browser to Storage on signed links and leaves the row Story 7.29 reads · a local production build and the hosted Supabase project · 2026-12-08
+
+**Why.** Two claims of Story 8.1's spec were read and not executed: that a worker's file, served with no policy, may compile the wasm the page may not; and that the browser, which holds
+no Supabase client, can write Storage on a link the server signs on the customer's session.
+
+**Command.** `next build` and `next start` (16.4.6, Node 24), Chromium from the repository's Playwright 1.61.1, with the app's own policy; then `node tools/probe/run-verify-assets.mjs`
+against that build twice over: first Supabase's own local stack (CLI 3.5.0, every file of `supabase/migrations/` applied), then, on the owner's go in the session, **the hosted project**
+(`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`). The two answered alike; every figure below is the hosted project's.
+
+| What | Read | Its control |
+|---|---|---|
+| The encoder, in a worker | compiled, and answered a WebP; no change to the policy | the page itself, the same moment: `WebAssembly.compile` refused by `script-src` |
+| Safari's path (`toBlob` made to answer PNG) | a 4000 × 3000 JPEG became 2400, 1600, 800 and 400 px WebPs; one `.wasm` fetched for two photos; the policy refused nothing | the same photo with `toBlob` as it is: no `.wasm` fetched at all |
+| An upload | four `PUT`s to Storage whose bodies sum to `stored_bytes`; the row's `bytes`, `hash`, `w`, `h` and `renditions` those of the objects read back and decoded | — |
+| A signed link, with no key and no session on it | takes its file (200); refuses a second (400), and the same link with another account's folder in it (400) | — |
+| The last call, forged with another account's image | 409, nothing of either account changed | the owner's own, sent again: 200, the same row |
+| A JPEG its camera turned (EXIF 6), a see-through PNG, a logo coloured by `<style>` | upright; see-through still; its colours kept and its script, handlers and `javascript:` link gone | — |
+
+The walk on the hosted project: 0 FAIL, 135 PASS; its two accounts, their rows and their files gone after, users 29 before and after. On the local stack, before one check was added: 0 FAIL,
+134 PASS, twice. A photo drawn for it, 1,789,412 bytes, left the browser as four WebPs of 291,124 bytes in all.
+
+- **The encoder was in every page's way for a moment:** importing AD-12's two lists from the runtime's index put both emitters, 86 KB, into every page of the app through the shell. They are
+  now `@inflozo/section-runtime/picture`, as DW-323 did for the font pool.
+- **A file cut short is refused by `createImageBitmap`,** which is why the decode needs no check of its own: a JPEG, a PNG and a WebP cut at 2, 20, 50, 90 and 99.9 % of their bytes were each
+  refused in Chromium, and each whole file, the control, was taken. An `<img>` took every one of the cut files.
+- **What this does NOT say.** Nothing about the deployed app, which the Review's run reads; nothing about a real Safari (§98).

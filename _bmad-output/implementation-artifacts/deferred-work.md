@@ -9608,7 +9608,10 @@ reason: Routes are 7.16's input; until it hands the editor the routed list and t
 plain: The plan says every picture you upload is saved in four sizes, so a phone can download the small one. The story
   that builds the upload does not say so, and the story that puts your pictures into the theme (7.29) needs those four
   files to exist.
-status: open
+status: done 2026-12-08 (Story 8.1)
+resolution: the Assets page makes the set in the browser (`apps/web/lib/prepare-image.ts`), and the upload route writes the row from Storage's own listing
+  (`apps/web/server/asset-upload.ts`). Of the Review's four points: `bytes` is the stored original's and nothing is ever overwritten; the hash is the stored
+  original's own; an SVG is cleaned before it is sent (`lib/svg-clean.ts`); the fourth, the editor's, is on Story 8.2's card.
 severity: medium
 origin: Story 7.4's Create (2026-10-08), moving the pictures to Story 7.29 (Question 1, owner, 2026-10-08): AD-12 says
   renditions are made in the browser at upload and compile never decodes an image, and `assets.renditions` holds them,

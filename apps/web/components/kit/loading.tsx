@@ -28,9 +28,9 @@ export function Progress({
   const p = Math.min(100, Math.max(0, Number.isFinite(percent) ? percent : 0))
   return (
     <div className="flex flex-col gap-[6px]">
-      <div className="flex justify-between">
-        <span className="text-control-label font-medium text-ink">{label}</span>
-        <span className="font-mono text-helper-caption text-ink-soft">{count}</span>
+      <div className="flex justify-between gap-3">
+        <span className="truncate text-control-label font-medium text-ink">{label}</span>
+        <span className="shrink-0 font-mono text-helper-caption text-ink-soft">{count}</span>
       </div>
       <div
         role="progressbar"

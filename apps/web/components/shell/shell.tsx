@@ -7,8 +7,9 @@ import { createContext, useContext, useEffect, useRef, useState, type MouseEvent
 import { Button, buttonClasses } from '@/components/kit/button'
 import { openOnCancel } from '@/components/kit/dialog'
 import { ring } from '@/components/kit/greyed'
-import { Globe, Image, MenuLines, Plus, Projects, Search, X } from '@/components/kit/icons'
+import { Globe, Image, MenuLines, Plus, Projects, Search, Upload, X } from '@/components/kit/icons'
 import { Lockup } from '@/components/kit/logo'
+import { ASSET_FILES, ASSET_WORDS } from '@/lib/assets'
 import { CONNECT_SITE_DIALOG } from '@/lib/connect-rule'
 import { NEW_PROJECT_DIALOG } from '@/lib/projects'
 import type { PlanId } from '@/lib/plan'
@@ -35,11 +36,11 @@ import type { ShellUser } from '@/lib/shell-user'
    option 1 — see account-menu.tsx, which carries the rest of that ruling).
 
    The shell lives in `(authed)/layout.tsx`, so every later authenticated surface is inside it
-   by where its file sits. TWO SURFACES CARRY A TOP BAR and `BARS` below is the whole of the
+   by where its file sits. THE SURFACES THAT CARRY A TOP BAR are `BARS` below, the whole of the
    difference between them: Projects searches projects and offers "New project", Sites searches
    sites and offers "Connect site" (the owner's finding 5 on Story 3.2 — "make it similar to
-   Projects page"). Every other surface has neither, because there it would be a control with
-   nothing to act on. */
+   Projects page"), and Assets offers "Upload" with no search until Story 8.2 (S10a). Every other
+   surface has neither, because there it would be a control with nothing to act on. */
 
 /** STORY 5.22 — THE USER, FOR A SURFACE THE SHELL DRAWS NO CHROME AROUND. On an editor path the shell is `<main>` alone,
  *  so the Small Screen Notice has no account row to read the user off; D4f draws their avatar in its bar, and this is
@@ -130,14 +131,34 @@ export function ConnectSiteButton({ look }: { look: 'bar' | 'empty' | 'mobile' }
   )
 }
 
+/** S10a's Upload, in the bar's 36 and 390's full-width 48: it opens the page's own file input (Story 8.1). */
+export function UploadButton({ look }: { look: 'bar' | 'mobile' }) {
+  return (
+    <button
+      type="button"
+      onClick={() => document.getElementById(ASSET_FILES)?.click()}
+      className={
+        look === 'mobile'
+          ? `inline-flex h-12 w-full items-center justify-center gap-[7px] rounded bg-coral-text text-[15px] font-semibold text-surface transition-colors hover:bg-coral-text-hover ${ring}`
+          : buttonClasses('coral', 36)
+      }
+    >
+      <Upload size={look === 'bar' ? 14 : 15} strokeWidth={1.8} />
+      {ASSET_WORDS.upload}
+    </button>
+  )
+}
+
 /**
- * THE TWO SURFACES WITH A TOP BAR, and everything that differs between them. `what` is the noun
- * the field's label, its placeholder and the phone's button all read from, so a third surface is
- * a row here rather than a branch in four places.
+ * THE SURFACES WITH A TOP BAR, and everything that differs between them. `what` is the noun the
+ * field's label, its placeholder and the phone's button all read from, so another surface is a row
+ * here rather than a branch in four places. WITH NO `what` THERE IS NOTHING TO SEARCH (Story 8.1:
+ * Assets has an action alone until 8.2), so no field, no ⌘K and no search button on a phone.
  */
-const BARS: Record<string, { what: string; action: ReactNode }> = {
+const BARS: Record<string, { what?: string; action: ReactNode }> = {
   '/': { what: 'projects', action: <NewProjectButton look="bar" /> },
   '/sites': { what: 'sites', action: <ConnectSiteButton look="bar" /> },
+  '/assets': { action: <UploadButton look="bar" /> },
 }
 
 /**
@@ -279,16 +300,17 @@ export function Shell({
   // nothing to clear it, which is the same trap by the other door (review, 2026-09-06).
   const [searchOpen, setSearchOpen] = useState(Boolean(q))
   const router = useRouter()
-  // The effect below depends on WHETHER there is a bar, not on which one: a boolean, so moving
-  // between the two surfaces that have one does not tear the listener down and put it back.
-  const hasBar = Boolean(bar)
+  const what = bar?.what
+  // The effect below depends on WHETHER there is a search, not on which one: a boolean, so moving
+  // between two surfaces that have one does not tear the listener down and put it back.
+  const searches = what !== undefined
 
   // ⌘K (and Ctrl+K) puts the cursor in the field, whichever of the two is on screen: only one
   // is ever visible, so "the visible one" is unambiguous and needs no width test here.
   // Lower-cased, because Shift or Caps Lock reports `K`; and not under a modal, where the
   // field would be inert and, at 390, mount behind it (review, 2026-09-05).
   useEffect(() => {
-    if (!hasBar) return
+    if (!searches) return
     const onKey = (event: KeyboardEvent) => {
       if (event.key.toLowerCase() !== 'k' || !(event.metaKey || event.ctrlKey)) return
       // …nor under an open menu: the field would take focus and leave the popover orphaned.
@@ -303,7 +325,7 @@ export function Shell({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [hasBar])
+  }, [searches])
 
   // THE EDITOR OWNS THE WINDOW (Story 5.1, S4a): on `/projects/<id>` and below the shell draws its `<main>` and nothing
   // else — no sidebar, no phone bar, no drawer. It is still the one `<main>` (`app-routes.test.ts`), so an editor-path
@@ -395,10 +417,10 @@ export function Shell({
           </button>
           <Wordmark size={19} />
           <div className="ml-auto flex items-center">
-            {bar ? (
+            {what ? (
               <button
                 type="button"
-                aria-label={`Search ${bar.what}`}
+                aria-label={`Search ${what}`}
                 aria-expanded={searchOpen}
                 onClick={() => {
                   if (searchOpen && q) router.replace(here)
@@ -411,17 +433,17 @@ export function Shell({
             ) : null}
           </div>
         </header>
-        {bar && searchOpen ? (
+        {what && searchOpen ? (
           <div className="border-b border-line p-[10px_12px] tablet:hidden">
-            <SearchField id="q-mobile" wide what={bar.what} focused />
+            <SearchField id="q-mobile" wide what={what} focused />
           </div>
         ) : null}
 
-        {/* ── the 64px top bar at 1440, on the surfaces that have one: the field on the left, the
+        {/* ── the 64px top bar at 1440, on the surfaces that have one: the field, if any, on the left, the
             surface's own action on the right, the frame's rule under both (S3a :49, S11a :49). */}
         {bar ? (
           <div className="hidden h-16 shrink-0 items-center gap-3 border-b border-line px-6 tablet:flex">
-            <SearchField id="q" wide={false} what={bar.what} />
+            {what ? <SearchField id="q" wide={false} what={what} /> : null}
             <div className="ml-auto">{bar.action}</div>
           </div>
         ) : null}
