@@ -6988,6 +6988,20 @@ warning is allowed. Any other warning fails the exam, and Story 10.79 removes th
   - ✅ `epics.md`: Story 7.35's card; `prd.md` §8 (the joint gate), a dated note; `epic-7-context.md`;
   - ✅ the gate itself: walk step 134 reads each ship's two verdicts (`clean134`) — Story 7.35's Dev.
 
+**R-327 — The library's filter is All · Photos · Logos, sorted by itself.** Story 8.2's Create, Question 1, ruled **option 1** (owner, 2026-12-08, in his
+words *"1"*): All · Photos · Logos, sorted by themselves, the recommended option.
+
+- **Why it was a question.** FR-K1's filter is Image / SVG / Logo and S10a draws Photos / Logos / Illustrations. Nothing stored says what an image shows: only its
+  name and its file type.
+- **The rule.** Logos is every SVG, and any image with the word "logo" in its name; Photos is the rest. There is no Illustrations and no SVG button, and the
+  customer marks nothing. A drawing saved as an SVG is listed under Logos, and that is accepted.
+- **Declined.** Option 2, All · Photos · SVGs by file type alone; option 3, the customer saying which image is a logo, which needs a column.
+- Targets:
+  - ✅ this entry;
+  - ✅ Story 8.2's spec (Question 1's Ruled line, Always, the Dev gate);
+  - ✅ `epics.md`: Story 8.2's card; `prd.md` FR-K1, a dated note; `epic-8-context.md`;
+  - ⬜ `apps/web/lib/assets.ts` — Story 8.2's Dev.
+
 ## B · Approved decisions superseded by this session
 
 Standing rule: D1–D39 were settled on 2026-08-24 and are not reopened — **except** where step 4a

@@ -51,7 +51,7 @@ A user uploads their own images once, into one account-wide library, and uses th
 - Frames: `S10 Assets` (a library, b drag-over, c delete in use, d details), `D8 Editor Below 1440` D8d, and the `Editor Sidebar Kit` image control. Desktop and tablet shapes; no phone frame exists.
 - The drop zone is also a file input with a visible secondary **Choose files** button, under "Drop images — we'll optimize them ✨" and above "JPG, PNG, SVG or WebP · up to 10 MB each".
 - Empty library: the drop zone with the accepted types. Uploading: per-file progress with a real byte count. Done: the "Optimized: 4.2 MB → 380 KB" toast.
-- Grid: search; filter Image / SVG / Logo; sort Newest / Name / Size; a "Used in N projects" chip.
+- Grid: search; filter All · Photos · Logos (R-327: Logos is every SVG and any image with the word "logo" in its name); sort Newest / Name / Size; a "Used in N projects" chip.
 - The meter sits under Assets in the app's side nav, always visible. The dashboard's own meter is Epic 13's.
 - Delete-in-use is serious in tone, says it can't be undone, and opens with focus on Cancel.
 - Details: Copy URL, Download, Replace, Delete. Replace runs the whole upload path again.

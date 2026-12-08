@@ -28,7 +28,8 @@ customer's site.
 - **Search, filter and sort run in the browser and re-read nothing.** 8.1's Review: a re-read that fails is a whole navigation, and loses the customer's uploads. The search is
   still the bar's field, on Enter, in `?q=`, as on Projects and Sites.
 - **The whole library, always.** A read answers a thousand rows at most, so it goes on until there are no more. A read that fails part-way is a failed read, never part of a library.
-- **The filter's buttons are Question 1's.** Dev waits for its ruling.
+- **The filter is All · Photos · Logos, sorted by itself** (R-327, owner, 2026-12-08). Logos is every SVG, and any image with the word "logo" in its name, in any case: `old-logo.png`,
+  `Logo2.webp` and `Logos.png`, never `catalogo.jpg`. Photos is the rest, so an image is in exactly one. No database change.
 - **The picker offers the customer's own images alone.** A sample picture shows on the canvas and never ships, so it is no longer offered. One a section already shows stays.
 - **What a document names, the canvas draws** (DW-345): chosen, uploaded, undone, or brought back by a reload before it was saved, with no reload to see it.
 - **One queue, one set of words.** The picker uploads through 8.1's queue, unchanged, and every sentence is `ASSET_WORDS`' ("image", never "picture", R-170).
@@ -46,7 +47,7 @@ customer's site.
 | Scenario | Input / State | Expected Output / Behavior | Error Handling |
 |---|---|---|---|
 | Search | "HERO", Enter | The images whose name holds it, in any case; `?q=HERO`; no request; how many is announced | None: No images match “HERO”. **Clear search** |
-| Filter | a button pressed | That kind alone; "All · 48" stays the whole library's count | None: "No logos yet.", or with a search "No logos match “x”." |
+| Filter | Photos or Logos pressed | That kind alone; "All · 48" stays the whole library's count | None: "No logos yet.", or with a search "No logos match “x”." |
 | Sort | Newest, Name, Size | Newest first; A to Z, with `img2` before `img10`; largest first by the size its tile shows | N/A |
 | All three | together | They combine | N/A |
 | `?q=` opened, reloaded, gone Back to | `/assets?q=hero` | Searched, the field filled; at 390 the field is open | N/A |
@@ -100,7 +101,7 @@ customer's site.
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `apps/web/lib/assets.ts`, `assets.test.ts` — `findImages(images, { q, type, sort })`, the filter's rule and the new words. Each matrix row tested at its edge.
+- [ ] `apps/web/lib/assets.ts`, `assets.test.ts` — `findImages(images, { q, type, sort })`, R-327's rule and the new words. Each matrix row tested at its edge.
 - [ ] `apps/web/server/asset-list.ts`, `{A}/assets/list/route.ts`, `apps/web/asset-list.test.ts` (new) — the caller's whole library, a thousand rows at a time on their own session. One
   reader, for the page, the route and `/controls`.
 - [ ] `shell.tsx`, `{A}/assets/page.tsx`, `uploader.tsx`, `loading.tsx` — the search, the filter, the sort, their empty lines and the count announced; the skeleton grows their row.
@@ -113,7 +114,7 @@ customer's site.
 - [ ] `tools/keyboard/assets.spec.mjs` — in CI: search, filter, sort and View; and in the editor harness the picker: choose, upload, remove, another tab's image, the unsaved reload, no request
   while closed.
 - [ ] `tools/probe/run-verify-assets.mjs`, `run-verify-controls.cjs` — the walks, under Verification.
-- [ ] Propagate, dated: Question 1's ruling to the ledger and FR-K1; EXPERIENCE's Assets rows and state row; the comments at `shell.tsx:42`, `:156` and `assets/page.tsx:15`.
+- [ ] Propagate, dated: R-327's `lib/assets.ts` target in the ledger; EXPERIENCE's Assets rows and state row; the comments at `shell.tsx:42`, `:156` and `assets/page.tsx:15`.
 
 **Acceptance Criteria:**
 - **Matches the frames.** Given `S10 Assets.dc.html` at 1440, when `/assets` has images, then it is **S10a**: the 320×36 "Search assets…" with ⌘K in the bar; the pills, "All · 48" filled
@@ -149,7 +150,7 @@ opening, with what is known shown meanwhile.
 
 ## Verification
 
-**Dev gate:** Question 1's ruling. No Schema phase, unless he rules option 3.
+**Dev gate:** nothing waits on the owner but the in-session go for the walks' accounts. Question 1 is ruled (option 1, R-327). No Schema phase.
 
 **Commands** (Node 24):
 - `pnpm check` and `pnpm build` -- expected: exit 0
@@ -184,7 +185,7 @@ name and its type: a photo file (JPG, PNG or WebP), or an SVG, which is the draw
 2. **All · Photos · SVGs, by file type alone.** Never wrong, but `old-logo.png` is listed under Photos, and "SVG" means nothing to many people.
 3. **All · Photos · Logos, and the customer says which is a logo.** Always right, but each customer has to mark their own, and it needs a change to the database first.
 
-**Ruled:** _(awaiting the owner)_
+**Ruled: option 1 (owner, 2026-12-08).** R-327.
 
 ## Owner's manual test
 

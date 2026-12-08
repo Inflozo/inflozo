@@ -5425,7 +5425,8 @@ not fetched
 (`editorData`'s `images`): a picture chosen or uploaded in the session must reach the canvas's map (`canvasAssets`), or it shows unset
 until a reload.
 *(For this story's Create: the filter above is Image / SVG / Logo and S10a draws Photos / Logos / Illustrations, and no column says what is a logo.)*
-*(This story's Create, 2026-12-08: that filter is the spec's Question 1, for the owner. The picker also uploads, as the Sidebar Kit's image control draws it. No
+*(This story's Create, 2026-12-08: the filter is **All · Photos · Logos**, not the three above: Logos is every SVG and any image with the word "logo" in its
+name, Photos the rest (**R-327**, owner). The picker also uploads, as the Sidebar Kit's image control draws it. No
 section of a real project takes an image until Story 9.1, so its hand test here is the Controls review page, and 9.1's card already has the one in a real
 project (R-309). The embed card's fields above are Story 10.46's.)*
 
