@@ -115,5 +115,6 @@ export async function proxy(req: NextRequest) {
 // which the style guide and the Paywall canvas play), because it would escape the proxy — no
 // rewrite, no CSP, no session refresh. Story 7.19 adds `deploy/`: the first deploy's Safety net draws the owner's
 // screenshot of Ghost's Staff access token box (R-279) from `public/deploy/`. No page lives at `/deploy` — the deploy
-// route is `/projects/{id}/deploy`, under `projects/`.
+// route is `/projects/{id}/deploy`, under `projects/`. And `_next/` is more than a saving since Story 8.1: a worker takes the
+// policy of its OWN file, and the WebP encoder every Safari upload is made by compiles only because that file has none.
 export const config = { matcher: ['/((?!_next/|favicon.ico|icon.svg|icon.png|apple-icon.png|brand/|connect/|deploy/|orbit-weekly/).*)'] }

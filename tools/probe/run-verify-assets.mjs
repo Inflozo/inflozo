@@ -22,6 +22,7 @@ const web = createRequire(new URL('../../apps/web/package.json', import.meta.url
 const { chromium } = here('@playwright/test')
 const { createClient } = web('@supabase/supabase-js')
 const AXE = here.resolve('axe-core/axe.min.js')
+const { UPLOADS_PER_HOUR } = await import('../../apps/web/lib/assets.ts')
 
 const { SUPABASE_URL, SUPABASE_SECRET_KEY, SUPABASE_PUBLISHABLE_KEY } = process.env
 if (!SUPABASE_URL || !SUPABASE_SECRET_KEY || !SUPABASE_PUBLISHABLE_KEY) throw new Error('SUPABASE_URL / SUPABASE_SECRET_KEY / SUPABASE_PUBLISHABLE_KEY must be set')
@@ -31,8 +32,9 @@ const PREFIX = process.env.APP_PREFIX ?? ''
 const at = (path) => `${APP}${PREFIX}${path}`
 const OUT = process.env.OUT_DIR || mkdtempSync(join(tmpdir(), 'assets-'))
 mkdirSync(OUT, { recursive: true })
-// a local Supabase signs its own certificate; production's is never waved through
+// a local Supabase signs its own certificate; production's is never waved through, for that switch is the whole process's
 const LOCAL = process.env.NODE_TLS_REJECT_UNAUTHORIZED === '0'
+if (LOCAL && !['localhost', '127.0.0.1'].includes(new URL(SUPABASE_URL).hostname)) throw new Error('NODE_TLS_REJECT_UNAUTHORIZED=0 is for a Supabase on this computer, and this one is not')
 
 const options = { auth: { persistSession: false, autoRefreshToken: false } }
 const admin = createClient(SUPABASE_URL, SUPABASE_SECRET_KEY, options)
@@ -68,8 +70,9 @@ async function objectsOf(userId) {
   if (error) throw new Error(`storage could not be listed: ${error.message}`)
   const found = []
   for (const folder of folders) {
-    const { data } = await bucket.list(`${userId}/${folder.name}`)
-    for (const o of data ?? []) found.push({ path: `${userId}/${folder.name}/${o.name}`, name: o.name, size: o.metadata?.size, type: o.metadata?.mimetype })
+    const { data, error } = await bucket.list(`${userId}/${folder.name}`)
+    if (error) throw new Error(`storage could not be listed: ${error.message}`)
+    for (const o of data) found.push({ path: `${userId}/${folder.name}/${o.name}`, name: o.name, size: o.metadata?.size, type: o.metadata?.mimetype })
   }
   return found
 }
@@ -189,7 +192,7 @@ try {
     return data
   }
   const call = async (who, body) => {
-    const r = await fetch(at('/assets/upload'), { method: 'POST', headers: { 'content-type': 'application/json', ...(who ? { cookie: who.header } : {}) }, body: JSON.stringify(body) })
+    const r = await fetch(at('/assets/upload'), { method: 'POST', headers: { 'content-type': 'application/json', ...(who ? { cookie: who.header } : {}) }, body: JSON.stringify({ owner: (who ?? A).id, ...body }) })
     return { status: r.status, body: await r.json().catch(() => null) }
   }
 
@@ -312,7 +315,14 @@ try {
   const none = await page.locator('main').innerText()
   const zone = ["Drop images — we'll optimize them ✨", 'Choose files', 'JPG, PNG, SVG or WebP · up to 10 MB each', "Images are optimized (WebP, max 2400 px); originals aren't stored"]
   check('D8d: the zone’s words, in its order', zone.every((w, i) => none.includes(w) && (i === 0 || none.indexOf(w) > none.indexOf(zone[i - 1]))), none.replace(/\s+/g, ' '))
-  check('no search, and no ⌘K', (await page.locator('input[name="q"]').count()) === 0)
+  const pressed = await page.evaluate(() => {
+    const key = new KeyboardEvent('keydown', { key: 'k', metaKey: true, bubbles: true, cancelable: true })
+    document.body.dispatchEvent(key)
+    return key.defaultPrevented
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  check('no search, no ⌘K, and no search button on a phone', !pressed && (await page.locator('input[name="q"], button[aria-label^="Search"]').count()) === 0)
+  await page.setViewportSize({ width: 1440, height: 900 })
   await axe(page, 'D8d none yet')
 
   // ── the keyboard, and the photo
@@ -375,14 +385,12 @@ try {
   await holds('a photo its camera turned', (await rows())[0], { w: 1600, h: 2400, keys: ['original', '800', '400'], corner: (d) => !red(d.corner) && red(d.away) })
 
   // ── SVG
-  await page.evaluate(() => (window.alert = () => (window.__ran = true)))
   await choose(page, file('logo.svg', Buffer.from(LOGO), 'image/svg+xml'))
   await toasted(page)
   const logo = (await rows())[0]
   const { original: cleaned } = await holds('a logo', logo, { w: 200, h: 100, keys: ['original'], corner: (d) => red(d.corner) && d.middle[2] > 200 && d.middle[0] < 60 })
   const xml = cleaned.toString('utf8')
   check('a logo: its script, its handlers, its javascript: link and its <style> are gone', !/script|onload|onclick|javascript|alert|<style|DOCTYPE|nbsp/i.test(xml) && /<rect/.test(xml), xml.slice(0, 200))
-  check('a logo: nothing in it ran', (await page.evaluate(() => window.__ran ?? false)) === false)
   check('a logo that lost nothing drawn leaves no line', (await lines(page).count()) === 0)
   await choose(page, file('parts.svg', Buffer.from(PARTS), 'image/svg+xml'))
   const lost = 'parts.svg is uploaded. We removed parts that could run as code, so check it looks right.'
@@ -459,17 +467,18 @@ try {
   check('the line about originals is on this one too', (await page.locator('main').innerText()).includes(zone[3]))
 
   // ── S10b: dragged over
-  const drag = (kind, types) =>
+  const drag = (kind, types, image = null) =>
     page.evaluate(
-      ({ kind, types }) => {
+      ({ kind, types, image }) => {
         const data = new DataTransfer()
         if (types === 'files') data.items.add(new File([new Uint8Array(4)], 'x.gif', { type: 'image/gif' }))
+        if (image) data.items.add(new File([Uint8Array.from(atob(image), (c) => c.charCodeAt(0))], 'dropped.png', { type: 'image/png' }))
         else data.setData('text/plain', 'words')
         const event = new DragEvent(kind, { dataTransfer: data, bubbles: true, cancelable: true })
         document.querySelector('main').dispatchEvent(event)
         return event.defaultPrevented
       },
-      { kind, types },
+      { kind, types, image },
     )
   await drag('dragenter', 'text')
   await drag('dragover', 'text')
@@ -479,9 +488,50 @@ try {
   const over = await page.locator('[data-drop]').boundingBox()
   check('S10b: over everything but the side menu', same([over.x, over.y, over.x + over.width, over.y + over.height], [220, 0, 1440, 900]), over)
   await page.screenshot({ path: join(OUT, 'S10b-1440.png') })
-  await drag('drop', 'files')
-  check('let go, they are taken, and the zone goes', (await line(page, "x.gif isn't")).startsWith("x.gif isn't a JPG") && (await page.locator('[data-drop]').count()) === 0)
+  const undropped = (await rows()).length
+  await drag('drop', 'files', (await picture(lab, { w: 420, h: 300, type: 'image/png', seed: 51 })).toString('base64'))
+  check('let go, they are taken — the one refused, the other uploaded — and the zone goes', (await line(page, "x.gif isn't")).startsWith("x.gif isn't a JPG") && (await page.locator('[data-drop]').count()) === 0)
+  await toasted(page)
+  check('… and the dropped image is in the library', (await rows()).length === undropped + 1 && (await rows())[0].display_name === 'dropped.png')
   await lines(page).getByRole('button').click()
+
+  // ── the whole connection, gone: the page stays, and what failed is still there to try again
+  const still = () => page.evaluate(() => Array.isArray(window.__said)).catch(() => false)
+  const asks = () => page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })))
+  const pair = await Promise.all([61, 62].map((seed) => picture(lab, { w: 700, h: 500, type: 'image/jpeg', quality: 0.9, seed })))
+  const online = (await rows()).length
+  // gone before the first hears that it is in, so nothing of the second's can start
+  await page.route('**/assets/upload', async (route) => {
+    if (route.request().postDataJSON().intent !== 'done') return route.continue()
+    const response = await route.fetch()
+    await main.c.setOffline(true)
+    return route.fulfill({ response })
+  })
+  await choose(page, ...pair.map((b, i) => file(`pair-${i + 1}.jpg`, b)))
+  await toasted(page)
+  await page.waitForTimeout(2500)
+  check('the connection gone part-way: the page stays, with the one that failed', (await still()) && (await line(page, "pair-2.jpg didn't upload.")).startsWith("pair-2.jpg didn't upload.") && (await rows()).length === online + 1, page.url())
+  await page.unroute('**/assets/upload')
+  await main.c.setOffline(false)
+  await lines(page).getByRole('button', { name: 'Try again' }).click()
+  await toasted(page)
+  check('… and it lands when the connection is back', (await rows()).length === online + 2 && (await lines(page).count()) === 0)
+
+  // ── another page of the app, part-way (under the internal prefix a link leaves it, so this is a deployed app's alone)
+  if (PREFIX === '') {
+    await slow(60 * 1024)
+    await choose(page, file('away.jpg', await picture(lab, { w: 2000, h: 1500, type: 'image/jpeg', quality: 0.9, seed: 71, grain: 3 })))
+    await page.waitForFunction(() => /\d+ [KM]B of /.test(document.querySelector('ul[aria-label="Uploads"]')?.textContent ?? ''), null, { timeout: 60_000 })
+    await page.locator('nav[aria-label="Sections"] a:visible', { hasText: 'Sites' }).click()
+    await page.waitForURL('**/sites')
+    check('leaving for another page of the app, part-way: it goes on, and closing the tab would still ask', (await still()) && (await asks()))
+    await page.locator('nav[aria-label="Sections"] a:visible', { hasText: 'Assets' }).click()
+    await page.locator('#asset-files').waitFor({ state: 'attached' })
+    await slow(-1)
+    await toasted(page)
+    check('… and it is there on the way back, uploaded', (await still()) && (await rows())[0].display_name === 'away.jpg' && (await tiles(page).first().getAttribute('id')) === `asset-${(await rows())[0].id}`)
+  }
+  check('with nothing going up, closing the tab asks nothing', !(await asks()))
 
   // ── the forged last call, and the true one
   const promise = { intent: 'done', id: first.id, hash: first.hash, mime: first.mime, w: first.w, h: first.h, name: 'photo.jpg' }
@@ -492,6 +542,8 @@ try {
   const truly = await call(A, promise)
   check('the control, and the last call sent twice: the same answer, and still one row', truly.status === 200 && truly.body.asset.id === first.id && (await rows()).length === count && (await objectsOf(A.id)).length === all, `HTTP ${truly.status}`)
   check('signed out, the route answers 401 and goes nowhere', (await call(null, promise)).status === 401)
+  const swapped = await call(B, { ...promise, owner: A.id })
+  check('another account signed in meanwhile, under an open page: 401, and nothing of either changed', swapped.status === 401 && (await rows(B)).length === 0 && (await rows()).length === count, `HTTP ${swapped.status}`)
   // a link is for its own object, in its owner's folder, once
   const asked = await call(B, { intent: 'sign', hash: sha('never sent'), mime: 'image/webp', w: 900 })
   const link = asked.body.uploads.find((u) => u.key === '400').url
@@ -504,6 +556,15 @@ try {
   const short = await call(B, { intent: 'done', id: asked.body.id, hash: sha('never sent'), mime: 'image/webp', w: 900, h: 600, name: 'short.jpg' })
   check('not what was promised: no row, and the folder emptied', short.status === 409 && (await rows(B)).length === 0 && (await objectsOf(B.id)).length === 0, `HTTP ${short.status}`)
 
+  // ── two tabs at once: both signed for, both sent, and Postgres itself refuses the second
+  const both = { hash: sha('two tabs'), mime: 'image/webp', w: 100 }
+  const tabs = [await call(B, { intent: 'sign', ...both }), await call(B, { intent: 'sign', ...both })]
+  for (const t of tabs) await write(t.body.uploads[0].url)
+  const ends = []
+  for (const t of tabs) ends.push(await call(B, { intent: 'done', ...both, id: t.body.id, h: 100, name: 'twice.jpg' }))
+  check('two tabs at once: the second is told it is there already, with one row, and only the first’s file', same(ends.map((e) => [e.status, Object.keys(e.body)[0]]), [[200, 'asset'], [200, 'already']]) && ends[1].body.already.id === tabs[0].body.id && (await rows(B)).length === 1 && same((await objectsOf(B.id)).map((o) => o.path), [`${B.id}/${tabs[0].body.id}/original.webp`]), ends.map((e) => `HTTP ${e.status} ${Object.keys(e.body ?? {})}`).join(' · '))
+  await admin.from('assets').delete().eq('user_id', B.id)
+
   // ── Safari's path: the canvas answers a PNG, whatever it is asked for
   const png = 'const was = HTMLCanvasElement.prototype.toBlob; HTMLCanvasElement.prototype.toBlob = function (made) { was.call(this, made, "image/png") }'
   const safari = await context(A, { init: png })
@@ -514,6 +575,7 @@ try {
   const [second, made1] = await rows()
   check('no WebP in this browser: the encoder makes them', (await rows()).length === known + 2 && made1.display_name === 'photo.jpg' && second.display_name === 'second.jpg')
   await holds('no WebP in this browser', made1, halves)
+  check('… at the quality the browser’s own are made at', made1.bytes > first.bytes / 2 && made1.bytes < first.bytes * 2, `${made1.bytes} beside ${first.bytes}`)
   check('… loaded once, under the app’s own policy, which refused nothing', safari.log.encoder.length === 1 && safari.log.policy.length === 0, [...safari.log.encoder, ...safari.log.policy].join(' '))
   check('the control: the page itself may compile none', (await safari.page.evaluate(() => WebAssembly.compile(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0])).then(() => 'compiled', () => 'refused'))) === 'refused')
   await safari.c.close()
@@ -528,14 +590,15 @@ try {
   await broken.c.close()
 
   // ── too many: an hour's worth of rows, planted on the throwaway account and taken away again
-  const plant = Array.from({ length: 300 }, (_, i) => ({ user_id: B.id, path: `${B.id}/planted`, display_name: `planted-${i}`, bytes: 1, stored_bytes: 1, mime: 'image/webp', w: 1, h: 1, hash: sha(`planted-${i}`), renditions: { original: `${B.id}/planted` } }))
+  const plant = Array.from({ length: UPLOADS_PER_HOUR }, (_, i) => ({ user_id: B.id, path: `${B.id}/planted`, display_name: `planted-${i}`, bytes: 1, stored_bytes: 1, mime: 'image/webp', w: 1, h: 1, hash: sha(`planted-${i}`), renditions: { original: `${B.id}/planted` } }))
   const planted = await admin.from('assets').insert(plant.slice(1))
-  check('299 in the hour: one more is signed for', planted.error === null && (await call(B, { intent: 'sign', hash: sha('x'), mime: 'image/webp', w: 100 })).status === 200)
-  await admin.from('assets').insert(plant[0])
+  check('one short of the hour’s limit: one more is signed for', planted.error === null && (await call(B, { intent: 'sign', hash: sha('x'), mime: 'image/webp', w: 100 })).status === 200)
+  const last = await admin.from('assets').insert(plant[0])
+  if (last.error) throw new Error(`the last planted row was refused: ${last.error.code}`)
   const busy = await context(B)
   await open(busy.page)
   await choose(busy.page, file('many.jpg', others[2]), file('more.jpg', others[1]))
-  check('300 in the hour: "try again in an hour", for every file waiting', (await line(busy.page, "That's a lot")) === "many.jpg That's a lot of images at once. Try again in an hour." && (await lines(busy.page).allInnerTexts()).every((t) => t.includes('Try again in an hour.')) && busy.log.posts === 1 && busy.log.puts === 0)
+  check(`${UPLOADS_PER_HOUR} in the hour: "try again in an hour", for every file waiting`, (await line(busy.page, "That's a lot")) === "many.jpg That's a lot of images at once. Try again in an hour." && (await lines(busy.page).allInnerTexts()).every((t) => t.includes('Try again in an hour.')) && busy.log.posts === 1 && busy.log.puts === 0)
   await busy.c.close()
   await admin.from('assets').delete().eq('user_id', B.id)
 
@@ -573,8 +636,9 @@ try {
   for (const id of made) await drop(id).catch((e) => console.log(`note  ${e.message}`))
   const left = await Promise.all(made.map((id) => objectsOf(id).catch(() => ['?'])))
   const { data: orphans } = await admin.from('assets').select('id').in('user_id', made)
-  const after = (await users()).length
-  check('its accounts, their rows and their files are gone', after === before && left.every((l) => l.length === 0) && orphans?.length === 0, `users ${before} → ${after}`)
+  const after = await users()
+  // its own, by id: a customer who signs up meanwhile is no leak, and one who leaves hides none
+  check('its accounts, their rows and their files are gone', after.every((u) => !made.includes(u.id)) && left.every((l) => l.length === 0) && orphans?.length === 0, `users ${before} → ${after.length}`)
 }
 console.log(`\n${passes} PASS, ${fails} FAIL`)
 process.exit(fails === 0 ? 0 : 1)

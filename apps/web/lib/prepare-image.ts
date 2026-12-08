@@ -1,5 +1,6 @@
-import { fit, kindOf, QUALITY, renditionWidths, type StoredMime } from './assets.ts'
-import { cleanSvg } from './svg-clean.ts'
+import type { DOMPurify } from 'dompurify'
+import { fit, kindOf, QUALITY, QUIET_MS, renditionWidths, type StoredMime } from './assets.ts'
+import { cleanSvg, svgText } from './svg-clean.ts'
 import type { WebpAsk } from './webp.worker.ts'
 
 /**
@@ -24,14 +25,15 @@ export type Prepared = {
 export type Refused = 'damaged' | 'unoptimized'
 
 export async function prepareImage(file: File): Promise<Prepared | Refused> {
-  return kindOf(file) === 'svg' ? svg(file) : raster(file)
+  // asked for by the first SVG and no sooner. One that will not come is the connection's fault and not the file's: it throws, and the
+  // line may be tried again. Anything a browser throws at the file itself — a canvas it has no room for — it would throw again.
+  const purify = kindOf(file) === 'svg' ? (await import('dompurify')).default : null
+  return (purify === null ? raster(file) : svg(file, purify)).catch(() => 'unoptimized' as const)
 }
 
-async function svg(file: File): Promise<Prepared | Refused> {
-  // asked for by the first SVG and no sooner
-  const { default: purify } = await import('dompurify')
-  const text = await file.text().catch(() => null)
-  const clean = text === null ? null : cleanSvg(text, purify, window)
+async function svg(file: File, purify: DOMPurify): Promise<Prepared | Refused> {
+  const bytes = await file.arrayBuffer().catch(() => null)
+  const clean = bytes === null ? null : cleanSvg(svgText(bytes), purify, window)
   if (clean === null) return 'damaged'
   const original = new Blob([clean.xml], { type: 'image/svg+xml' })
   return { mime: 'image/svg+xml', w: clean.w, h: clean.h, hash: await sha256(original), objects: new Map([['original', original]]), lost: clean.lost }
@@ -88,7 +90,8 @@ async function webp(canvas: HTMLCanvasElement): Promise<Blob | null> {
   if (!without) {
     const blob = await new Promise<Blob | null>((made) => canvas.toBlob(made, 'image/webp', QUALITY))
     if (blob?.type === 'image/webp') return blob
-    without = true
+    // no blob at all is this one image's trouble, and says nothing about the next
+    without = blob !== null
   }
   const { data, width, height } = (canvas.getContext('2d') as CanvasRenderingContext2D).getImageData(0, 0, canvas.width, canvas.height)
   const bytes = await inWorker({ data: data.buffer, width, height, quality: QUALITY * 100 })
@@ -101,12 +104,15 @@ let worker: Worker | null = null
 function inWorker(ask: WebpAsk): Promise<ArrayBuffer | null> {
   return new Promise((resolve) => {
     const answer = (bytes: ArrayBuffer | null) => {
+      window.clearTimeout(late)
       if (bytes === null) {
         worker?.terminate()
         worker = null
       }
       resolve(bytes)
     }
+    // its wasm may be a download that never ends
+    const late = window.setTimeout(() => answer(null), QUIET_MS)
     try {
       worker ??= new Worker(new URL('./webp.worker.ts', import.meta.url), { type: 'module' })
       worker.onmessage = (event: MessageEvent<ArrayBuffer | null>) => answer(event.data)

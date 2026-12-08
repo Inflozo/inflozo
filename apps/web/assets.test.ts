@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { ACCEPT, ASSET_WORDS as W, bytesLabel, fit, kindOf, objectNames, refusal, renditionWidths, toastOf } from './lib/assets.ts'
 import { PLANS } from './lib/plan.ts'
 
@@ -61,7 +62,7 @@ test('a size, as a person reads one', () => {
   assert.equal(bytesLabel(4.2 * MB), '4.2 MB')
   assert.equal(bytesLabel(14 * MB), '14 MB')
   assert.equal(bytesLabel(12), '1 KB')
-  assert.equal(bytesLabel(0), '1 KB')
+  assert.equal(bytesLabel(0), '0 KB')
   assert.equal(bytesLabel(MB - 1), '1 MB', 'never "1024 KB"')
   assert.equal(W.count(240 * KB, 610 * KB), '240 KB of 610 KB')
 })
@@ -74,4 +75,8 @@ test('the toast: one image, several, and none that became smaller', () => {
   assert.deepEqual(toastOf([image('same.png', 3 * KB, 3 * KB)]), { words: 'Uploaded same.png', sizes: null })
   assert.deepEqual(toastOf([image('nearly.png', 3 * KB, 3 * KB - 9)]), { words: 'Uploaded nearly.png', sizes: null }, 'never "3 KB → 3 KB"')
   assert.deepEqual(toastOf([image('a', KB, 2 * KB), image('b', KB, 2 * KB)]), { words: 'Uploaded 2 images', sizes: null })
+})
+
+test('every page of the app loads this file through its shell, so it names the runtime’s two lists and never its index, which holds both emitters', () => {
+  assert.doesNotMatch(readFileSync('lib/assets.ts', 'utf8'), /from '@inflozo\/section-runtime'/)
 })

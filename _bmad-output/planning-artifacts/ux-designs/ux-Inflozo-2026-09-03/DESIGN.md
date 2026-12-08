@@ -394,7 +394,7 @@ browser zoom presents roughly a 720px viewport and keeps the editor, because bro
 reader's accessibility setting and is not the canvas scale FR-D14 refuses. Sign In, the
 Dashboard, Deploy history, Sites and Billing are drawn and usable at 390; the editor, the Section
 Picker, Style Packs, Deploy, Routes, Assets, Editor Cards and the template surfaces are desktop and
-tablet shapes. Opening a project below the floor lands on a designed surface that says so and
+tablet shapes (Assets' library answers 390 too since Story 8.1, 2026-12-08, undrawn and extrapolated). Opening a project below the floor lands on a designed surface that says so and
 offers what does work — it is a state, not a broken layout. **All three widths are drawn since
 2026-09-04**: the editor at 834 (`D8 Editor Below 1440.dc.html` D8a, touch) and at 720 (D8b, a 1440
 display at 200% zoom), the notice at 390 (`D4 Dashboard Sheets and Blocks.dc.html` D4f). **D8's one

@@ -18,7 +18,8 @@ export default defineConfig({
   testDir: '.',
   // Story 5.22: and the floor's touch journeys, which may tap — kept out of the journey, whose first test refuses a pointer
   // Story 6.5: and mode resolution — the truth table over FR-E4's three inputs and the theme-way/canvas-way agreement sweep
-  testMatch: ['journey.spec.mjs', 'floor.spec.mjs', 'mode.spec.mjs'],
+  // Story 8.1's Review: and the image library — the optimiser and the upload's queue, with Supabase stood in for
+  testMatch: ['journey.spec.mjs', 'floor.spec.mjs', 'mode.spec.mjs', 'assets.spec.mjs'],
   outputDir: './test-results',
   fullyParallel: false,
   workers: 1,

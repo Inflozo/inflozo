@@ -1979,8 +1979,10 @@ grant  execute on function public.sync_project_doc(uuid, jsonb, bigint, text, js
 -- IT COMES OFF IN ONE STATEMENT, the runbook if a live session's read ever fails because of it:
 --     alter role authenticator reset pgrst.db_pre_request; notify pgrst, 'reload config';
 --
--- WHAT IT DOES NOT COVER: Storage and Realtime, which are not PostgREST. This app reaches Storage only
--- through the service role and has no Realtime at all (R-191). And the wiring is a ROLE setting, not an
+-- WHAT IT DOES NOT COVER: Storage and Realtime, which are not PostgREST. This app has no Realtime at all
+-- (R-191), and reached Storage only through the service role until Story 7.29; since then, and Story 8.1,
+-- an owner's images are signed, listed and removed on their own session, so an ended session's token may
+-- reach its own `assets` folder until it expires (read, not executed; DW-437). And the wiring is a ROLE setting, not an
 -- object in `public`, so the RLS gate's schema diff cannot see it: RLS-TEST.sql asserts it from
 -- `pg_db_role_setting`, and `run-verify-sign-out-everywhere.py`'s `rest-refused` re-executes it on
 -- production on every run (VERIFY-AT-BUILD.md — a platform reset of `authenticator` would reopen DW-40

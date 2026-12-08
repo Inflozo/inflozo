@@ -10,7 +10,9 @@ import { z } from '../lib/zod.ts'
  * THE FOLDER IS THE CALLER'S OWN, ALWAYS: `{userId}/{assetId}/…`, the user id the session's and never the body's. So an id that is
  * somebody else's names a folder that is empty, and no forged call can read, count or empty another account's.
  *
- * What the browser is believed about: the hash and the width, for their shape alone. A false one breaks only its sender's theme.
+ * What the browser is believed about: the hash and the width, for their shape alone, and each object's type, which Storage keeps as
+ * the sender said it. A false one breaks only its sender's theme. Nothing here reads a byte (the spec, "Why the browser's cleaning is
+ * enough here"), and what an account may write to its folder without this route at all is DW-437's.
  */
 
 const BUCKET = 'assets'
@@ -20,7 +22,8 @@ const TILE = 'id, display_name, bytes, mime'
 export type Tile = { id: string; display_name: string; bytes: number; mime: string }
 
 const px = z.number().int().min(1).max(100_000).nullable()
-const image = { hash: z.string().regex(/^[0-9a-f]{64}$/), mime: z.enum(STORED_MIMES), w: px }
+// `owner` is whose library the page was drawn for: another tab may have signed in to somebody else's since
+const image = { owner: z.uuid(), hash: z.string().regex(/^[0-9a-f]{64}$/), mime: z.enum(STORED_MIMES), w: px }
 
 /** THE ONE SCHEMA of the boundary. A WebP says how wide it is, inside the cap: the width decides which objects must be there. */
 export const AssetCall = z
@@ -55,22 +58,30 @@ export type AssetWorld = {
 
 export type AssetAnswer =
   | { status: 200; body: { id: string; uploads: { key: string; url: string }[] } | { already: Tile } | { asset: Tile } }
-  | { status: 409 | 429 | 502; body: null }
+  | { status: 401 | 409 | 429 | 502; body: null }
 
-export function answerAsset(world: AssetWorld, call: AssetCall): Promise<AssetAnswer> {
+export async function answerAsset(world: AssetWorld, call: AssetCall): Promise<AssetAnswer> {
+  // the account the page belongs to is signed out, and its images go in nobody else's library
+  if (call.owner !== world.userId) return { status: 401, body: null }
   return call.intent === 'sign' ? sign(world, call) : done(world, call)
 }
 
 const HOUR_MS = 60 * 60 * 1000
 
-async function sign({ db, userId }: AssetWorld, call: Extract<AssetCall, { intent: 'sign' }>): Promise<AssetAnswer> {
+/** What stops one more image this hour; null when nothing does */
+async function tooMany(db: SupabaseClient, userId: string): Promise<AssetAnswer | null> {
   const { count, error } = await db
     .from('assets')
     .select('id', { count: 'exact', head: true })
     .eq('user_id', userId)
     .gte('created_at', new Date(Date.now() - HOUR_MS).toISOString())
   if (error || count === null) return unread('the hour could not be counted', error)
-  if (count >= UPLOADS_PER_HOUR) return { status: 429, body: null }
+  return count >= UPLOADS_PER_HOUR ? { status: 429, body: null } : null
+}
+
+async function sign({ db, userId }: AssetWorld, call: Extract<AssetCall, { intent: 'sign' }>): Promise<AssetAnswer> {
+  const full = await tooMany(db, userId)
+  if (full !== null) return full
 
   const held = await tileWhere(db, userId, 'hash', call.hash)
   if ('error' in held) return unread('the library could not be read', held.error)
@@ -80,7 +91,7 @@ async function sign({ db, userId }: AssetWorld, call: Extract<AssetCall, { inten
   const uploads = await Promise.all(
     Object.entries(objectNames(call.mime, call.w)).map(async ([key, name]) => {
       const { data, error } = await db.storage.from(BUCKET).createSignedUploadUrl(`${userId}/${id}/${name}`)
-      if (error) console.error('assets: an upload could not be signed', { message: error.message })
+      if (error) console.error('assets: an upload could not be signed', { code: error.name })
       return { key, url: data?.signedUrl ?? null }
     }),
   )
@@ -103,7 +114,7 @@ async function done({ db, userId, insert }: AssetWorld, call: Extract<AssetCall,
   const empty = async () => {
     if (stored.length === 0) return
     const { error } = await bucket.remove(stored.map((o) => `${folder}/${o.name}`))
-    if (error) console.error('assets: a folder could not be emptied', { message: error.message })
+    if (error) console.error('assets: a folder could not be emptied', { code: error.name })
   }
 
   // EXACTLY WHAT WAS PROMISED — each object the width and the type call for, of that type, and nothing else beside them
@@ -113,6 +124,13 @@ async function done({ db, userId, insert }: AssetWorld, call: Extract<AssetCall,
   if (stored.length !== names.length || !names.every((n) => sizes.has(n))) {
     await empty()
     return { status: 409, body: null }
+  }
+
+  // AND AGAIN WHERE THE ROW IS WRITTEN: signing writes none, so any number may be signed for before the first is counted
+  const full = await tooMany(db, userId)
+  if (full !== null) {
+    if (full.status === 429) await empty()
+    return full
   }
 
   const renditions = Object.fromEntries(Object.entries(promised).map(([key, n]) => [key, `${folder}/${n}`]))

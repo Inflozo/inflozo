@@ -34,8 +34,26 @@ export function cleanSvg(text: string, purify: DOMPurify, dom: Dom): CleanSvg | 
   withoutCdata(root)
   const clean = purify.sanitize(root, { ...PURIFY, RETURN_DOM_FRAGMENT: true })?.firstElementChild
   if (clean?.localName !== 'svg') return null
-  const lost = purify.removed.some((r) => 'element' in r && (r.element as Element).namespaceURI === SVG && !UNDRAWN.includes((r.element as Element).localName))
-  return { xml: new dom.XMLSerializer().serializeToString(clean), ...sizeOf(clean), lost }
+  const xml = new dom.XMLSerializer().serializeToString(clean)
+  const lost = purify.removed.some((r) => {
+    if ('element' in r) return (r.element as Element).namespaceURI === SVG && !UNDRAWN.includes((r.element as Element).localName)
+    // and an `id` DOMPurify will not have (a gradient called "title", say) that something is still painted by
+    return r.attribute?.name === 'id' && xml.includes(`#${r.attribute.value}`)
+  })
+  return { xml, ...sizeOf(clean), lost }
+}
+
+/** The file's words, in the encoding it is in: what its first bytes mark, else what its XML declaration says, else UTF-8. A
+ *  declaration that could be read at all is in no UTF-16, whatever it says (some programs write that and save the other). */
+export function svgText(bytes: ArrayBuffer): string {
+  const [a, b] = new Uint8Array(bytes)
+  const says = /^\s*<\?xml[^>]*?\sencoding\s*=\s*["'](?!utf|ucs)([\w.:-]+)/i.exec(new TextDecoder('latin1').decode(bytes.slice(0, 200)))?.[1]
+  const encoding = a === 0xff && b === 0xfe ? 'utf-16le' : a === 0xfe && b === 0xff ? 'utf-16be' : (says ?? 'utf-8')
+  try {
+    return new TextDecoder(encoding).decode(bytes)
+  } catch {
+    return new TextDecoder().decode(bytes)
+  }
 }
 
 /** The DOCTYPE dropped, with the plain-text entities it declared put where they were named: older Illustrator writes its own
@@ -50,23 +68,39 @@ function withoutDoctype(text: string): string {
 
 /** Each `<style>` rule written into the `style` of what it matches, before what is already there: DOMPurify takes the tag out, and
  *  a logo coloured by one (as Illustrator saves them) would turn black. The sheet is read and never adopted, so nothing it names
- *  is fetched.
- *  ponytail: source order stands in for specificity, and an `@media` rule is dropped; a logo's own classes need neither. */
+ *  is fetched. In the cascade's order — the heavier selector last, and of two alike the later. A sheet or a rule for print, or for
+ *  a dark page, is not how the file looks and is passed over.
+ *  ponytail: a selector's weight is counted by its marks, so `:not()` and `:where()` weigh what they hold; a logo has neither. */
 function inlineStyles(doc: Document, dom: Dom): void {
   const sheet = new dom.CSSStyleSheet()
-  sheet.replaceSync([...doc.getElementsByTagNameNS(SVG, 'style')].map((s) => s.textContent).join('\n'))
-  const painted = new Map<Element, string>()
+  const sheets = [...doc.getElementsByTagNameNS(SVG, 'style')].filter((s) => /^\s*(all|screen)?\s*$/i.test(s.getAttribute('media') ?? ''))
+  sheet.replaceSync(sheets.map((s) => s.textContent).join('\n'))
+  const painted = new Map<Element, { weight: number; css: string }[]>()
   for (const rule of sheet.cssRules) {
     if (!('selectorText' in rule)) continue
     const { selectorText, style } = rule as CSSStyleRule
-    try {
-      for (const el of doc.querySelectorAll(selectorText)) painted.set(el, `${painted.get(el) ?? ''}${style.cssText} `)
-    } catch {
-      /* a selector this parser does not know matches nothing */
+    // each of a list weighs its own; a selector that holds a list inside it is taken whole
+    for (const selector of /[([]/.test(selectorText) ? [selectorText] : selectorText.split(',')) {
+      try {
+        for (const el of doc.querySelectorAll(selector)) {
+          const rules = painted.get(el) ?? []
+          rules.push({ weight: weightOf(selector), css: style.cssText })
+          painted.set(el, rules)
+        }
+      } catch {
+        /* a selector this parser does not know matches nothing */
+      }
     }
   }
-  for (const [el, rules] of painted) el.setAttribute('style', `${rules}${el.getAttribute('style') ?? ''}`.trim())
+  for (const [el, rules] of painted) {
+    rules.sort((a, b) => a.weight - b.weight)
+    el.setAttribute('style', [...rules.map((r) => r.css), el.getAttribute('style') ?? ''].join(' ').trim())
+  }
 }
+
+/** Ids, then classes and their like, then names */
+const weightOf = (selector: string): number =>
+  [/#[\w-]+/g, /[.[:][\w-]+/g, /(?:^|[\s>+~])[a-z][\w-]*/gi].reduce((n, kind) => n * 1000 + (selector.match(kind)?.length ?? 0), 0)
 
 /** An HTML document, which is where DOMPurify works, holds no CDATA: the same words, as text */
 function withoutCdata(node: Node): void {

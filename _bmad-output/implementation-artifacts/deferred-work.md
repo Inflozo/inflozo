@@ -11667,5 +11667,8 @@ severity: medium
 origin: Story 8.1's Create (2026-12-08). The objects are written before the row (AD-32, the bytes never crossing a function), and the `assets_owner` Storage
   policy lets a signed-in owner write to their own folder with no row at all; FR-K3's meter counts `assets.stored_bytes` alone.
 owner: Story 8.3 (the quota meter), whose card carries it with its id (R-195).
+added: Story 8.1's Review (2026-12-08), three more ways round the upload route that the same policy leaves, none of them reachable from the page. The bucket sets no
+  `file_size_limit` and no `allowed_mime_types` (read off production), so the 10 MB and the types are the browser's word; the 300 an hour are counted by rows, which
+  their owner may delete; and a token whose session was ended (R-223) may still reach that folder until it expires, at most an hour (read, not executed).
 location: `supabase/migrations/20260904120000_complete_schema.sql:1559` (`assets_owner`) · Story 8.1's upload route
 reason: nobody but the owner has an account before launch, deleting an account empties its folder, and what counts as room used is 8.3's to decide.

@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import createDOMPurify from 'dompurify'
 import { JSDOM } from 'jsdom'
-import { cleanSvg } from './lib/svg-clean.ts'
+import { cleanSvg, svgText } from './lib/svg-clean.ts'
 
 /* STORY 8.1 — an SVG is clean before it is sent. The vectors are ROUND-3-REPORT F7's, each with its CONTROL: what must not come
    out is first shown to be in the file that went in, and the drawing around it must survive, so "gone" is never "all gone". */
@@ -76,6 +76,46 @@ test('a logo coloured by a <style> keeps its colours, in the order the cascade w
   assert.match(styled('.two{opacity:.1}.two{opacity:.2}').xml, /style="opacity: 0\.1; opacity: 0\.2; opacity:\.5"/)
   // what no selector here can match, or is no rule at all, is passed over
   assert.match(styled('.two:hover{fill:red}@media print{.two{fill:red}}.cls-1::nope(){fill:red}').xml, /class="two" d="M1 1"\/>/)
+})
+
+test('two rules at odds are settled as the browser settles them: the heavier selector, then the later', () => {
+  const fill = (css: string) => {
+    const read = new window.DOMParser().parseFromString(out(`<svg ${X}>${css}<g class="g"><path id="a" class="b" d="M0 0"/></g></svg>`).xml, 'image/svg+xml')
+    const style = read.querySelector('path')?.getAttribute('style') ?? ''
+    return style.match(/fill: (\w+);(?!.*fill)/)?.[1]
+  }
+  assert.equal(fill('<style>#a{fill:red}.b{fill:blue}</style>'), 'red')
+  assert.equal(fill('<style>.b{fill:red}path{fill:blue}*{fill:green}</style>'), 'red')
+  assert.equal(fill('<style>.g .b{fill:red}.b{fill:blue}</style>'), 'red')
+  assert.equal(fill('<style>#a,path{fill:red}.b{fill:blue}</style>'), 'red', 'each of a list weighs its own')
+  assert.equal(fill('<style>path,g{fill:red}.b{fill:blue}</style>'), 'blue')
+  assert.equal(fill('<style>.b{fill:red}.b{fill:blue}</style>'), 'blue', 'the control: alike, the later')
+  // a sheet for print, or for a dark page, is not how the file looks
+  for (const media of ['print', '(prefers-color-scheme: dark)']) assert.equal(fill(`<style>.b{fill:red}</style><style media="${media}">.b{fill:blue}</style>`), 'red', media)
+  for (const media of ['', 'all', ' Screen ']) assert.equal(fill(`<style>.b{fill:red}</style><style media="${media}">.b{fill:blue}</style>`), 'blue', `the control: ${media}`)
+})
+
+test('a gradient whose id DOMPurify will not have says so, where something is painted by it', () => {
+  const named = (id: string, by: string) => out(`<svg ${X}><linearGradient id="${id}"/><path fill="${by}" d="M0 0"/></svg>`)
+  assert.equal(named('title', 'url(#title)').lost, true)
+  assert.equal(named('title', 'red').lost, false, 'nothing is painted by it')
+  const kept = named('g', 'url(#g)')
+  assert.equal(kept.lost, false, 'the control: any other id')
+  assert.match(kept.xml, /id="g"/)
+})
+
+test('a file is read in the encoding it is in', () => {
+  const bytes = (text: string, encoding: BufferEncoding, mark: number[] = []) => new Uint8Array([...mark, ...Buffer.from(text, encoding)]).buffer
+  const file = (says: string) => `<?xml version="1.0" encoding="${says}"?><svg ${X}><text>café</text></svg>`
+  for (const [what, read] of [
+    ['UTF-8', bytes(file('UTF-8'), 'utf8')],
+    ['UTF-8, marked', bytes(file('UTF-8'), 'utf8', [0xef, 0xbb, 0xbf])],
+    ['Latin-1, as old Illustrator offers', bytes(file('ISO-8859-1'), 'latin1')],
+    ['UTF-16, marked', bytes(file('UTF-16'), 'utf16le', [0xff, 0xfe])],
+    ['UTF-8 that says it is UTF-16', bytes(file('utf-16'), 'utf8')],
+    ['UTF-8 that says it is nothing known', bytes(file('x-nope'), 'utf8')],
+  ] as const) assert.match(out(svgText(read)).xml, /<text>café<\/text>/, what)
+  assert.match(svgText(bytes(`<svg ${X}><text>café</text></svg>`, 'utf8')), /café/, 'one that says nothing')
 })
 
 test('a DOCTYPE goes, and the entities it declared are put where they were named', () => {

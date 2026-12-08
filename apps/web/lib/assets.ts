@@ -16,6 +16,9 @@ export const QUALITY = 0.82
 /** NFR-3's upload limit: images an account may add in an hour */
 export const UPLOADS_PER_HOUR = 300
 
+/** How long a call, an encoder, or an upload whose bytes have stopped moving may say nothing before its file is given up on */
+export const QUIET_MS = 120_000
+
 /** What is stored: every raster becomes a WebP, and an SVG stays one */
 export const STORED_MIMES = ['image/webp', 'image/svg+xml'] as const
 export type StoredMime = (typeof STORED_MIMES)[number]
@@ -49,9 +52,9 @@ export function objectNames(mime: StoredMime, w: number | null): Record<string, 
 
 const MB = 1024 * 1024
 
-/** "380 KB", "4.2 MB" */
+/** "380 KB", "4.2 MB" — and "0 KB" for nothing at all, never for a little */
 export function bytesLabel(bytes: number): string {
-  const kb = Math.max(1, Math.round(bytes / 1024))
+  const kb = bytes === 0 ? 0 : Math.max(1, Math.round(bytes / 1024))
   return kb < 1024 ? `${kb} KB` : `${Math.round((bytes / MB) * 10) / 10} MB`
 }
 
@@ -84,6 +87,8 @@ export const ASSET_WORDS = {
   lost: (name: string) => `${name} is uploaded. We removed parts that could run as code, so check it looks right.`,
   signedOut: "You're signed out. Sign in again to upload.",
   tooMany: "That's a lot of images at once. Try again in an hour.",
+  // the page's own: the list it could not read
+  unread: "We couldn't load your images just now. Try again in a moment.",
 } as const
 
 /** What stops a file before anything is read or sent, as the sentence its line says; null when nothing does */

@@ -6710,7 +6710,7 @@ async function main() {
     // Story 5.20 made the harness a layout with a page per canvas, so a canvas's page is refused too; Story 5.24b (DW-91)
     // added the page that throws on purpose for the gate's error-title test, and Story 5.24e (DW-303) the connect wizard's
     // Story 7.27c — and B14a's compat form on the real ProjectCard (`/harness/card`)
-    for (const path of ['/harness/editor', '/harness/editor/paywall', '/harness/canvas', '/harness/error', '/harness/connect', '/harness/card']) {
+    for (const path of ['/harness/editor', '/harness/editor/paywall', '/harness/canvas', '/harness/error', '/harness/connect', '/harness/card', '/harness/assets']) {
       const r = await context.request.get(at(path), { maxRedirects: 0 })
       check(`step 79 — R-146: ${path} answers 404 on the deployed site — the keyboard harness is the gate's alone`, r.status() === 404, `HTTP ${r.status()}`)
     }

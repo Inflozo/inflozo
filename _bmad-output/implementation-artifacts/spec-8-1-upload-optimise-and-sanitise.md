@@ -2,7 +2,7 @@
 title: 'Story 8.1 — Upload, optimise and sanitise'
 type: 'feature'
 created: '2026-12-08'
-status: 'in-progress'
+status: 'in-review'
 baseline_commit: '74bf11ca33b0649bd23b222979892767211e347e'
 owner_test: pending
 review_loop_iteration: 0
@@ -146,6 +146,29 @@ Story 7.29 reads (AD-12, DW-345).
 - Given the toast's **View**, when pressed, then the new tile is scrolled to and focused (8.5 makes it open the details).
 - Given a project document that names the new image's id, when its theme is compiled, then Story 7.29's `readPictures` accepts the row as it is.
 
+### Review Findings
+
+Five layers: four read the code, and the fifth ran on the real services (Verification). No decision for the owner.
+
+- [x] [Review][Patch] High: a connection lost part-way took the customer off the page, and every failed file with its **Try again** with it. The page re-read itself after each upload,
+  and Next turns a re-read that fails into a whole navigation; a session that ended did the same. The re-read is gone: the page already draws what it uploaded [`uploader.tsx`]
+- [x] [Review][Patch] Medium: nothing in CI ran the upload in a browser, so a change could break it, or break it for Safari alone, and publish. The keyboard gate now makes and sends real
+  images on every push, on both encoders [`harness/assets`, `tools/keyboard/assets.spec.mjs`]
+- [x] [Review][Patch] Medium: one file that stalled held up every file behind it until a reload; it is now given up on after two silent minutes, with Try again [`uploader.tsx`, `prepare-image.ts`]
+- [x] [Review][Patch] Medium: signing in to a second account in another tab sent the first page's images to the second account's library. The call now says whose it is; 401 [`asset-upload.ts`]
+- [x] [Review][Patch] Medium: the 300 an hour were counted as a link was signed and not as the row was written, so any number signed for at once all passed [`asset-upload.ts`]
+- [x] [Review][Patch] Medium: a logo could change its colours without a word: of two rules at odds the later won where a browser takes the heavier; a sheet for print was painted on; a
+  gradient whose name DOMPurify will not have lost it; and a file not in UTF-8 lost its accents. The first two are right now, the third says "check it looks right", the fourth is read [`svg-clean.ts`]
+- [x] [Review][Patch] Medium: the first upload took **Choose files** off the page and the keyboard's place with it; it goes to the new image [`uploader.tsx`]
+- [x] [Review][Patch] Low: an image the browser had no room to draw said "didn't upload" with a Try again that could never work; one canvas that failed sent every later image to the fallback
+  encoder [`prepare-image.ts`]
+- [x] [Review][Patch] Low: every tile was drawn again as each byte count moved; "1 KB of 610 KB" before any was sent; a sentence outside the one list; Storage's messages logged where only
+  codes may be; a test that the shell never loads both emitters again; the encoder's reason beside `proxy.ts`'s matcher
+- [x] [Review][Patch] Low: the walk never met Postgres's own refusal of a second copy, never compared Safari's quality, pressed no ⌘K, dropped no image it would take, and never left the page
+  part-way; one of its checks could not fail, its 300 was a copy, and its clean-up was judged by a count a customer could change [`run-verify-assets.mjs`]
+- [x] [Review][Patch] Low: documents: EXPERIENCE and DESIGN said Assets has no phone shape; SCHEMA said the app reaches Storage by the service role alone; §99 said "cut short" of every browser
+- [x] [Review][Defer] The Storage policy leaves three more ways round the upload route, none of them from the page: added to DW-437, which Story 8.3's card carries — deferred, a Storage change
+
 ## Design Notes
 
 **What moved, and where (R-195).** Each is written on the receiving card:
@@ -219,10 +242,19 @@ upload limit, which no story had; the same photo uploaded from two kinds of brow
 through the index put 86 KB on every page); the Kit's `Progress` truncates a long name; and the keyboard's place is kept when a line goes (Try again's passes to the new tile, the last Dismiss's
 to the page).
 
+**The Review's results (2026-12-08):**
+- **The walk on `app.inflozo.com`, on the owner's go in the session: green on the Dev deployment** (`46132af6`, `dpl_BZB2PRE92DSjVu89kLogdud6dHmA`, CI's jobs green, the full `pnpm keyboard`
+  among them): 0 FAIL, 135 PASS, users 29 before and after. So the encoder Safari needs runs as Vercel serves it.
+- **Read apart, signed out:** `POST /assets/upload` is 401, `no-store` and no redirect, over six bodies (control: a path beside it redirects). The worker's file and both `.wasm` files carry no
+  content-security policy, and the deployed worker made a see-through WebP from the sign-in page, which was itself refused the same compile.
+- **The schema (R-99): nothing owed.** Every column, key, grant and policy the code uses was read off production, read only. The `assets` bucket is private, with no size or type limit (DW-437).
+- **The two packages:** at their pins, npm's own hashes, and no advisory for either (control: `dompurify` 2.0.0 has 27).
+- **Each defect was seen red first, or its fix seen red under a planted reversion:** the lost connection and the lost focus against Dev's own code, the rest by reversion.
+
 **For the Review to read:** the walk on `app.inflozo.com`, which is also the first time the worker's file is served by Vercel; and the full `pnpm keyboard`, of which Dev ran only the skip link
 (CI runs it all).
 
-**Real infrastructure (R-82):** Supabase's Auth, database and Storage (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`). Vercel serves nothing of this until the Dev push deploys. Resend,
+**Real infrastructure (R-82):** Supabase's Auth, database and Storage (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`). Vercel has served it since the Dev push. Resend,
 Dodo and the Ghost test server T1 are not touched by this story.
 
 ## Owner's manual test

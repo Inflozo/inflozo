@@ -66,6 +66,8 @@ const HARNESS_ONLY = [
   join('harness', 'pilots', 'page.tsx'),
   // Story 7.27c — B14a's compat form on the real ProjectCard, so the floor rows measure it (no real fix exists to plant, R-304)
   join('harness', 'card', 'page.tsx'),
+  // Story 8.1's Review — the image library, so the keyboard gate makes and sends real images on every push
+  join('harness', 'assets', 'page.tsx'),
 ]
 
 test('every page under /app is inside the (authed) group, or named as public here', () => {

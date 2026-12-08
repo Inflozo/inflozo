@@ -5444,7 +5444,8 @@ So that running out is never a surprise.
 below the cap; **Inflozo never auto-deletes** (UX-DR7)
 **And** deploy artifacts and pre-Inflozo snapshots are **excluded from the quota**
 **And** *(DW-437, from Story 8.1's Create, 2026-12-08)* bytes in the `assets` bucket that no row counts — an upload abandoned part-way, or written
-straight to Storage by its owner — cannot hold room the meter does not see for good.
+straight to Storage by its owner — cannot hold room the meter does not see for good; and the three other ways round the upload route DW-437 names
+(a file's size and type, the hour's limit, an ended session) are each closed or accepted there by name *(from 8.1's Review)*.
 
 **FRs:** FR-K3. · **Frame:** `S10 Assets.dc.html` S10a. · **Owner test:** yes.
 

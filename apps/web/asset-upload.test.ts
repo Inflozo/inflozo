@@ -59,7 +59,7 @@ function world({ down = null }: { down?: 'count' | 'all' | null } = {}) {
   }
   return {
     rows, objects, signed, insert, db,
-    ask: (call: unknown, userId = OWNER, with_ = insert) => answerAsset({ db, userId, insert: with_ }, AssetCall.parse(call)),
+    ask: (call: unknown, userId = OWNER, with_ = insert) => answerAsset({ db, userId, insert: with_ }, AssetCall.parse({ owner: userId, ...(call as object) })),
     /** what the browser's PUTs leave behind */
     store: (userId: string, id: string, files: Record<string, number>, type = 'image/webp') => {
       for (const [name, size] of Object.entries(files)) objects.set(`${userId}/${id}/${name}`, { type, size })
@@ -220,6 +220,28 @@ test('too many: the limit is an hour’s, and the caller’s own', async () => {
   assert.equal(w.signed.length, links, 'nothing is signed for')
 })
 
+test('too many, though every one was signed for before the first was counted: the row is refused too, and its folder emptied', async () => {
+  const w = world()
+  const id = await sent(w)
+  for (let i = 0; i < UPLOADS_PER_HOUR - 1; i += 1) w.rows.push({ id: crypto.randomUUID(), user_id: OWNER, hash: crypto.randomUUID(), created_at: new Date().toISOString() } as Row)
+  const last = idOf(await w.ask({ intent: 'sign', ...photo, hash: 'd4'.repeat(32) }))
+  w.store(OWNER, last, PHOTO)
+  assert.equal((await w.ask(done(id))).status, 200, 'the hour’s last')
+  assert.deepEqual(await w.ask(done(last, { hash: 'd4'.repeat(32) })), { status: 429, body: null })
+  assert.equal(w.rows.length, UPLOADS_PER_HOUR)
+  assert.deepEqual([...w.objects.keys()].filter((path) => path.includes(last)), [])
+  assert.equal((await w.ask(done(id))).status, 200, 'and one that has its row is still answered with it')
+})
+
+test('another account signed in meanwhile: a page’s images go in its own account’s library and in no other', async () => {
+  const w = world()
+  const id = await sent(w)
+  const links = w.signed.length
+  for (const call of [{ intent: 'sign', ...photo }, done(id)]) assert.deepEqual(await w.ask({ ...call, owner: OWNER }, OTHER), { status: 401, body: null })
+  assert.deepEqual([w.signed.length, w.rows.length, w.objects.size], [links, 0, 4])
+  assert.equal((await w.ask({ ...done(id), owner: OWNER })).status, 200, 'the control: its own')
+})
+
 test('a database that cannot answer is a 502, and never "you have none"', async () => {
   const w = world({ down: 'all' })
   await quietly(async () => {
@@ -235,13 +257,14 @@ test('a database that cannot answer is a 502, and never "you have none"', async 
 })
 
 test('the one schema: what the browser says is held to its shape', () => {
-  const takes = (call: object) => AssetCall.safeParse(call).success
+  const takes = (call: object) => AssetCall.safeParse({ owner: OWNER, ...call }).success
   const id = crypto.randomUUID()
   assert.ok(takes({ intent: 'sign', ...photo }))
   assert.ok(takes(done(id)))
   assert.ok(takes({ intent: 'sign', ...logo, w: null }))
   for (const [what, call] of [
     ['no intent', photo],
+    ['nobody’s', { intent: 'sign', ...photo, owner: undefined }],
     ['another intent', { intent: 'drop', ...photo }],
     ['a hash that is not one', { intent: 'sign', ...photo, hash: '../x' }],
     ['a hash in capitals', { intent: 'sign', ...photo, hash: 'A1'.repeat(32) }],

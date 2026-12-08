@@ -1,16 +1,14 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { memo, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Banner } from '@/components/kit/banner'
 import { Button, IconButton } from '@/components/kit/button'
-import { ring } from '@/components/kit/greyed'
 import { Upload, X } from '@/components/kit/icons'
 import { Progress } from '@/components/kit/loading'
 import { BusyLabel } from '@/components/kit/submit'
 import { Toast } from '@/components/kit/toast'
 import { UploadButton } from '@/components/shell/shell'
-import { ACCEPT, ASSET_FILES, ASSET_WORDS as W, bytesLabel, refusal, toastOf } from '@/lib/assets'
+import { ACCEPT, ASSET_FILES, ASSET_WORDS as W, bytesLabel, QUIET_MS, refusal, toastOf } from '@/lib/assets'
 import { prepareImage } from '@/lib/prepare-image'
 import { isApp } from '@/routing'
 import type { Tile } from '@/server/asset-upload'
@@ -38,7 +36,8 @@ type State = {
   /** whose queue this is: another account signed in to the same tab starts with none of it */
   owner: string
   lines: readonly Line[]
-  /** what this tab uploaded, newest first: drawn before the server's own list has it */
+  /** what this tab uploaded, newest first: drawn with the server's own list, which is never read again for it. Next makes a re-read
+   *  that fails, the connection or the session gone, a whole navigation, and that would take every failed file with it */
   added: readonly Tile[]
   toast: { words: string; sizes: string | null; tile: string } | null
   /** what the live region has said lately. A list, so two things said at once are both heard */
@@ -90,8 +89,11 @@ async function run() {
   window.addEventListener('beforeunload', warn)
   set({ toast: null })
   const done: { name: string; from: number; to: number; tile: string }[] = []
+  let { owner } = state
   for (let line = waiting(); line !== undefined; line = waiting()) {
     const tile = await upload(line)
+    if (state.owner !== owner) done.length = 0
+    owner = state.owner
     if (tile !== null) done.unshift({ name: line.file.name, from: line.file.size, to: tile.bytes, tile: tile.id })
   }
   running = false
@@ -100,9 +102,10 @@ async function run() {
   if (newest !== undefined) set({ toast: { ...toastOf(done), tile: newest.tile } })
 }
 
-/** Try again goes as its file lands, and takes the keyboard's place with it: kept on what the file became, never lost to the top */
-function refocus(key: number, to: string) {
-  if (document.getElementById(lineId(key))?.contains(document.activeElement)) requestAnimationFrame(() => document.querySelector<HTMLElement>(to)?.focus({ preventScroll: true }))
+/** What held the keyboard's place is about to go — a line as its file lands, or Choose files as the first image does: it is kept on
+ *  what comes instead, never lost to the top */
+function refocus(from: string, to: string) {
+  if (document.getElementById(from)?.contains(document.activeElement)) requestAnimationFrame(() => document.querySelector<HTMLElement>(to)?.focus({ preventScroll: true }))
 }
 
 const waiting = () => state.lines.find((l) => l.step === 'waiting')
@@ -110,14 +113,20 @@ const waiting = () => state.lines.find((l) => l.step === 'waiting')
 /** One file, from the browser's copy to a row. Its line is gone when it lands, and says why when it does not. */
 async function upload({ key, file }: Line): Promise<Tile | null> {
   const { name } = file
+  const { owner } = state
+  // another account has taken this tab's queue meanwhile: nothing of this one's is put in it, and nothing more of this one's is sent
+  const left = () => state.owner !== owner
   const ends = (step: 'failed' | 'said', words: string) => {
-    refocus(key, `#${lineId(key)} button`)
+    if (left()) return null
+    refocus(lineId(key), `#${lineId(key)} button`)
     setLine(key, { step, words, again: false })
     say(words)
     return null
   }
-  const owner = state.owner
-  const show = (tile: Tile) => set({ added: [tile, ...state.added.filter((t) => t.id !== tile.id)] })
+  const show = (tile: Tile) => {
+    refocus(CHOOSE, `#${tileId(tile.id)}`)
+    set({ added: [tile, ...state.added.filter((t) => t.id !== tile.id)] })
+  }
   try {
     setLine(key, { step: 'optimizing' })
     say(W.isOptimizing(name))
@@ -125,7 +134,9 @@ async function upload({ key, file }: Line): Promise<Tile | null> {
     if (typeof image === 'string') return ends('said', W[image](name))
     const { mime, w, h, hash, objects } = image
 
-    const signed = await post({ intent: 'sign', hash, mime, w })
+    if (left()) return null
+    const signed = await post({ intent: 'sign', owner, hash, mime, w })
+    if (left()) return null
     if ('already' in signed) {
       show(signed.already)
       return ends('said', W.already(name))
@@ -139,21 +150,21 @@ async function upload({ key, file }: Line): Promise<Tile | null> {
       before += blob.size
     }
 
-    const answer = await post({ intent: 'done', id: signed.id, hash, mime, w, h, name: name.slice(0, 255) })
-    if (state.owner !== owner) return null
+    const answer = await post({ intent: 'done', owner, id: signed.id, hash, mime, w, h, name: name.slice(0, 255) })
+    if (left()) return null
     const tile = 'asset' in answer ? answer.asset : answer.already
     show(tile)
     if ('already' in answer) return ends('said', W.already(name))
     if (image.lost) ends('said', W.lost(name))
     else {
-      refocus(key, `#${tileId(tile.id)}`)
+      refocus(lineId(key), `#${tileId(tile.id)}`)
       dropLine(key)
       say(W.isUploaded(name))
     }
     return tile
   } catch (error) {
     const words = error instanceof Answered ? (error.status === 401 ? W.signedOut : error.status === 429 ? W.tooMany : null) : null
-    if (words === null) return ends('failed', W.failed(name))
+    if (words === null || left()) return ends('failed', W.failed(name))
     // the same answer awaits every file behind it, so none is worked on to hear it
     for (const behind of state.lines) if (behind.step === 'waiting') setLine(behind.key, { step: 'said', words, again: false })
     return ends('said', words)
@@ -177,22 +188,34 @@ async function post(call: Record<string, unknown>): Promise<Reply | Row> {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(call),
+    signal: AbortSignal.timeout(QUIET_MS),
   })
   if (!answer.ok) throw new Answered(answer.status)
   return answer.json()
 }
 
-/** To Storage on its signed link. `XMLHttpRequest`, because `fetch` counts no bytes on the way up. */
+/** To Storage on its signed link. `XMLHttpRequest`, because `fetch` counts no bytes on the way up — and let go when they have not
+ *  moved for `QUIET_MS`, since one file at a time means a stalled one holds up every file behind it. */
 function put(url: string, blob: Blob, sent: (bytes: number) => void): Promise<void> {
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest()
+    let quiet: number | undefined
+    const moved = () => {
+      window.clearTimeout(quiet)
+      quiet = window.setTimeout(() => request.abort(), QUIET_MS)
+    }
     request.open('PUT', url)
     request.setRequestHeader('content-type', blob.type)
     // an object is never written twice, so it may be kept as long as a cache likes
     request.setRequestHeader('cache-control', 'max-age=31536000')
-    request.upload.onprogress = (event) => sent(event.loaded)
+    request.upload.onprogress = (event) => {
+      moved()
+      sent(event.loaded)
+    }
     request.onload = () => (request.status === 200 ? resolve() : reject(new Error(`storage answered ${request.status}`)))
     request.onerror = request.onabort = () => reject(new Error('the connection was lost'))
+    request.onloadend = () => window.clearTimeout(quiet)
+    moved()
     request.send(blob)
   })
 }
@@ -202,14 +225,9 @@ function put(url: string, blob: Blob, sent: (bytes: number) => void): Promise<vo
 export function Library({ owner, images, pictures, capMb }: { owner: string; images: readonly Tile[] | null; pictures: string; capMb: number }) {
   const all = useSyncExternalStore(subscribe, () => state, () => NOTHING)
   const { lines, added, toast, said } = all.owner === owner ? all : NOTHING
-  const router = useRouter()
   const input = useRef<HTMLInputElement>(null)
   const [over, setOver] = useState(false)
 
-  // the page's own copy of the list, brought up to date when a run ends: Back would otherwise show the one from before it
-  useEffect(() => {
-    if (toast !== null) router.refresh()
-  }, [toast, router])
   // a toast is for who is looking: coming back to the page is not a second upload
   useEffect(() => () => set({ toast: null }), [])
 
@@ -289,10 +307,10 @@ export function Library({ owner, images, pictures, capMb }: { owner: string; ima
             ))}
           </ul>
         ) : null}
-        {images === null ? <Banner kind="error">We couldn&rsquo;t load your images just now. Try again in a moment.</Banner> : null}
+        {images === null ? <Banner kind="error">{W.unread}</Banner> : null}
         {empty ? (
           <DropZone capMb={capMb}>
-            <Button size={38} className="shadow-sm" onClick={() => input.current?.click()}>
+            <Button id={CHOOSE} size={38} className="shadow-sm" onClick={() => input.current?.click()}>
               {W.choose}
             </Button>
           </DropZone>
@@ -334,6 +352,7 @@ export function Library({ owner, images, pictures, capMb }: { owner: string; ima
 }
 
 const HEADING = 'assets-heading'
+const CHOOSE = 'choose-files'
 const tileId = (id: string) => `asset-${id}`
 const lineId = (key: number) => `upload-${key}`
 
@@ -353,8 +372,9 @@ function DropZone({ capMb, children = null }: { capMb: number; children?: ReactN
 }
 
 /** S10a's tile. The dark foot is the hovered one's; a keyboard's focus shows it too, and a touch screen, which hovers over nothing,
- *  always. Focusable so View has somewhere to land; Story 8.5 makes it open the details. */
-function ImageTile({ tile, pictures }: { tile: Tile; pictures: string }) {
+ *  always. Focusable so View has somewhere to land; Story 8.5 makes it open the details. `memo`, because an upload's byte count is
+ *  the page's state and moves many times a second, under as many as a thousand tiles. */
+const ImageTile = memo(function ImageTile({ tile, pictures }: { tile: Tile; pictures: string }) {
   const logo = tile.mime === 'image/svg+xml'
   return (
     <li
@@ -370,7 +390,7 @@ function ImageTile({ tile, pictures }: { tile: Tile; pictures: string }) {
       </div>
     </li>
   )
-}
+})
 
 function UploadLine({ line: { key, file, step, sent, total, words, again } }: { line: Line }) {
   const ended = step === 'failed' || step === 'said'

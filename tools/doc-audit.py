@@ -1718,11 +1718,17 @@ DOCS = [
   "as the canvas's way draws the dark value, with dark from each input alone, and as the light value in light — at rest "
   'and with :hover / :focus-visible forced through CDP, no pointer. Controls (the media query, the inputs read back, '
   '--bg-page empty with the token block off, a pair that differs with the block withheld) void the run. Stores no count.'),
+ ('tools/keyboard/assets.spec.mjs', 'tool', 'The image library in Chromium',
+  "Story 8.1's Review: the Assets page in the keyboard gate's own run, over /app/harness/assets with Supabase stood in for, so "
+  'every push makes real images before it publishes. Every file sent is a WebP of its size, by the browser\'s own encoder and by '
+  'the one Safari needs (toBlob made to answer a PNG), and the two weigh alike; a connection lost part-way leaves the page where '
+  'it is, with its failed files and a Try again that may fail again; the first image keeps the keyboard\'s place; and a library '
+  'that could not be read is never drawn as an empty one. What it cannot prove is run-verify-assets.mjs\'s. Stores no count.'),
  ('tools/keyboard/playwright.config.mjs', 'tool', 'The keyboard journey runner configuration',
   'Story 5.9: one worker, no retries, no touch, and a refusal to load without KEYBOARD_BASE_URL — the harness the gate '
   'boots is the only thing this journey means anything against. Since Story 5.22 it runs floor.spec.mjs beside the '
   'journey and PINS the window at 1280 x 720, because below 1280 a fine pointer gets the compact editor (R-202); since '
-  'Story 6.5, mode.spec.mjs too. Also '
+  'Story 6.5, mode.spec.mjs too, and since Story 8.1 assets.spec.mjs. Also '
   'covers tools/keyboard/test-results/, which is generated output.'),
  ('tools/matrix/playwright.config.mjs', 'tool', 'The render matrix runner configuration',
   'Story 4.11: the one place NFR-6(a)\'s numbers live — threshold 0.1, maxDiffPixelRatio 0.01, animations disabled, '
