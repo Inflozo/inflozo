@@ -9638,6 +9638,8 @@ note: Story 7.29's Review (2026-12-01) — four things the deploy now relies on 
     `foreignObject` stripped) must happen at upload; the compile does not check it again.
   - **The editor reads the owner's images once, when it opens** (`editorData`'s `images`). A picture chosen or uploaded in the
     session must reach the canvas's map (`canvasAssets`), or it shows unset until a reload.
+note: Story 8.1's Create (2026-12-08) — the rendition set and the first three points are in 8.1's spec and on its card; the fourth is on Story 8.2's
+  card word for word, since 8.2 builds the choosing. Closed by 8.1's Dev.
 
 ## Deferred from: spec-7-5-js-bundling-two-files-two-origins (2026-10-08)
 
@@ -11650,3 +11652,17 @@ origin: Story 7.35's Review (2026-12-08), in the gate's picture of Home at Color
 owner: Story 9.1, which authors the `mode-toggle` module and its whole category on both modes, and whose card carries it with its id (R-195).
 location: `packages/section-runtime/src/tokens.ts` `packTokensCss`
 reason: the token block is one emitter line that moves every design's photographs and snapshots at once (AD-35), so it goes with the next work on it.
+
+## Deferred from: spec-8-1-upload-optimise-and-sanitise's Create (2026-12-08)
+
+### DW-437: an image's bytes can sit in storage with nothing counting them
+
+plain: If you close the tab half-way through an upload, the part already sent stays in our storage but not in your library, so it does not count against
+  your storage limit and you cannot delete it. Someone technical could also do it on purpose, to store files for free.
+status: open
+severity: medium
+origin: Story 8.1's Create (2026-12-08). The objects are written before the row (AD-32, the bytes never crossing a function), and the `assets_owner` Storage
+  policy lets a signed-in owner write to their own folder with no row at all; FR-K3's meter counts `assets.stored_bytes` alone.
+owner: Story 8.3 (the quota meter), whose card carries it with its id (R-195).
+location: `supabase/migrations/20260904120000_complete_schema.sql:1559` (`assets_owner`) · Story 8.1's upload route
+reason: nobody but the owner has an account before launch, deleting an account empties its folder, and what counts as room used is 8.3's to decide.

@@ -9307,3 +9307,24 @@ Beside it, the same day: `pnpm fidelity` (every pilot's live page matches the ca
   says of the two modules not written yet.
 - **What this does NOT say.** Ghost 5's half is DW-326's and Ghost(Pro)'s is Story 15.7's (R-238, R-325). One Style Pack, Paper. No page, tag, author or 404 page was opened, and no
   second page of a list: T1 has fewer posts than the 40 a page the notes need. `pnpm fidelity` opens those its designs stand on.
+
+## 98. Safari cannot make a WebP from a canvas, at any version — FR-K2 said it could since 16.4 — and DOMPurify's text output is not a safe SVG file, where its DOM output is · data read and jsdom · 2026-12-08
+
+**Why.** Story 8.1 turns every photo into WebP in the customer's browser and cleans every SVG there. FR-K2 rested the first on "Safari gained it in 16.4"; nothing had read it.
+
+**Command.** `@mdn/browser-compat-data` 8.1.12 (made 2026-12-03) from npm, its `type_parameter_webp` of `HTMLCanvasElement.toBlob` and `option_type_parameter_webp` of
+`OffscreenCanvas.convertToBlob`; and `dompurify` 3.5.1 on the app's own jsdom 30.0.1, in the session's scratchpad. Nothing was sent to any service.
+
+| What | Read |
+|---|---|
+| Safari and iOS Safari | `version_added: false` for both, with 27.2 the current release. The same in 5.7.6 (2025-03) and 6.1.5 (2025-08), which this repository already holds |
+| Chrome, Edge, Firefox | 50, 79 and 96: the control, all under the floor |
+| What such a browser does | `toBlob` answers a PNG with no error (the HTML standard; WebKit bug 226950), so only the blob's own type tells |
+| `@jsquash/webp` 1.5.0, the encoder | Apache-2.0; its encoder is 126 KB of wasm compressed (114 KB without SIMD); no `eval` and no `new Function` in any file |
+| DOMPurify, the spine's configuration, text out | a logo with a DOCTYPE and entities gained a stray `]&gt;`, and a non-breaking space became `&nbsp;`, which is not XML |
+| The same, parsed as XML first, `RETURN_DOM_FRAGMENT`, its `<svg>` through `XMLSerializer` | well-formed; `script`, `use`, `style`, `onclick` and the `javascript:` link gone |
+| A logo coloured by `<style>` (as Illustrator saves one) | black, the tag being forbidden; its colours kept when each rule is first written into its elements' `style` attribute |
+
+- **How the claim got in.** The first review (2026-08-17) had it right; a later one called that stale and FR-K2 was rewritten, with nobody reading either.
+- **What this does NOT say.** Read, not executed: no Safari is here. Playwright's WebKit is not evidence, its image code not being Apple's. Story 8.1's walk runs the encoder in Chromium
+  with `toBlob` made to answer PNG; the owner's test asks for a real Safari if he has one.

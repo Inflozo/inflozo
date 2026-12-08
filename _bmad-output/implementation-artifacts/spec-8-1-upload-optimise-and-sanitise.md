@@ -1,0 +1,218 @@
+---
+title: 'Story 8.1 — Upload, optimise and sanitise'
+type: 'feature'
+created: '2026-12-08'
+status: 'ready-for-dev'
+owner_test: pending
+review_loop_iteration: 0
+context: ['{project-root}/_bmad-output/implementation-artifacts/epic-8-context.md']
+---
+
+## In plain English
+
+The **Assets** link in the side menu, which today leads to a "Page not found", opens your image library, and you can drop your own photos and
+logos onto it or press **Choose files**. Inflozo shrinks every photo in your browser before it is sent, so a 4 MB photo is stored as a few hundred
+KB, and it removes anything hidden inside a logo file that could run as code. You see each file's progress, then a note like
+"Optimized: 4.2 MB → 380 KB", and the image appears in the library.
+
+<frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
+
+## Intent
+
+**Problem:** Story 7.29 draws an owner's images on the canvas and bundles them into the theme, but nothing can put one in the library: `/assets` is a
+404, and no code writes an `assets` row.
+
+**Approach:** `/assets` becomes the library page with its upload. The browser optimises each file (WebP and its smaller sizes, or a cleaned SVG) and
+sends the results straight to Storage through upload links the server signs. The server then looks at what was stored and writes the row in the shape
+Story 7.29 reads (AD-12, DW-345).
+
+## Boundaries & Constraints
+
+**Always:**
+- **Only optimised bytes leave the browser.** The customer's own file is never sent and never kept. A file that cannot be optimised is refused, with a
+  sentence.
+- **Rasters:** WebP at quality 0.82, long edge at most 2400 px, never enlarged; the same pass makes each of 400, 800 and 1600 px that is narrower than
+  the result. Accepted: JPG, PNG, WebP, SVG, up to the plan table's `uploadMb` (10 MB).
+- **WebP is checked, never assumed:** a browser that cannot encode it answers a PNG without an error, so the test is the made blob's own type. Safari
+  cannot at any version (MEASUREMENTS §98), so the fallback encoder is a working path. It is downloaded only by a browser that needs it.
+- **SVG:** cleaned by DOMPurify with exactly `USE_PROFILES: { svg: true, svgFilters: true }` and
+  `FORBID_TAGS: ['foreignObject','use','style','script','set','animate','handler']`, before anything is sent. What its `<style>` painted is kept
+  (Design Notes), so a logo does not turn black.
+- **The row is the server's** (AD-8): `bytes` and `stored_bytes` come from Storage's own listing. `renditions` is AD-12's contract. Object names are the
+  server's, `{userId}/{assetId}/{key}.{ext}`, new for every upload, and nothing is ever overwritten.
+- **Bytes go browser to Storage,** never through a function (AD-13). The app still has no browser Supabase client.
+- **Nothing moves the customer off the page.** A refused or failed file says so on its own line, and the others carry on.
+- R-98 on every control that starts work, and the route has its own skeleton.
+
+**Ask First:**
+- Any change to the content-security policy, such as to let the fallback encoder run.
+- Any change to the database or to a Storage policy.
+
+**Never:**
+- Search, type filter, sort, the editor's Image Picker (8.2); the meter and quota (8.3); the used-in chip and delete, S10c (8.4); details, rename,
+  replace, S10d and the card's ⋯ (8.5). Each is absent, not greyed.
+- GIF, HEIC, AVIF or video. An animated WebP or PNG keeps its first frame.
+- Retrying on its own, uploads that resume, or more than one file at a time.
+
+## I/O & Edge-Case Matrix
+
+| Scenario | Input / State | Expected Output / Behavior | Error Handling |
+|---|---|---|---|
+| A photo | JPG, 4000×3000, 4.2 MB | 2400×1800 WebP plus 1600, 800, 400. Row: all four keys, `w` 2400, `bytes` the original's, `stored_bytes` the four's sum. Toast "Optimized: 4.2 MB → 380 KB"; its tile comes first | N/A |
+| A small image | PNG, 600×300, see-through | `original` at 600 and `400`; transparency kept. At 800 wide: `original` and `400` | N/A |
+| A tall photo | 3000×4500, or rotated by its camera | 1600×2400, upright; `800` and `400` only | N/A |
+| Several files | 3 chosen or dropped | One after another, a line each. One toast: "Optimized 3 images: 12.6 MB → 1.1 MB" | one that fails keeps its line; the rest go on |
+| No smaller | the WebP is not smaller than the file | Uploaded; toast "Uploaded {name}" | N/A |
+| A logo | SVG with `<script>`, `onload`, a `javascript:` link | One object, `original.svg`, with none of them; `w` and `h` from its width and height or its viewBox, else null | N/A |
+| A styled logo | SVG coloured by `<style>.cls-1{fill:…}` | Same colours, no `<style>` | N/A |
+| A logo that lost a part | SVG with `use`, `foreignObject`, `set` or `animate` | Uploaded, and its line stays with "check it looks right" | dismissed by hand |
+| No WebP in this browser | Safari, or `toBlob` answering PNG | The encoder loads once; the same files come out | it fails → "couldn't optimize", nothing sent |
+| Wrong type | GIF, PDF, MP4, a folder | Refused by name, no request | N/A |
+| Too big | over 10 MB (exactly 10 MB passes) | Refused with its size, no request | N/A |
+| Damaged | empty, cut short, or an SVG with no `<svg>` | "couldn't read", no request | N/A |
+| Already there | the same image again, in the same browser | "already in your library", nothing sent, no second row | two tabs at once: the second's objects are removed |
+| Connection lost | mid-upload | Its line fails with **Try again**, which starts that file afresh | no row |
+| Signed out | the session ended | "You're signed out", the page stays | 401 |
+| Not what was promised | at the end an object is missing, extra, or of another type | No row, the folder emptied, **Try again** | 409 |
+| The answer was lost | the last call sent twice | One row, the same answer | N/A |
+| Somebody else's id | the last call forged with another account's asset id | The folder is read under the caller's own id, finds nothing: no row | 409 |
+| Too many | over 300 images in an hour | "try again in an hour", nothing sent | 429 |
+| Dragging text | not files | No drop zone | N/A |
+| Leaving | closing the tab mid-upload | The browser's own "leave?" warning | N/A |
+
+</frozen-after-approval>
+
+## Code Map
+
+`{A}` is `apps/web/app/(app)/app/(authed)`.
+
+**Reuse:**
+- `{A}/canvas/route.ts:54-75` — `?image=<asset id>&w=400` already answers an owner's image with a 302 to a signed URL: the tiles' `src`.
+  `canvasRouteOn` (`routing.ts:20`) gives its address on both hosts.
+- `packages/section-runtime/src/core.ts:272-298` — `RENDITION_KEYS`, `PICTURE_EXT`, `pictureOf`. A missing key is fine; `original` is required.
+- `apps/web/server/deploy/project-input.ts:127-180` — `readPictures`: the contract, enforced. Read only.
+- `components/kit/toast.tsx` · `kit/loading.tsx` `Progress` ("a bar only where a real byte count does") · `kit/button.tsx` · `kit/icons.tsx` `Upload` (:543).
+- `{A}/projects/[id]/lock/route.ts:66-90` — the JSON route's shape: `force-dynamic`, `currentUser()` and 401 (never a redirect), `no-store`, codes logged.
+- `{A}/sites/(list)/` — a list page and its skeleton; `{A}/(dashboard)/page.tsx:184` — the phone's full-width button.
+- `tools/probe/run-verify-first-run.mjs` — a throwaway account and its session cookie, in Node.
+
+**Change:**
+- `components/shell/shell.tsx` — `BARS` (:138) pairs a search with an action. Assets has an action alone until 8.2, so `what` becomes optional, and with none
+  there is no field, no ⌘K (:284) and no phone search button (:401). `/assets` joins.
+- `apps/web/server-wiring.test.ts:43, :228-250` — who may hold the service role, each with its reason.
+- `apps/web/lib/plan.ts:28` — `uploadMb`: the cap's one home.
+
+**Facts:**
+- `supabase/migrations/20260904120000_complete_schema.sql` — `assets` (:369), unique on owner + hash + `renditions_version`; the client may not insert (:1083);
+  `assets_owner` lets the owner read, list, sign and remove in their own folder (:1559), so the service role only inserts.
+- `apps/web/csp.ts` — `connect-src` takes any https; `img-src` takes no `blob:`, so decode with `createImageBitmap`. `csp.test.ts` refuses any `unsafe-eval`.
+- `apps/web/proxy.ts`'s matcher skips `/_next/`, so a worker's file is served with no policy, which should let it compile wasm (Design Notes).
+- `lib/zod.ts` — the one door to zod. `busy.test.ts`, `app-routes.test.ts` and `run-verify-dashboard.py:735` derive from the tree: a real `/assets` needs no edit there.
+- `@supabase/storage-js` 2.115.0: `createSignedUploadUrl` needs `insert` on the object; upsert is off unless asked.
+
+## Tasks & Acceptance
+
+**Execution:**
+- [ ] `apps/web/package.json` — pin `dompurify` 3.5.1 and `@jsquash/webp` 1.5.0, exact, after reading their advisories.
+- [ ] `apps/web/lib/assets.ts` (new) — the pure half: the accepted types, `fit(w, h)`, `renditionWidths(w)`, `objectNames`, `bytesLabel` ("380 KB", "4.2 MB"),
+  the toast's sentence, `UPLOADS_PER_HOUR`, and `ASSET_WORDS` — one list, so every place says a thing one way (R-170).
+- [ ] `apps/web/lib/svg-clean.ts` (new) — `cleanSvg(text, purify, dom)`: Design Notes' order. Returns the XML, `w`, `h` and whether a drawn part was lost, or
+  null. The DOM is handed in, so a test runs it on jsdom.
+- [ ] `apps/web/lib/prepare-image.ts`, `lib/webp.worker.ts` (new) — the browser half: decode, step the canvas down, encode, hash the original (SHA-256). DOMPurify
+  loads on the first SVG, the worker on the first blob that is not WebP.
+- [ ] `apps/web/assets.test.ts`, `apps/web/svg-clean.test.ts` (new) — the matrix's sizes, types and sentences at each edge; the cleaner over the vectors of
+  ROUND-3-REPORT F7, the styled logo, a DOCTYPE with entities, and a non-breaking space. Each seen red under its planted reversion.
+- [ ] `{A}/assets/upload/route.ts`, `apps/web/server/asset-io.ts` (new) — `POST`, two intents, one zod schema:
+  - `sign` — the hour's count, the hash already held (answers `already`), else a new id and a signed link per object, on the caller's session;
+  - `done` — lists `{userId}/{id}`, and only if it holds exactly the objects that `w` and `mime` call for, each of that type, inserts the row on the service
+    role. A repeat answers the row; a hash taken meanwhile empties the folder and answers `already`.
+- [ ] `apps/web/asset-upload.test.ts`, `server-wiring.test.ts` — both intents over a fake client: the matrix's last-call rows, the forged id, the limit; and
+  `asset-io.ts` on the list, its one call an insert.
+- [ ] `{A}/assets/page.tsx`, `uploader.tsx`, `loading.tsx` (new), `shell.tsx` — the page, below.
+- [ ] `tools/probe/run-verify-assets.mjs` (new, with its `doc-audit.py` row) — the walk, under Verification.
+- [ ] Propagate, dated: AD-12 (the fallback), AD-32 (the signed link is how the browser writes), EXPERIENCE's Assets rows, MEASUREMENTS (the walk), the comments at
+  `image-picker.tsx:12` and `[...unbuilt]/page.tsx:8`; DW-345 closed.
+
+**Acceptance Criteria:**
+- **Matches the frames.** Given `S10 Assets.dc.html` and `D8 Editor Below 1440.dc.html`, when `/assets` is compared at 1440, then:
+  - with images, it is **S10a**: the coral Upload in the 64px bar, the five-across 4:3 tiles, the hovered tile's dark foot with name and size, the toast with View;
+  - with none, it is **D8d**: the dashed zone, "Drop images — we'll optimize them ✨", **Choose files**, the types and "up to 10 MB each";
+  - with files dragged over it, it is **S10b** over everything but the side menu.
+  Undrawn, so extrapolated (R-74): the progress lines (the Kit's `Progress` in a Kit card above the tiles), and 390 (two tiles across, S3's full-width button).
+- Given any state of the page, when it is read, then "Images are optimized (WebP, max 2400 px); originals aren't stored" is on it.
+- Given a keyboard alone, when the customer presses Upload or Choose files, then the file window opens; and each file's progress and outcome is announced.
+- Given an upload running, when its line is read, then it says "Optimizing…" and then a real byte count ("240 KB of 610 KB").
+- Given the toast's **View**, when pressed, then the new tile is scrolled to and focused (8.5 makes it open the details).
+- Given a project document that names the new image's id, when its theme is compiled, then Story 7.29's `readPictures` accepts the row as it is.
+
+## Design Notes
+
+**What moved, and where (R-195).** Each is written on the receiving card:
+- cleaning `suggestion-images` again on the server → Story 13.3, which builds the approval it guards; nothing uploads there before Epic 13;
+- an image chosen in the editor reaching the canvas without a reload (DW-345's fourth point) → 8.2, which builds that choosing;
+- bytes in Storage with no row, such as an upload abandoned part-way → 8.3 (DW-437);
+- S10d's "optimized from JPG" and "~~4.2 MB~~", which no column keeps → 8.5.
+
+**Safari.** FR-K2 said Safari encodes WebP since 16.4. It does not at any version, so on a Mac or an iPad the fallback is how every upload is made. libwebp as wasm, in the
+browser, over a server transcode: no image work on Inflozo's servers (P5). Its files hold no `eval` (read, 1.5.0). It runs in a worker: the page's policy refuses wasm, and a
+worker's file is served with none (Code Map). **That is read, not executed: Dev tries it first, on a production build.**
+
+**The SVG's order**, executed on jsdom with DOMPurify 3.5.1 (§98). DOMPurify's text output is wrong for a file: a DOCTYPE with entities leaves a stray `]>`, and a
+non-breaking space comes out as `&nbsp;`, which breaks an XML file. So:
+1. drop the DOCTYPE, parse as XML, refuse what does not parse;
+2. write each `<style>` rule into the `style` attribute of what it matches, before what is already there;
+3. DOMPurify with `RETURN_DOM_FRAGMENT`, the named configuration otherwise untouched;
+4. take its `<svg>` and write it with `XMLSerializer`.
+
+**Why the browser's cleaning is enough here.** Only the owner can write their folder, and the file reaches only a site whose Admin key they hold, who could upload any theme. The
+spine says the same (Conventions, Validation).
+
+**Routine calls:** the hash and the width are the browser's word, checked for shape alone, since a false one breaks only its sender's own theme; 300 an hour is NFR-3's
+upload limit, which no story had; the same photo uploaded from two kinds of browser is two images, since each makes its own WebP; the tiles are newest first, all of them, until 8.2.
+
+**The words** (`ASSET_WORDS`; "image", never "picture"):
+
+| | |
+|---|---|
+| wrong type | {name} isn't a JPG, PNG, SVG or WebP. |
+| too big | {name} is 14 MB. Images can be up to 10 MB each. |
+| damaged | We couldn't read {name}. The file may be damaged. |
+| couldn't optimize | We couldn't optimize {name} in this browser, so it wasn't uploaded. |
+| connection, or not as promised | {name} didn't upload. **Try again** (busy: Trying again…) |
+| already there | {name} is already in your library. |
+| part removed | {name} is uploaded. We removed parts that could run as code, so check it looks right. |
+| signed out | You're signed out. Sign in again to upload. |
+| too many | That's a lot of images at once. Try again in an hour. |
+
+## Verification
+
+**Commands** (Node 24):
+- `pnpm check` and `pnpm build` -- expected: exit 0
+- `node tools/probe/run-verify-assets.mjs` with the Supabase keys, on the real Supabase -- at Dev against a local production build, at Review and Deploy against
+  `app.inflozo.com` -- expected: every line PASS, its account and files gone after. **It makes a throwaway account, so it needs the owner's go in that session.** It:
+  - uploads through the page a photo, a small see-through PNG and a hostile, styled SVG; then reads the row, the bucket's own listing and the decoded files against
+    the matrix, and opens each tile;
+  - repeats the photo with `toBlob` made to answer PNG, so Safari's path runs under the real content-security policy;
+  - cuts the connection, presses Try again; uploads the same image twice; posts the forged `done`, its control being the true one;
+  - photographs S10a, S10b and D8d, and runs axe at 1440, 834 and 390.
+- `python3 tools/doc-audit.py --check`, twice -- expected: PASS
+
+**Manual checks:**
+- The photographs beside the frames. Nobody here has a Safari: the walk proves the path Safari takes, and step 7 below is the only look at Safari itself.
+
+## Owner's manual test
+
+**Before you start:** Deploy puts six test files in a folder on this computer, `~/Downloads/inflozo-images/`: `photo.jpg`, `street.jpg`, `portrait.jpg`, `logo.svg`,
+`too-big.jpg` and `notes.pdf`. Use your own account. The images you upload stay in your library; deleting comes with Story 8.4.
+
+1. **URL:** `https://app.inflozo.com/assets` *(confirmed at Deploy)*. **Screen:** Assets, from the side menu. **See:** a large dashed coral box, "Drop images — we'll optimize them ✨", a
+   **Choose files** button, "JPG, PNG, SVG or WebP · up to 10 MB each", and "Images are optimized (WebP, max 2400 px); originals aren't stored".
+2. **Screen:** the same. **Do:** press **Choose files** and pick `photo.jpg`. **See:** a line for it that says "Optimizing…", then counts up, such as "240 KB of 610 KB". Then a note at
+   the bottom, "Optimized: … → …" with a much smaller second number, and the photo as the first image on the page.
+3. **Do:** drag `street.jpg` and `portrait.jpg` together from the folder onto the page, and hold before you let go. **See:** the dashed coral box covers the page. Let go: a line
+   each, then "Optimized 2 images: … → …", and both appear, `portrait.jpg` upright.
+4. **Do:** press **Upload** (top right) and pick `logo.svg`. **See:** the logo, red and blue as in the file. Move the mouse over it: its name and size.
+5. **Do:** press **Upload** and pick `photo.jpg` again. **See:** "photo.jpg is already in your library." and no second copy.
+6. **Do:** drag `too-big.jpg` and `notes.pdf` onto the page. **See:** two lines, one saying the file is over 10 MB, the other "notes.pdf isn't a JPG, PNG, SVG or WebP." Neither
+   is added. Reload the page: your four images are still there.
+7. **Only if you have a Mac or an iPad:** open the same page in **Safari** and upload any photo. **See:** the same as step 2.

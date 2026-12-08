@@ -5368,12 +5368,15 @@ So that my site is fast without me knowing what WebP is.
 below the 17.2 the pin sets, so the claim has margin
 **And** a bundled encoder or server-side transcode exists **only as a runtime fallback** for a browser reporting
 no WebP encode support — shipping it unconditionally would add ~300 KB of wasm no supported browser needs
+*(corrected at this story's Create, 2026-12-08: no Safari encodes WebP from a canvas, at any version (MEASUREMENTS §98), so there the
+fallback is the path and must be proved; every other browser in the floor is native)*
 **And** the input cap is **10 MB per file**, and S10b's size line reads "up to 10 MB each"
 **And** **SVGs are sanitised** with DOMPurify under the named configuration `USE_PROFILES: { svg: true,
 svgFilters: true }` and `FORBID_TAGS: ['foreignObject','use','style','script','set','animate','handler']` —
 because "sanitized with DOMPurify" without a configuration is not a specification
 **And** because the client may write Storage directly, **`suggestion-images` are sanitised again server-side
-before approval can be granted**, since one user's file reaches every visitor there
+before approval can be granted**, since one user's file reaches every visitor there *(Story 13.3's since this story's Create,
+2026-12-08: it guards an approval that story builds, and nothing uploads there before Epic 13)*
 **And** the original filename is preserved as the display name
 **And** **optimisation is destructive by design** — originals are not retained — and the UI states the trade-off:
 "Images are optimized (WebP, max 2400 px); originals aren't stored"
@@ -5391,6 +5394,9 @@ at least 16 characters, of the original's bytes; `mime` is one of `image/webp`, 
 `image/gif`; `w` is the original's width; `stored_bytes` is the sum of every object; and no rendition is wider than the original.
 *(Appended at Story 7.29's Review, 2026-12-01, by R-311 — the owner ruled that the deploy's early size check weighs only what every
 placed picture sends:)* `bytes` is the `original` object's size.
+**And** *(DW-345's Review notes, carried by this story's Create, 2026-12-08)* a row's objects stay as written, `bytes` and `stored_bytes` taken from
+the objects actually stored; one hash means one set of bytes; an SVG is clean before its row exists. The fourth, a picture chosen in the
+editor, is Story 8.2's. Of the frames, S10c is Story 8.4's and S10d Story 8.5's.
 
 **FRs:** FR-K2. · **Frame:** `S10 Assets.dc.html` S10a–d · `D8 Editor Below 1440.dc.html` D8d. · **Owner test:**
 yes.
@@ -5415,6 +5421,10 @@ not fetched
 **And** consequently **no `assets/media` directory is ever created**
 **And** with nothing uploaded the empty state is the **drop zone with the accepted types** (UX-DR6)
 **And** the library integrates with the editor's Image Picker.
+**And** *(DW-345, from Story 8.1's Create, 2026-12-08, word for word)* **the editor reads the owner's images once, when it opens**
+(`editorData`'s `images`): a picture chosen or uploaded in the session must reach the canvas's map (`canvasAssets`), or it shows unset
+until a reload.
+*(For this story's Create: the filter above is Image / SVG / Logo and S10a draws Photos / Logos / Illustrations, and no column says what is a logo.)*
 
 **FRs:** FR-K1. · **Frame:** `S10 Assets.dc.html` S10a. · **Owner test:** yes.
 
@@ -5432,7 +5442,9 @@ So that running out is never a surprise.
 **And** **upload-time enforcement** blocks an upload that would exceed the quota, with an upgrade prompt
 **And** an over-quota library goes **read-only — existing files stay, uploads blocked** — until the user deletes
 below the cap; **Inflozo never auto-deletes** (UX-DR7)
-**And** deploy artifacts and pre-Inflozo snapshots are **excluded from the quota**.
+**And** deploy artifacts and pre-Inflozo snapshots are **excluded from the quota**
+**And** *(DW-437, from Story 8.1's Create, 2026-12-08)* bytes in the `assets` bucket that no row counts — an upload abandoned part-way, or written
+straight to Storage by its owner — cannot hold room the meter does not see for good.
 
 **FRs:** FR-K3. · **Frame:** `S10 Assets.dc.html` S10a. · **Owner test:** yes.
 
@@ -5471,6 +5483,9 @@ So that every project using it updates at once.
 **Then** **Replace** swaps the file behind the asset and **every usage across all projects updates**
 **And** **Copy URL** and **Download** are available
 **And** a replace runs the same optimisation and sanitisation path as an upload.
+*(For this story's Create, from Story 8.1's, 2026-12-08: S10d draws "optimized from JPG" and the size before, which the upload does not keep and no
+column holds, so a migration and one line in 8.1's upload; the toast's View becomes the way in here; and no image has a lasting address to copy, since
+every bucket is private (AD-32).)*
 
 **FRs:** FR-K6. · **Frame:** `S10 Assets.dc.html` S10d. · **Owner test:** yes.
 
@@ -10015,6 +10030,9 @@ So that a board that ships with no admin does not ship with no one who can grant
 **Then** **the first admin is seeded from the owner's own account at setup**, not granted by a flow
 **And** an admin can **edit status, merge duplicates, hide spam and approve suggestion images for the public
 board**
+**And** *(moved from Story 8.1 by its Create, 2026-12-08, word for word, R-195)* because the client may write Storage directly,
+**`suggestion-images` are sanitised again server-side before approval can be granted**, since one user's file reaches every visitor there — with
+DOMPurify under 8.1's named configuration
 **And** the claim lives on the user row and **survives the Test → Live cutover**, which migrates suggestions and
 votes — an admin claim that did not migrate would leave the live board unmoderated on day one
 **And** further admins are granted by an existing admin.

@@ -1,0 +1,64 @@
+# Epic 8 Context: Asset Library
+
+<!-- Compiled from planning artifacts. Edit freely. Regenerate with compile-epic-context if planning docs change. -->
+
+## Goal
+
+A user uploads their own images once, into one account-wide library, and uses them in every project. They always see how much room is left, they know where an image is used before they delete it, and they can replace the file behind an image everywhere at once. Deploy-time bundling and drawing an owner's image on the canvas already shipped (Story 7.29), so this epic writes what that code reads. It is finished when quota enforcement and usage tracking are proven end to end, including one replace that reaches several projects.
+
+## Stories
+
+- Story 8.1: Upload, optimise and sanitise
+- Story 8.2: The library grid
+- Story 8.3: The quota meter
+- Story 8.4: Usage tracking and safe deletion
+- Story 8.5: Replace, copy URL, download
+
+## Requirements & Constraints
+
+- **Optimise in the browser, before any byte leaves it.** Rasters become WebP (quality about 82, long edge at most 2400 px) through native `canvas.toBlob`. An encoder exists only as a runtime fallback for a browser that cannot encode WebP; it is never shipped unconditionally. **Safari cannot, at any version** (MEASUREMENTS §98), so that fallback is a working path. No browser may silently upload an unoptimised file.
+- **Two meanings of "original".** The customer's own file is never kept, and the upload surface says so: "Images are optimized (WebP, max 2400 px); originals aren't stored". The `original` *rendition* is the optimised full-size file.
+- **Accepted:** JPG, PNG, SVG, WebP; 10 MB per input file on both plans. The customer's filename is kept as the display name.
+- **SVG:** DOMPurify with `USE_PROFILES: { svg: true, svgFilters: true }` and `FORBID_TAGS: ['foreignObject','use','style','script','set','animate','handler']`. It must be clean before its row exists: the compile copies the bytes unread into the theme, which is served from the customer's Ghost address, the same one as Ghost Admin (DW-345).
+- **Suggestion images** (Epic 13) use this same pipeline and are sanitised again on the server before approval, because one approved file reaches every visitor. That server pass is Story 13.3's (moved at 8.1's Create). Build the pipeline so it can be reused.
+- **No Video type, and nothing is fetched from a video provider**, by server or browser. An embed's title, description and poster are fields the customer fills in. No theme gets an `assets/media` directory.
+- **Quota:** Free 100 MB, Pro 5 GB; past-due counts as Pro during grace. An upload that would pass it is refused with an upgrade prompt. Over quota, the library is read-only for uploads, existing files stay, and Inflozo never deletes for the user. Deploy artifacts and theme snapshots do not count.
+- **Deleting a used image** warns and lists the projects, leaves a placeholder on the canvas, and blocks the compile until resolved. Never wrong in the direction that loses an image.
+- Upload rate limits are a security requirement: Story 8.1 holds an account to 300 images an hour.
+
+## Technical Decisions
+
+- **The row contract the compile and deploy already enforce (DW-345).** A row that breaks it fails the customer's deploy as Inflozo's own fault.
+  - `renditions`: `400`, `800`, `1600` (px wide) and `original`, made in the same browser pass. Each value is an object name in the `assets` bucket starting with the owner's id, with no bucket prefix. Leave out any width the image does not exceed; an SVG holds `original` alone. `original` is always required.
+  - `hash`: lowercase hex, at least 16 characters, of the stored original's bytes. Bundled file names come from it, so one hash must mean one set of bytes in every bundled file; otherwise a project placing both rows is refused.
+  - `mime`: `image/webp`, `image/svg+xml`, `image/png`, `image/jpeg` or `image/gif`. `w`: the original's width.
+  - `bytes`: the `original` object's size, trusted by the deploy's size guard before any download (R-311). `stored_bytes`: the sum of every object, and the only number the quota meter counts.
+  - Take both sizes from the objects actually stored. A stored object is never overwritten in place, although the Storage policy would let its owner do it.
+- **The compile never decodes an image.** Three size systems stay separate: Ghost's `image_sizes`, this rendition set, and the 2400 px upload cap.
+- **Bytes go browser to bucket, never through a function** (bodies are capped at 4.5 MB). A small server route then checks the uploaded objects and writes the row. Tenants may read and delete their rows and rename `display_name`; they cannot insert, or change any other column.
+- **The app has no browser Supabase client, and its session cookie is `httpOnly`**, so the direct write needs a short-lived credential minted by the server. Execute that on the real project before relying on it.
+- **No bucket is public.** Every browser read is a short-lived signed URL. The canvas's own-image route answers one by redirect, which the browser keeps for a few minutes under the asset's id, so a replaced file can look stale there.
+- **Delete objects before rows.** A database cascade never removes bytes, and Storage has no undo. Account purge already drains this bucket.
+- **Content-security policy:** the app's `img-src` admits `'self'`, `data:` and `https:`, not `blob:`.
+- **`assets` is unique on owner + hash + `renditions_version`**, so uploading the same file again, or replacing with one already held, needs defined behaviour. Bump the version when the encoder, quality or cap changes.
+- **`asset_usages` is server-written, one row per asset and project**, recomputed when a project doc is saved, never by scanning docs at render. Docs are saved through `sync_project_doc` and, for some template operations, written to the table directly. Anything inside that function is a migration.
+- **The index lags by up to one sync interval**, so deletion re-checks the client's live document first.
+- **Plan caps have one home**, the app's plan table, which already carries storage and per-upload limits; plan state comes from its one resolver.
+
+## UX & Interaction Patterns
+
+- Frames: `S10 Assets` (a library, b drag-over, c delete in use, d details), `D8 Editor Below 1440` D8d, and the `Editor Sidebar Kit` image control. Desktop and tablet shapes; no phone frame exists.
+- The drop zone is also a file input with a visible secondary **Choose files** button, under "Drop images — we'll optimize them ✨" and above "JPG, PNG, SVG or WebP · up to 10 MB each".
+- Empty library: the drop zone with the accepted types. Uploading: per-file progress with a real byte count. Done: the "Optimized: 4.2 MB → 380 KB" toast.
+- Grid: search; filter Image / SVG / Logo; sort Newest / Name / Size; a "Used in N projects" chip.
+- The meter sits under Assets in the app's side nav, always visible. The dashboard's own meter is Epic 13's.
+- Delete-in-use is serious in tone, says it can't be undone, and opens with focus on Cancel.
+- Details: Copy URL, Download, Replace, Delete. Replace runs the whole upload path again.
+
+## Cross-Story Dependencies
+
+- **8.1 comes first**: its rows feed every other story. 8.5 reuses its pipeline, and 8.4's index backs the details view in 8.5.
+- **Editor picker (8.2):** today it offers only the bundled sample pictures. The editor loads an owner's images once, on open, and only those its docs already name, so one chosen or uploaded mid-session must also be added to the canvas's map or it stays blank until reload (DW-345).
+- **Deleted images (8.4):** the compile treats an unknown asset id as simply unset, so "compile blocks until resolved" is new behaviour there. A replaced image already makes a checked theme stale.
+- **No library design takes a customer's image until Story 9.1** (A1's logo), so placement, usage and replace need a planted document here. Story 9.1 carries the owner's hand tests of bundling and the too-big message (R-309).
+- **Later epics:** image focus (DW-107) is Story 9.8's; downgrade sheets and billing are Epic 12's.
