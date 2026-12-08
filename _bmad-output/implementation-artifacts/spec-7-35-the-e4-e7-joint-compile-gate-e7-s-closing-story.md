@@ -184,34 +184,55 @@ photographs would be thrown away. Story 15.2's card names them.
   deleted gate theme's download refused.
 
 **Still to read (DW-433):** `fidelity.yml`'s first nightly, event `schedule`: green and Casper read back, or its cause. Due 16:23 UTC on 2026-12-08, often hours late, so it was not
-due at the Review's push either. The owner gave it to the Review ("1", in Dev's session); whichever phase comes first after the run reads it, and Done waits for it.
+due at the Review's push either. The owner gave it to the Review ("1", in Dev's session); whichever phase comes first after the run reads it, and Done waits for it. The Deploy
+(12:57 UTC) came before it too, so **Done reads it**.
+
+**Deploy's results (2026-12-08):**
+
+**Deployment: `dpl_7pbxwcxEMnZhEKG72rxEYABEb3JR`**, READY, target production, built from `7529b4d7` (the Review's commit), and what `app.inflozo.com` and `inflozo.com` both serve.
+- Read with `VERCEL_TOKEN`, `VERCEL_TEAM_ID` and `VERCEL_PROJECT`, keys read inside the process, none printed. `https://app.inflozo.com/sign-in` and `https://inflozo.com/` answered 200.
+- **CI on `7529b4d7`, green** (`GITHUB_TOKEN`, read only): run 48058036300 (`check`, `rls`, `deploy`) and the Render matrix 48058037171.
+- **Schema:** none. The story has no migration.
+
+**The owner's test plant, on his in-session go ("1. Go (Recommended)", up to 3 tries), run in the main session:**
+- **How:** step 134 with `STEP134_PLANT=umngkmr+joint735@gmail.com` and `T1_WRITES=1`, as a cut copy (steps 1–5 and 134), from this checkout at `7529b4d7`; the cut and its launcher deleted
+  after. Keys read inside the process by name: `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `VERCEL_TOKEN`, `VERCEL_TEAM_ID` and the step's own `GHOST6_*`. Before the ask, read only:
+  production held no account on that address, and T1 was on Casper with its 130-byte default `routes.yaml`.
+- **Run 1 of 3: 0 FAIL, 47 PASS.** Free, T1 connected through the wizard, "Joint gate" (`8445e0ac-5125-4a2f-ad40-5e59ec2798fc`) linked, the Staff Access Token stored and the Backup confirmed. Read back
+  on the canvas: step 2's and step 3's sentences, word for word, each count T1's own. Nothing was uploaded to T1. The run's two throwaway accounts were deleted (one account and one
+  project kept by the plant).
+- **Owed after the owner's test, on his go:** T1's `routes.yaml` back to Ghost's default, `inflozo-joint-gate`'s Color scheme at Auto, Casper on and the theme deleted
+  (`GHOST6_STAFF_ACCESS_TOKEN`); then the project's zips, the site's snapshot and `umngkmr+joint735@gmail.com`. Before the next nightly: it compares Home's posts, which the gate's routing changes.
 
 **Real infrastructure (R-82):** production `app.inflozo.com`, Supabase (`SUPABASE_URL`, `SUPABASE_SECRET_KEY`), T1 `ghost6.inflozo.com` 6.58.0 (`GHOST6_URL`,
 `GHOST6_ADMIN_API_KEY`, `GHOST6_CONTENT_API_KEY`, `GHOST6_STAFF_ACCESS_TOKEN`), GitHub Actions (`GITHUB_TOKEN`, read only). The Review runs step 134 again itself.
 
 ## Owner's manual test
 
-**Before you start:** Deploy plants a new test account on your go: `umngkmr+joint735@gmail.com`, connected to your test site `ghost6.inflozo.com`, with one project,
-**"Joint gate"** (`<project id>`). Nothing is uploaded yet, so the site shows Casper. Use a laptop at full width. You also need your own login to Ghost Admin there.
+**Before you start:** Deploy planted a new test account on your go (2026-12-08, about 6:25 PM your time): `umngkmr+joint735@gmail.com`, connected to your test site
+`ghost6.inflozo.com`, with one project, **"Joint gate"** (`8445e0ac-5125-4a2f-ad40-5e59ec2798fc`). Its emails arrive in your own inbox. The story is live on `app.inflozo.com`
+(`dpl_7pbxwcxEMnZhEKG72rxEYABEb3JR`). Nothing is uploaded yet, so the site shows Casper. Use a laptop at full width. You also need your own login to Ghost Admin there.
+
+**When to do it:** in one sitting, all ten steps, and not between 9:30 PM and midnight your time. A nightly check of ours uses the same test site from 9:53 PM, sometimes hours late.
 
 1. **URL:** `https://app.inflozo.com/sign-in`. **Screen:** Sign in. **Do:** sign in, then open the link that arrives. **Type:** `umngkmr+joint735@gmail.com`. **See:**
    Projects, with "Joint gate".
-2. **URL:** `https://app.inflozo.com/projects/<project id>`. **Screen:** the editor, Home. **Do:** click the grid of posts and look at the panel beside the canvas.
+2. **URL:** `https://app.inflozo.com/projects/8445e0ac-5125-4a2f-ad40-5e59ec2798fc`. **Screen:** the editor, Home. **Do:** click the grid of posts and look at the panel beside the canvas.
    **See:** "Home lists 28 posts; this section shows up to 40 per page."
-3. **URL:** the same. **Do:** open the Template menu (top centre), choose **Interviews**, and click its grid. **See:** "/interviews/ lists 5 posts; this section shows
+3. **URL:** `https://app.inflozo.com/projects/8445e0ac-5125-4a2f-ad40-5e59ec2798fc`. **Screen:** the same editor. **Do:** open the Template menu (top centre), choose **Interviews**, and click its grid. **See:** "/interviews/ lists 5 posts; this section shows
    up to 40 per page."
-4. **URL:** the same. **Do:** press **Ship it**, then **Run checks**, then **Ship it**, and wait. **See:** two yellow lines among the checks, "0 errors · 1 warning"
+4. **URL:** `https://app.inflozo.com/projects/8445e0ac-5125-4a2f-ad40-5e59ec2798fc`. **Screen:** the same editor. **Do:** press **Ship it**, then **Run checks**, then **Ship it**, and wait. **See:** two yellow lines among the checks, "0 errors · 1 warning"
    and "Not viewed as every visitor" (both expected), then confetti, "Live! Your site just got gorgeous." and "Your routing is live on ghost6.inflozo.com."
 5. **URL:** `https://ghost6.inflozo.com`, then `https://ghost6.inflozo.com/interviews/`. **Screen:** your test site. **See:** Home looks as it did in the editor. The second
    page lists five posts. Open any post: under the header, its title is centred.
 6. **URL:** `https://ghost6.inflozo.com/ghost/#/settings/design/edit`. **Screen:** Ghost's design settings, the **Theme** tab. **Do:** set **Color scheme** to **Dark**, save, and
    reload the site. **See:** a dark page where the big headline's section stands out on a pale background. Set **Light** and save: everything is light. Set it back to **Auto** and save.
-7. **URL:** `https://app.inflozo.com/projects/<project id>`. **Screen:** the editor, Home. **Do:** click the big headline, change it, press ⌘S, then press **Ship update** (the same button, renamed), **Run checks** and **Ship it**. **Type:**
+7. **URL:** `https://app.inflozo.com/projects/8445e0ac-5125-4a2f-ad40-5e59ec2798fc`. **Screen:** the editor, Home. **Do:** click the big headline, change it, press ⌘S, then press **Ship update** (the same button, renamed), **Run checks** and **Ship it**. **Type:**
    `Second version`. **See:** "Live!" again, and the new headline on `https://ghost6.inflozo.com`.
-8. **URL:** the same editor. **Do:** press the clock (**History**). **See:** v2 says "Changed: Hero — Latest Post".
-9. **URL:** the same. **Do:** press **Roll back** on v1. A window opens and compares your site for a few seconds; then press its **Roll back**. **See:** v1 has the green
+8. **URL:** `https://app.inflozo.com/projects/8445e0ac-5125-4a2f-ad40-5e59ec2798fc`. **Screen:** the same editor. **Do:** press the clock (**History**). **See:** v2 says "Changed: Hero — Latest Post".
+9. **URL:** `https://app.inflozo.com/projects/8445e0ac-5125-4a2f-ad40-5e59ec2798fc`. **Screen:** History, still open. **Do:** press **Roll back** on v1. A window opens and compares your site for a few seconds; then press its **Roll back**. **See:** v1 has the green
    **Live**, and the site shows the first headline again. `https://ghost6.inflozo.com/interviews/` still lists five posts.
-10. **URL:** the same. **Do:** in History press **Restore original**. **See:** the site is Casper again.
+10. **URL:** `https://app.inflozo.com/projects/8445e0ac-5125-4a2f-ad40-5e59ec2798fc`. **Screen:** History. **Do:** press **Restore original**. **See:** `https://ghost6.inflozo.com` is Casper again.
 
 **When you are done,** say so. On your go, Claude checks that the test theme's Color scheme is back at Auto, puts the site's routing back, deletes the theme and deletes the test
 account.

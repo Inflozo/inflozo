@@ -11609,8 +11609,8 @@ status: open
 severity: low
 origin: Story 7.34's Review (2026-12-08). No `schedule` run of `fidelity.yml` by 09:39 UTC, first due 16:23 UTC. The one run by hand is green.
 owner: Story 7.35's Review, whose card and spec carry it with its id (R-195). Story 7.34's Deploy (10:20 UTC), Story 7.35's Create (10:27 UTC) and its Dev (11:30 UTC) all came
-  before the run was due, and the owner said at Dev to let the Review read it (2026-12-08). The Review's push came before it too, so the first of Review, Deploy and Done after the run
-  reads it, and Story 7.35 is not Done without it.
+  before the run was due, and the owner said at Dev to let the Review read it (2026-12-08). The Review's push and the Deploy (12:57 UTC) came before it too, so Story 7.35's
+  Done reads it, and is not Done without it.
 location: `.github/workflows/fidelity.yml`
 reason: only GitHub can start it, and the `GITHUB_TOKEN` we hold is read only.
 
