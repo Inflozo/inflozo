@@ -1214,6 +1214,7 @@ test('7.21: the manifest is written WITH the artefact — every file of the zip,
   assert.deepEqual({ ...d.content_manifest?.[HERO], sha256: undefined }, { sha256: undefined, fingerprint: 'inst-hero', layer: 'Hero', category: 'a4' })
   assert.equal(d.content_manifest?.['index.hbs']?.fingerprint, 'index.hbs')
   assert.match(d.content_manifest?.['index.hbs']?.sha256 ?? '', /^[0-9a-f]{64}$/)
+  assert.match(d.content_manifest?.['package.json']?.settings ?? '', /^[0-9a-f]{64}$/, 'Story 7.35: package.json without its version, which the Changed line reads')
   assert.equal(w.liveReads.length, 0, 'a first deploy reads nothing')
   assert.equal(driftOf(job), undefined, 'and draws no drift row')
 })

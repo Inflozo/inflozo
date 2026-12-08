@@ -5329,13 +5329,15 @@ too few posts to fill a page, the panel's note naming that collection ("/tutoria
 and Home's under it
 **And** *(from Story 7.34's Review, 2026-12-08)* this story's Create reads **the first nightly run of Fidelity**
 (`fidelity.yml`, event `schedule`): green and T1's own theme read back, or its cause recorded (DW-433) *(not started at the Create, 10:27 UTC,
-nor due by its Dev, 11:30 UTC; its Review reads it, the owner's word of 2026-12-08)*
+nor due by its Dev, 11:30 UTC; its Review was to read it, the owner's word of 2026-12-08, and it was not due by the Review's push either, so the first phase
+after it runs reads it, and Done waits for it)*
 **And** *(Story 7.35's Create, 2026-12-08)* the gate is step 134 of the production walk: the pilot project shipped, rolled back and taken off T1 through the
 live app, its routing uploaded by Ship it and by hand, which no walk had done. **Ruled (owner, 2026-12-08):** "T1–T3" and "all Ghost deploy targets" here are
 T1 alone, Ghost(Pro)'s half Story 15.7's and Ghost 5's DW-326's (**R-325**); "0 warnings" allows `page_switch_unused`, which every theme carries until Story
 10.79, and no other (**R-326**)
 *(this story's Dev, 2026-12-08: **green on T1**, every row in one run, MEASUREMENTS §97; `pnpm fidelity` and `pnpm fidelity routes` beside it. One defect found and
 fixed: History's Changed line named "Theme settings" on every ship, because `package.json` carries the version)*
+*(this story's Review, 2026-12-08: **green again**, on the deployment that carries the fix, MEASUREMENTS §97)*
 **And** **neither E4 nor E7 exits until this gate is green.**
 
 **FRs:** the joint exit proof. · **Frame:** no new surface — the gate is walked through `S8 Deploy.dc.html` S8a–e and the five pilots' own frames. · **Owner test:** yes. · **Verification:** T1 (6.58.0), real
@@ -5610,6 +5612,8 @@ read, or the release guard refuses the map until it is — so a promoted Ghost s
 Re-activate whose deploy is not the newest accepted upload for its project × site is refused with a sentence of its own — for the
 lock holder and for a tab reading along on a `compat_redeploy` job alike — since Ghost keeps one file per theme name and an older row
 re-activated would put the newer upload live while History records the older one (DW-418)
+**And** *(given an owner by Story 7.35's Review, 2026-12-08)* a shipped page in dark mode tells the browser it is dark (`color-scheme`, beside the tokens, on
+canvas and theme alike), so its scroll bar and its own controls are dark too (DW-436)
 **And** *(moved from Story 7.10 by its Question 4, ruled option 1, owner, 2026-10-10, word for word — R-195)* the owner's test includes the hand test of **promoting a picture** — Story 7.10 builds it and proves it by machine, but no design on a real project takes a picture the customer chooses until A1's authored logo (DW-150), so it cannot run on the live site before this story. It runs on a header from this story that shows its own logo (if none of this story's four prints the authored `logo`, the hand test travels with it to the story that does, word for word), on the real site after this story's Deploy, on a laptop at full width:
 
 | # | URL | Screen | What to do | Dummy data | What you should see |
@@ -10456,6 +10460,7 @@ records one version live over another's files — an upload Ghost kept whose ans
 a ship whose last write failed never leaves two versions marked Live (DW-428)
 **And** *(given an owner by Story 7.33's Deploy, 2026-12-08)* every open package security alert on GitHub is updated away or dismissed
 there with its reason, the pinned gscans' trees (AD-34) included (DW-430)
+**And** *(given an owner by Story 7.35's Review, 2026-12-08)* an older commit is never published over a newer one, however late its checks end (DW-435)
 **Owner test:** none. · **Verification:** a real restore drill on the production project (R-82).
 
 ### Story 15.6: G1 and G2, measured rather than asserted

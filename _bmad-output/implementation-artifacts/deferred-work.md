@@ -11609,7 +11609,8 @@ status: open
 severity: low
 origin: Story 7.34's Review (2026-12-08). No `schedule` run of `fidelity.yml` by 09:39 UTC, first due 16:23 UTC. The one run by hand is green.
 owner: Story 7.35's Review, whose card and spec carry it with its id (R-195). Story 7.34's Deploy (10:20 UTC), Story 7.35's Create (10:27 UTC) and its Dev (11:30 UTC) all came
-  before the run was due, and the owner said at Dev to let the Review read it (2026-12-08).
+  before the run was due, and the owner said at Dev to let the Review read it (2026-12-08). The Review's push came before it too, so the first of Review, Deploy and Done after the run
+  reads it, and Story 7.35 is not Done without it.
 location: `.github/workflows/fidelity.yml`
 reason: only GitHub can start it, and the `GITHUB_TOKEN` we hold is read only.
 
@@ -11624,3 +11625,28 @@ origin: Story 7.34's Dev, for its Review (2026-12-08): `standing` (`tools/fideli
 owner: Story 15.3 (the rotation's coverage), whose card carries it with its id (R-195), or the first approval, if one is recorded sooner.
 location: `tools/fidelity/approve.mjs` · `tools/fidelity/cases.mjs` `standing`
 reason: no difference has been approved, so nothing is hidden today; what a worse one should do is best judged on a real one.
+
+## Deferred from: code review of spec-7-35-the-e4-e7-joint-compile-gate-e7-s-closing-story (2026-12-08)
+
+### DW-435: an older version of Inflozo can be published over a newer one
+
+plain: When two changes are pushed close together, the older one can finish its checks last and be published on top of the newer one. The live site
+  then runs older code until the next push.
+status: open
+severity: medium
+origin: Story 7.35's Review (2026-12-08), read on Vercel: `0548e10e` was published at 10:53 UTC over the newer `a7e28c12` of 10:49, until 11:02. Both
+  were documents alone, so nothing showed.
+owner: Story 15.5 (reliability), whose card carries it with its id (R-195).
+location: `.github/workflows/ci.yml` `deploy`, which has no order: each push's own checks end when they end
+reason: pushes are one at a time and minutes apart, every Deploy phase reads which commit is live, and the next push puts it right.
+
+### DW-436: on a dark page the browser's own parts stay light
+
+plain: On a shipped site in dark mode, the scroll bar at the edge of the page is still white on Windows and Linux, because the theme never tells the
+  browser that the page is dark. Colours of the design itself are right.
+status: open
+severity: low
+origin: Story 7.35's Review (2026-12-08), in the gate's picture of Home at Color scheme Dark; no file of the theme declares `color-scheme`.
+owner: Story 9.1, which authors the `mode-toggle` module and its whole category on both modes, and whose card carries it with its id (R-195).
+location: `packages/section-runtime/src/tokens.ts` `packTokensCss`
+reason: the token block is one emitter line that moves every design's photographs and snapshots at once (AD-35), so it goes with the next work on it.

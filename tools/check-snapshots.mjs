@@ -720,6 +720,21 @@ check('Story 7.1 — the five-pilot project compiles with Paper to a theme Handl
   if (differ.length > 0) throw new Error(`a second compile differs: ${differ.join(', ')}`)
   return `${Object.keys(a.files).length} files`
 })
+// Story 7.35 (review): the real compiler's two versions through the real manifest, where retention.test.ts writes its own package.json
+const webDrift = await import(join(REPO, 'apps/web/lib/drift.ts'))
+const { changedLine, HISTORY_WORDS } = await import(join(REPO, 'apps/web/lib/retention.ts'))
+const manifestOf = async (over) => {
+  const t = pilots.compilePilots(WORDS, { theme: { ...pilots.PILOT_THEME, ...over.theme }, ...over.input })
+  return webDrift.contentManifest(t.files, t.sections)
+}
+const [shipped1, shipped2, shipped3] = [await manifestOf({}), await manifestOf({ theme: { version: '2.0.0' } }), await manifestOf({ theme: { version: '2.0.0' }, input: { postsPerPage: 5 } })]
+check('Story 7.35 — the pilots compiled at two versions differ in package.json alone, which History calls no change; a setting that moved, it names', () => {
+  const differ = webDrift.compareManifests(shipped1, shipped2)
+  if (JSON.stringify(differ) !== JSON.stringify({ changed: ['package.json'], added: [], removed: [] })) throw new Error(`two versions differ in ${JSON.stringify(differ)}`)
+  const said = (m) => changedLine(m, { version: '1.0.0', manifest: shipped1 })
+  if (said(shipped2) !== HISTORY_WORDS.noChanges(1)) throw new Error(`History says "${said(shipped2)}" of a new version that changed nothing`)
+  if (!said(shipped3)?.includes(webDrift.DRIFT_WORDS.labels.settings)) throw new Error(`the control: History says "${said(shipped3)}" of a moved page size`)
+})
 
 // ── Story 7.28: the credit and white-label (FR-J15, R-306) ──────────────────────────────────────────────────────────
 // The pilots' site doc places no footer, so a credit-on compile carries the credit's own line; each compile is scanned under

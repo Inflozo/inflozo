@@ -2,7 +2,7 @@
 title: "Story 7.35 — The E4/E7 joint compile gate, E7's closing story"
 type: 'chore'
 created: '2026-12-08'
-status: 'in-progress'
+status: 'in-review'
 owner_test: pending
 review_loop_iteration: 0
 baseline_commit: 2dd44d3f6e7571209bb5d6c6ff44caaf5dc8484e
@@ -107,6 +107,29 @@ that only the gate knows how to build.
 - Given the stress theme, when it is built, then both gscans answer 0 errors and 0 warnings, and no template carries a section its scope refuses.
 - Given a green gate and the owner's test passed, when the story is Done, then `epic-4` and `epic-7` are `done` in `sprint-status.yaml`, as Story 3.9's Done set `epic-3`.
 
+### Review Findings
+
+*(Five layers, 2026-12-08. Every patch is applied; nothing is left open for the owner.)*
+
+- [x] [Review][Patch] Medium: nothing tested that a real deploy stores the hash History's Changed line reads: handing the files on as bytes brought the defect back with every
+  test green (executed). The stored manifest is now asserted, and `pnpm check` compiles the pilots at two versions and expects "No changes since v1" [`deploy-run.test.ts`,
+  `check-snapshots.mjs`]
+- [x] [Review][Patch] Medium: step 134 could have changed Casper's own Color scheme. Ghost writes the active theme's, and nothing asked which that was; it now refuses unless the
+  gate's theme is on [`setScheme134`]
+- [x] [Review][Patch] Medium: "T1 in use" was read once, minutes before the first ship; it is read again just before it [134b]
+- [x] [Review][Patch] Low: T1 could have been put back under a ship or a Roll back still running: a failed read counted as none running, and a Roll back was waited on for less
+  time than it may take [`moving134`, `heard134`]
+- [x] [Review][Patch] Low: the gate did not see a theme file a visitor was refused, or an error in the theme's script; step 134d now reads both
+- [x] [Review][Patch] Low: S8c was never photographed, so the frames criterion had no evidence for it; the step takes it
+- [x] [Review][Patch] Low: the stress check let a header or footer stand inside a page, which DW-296 was closed to stop [`test-vocabulary.mjs`]
+- [x] [Review][Patch] Low: the hand test promised things its screens do not show: a second yellow line, what a post begins with, and what to read before Roll back. Its clean-up
+  left out the Color scheme
+- [x] [Review][Patch] Low: a storage listing that failed read as nothing left; R-326's warning was required where it is only allowed; an unloaded page read as Auto; one assertion
+  lost from `drift.test.ts`; SCHEMA.sql's comment without the new field
+- [x] [Review][Defer] An older commit can be published over a newer one (DW-435) [`ci.yml`] — deferred, pre-existing
+- [x] [Review][Defer] On a dark page the browser's own scroll bar stays light (DW-436) [`tokens.ts`] — deferred, pre-existing
+- [x] [Review][Defer] Fidelity's first nightly is not due until 16:23 UTC (DW-433)
+
 ## Design Notes
 
 **What the Create run executed** (2026-12-08; nothing written anywhere):
@@ -148,8 +171,20 @@ photographs would be thrown away. Story 15.2's card names them.
 - **Locally:** `pnpm check` exit 0, the two first rows' checks in it (the pilots compiled twice to the same bytes; both gscans' verdicts and the `cards.css` control). `tools/stress`: no leak, an empty
   quality verdict, 0 errors and 0 warnings on both majors.
 
-**The Review's to read (DW-433):** `fidelity.yml`'s first nightly, event `schedule`: green and Casper read back, or its cause. Due 16:23 UTC on 2026-12-08, often hours late.
-It was a Dev task; at 11:30 UTC the owner said to push Dev and let the Review read it ("1", in the session).
+**The Review's results (2026-12-08):**
+- **The gate, on the owner's go in the session: green on the Dev deployment** (`95fdfe30`, `dpl_2Ue27W9nZne293XtbqKg9H9uJxj8`, CI's three jobs green), with every review patch in step 134:
+  0 FAIL, 66 PASS in one run, T1 read back as found, the account and its files gone. History says "Changed: Read me, Hero — Latest Post" of v2, so the defect's fix is proved live.
+- **Two runs before it.** One stopped on a page that did not load, before step 134 and before any write to T1. One failed on the review's own new check alone: it counted what the
+  theme's script says of a module not written yet (`nav-drawer`, Story 9.1; `member-form`, Story 10.75), which Story 7.5 ships at rest on purpose.
+- **T1 against the canvas:** `pnpm fidelity` exit 0 (the control caught; the five pilots `ok`) and `pnpm fidelity routes` exit 0 (both controls caught; T1's `routes.yaml` back byte for byte), Casper read
+  back by both.
+- **The frames:** S8c and A22 #1, the two Dev had no picture of, read beside theirs. Both match.
+- **Locally:** `pnpm check` exit 0. Its run before that lost `deploy-input.test.ts` as it loaded, with no message; the file has passed in every run since, alone and in the suite.
+- **Read apart, read only:** the owner's 28, 5 and 33 as T1 counts them; no migration owed (R-99): `deploys.content_manifest` is `jsonb`; controls, a wrong Content key 401 and the
+  deleted gate theme's download refused.
+
+**Still to read (DW-433):** `fidelity.yml`'s first nightly, event `schedule`: green and Casper read back, or its cause. Due 16:23 UTC on 2026-12-08, often hours late, so it was not
+due at the Review's push either. The owner gave it to the Review ("1", in Dev's session); whichever phase comes first after the run reads it, and Done waits for it.
 
 **Real infrastructure (R-82):** production `app.inflozo.com`, Supabase (`SUPABASE_URL`, `SUPABASE_SECRET_KEY`), T1 `ghost6.inflozo.com` 6.58.0 (`GHOST6_URL`,
 `GHOST6_ADMIN_API_KEY`, `GHOST6_CONTENT_API_KEY`, `GHOST6_STAFF_ACCESS_TOKEN`), GitHub Actions (`GITHUB_TOKEN`, read only). The Review runs step 134 again itself.
@@ -165,19 +200,21 @@ It was a Dev task; at 11:30 UTC the owner said to push Dev and let the Review re
    **See:** "Home lists 28 posts; this section shows up to 40 per page."
 3. **URL:** the same. **Do:** open the Template menu (top centre), choose **Interviews**, and click its grid. **See:** "/interviews/ lists 5 posts; this section shows
    up to 40 per page."
-4. **URL:** the same. **Do:** press **Ship it**, then **Run checks**, then **Ship it**, and wait. **See:** "0 errors · 1 warning" in yellow among the checks (expected), then
-   confetti, "Live! Your site just got gorgeous." and "Your routing is live on ghost6.inflozo.com."
+4. **URL:** the same. **Do:** press **Ship it**, then **Run checks**, then **Ship it**, and wait. **See:** two yellow lines among the checks, "0 errors · 1 warning"
+   and "Not viewed as every visitor" (both expected), then confetti, "Live! Your site just got gorgeous." and "Your routing is live on ghost6.inflozo.com."
 5. **URL:** `https://ghost6.inflozo.com`, then `https://ghost6.inflozo.com/interviews/`. **Screen:** your test site. **See:** Home looks as it did in the editor. The second
-   page lists five posts. Open any post: it begins with its title, centred.
+   page lists five posts. Open any post: under the header, its title is centred.
 6. **URL:** `https://ghost6.inflozo.com/ghost/#/settings/design/edit`. **Screen:** Ghost's design settings, the **Theme** tab. **Do:** set **Color scheme** to **Dark**, save, and
-   reload the site. **See:** a dark page whose first section stands out on a pale background. Set **Light** and save: everything is light. Set it back to **Auto** and save.
+   reload the site. **See:** a dark page where the big headline's section stands out on a pale background. Set **Light** and save: everything is light. Set it back to **Auto** and save.
 7. **URL:** `https://app.inflozo.com/projects/<project id>`. **Screen:** the editor, Home. **Do:** click the big headline, change it, press ⌘S, then press **Ship update** (the same button, renamed), **Run checks** and **Ship it**. **Type:**
    `Second version`. **See:** "Live!" again, and the new headline on `https://ghost6.inflozo.com`.
-8. **URL:** the same editor. **Do:** press the clock (**History**), then **Roll back** on v1, and confirm. **See:** before you roll back, v2
-   says "Changed: Hero — Latest Post". After it, v1 has the green **Live**, and the site shows the first headline again. `https://ghost6.inflozo.com/interviews/` still lists five posts.
-9. **URL:** the same. **Do:** in History press **Restore original**. **See:** the site is Casper again.
+8. **URL:** the same editor. **Do:** press the clock (**History**). **See:** v2 says "Changed: Hero — Latest Post".
+9. **URL:** the same. **Do:** press **Roll back** on v1. A window opens and compares your site for a few seconds; then press its **Roll back**. **See:** v1 has the green
+   **Live**, and the site shows the first headline again. `https://ghost6.inflozo.com/interviews/` still lists five posts.
+10. **URL:** the same. **Do:** in History press **Restore original**. **See:** the site is Casper again.
 
-**When you are done,** say so. On your go, Claude puts the site's routing back, deletes the test theme and deletes the test account.
+**When you are done,** say so. On your go, Claude checks that the test theme's Color scheme is back at Auto, puts the site's routing back, deletes the theme and deletes the test
+account.
 
 ## Questions for the owner
 

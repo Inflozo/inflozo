@@ -168,7 +168,7 @@ check('every controls sample renders with a named target and raises no chrome li
 // (FR-H7) and R-7's rule for a query on the error template. `build.js` runs by hand and gscan has no rule for either, so
 // its stacks are held here, both ways: what stands on a template renders there, and what is kept off it is refused there.
 // The site's header and footer are kept to `default` by the theme's own shape, never by scope, so they and `default` are
-// asked the first way only. The control is a feed at post.hbs: a target that stopped being checked would fail here.
+// asked the first way only, and held to that shape by name. The control is a feed at post.hbs: a target that stopped being checked would fail here.
 check('the stress theme stacks on each template exactly what its scope allows, and a feed at post.hbs is refused', () => {
   const refusal = (kind, file) => {
     try { renderTheme(jsdoc(), source({ kind, i: 1 }), { target: `${file}.hbs`, dataBindings: QUERIES[kind] }) } catch (e) { return e.message.split('\n').slice(0, 2).join(' ') }
@@ -187,6 +187,9 @@ check('the stress theme stacks on each template exactly what its scope allows, a
     }
   }
   for (const kind of ORDER) if (!stood.has(kind)) wrong.push(`${kind} stands on no template`)
+  for (const kind of ORDER) if (site(kind) && STANDS[kind].length > 1) wrong.push(`${kind} is the site's, and stands on ${STANDS[kind].join(', ')}`)
+  const onDefault = stackFor('default', TEMPLATES.find((t) => t.file === 'default').sections).map((s) => s.kind).join()
+  if (onDefault !== 'header,footer') wrong.push(`default.hbs carries ${onDefault}; build.js puts a header above the page and a footer below it`)
   if (wrong.length) throw new Error(wrong.join('\n       '))
   const control = refusal('feed', 'post')
   if (!/"posts" is not available/.test(control ?? '')) throw new Error(`the control rendered: a feed at post.hbs must be refused (FR-H7) — ${control ?? 'no error'}`)

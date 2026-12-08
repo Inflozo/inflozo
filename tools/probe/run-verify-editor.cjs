@@ -21498,7 +21498,7 @@ async function main() {
            with no difference from the deploy's manifest; each pilot's root on its page, in order.
        (c) ROUTING, BY ITSELF: "Your routing is live on …"; T1's routes.yaml is routesYaml's bytes; /interviews/ lists its own posts alone.
        (d) THE MODES: Color scheme × device × `data-mode`, every per-mode token as R-239 rules, A4 #13's dark Background whenever the page
-           is dark; the control, its hook taken off.
+           is dark; the control, its hook taken off. And the theme's own files, as a visitor's browser got them: none refused, no script error.
        (e) ROUTING, BY HAND: the token removed, the routing changed, v2 shipped — B16; Verify before the upload (the control), the card's
            own file uploaded as Ghost Admin does, Verify.
        (f) ROLL BACK to v1: v1's files, no difference; v2's differed (the control); routes.yaml untouched; History's Changed line for v2
@@ -21510,7 +21510,7 @@ async function main() {
        `inflozo-joint-gate*` theme or binding, and writes nothing.
        `STEP134_PLANT=<email>` (with `T1_WRITES=1`, in a cut copy of steps 1–5 and this one) is Deploy's plant for the owner's test
        instead: a NEW address with all of the above up to (a), and NOTHING uploaded to T1. Keys are read in-process by NAME and scrubbed;
-       never printed, and no address is. */
+       never printed, and no address is but the plant's. */
     if (process.env.T1_WRITES !== '1') {
       note('step 134 — NOT RUN', 'it writes to T1 (two ships, a Roll back, a Restore original, two routings, the gate theme\'s Color scheme, and the put-back) and to production (a throwaway account): set T1_WRITES=1 on the owner\'s in-session go')
     } else {
@@ -21587,8 +21587,11 @@ async function main() {
         const r = await staff134('GET', 'custom_theme_settings/').catch(() => null)
         return r?.ok && Array.isArray(r.body?.custom_theme_settings) ? Object.fromEntries(r.body.custom_theme_settings.map((s) => [s.key, s.value])) : null
       }
-      /** the ACTIVE theme's Color scheme set, and read back */
+      /** the gate theme's Color scheme set, and read back */
       const setScheme134 = async (value) => {
+        const on = await active134()
+        if (on !== theme134) throw new Error(`T1 wears ${on ?? 'no theme it names'}, so its Color scheme is not the gate's to set`)   // Ghost writes the ACTIVE theme's
+        schemeSet134 = true
         const r = await staff134('PUT', 'custom_theme_settings/', { custom_theme_settings: [{ key: 'color_scheme', value }] })
         const now = r.ok ? (await schemes134())?.color_scheme : undefined
         if (now !== value) throw new Error(`T1's Color scheme was not set to ${value} (HTTP ${r.status}, it reads ${now ?? 'nothing'})`)
@@ -21632,10 +21635,14 @@ async function main() {
         const parsed = r === null ? null : RT134.parseRoutesConfig(r.config)
         return parsed?.ok ? { config: parsed.config, yaml: r.yaml } : null
       }
-      const atRest134 = (j) => j === null || !DEP134.MOVING.includes(j.stage)
+      /** whether a ship is still running on the server; an unread answer counts as one that is */
+      const moving134 = async () => {
+        const r = await call('/rest/v1', `/deploy_jobs?project_id=eq.${U134.project}&stage=in.(${DEP134.MOVING.join(',')})&select=id&limit=1`).catch(() => null)
+        return !Array.isArray(r?.body) || r.body.length > 0
+      }
       const storage134 = { apikey: SECRET, Authorization: `Bearer ${SECRET}` }
       const listed134 = (bucket, prefix) => fetch(`${SB}/storage/v1/object/list/${bucket}`, { method: 'POST', headers: { ...storage134, 'Content-Type': 'application/json' }, body: JSON.stringify({ prefix, limit: 100, offset: 0 }) })
-        .then((r) => r.json()).then((l) => (Array.isArray(l) ? l.filter((o) => typeof o?.name === 'string' && o.id !== null) : [])).catch(() => [])
+        .then((r) => r.json()).then((l) => (Array.isArray(l) ? l.filter((o) => typeof o?.name === 'string' && o.id !== null) : null)).catch(() => null)   // null: unread, which is not "none left"
       const removeObject134 = (bucket, key) => fetch(`${SB}/storage/v1/object/${bucket}/${key}`, { method: 'DELETE', headers: storage134 }).then((r) => r.status).catch(() => 0)
 
       // ── the app, pressed ──
@@ -21747,13 +21754,15 @@ async function main() {
         await until134(wiz134, (w) => w?.at === 'check' && !w.reading && w.passes > 0, 60000)
         await shot134(U134.pg, `v${n}-check`)
         await pressed134('#deploy-ship')
+        await U134.pg.waitForSelector('dialog[data-deploy-wizard="ship"]', { timeout: 10000 }).catch(() => {})   // S8c, on screen for a few seconds
+        await shot134(U134.pg, `v${n}-ship`)
         const end = await until134(() => jobById134(pre.id), (j) => j?.stage === 'done' || j?.stage === 'failed', 300000)
         const win = await until134(wiz134, (w) => w?.at === 'live' && (w.routing !== null || w.b16 !== null), 60000)
         await shot134(U134.pg, `v${n}-live`)
         return { end, win, row: await deploy134(end?.deploy_id) }
       }
       /** R-326: the one warning the gate allows, and an empty quality verdict */
-      const clean134 = (row) => row?.gscan?.blocked === false && row.gscan.errors.length === 0 && row.gscan.warnings.map((f) => f.code).join() === 'page_switch_unused' &&
+      const clean134 = (row) => row?.gscan?.blocked === false && row.gscan.errors.length === 0 && row.gscan.warnings.every((f) => f.code === 'page_switch_unused') &&
         row.quality?.blocked === false && row.quality.errors.length === 0 && row.quality.warnings.length === 0
       const verdict134 = (row) => row && { gscan: row.gscan && { errors: row.gscan.errors?.map((f) => f.code), warnings: row.gscan.warnings?.map((f) => f.code) }, quality: row.quality && { errors: row.quality.errors?.map((f) => f.code), warnings: row.quality.warnings?.map((f) => f.code) } }
       /** History opened from the bar's clock on a fresh editor, and what it says once its press has ended as `want` */
@@ -21762,18 +21771,28 @@ async function main() {
         await U134.pg.locator('#deploy-history-open').click()
         await U134.pg.waitForFunction(() => document.querySelector('dialog[data-deploy-history]') && !document.querySelector('[data-history-loading]'), null, { timeout: 20000 })
       }
+      // 330 s: a put-back may take its route's whole 300, and writes no job row for the `finally` to wait on
       const heard134 = (want) => until134(() => U134.pg.evaluate(() => {
         const d = document.querySelector('dialog[data-deploy-history]')
         return d?.querySelector('[data-history-said]')?.textContent || d?.querySelector('[data-history-note], #history-original-note')?.textContent || ''   // said, or what refused it, under its row
-      }).catch(() => ''), (s) => s === want, 180000)
+      }).catch(() => ''), (s) => s === want, 330000)
 
       // ── T1 as a visitor sees it ──
       const ctxs134 = []
       const csp134 = []
+      /** what a visitor's browser got of the theme's own files: each `/assets/` path that answered, and what failed or threw */
+      const assets134 = { ok: new Set(), bad: new Set() }
       const visitor134 = async (over = {}) => {
         const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce', ...over })
         ctxs134.push(ctx)
-        return ctx.newPage()
+        const pg = await ctx.newPage()
+        pg.on('response', (r) => { const u = new URL(r.url()); if (u.origin === ORIGIN134 && u.pathname.startsWith('/assets/')) (r.status() < 400 ? assets134.ok : assets134.bad).add(`${u.pathname}${r.status() < 400 ? '' : ` ${r.status()}`}`) })
+        // the theme's own script's errors (Casper's is /assets/built/), but core's report of a module whose file is not written yet (Story 7.5: the theme ships it at rest)
+        pg.on('pageerror', (e) => {
+          const unwritten = /^data-module="([a-z][a-z0-9-]*)(?::\d+)?" names no module/.exec(String(e?.message))?.[1]
+          if (String(e?.stack).includes('/assets/js/') && !(unwritten && !fs.existsSync(path.join(REPO, `packages/library/modules/${unwritten}.js`)))) assets134.bad.add(said134(e))
+        })
+        return pg
       }
       /** a page of T1: its status, its pilots' roots in document order, and the addresses the grid's cards open */
       const page134 = async (pg, p) => {
@@ -21907,9 +21926,13 @@ async function main() {
         }
 
         // ── 134b — Ship it ──
-        fs.writeFileSync(path.join(OUT, '134-t1-routes-before.yaml'), routes)   // a killed run's put-back copy: `finally` never runs then
-        prev134 = start.find((t) => t.active).name
-        routesBefore134 = routes
+        // T1 asked again: the fixture took minutes, and a Fidelity run or a person may have started since
+        const [now, routesNow] = [await themes134(), await routesFile134()]
+        const noNow = refusal134(now, [], routesNow)
+        if (noNow !== null) throw new Error(`step 134: T1 is not the gate's to write to — ${noNow}. Nothing was written to it`)
+        fs.writeFileSync(path.join(OUT, '134-t1-routes-before.yaml'), routesNow)   // a killed run's put-back copy: `finally` never runs then
+        prev134 = now.find((t) => t.active).name
+        routesBefore134 = routesNow
         const v1 = await ship134(1)
         check(`step 134b — Ship it: "${W134.liveTitle}", v1 live, no error, the one warning R-326 allows and an empty quality verdict`,
           v1.end?.stage === 'done' && v1.win?.at === 'live' && v1.win.title === W134.liveTitle && v1.row?.status === 'live' && v1.row.version === DEP134.versionOf(1) && v1.row.theme_name === theme134 && clean134(v1.row),
@@ -21946,14 +21969,14 @@ async function main() {
         const was134 = await schemes134()
         try {
           for (const scheme of Object.keys(PINS134)) {
-            schemeSet134 = true
             await setScheme134(scheme)
             for (const device of ['light', 'dark']) {
               const pg = await visitor134({ colorScheme: device })
               // Ghost serves the new setting a moment after it takes it: loaded until the page carries its class
               await until134(async () => {
                 await pg.goto(`${ORIGIN134}/?walk134=${Date.now()}`, { waitUntil: 'load', timeout: 60000 }).catch(() => null)
-                return (await look134(pg, null, [], {}).catch(() => null))?.pins
+                const r = await look134(pg, null, [], {}).catch(() => null)
+                return r?.hook ? r.pins : undefined   // a page that did not load has no hook, and Auto's pin is empty too
               }, (pins) => pins === PINS134[scheme], 30000)
               for (const visitor of [null, 'light', 'dark']) {
                 const where = `Color scheme ${scheme} · device ${device} · data-mode ${visitor ?? 'none'}`
@@ -21980,6 +22003,9 @@ async function main() {
         check(`step 134d — A4 #13 draws its dark Background (Contrast) in each of the ${darks} dark readings and its own (Base) in every light one; the control: its data-instance hook taken off, it draws Base's ground in all of them, so the hook moved exactly the dark ones`,
           modes.hero.length === 0 && modes.bare.length === 0 && modes.hooked === darks && darks > 0, JSON.stringify({ hero: modes.hero.slice(0, 3), bare: modes.bare.slice(0, 3), hooked: modes.hooked }))
         check('step 134d — Color scheme put back to Auto on T1, read back', !schemeSet134 && (await schemes134())?.color_scheme === 'Auto', '')
+
+        check('step 134d — the theme\'s own files reach a visitor: its stylesheet and main.js among them, none refused, and its script threw nothing on any page read so far but what it says of a module not written yet',
+          ['/assets/css/screen.css', '/assets/js/main.js'].every((p) => assets134.ok.has(p)) && assets134.bad.size === 0, JSON.stringify({ ok: assets134.ok.size, bad: [...assets134.bad].slice(0, 4) }))
 
         // ── 134e — the routing by hand: the token removed, the routing changed, the headline too (v2) ──
         const two = await resize134()
@@ -22058,9 +22084,9 @@ async function main() {
       } finally {
         await handBack134()
         for (const ctx of ctxs134) await ctx.close().catch(() => {})
-        if (!planted134 && U134.project !== null) await until134(lastJob134, atRest134, 330000).catch(() => {})
+        if (!planted134 && U134.project !== null) await until134(moving134, (m) => !m, 330000)
         if (planted134) {
-          note('step 134 — the plant is left in place', `${U134.email} keeps T1's site record and "Joint gate"; T1 was not written to; the owner's test ships it, and ends with T1's routing put back, its theme and the account deleted on his go`)
+          note('step 134 — the plant is left in place', `${U134.email} keeps T1's site record and "Joint gate"; T1 was not written to; the owner's test ships it, and ends with T1's routing put back, its theme's Color scheme at Auto, then the theme and the account deleted, on his go`)
         } else {
           if (prev134 !== null) {
             // T1 as found. Each part is tried whatever became of the one before it, and the reading back is the check
@@ -22084,8 +22110,8 @@ async function main() {
               JSON.stringify({ scheme: schemeSet134 ? 'NOT put back' : 'Auto', themes: (after ?? []).map((t) => `${t.name}${t.active ? '*' : ''}`), routes: `${routesBefore134.length} → ${routesAfter?.length ?? 'unread'} bytes` }))
           }
           const prefixes = U134.project === null ? [] : [U134.project, `${U134.project}/live`]
-          if (U134.id !== null && U134.site !== null) for (const o of await listed134('site-snapshots', `${U134.id}/${U134.site}`)) await removeObject134('site-snapshots', `${U134.id}/${U134.site}/${o.name}`)
-          for (const prefix of prefixes) for (const o of await listed134(DEP134.ARTIFACT_BUCKET, prefix)) await removeObject134(DEP134.ARTIFACT_BUCKET, `${prefix}/${o.name}`)
+          if (U134.id !== null && U134.site !== null) for (const o of (await listed134('site-snapshots', `${U134.id}/${U134.site}`)) ?? []) await removeObject134('site-snapshots', `${U134.id}/${U134.site}/${o.name}`)
+          for (const prefix of prefixes) for (const o of (await listed134(DEP134.ARTIFACT_BUCKET, prefix)) ?? []) await removeObject134(DEP134.ARTIFACT_BUCKET, `${prefix}/${o.name}`)
           const row = await Promise.resolve(siteRow134()).catch(() => null)
           if (row !== null && row.disconnected_at === null) {
             const ctx = steadyRequests(await browser.newContext({ viewport: { width: 1440, height: 900 } }))
@@ -22102,14 +22128,15 @@ async function main() {
               await ctx.close().catch(() => {})
             }
           }
-          const leftObjects = [...(U134.id === null || U134.site === null ? [] : await listed134('site-snapshots', `${U134.id}/${U134.site}`)), ...(await Promise.all(prefixes.map((p) => listed134(DEP134.ARTIFACT_BUCKET, p)))).flat()]
+          const listings = await Promise.all([...(U134.id === null || U134.site === null ? [] : [listed134('site-snapshots', `${U134.id}/${U134.site}`)]), ...prefixes.map((p) => listed134(DEP134.ARTIFACT_BUCKET, p))])
+          const leftObjects = listings.includes(null) ? null : listings.flat().length
           const disconnected = U134.site === null || (await Promise.resolve(siteRow134()).catch(() => null))?.disconnected_at != null
           const del = U134.id === null ? 200 : (await admin(`/admin/users/${U134.id}`, { method: 'DELETE', body: '{}' })).status
           const usersAfter = (await users())?.length ?? null
           const projectsAfter = await projectCount()
           check(`step 134 — finally: no object left under the project's prefixes, T1 disconnected, ${PLANT134 ? 'the failed plant\'s account' : 'U'} deleted (its site, project, jobs and deploys with it), users and projects counted back`,
-            leftObjects.length === 0 && disconnected && del === 200 && usersBefore134 !== null && usersAfter === usersBefore134 && projectsBefore134 !== null && projectsAfter === projectsBefore134,
-            `objects ${leftObjects.length}, disconnected ${disconnected}, HTTP ${del}, users ${usersBefore134} → ${usersAfter}, projects ${projectsBefore134} → ${projectsAfter}`)
+            leftObjects === 0 && disconnected && del === 200 && usersBefore134 !== null && usersAfter === usersBefore134 && projectsBefore134 !== null && projectsAfter === projectsBefore134,
+            `objects ${leftObjects ?? 'unread'}, disconnected ${disconnected}, HTTP ${del}, users ${usersBefore134} → ${usersAfter}, projects ${projectsBefore134} → ${projectsAfter}`)
         }
       }
       check('step 134 — the step\'s contexts recorded zero CSP violations', csp134.length === 0, JSON.stringify(csp134.slice(0, 3)))

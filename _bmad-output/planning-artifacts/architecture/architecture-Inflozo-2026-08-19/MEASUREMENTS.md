@@ -9302,4 +9302,8 @@ Beside it, the same day: `pnpm fidelity` (every pilot's live page matches the ca
   `package.json` is now hashed a second time without it (`ManifestEntry.settings`), which `changedLine` alone reads; the drift check still reads every byte. The
   step gained a check, and a second run against the site without the fix failed on that line and on no other.
 - **"Read me" is true, and stays:** the theme's README carries the project's routes, which v2 changed.
-- **What this does NOT say.** Ghost 5's half is DW-326's and Ghost(Pro)'s is Story 15.7's (R-238, R-325). One Style Pack, Paper.
+- **The Review ran it again, the same day, on the deployment that carries the fix** (`95fdfe30`, `dpl_2Ue27W9nZne293XtbqKg9H9uJxj8`): 0 FAIL, 66 PASS. The History line
+  passed ("Changed: Read me, Hero — Latest Post"), and a new check held: the theme's stylesheet, `main.js` and fonts all reach a visitor, and its script throws nothing but what it
+  says of the two modules not written yet.
+- **What this does NOT say.** Ghost 5's half is DW-326's and Ghost(Pro)'s is Story 15.7's (R-238, R-325). One Style Pack, Paper. No page, tag, author or 404 page was opened, and no
+  second page of a list: T1 has fewer posts than the 40 a page the notes need. `pnpm fidelity` opens those its designs stand on.
