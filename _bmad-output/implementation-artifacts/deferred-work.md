@@ -11522,7 +11522,12 @@ reason: pre-existing (Story 7.18a), outside 7.32's frozen scope (History's secon
 
 plain: Two of the outside packages the live site runs on, Next.js (the framework) and Zod (which checks what customers send us), have
   published security holes, and newer versions fix them. At least one could let a stranger slow the app down with crafted requests.
-status: open
+status: done 2026-12-08 (hotfix)
+resolution: the hotfix `933bc5be`, on the owner's word the same day: `next` 16.4.6, `zod` 4.6.7, and `sharp` 0.35.6 through Next. GitHub
+  now lists none of the three in the app; the `next` it still lists is `tools/probe/csp`'s, never deployed (DW-430). CI run
+  47985461451 green, live as `dpl_4UcE2vXdqtFe6oZwLMfqySGEyE21`. On production: sign-in and a saved setting 12 of 12; the editor's
+  walk, its failures none of the upgrade's (DW-432); step 114's Pre-flight compiled and checked a theme for T1, reading it only.
+  16.5.1 was left alone: it was one day old. Five keyboard journeys went red on the upgrade with the app right: `onActionAnswer`.
 severity: high
 origin: Story 7.33's Deploy (2026-12-08). GitHub warned on the push, and its alerts were read with `GITHUB_TOKEN`: `next` 16.3.1, of which
   five are critical, cleared by 16.4.5; `sharp` 0.35.4, through Next, by 0.35.5; `zod` 4.4.3, by 4.6.6. Two fit what we run: crafted
@@ -11558,3 +11563,20 @@ origin: Story 7.33's Deploy (2026-12-08). No `schedule` run of `themes.yml` by 0
 owner: Story 7.34, whose Create reads it and whose card carries it with its id (R-195).
 location: `.github/workflows/themes.yml`
 reason: only GitHub can start it, and the `GITHUB_TOKEN` we hold is read only.
+
+## Deferred from: the Next.js hotfix (DW-429, 2026-12-08)
+
+### DW-432: the long test of the live editor is out of date from its step 72 on
+
+plain: The script that walks the live editor was written before Ship it and History existed, so it reports failures that are not real and
+  stops part-way. Until it is brought up to date, a real problem could hide among them.
+status: open
+severity: low
+origin: the Next.js hotfix's walk of production (2026-12-08): 11 FAIL, 717 PASS, then a HARNESS ERROR in step 104. Read, not re-run on the
+  old version: steps 77 and 78 expect ⌘⏎ to do nothing, and Story 7.18a made it Ship it; its window then covers steps 81 and 82's
+  picker; steps 72 and 90 look to have met the bar's newer buttons. Step 104 dies on `response.text()`, which Chromium refuses for
+  some whole server-action answers (`onActionAnswer` in `tools/keyboard/journey.spec.mjs` says why). Step 114, run alone, stopped in
+  114.4 at `#deploy-run`, which its window no longer draws there; not classified. No full run had passed step 72 since 7.18a on record.
+owner: Story 15.1 (the E2E suite), whose card carries it with its id (R-195).
+location: `tools/probe/run-verify-editor.cjs` (steps 72, 77, 78, 81, 82, 90, 104 and 114.4)
+reason: each story walks its own steps in a cut copy, so nothing is blocked, and the keyboard journeys cover the same rules in CI.

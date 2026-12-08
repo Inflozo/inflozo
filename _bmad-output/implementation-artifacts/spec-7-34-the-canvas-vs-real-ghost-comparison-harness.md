@@ -93,7 +93,7 @@ by CI.
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] DW-429 -- if no push has cleared GitHub's alerts on `next`, `sharp` and `zod`, do that first, as a push of its own. At Create another session had it in this working tree, uncommitted.
+- [x] DW-429 *(done by hotfix `933bc5be`, 2026-12-08)* -- if no push has cleared GitHub's alerts on `next`, `sharp` and `zod`, do that first, as a push of its own. At Create another session had it in this working tree, uncommitted.
 - [ ] `tools/synthetic-project.mjs` (new), `tools/check-library-themes.mjs` -- move the shared project there; `pnpm themes` prints the same sheet.
 - [ ] `tools/fidelity/cases.mjs` (new) -- pure: a design's pages and cases, what is risky, tonight's batch, an approval's standing.
 - [ ] `tools/fidelity/t1.mjs` (new) -- T1's door: at rest or not, the premises, upload, the mid-run check, restore, the probe members, the routes.

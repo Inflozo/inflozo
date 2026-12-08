@@ -5261,7 +5261,7 @@ queue and never interleave
 **And** *(from Story 7.33's Deploy, 2026-12-08)* this story's Create reads **the first nightly run of Library themes**
 (`themes.yml`, event `schedule`), which GitHub had not started when 7.33 closed: green, or its cause recorded (DW-431)
 **And** *(the same)* unless a hotfix has done it first, the live app's `next`, `sharp` and `zod` are at versions that clear GitHub's
-security alerts on them, pushed on their own ahead of the harness (DW-429)
+security alerts on them, pushed on their own ahead of the harness (DW-429) *(done by hotfix `933bc5be`, 2026-12-08)*
 **And** it exercises **a page-2 URL**, which FR-D21 promised and no story carried (Story 5.16's Create): Home's
 `/page/2/` and page 2 of an archive whose own posts run past one page, each compared against the canvas's page-2
 preview
@@ -10307,6 +10307,8 @@ that section changes and the journal survives (DW-417)
 **And** *(given an owner by Story 7.28's Review, 2026-12-01)* Theme settings' Credits switch is pressed in CI, not only by the deployed
 walk: as Free, `#credits` reads `aria-checked="true"`, `aria-disabled="true"` and its reason, and Space changes nothing; as Pro, Space
 saves — "Saving…", then the stored value flipped and read back (DW-420)
+**And** *(given an owner by the Next.js hotfix, 2026-12-08)* the deployed editor walk passes from its first step to its last: its steps that
+predate Ship it and History are re-expected, and it reads a server action's answer in the page, never by `response.text()` (DW-432)
 
 **Owner test:** none (automated). · **Verification:** production stack, T1–T3 (R-82).
 
