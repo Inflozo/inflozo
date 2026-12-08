@@ -250,10 +250,15 @@ its diff holds no migration (R-99).
   new one passes; unheld, five of five.
 - **The second head `98916c24`:** CI run 47956323836 red at `pnpm keyboard`, 444 passed, 1 failed: 7.23c (e) again, so its cause was
   found and fixed (DW-406's resolution). `pnpm check` exit 0 and every Roll back and History journey green, locally, on the fix.
+- **The third head `f0ed5713` is green and published (2026-12-08):** CI run 47961301276, `check`, `rls` and `deploy` success, 445
+  keyboard journeys passed; render matrix 47961301336 green. The pin step's first real run skipped as it should: "the gscan pin has not
+  moved since af6261e1…, the last push that published". It passed over the three red heads between, which is what it was changed for.
+  No Library themes run, as its paths ask. The race's fix was not walked on production by hand: its journey is the check.
+- **The nightly:** still no `schedule` run at 01:52 UTC on 2026-12-08, so the Deploy reads the first one.
 
 **The pin step, its shell run against this history with `gh` stubbed:** a pin push runs the lane; the push after a pin push that never
 published runs it (it skipped before); the push after one that published skips; `gh` failing, naming nothing or naming a commit git
-lacks runs it. Its first real run is the first Review push whose `pnpm keyboard` passes.
+lacks runs it. Its first real run is `f0ed5713`'s, above.
 
 **Local, on the reviewed tree (Node 24.18.1):** `pnpm themes` exit 0, every control caught and every design `ok`; `pnpm check` exit 0.
 - **Each check taken out in turn:** exit 1 every time, on its own controls and no other's; a check with no control, exit 1.
