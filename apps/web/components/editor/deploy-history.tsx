@@ -725,10 +725,16 @@ export function RollBackConfirm({ asking, opens, live, act, check, liveHref, bac
     confirm.current?.close()
   }
 
-  /** an ending: the confirm closes, then the caller says it */
+  /** an ending: the confirm closes, then the caller says it. The `close` event comes with the next FRAME, which a fast answer to the
+   *  caller's re-read can beat, so it is waited for: the focus `onClose` puts back must never take what the caller focused (DW-406) */
   const end = async (row: HistoryRow, outcome: ActOutcome): Promise<void> => {
     moved.current = outcome.kind === 'live' || outcome.kind === 'uploaded' || outcome.kind === 'gone'
-    confirm.current?.close()
+    const dialog = confirm.current
+    if (dialog?.open === true) {
+      const closed = new Promise((done) => dialog.addEventListener('close', done, { once: true }))
+      dialog.close()
+      await closed
+    }
     await onEnd(row, outcome)
   }
 

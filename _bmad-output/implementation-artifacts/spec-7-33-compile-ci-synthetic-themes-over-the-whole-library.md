@@ -129,12 +129,13 @@ Ghost (Story 7.34); the stress harness (DW-296, Story 7.35); every Style Pack (t
 - [x] [Review][Patch] Low: `docs/section-authoring.md` claimed more than the lane compiles; `epics.md` named 7.33 for the joint gate
   (7.35); stale lines in `epics.md` and `epic-7-context.md`
 - [x] [Review][Patch] Low: the keyboard journey 7.23c (g) counted the card's History reads before its second opening read had landed,
-  so a slow machine saw one too many; pre-existing, test only, fixed because it kept this Review from publishing
+  so CI saw one too many; pre-existing, test only, fixed because it kept this Review from publishing
   [`tools/keyboard/journey.spec.mjs`]
+- [x] [Review][Patch] Low: after a Roll back on the phone whose answer was lost, focus could land on the button, not the card's heading;
+  it kept the keyboard journey 7.23c (e) red on two of this Review's heads (DW-406); pre-existing, closed
+  [`apps/web/components/editor/deploy-history.tsx` `RollBackConfirm`]
 - [x] [Review][Defer] CI is red on the Dev's second head `2b3e8818`, at the Layers-row keyboard journey (DW-402) — deferred, pre-existing;
   that push changed no code
-- [x] [Review][Defer] CI is red on this Review's first head `5263d9c6`, at the keyboard journey 7.23c (e) too (DW-406) — deferred,
-  pre-existing; that push changed no app code
 
 ## Design Notes
 
@@ -247,10 +248,12 @@ its diff holds no migration (R-99).
   red at `pnpm keyboard`, 443 passed, 2 failed: 7.23c (e) (DW-406) and (g). `deploy` skipped, and the pin step was not reached.
   (g)'s cause was executed: with the card's second read held 2.5 s, the old test fails as CI's did (expected 2, received 3) and the
   new one passes; unheld, five of five.
+- **The second head `98916c24`:** CI run 47956323836 red at `pnpm keyboard`, 444 passed, 1 failed: 7.23c (e) again, so its cause was
+  found and fixed (DW-406's resolution). `pnpm check` exit 0 and every Roll back and History journey green, locally, on the fix.
 
 **The pin step, its shell run against this history with `gh` stubbed:** a pin push runs the lane; the push after a pin push that never
 published runs it (it skipped before); the push after one that published skips; `gh` failing, naming nothing or naming a commit git
-lacks runs it. Its first real run is the Review push after `5263d9c6`.
+lacks runs it. Its first real run is the first Review push whose `pnpm keyboard` passes.
 
 **Local, on the reviewed tree (Node 24.18.1):** `pnpm themes` exit 0, every control caught and every design `ok`; `pnpm check` exit 0.
 - **Each check taken out in turn:** exit 1 every time, on its own controls and no other's; a check with no control, exit 1.

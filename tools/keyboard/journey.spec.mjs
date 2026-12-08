@@ -12591,8 +12591,21 @@ test.describe('7.23c · the phone\'s Deploy history card, on the iPhone 13, by t
       return r.method() === 'POST' && r.headers()['next-action'] && (r.postData() ?? '').includes(v4) ? route.abort('connectionreset') : route.fallback()
     })
     await page.setExtraHTTPHeaders({ 'x-inflozo-harness-history': 'rolled-back' })
+    // the confirm's `close` event comes with the next FRAME, which a fast answer beats — held here until long after it, so the focus
+    // that event puts back can never take the heading's (DW-406)
+    await page.evaluate(() =>
+      window.addEventListener('close', (event) => {
+        if (!event.isTrusted) return
+        event.stopImmediatePropagation()
+        setTimeout(() => {
+          event.target.dispatchEvent(new Event('close'))
+          document.body.setAttribute('data-confirm-closed', '')
+        }, 1000)
+      }, true),
+    )
     await page.keyboard.press('Tab')
     await page.keyboard.press('Enter')
+    await expect(page.locator('body')).toHaveAttribute('data-confirm-closed', '', { timeout: 15_000 })
     await expect(cardHeading(page)).toBeFocused({ timeout: 15_000 })
     await expect.poll(() => cardSaid(page)).toBe(HW.said.live(4, 'harness.example'))
     await expect(cardAct(page)).toHaveAccessibleName(HW.rollBackName(5))
@@ -12632,7 +12645,7 @@ test.describe('7.23c · the phone\'s Deploy history card, on the iPhone 13, by t
     await expect.poll(() => reads, 'the card read History, opening').toBeGreaterThan(0)
     await phoneConfirm(page)
     // counted once the confirm's check has ended: `next dev` mounts the card twice, so it reads History twice, and actions run one at
-    // a time, so the second read has landed by then. Counted before it, a slow CI machine saw one read too many (Story 7.33's review)
+    // a time, so the second read has landed by then. Counted before it, CI saw one read too many (Story 7.33's review)
     const before = reads
     await page.keyboard.press('Tab')
     await expect(page.locator('#history-confirm-go')).toBeFocused()

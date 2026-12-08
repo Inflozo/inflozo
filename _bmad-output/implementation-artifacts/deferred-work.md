@@ -11058,7 +11058,13 @@ plain: One automatic keyboard test of the phone's Deploy history card (a Roll ba
   landed) failed once on GitHub's machine: focus never reached the card's heading within 15 seconds. It passed four times in a row
   on this machine straight after, and on every earlier push since Story 7.23c. A red test publishes nothing, so each sighting costs
   a re-run, never a bad deploy.
-status: open
+status: done 2026-12-08 (Story 7.33)
+resolution: Story 7.33's Review — a product race, reproduced and fixed. Chromium fires a dialog's `close` event with the next frame
+  (measured, 149.0.7827.55: after a 0 ms timer and a message), and the confirm's `onClose` puts focus back on the phone card's Roll
+  back. An answer to the re-read that beat that frame focused the heading first, and the late event took focus away for good.
+  `RollBackConfirm`'s `end` (`deploy-history.tsx`) now waits for `close` before its caller says the ending. The journey holds that
+  event 1 s past the answer: the old code fails as CI's did ("inactive" 34 times), the new passes five of five. The drawer was never
+  exposed: its re-read row has no Roll back left to focus.
 severity: low
 origin: Story 7.24's Review (2026-11-27): CI run 45941413602 on the Dev head `961b8f2e` — `check` failed at `pnpm keyboard`, 397
   passed and this one failed (`journey.spec.mjs:12344`, `expect(cardHeading(page)).toBeFocused()`, "inactive" 34 times, the test
@@ -11074,6 +11080,7 @@ origin: Story 7.24's Review (2026-11-27): CI run 45941413602 on the Dev head `96
   (`journey.spec.mjs:12596`, "inactive" 34 times), 443 passed; `deploy` skipped. That push changed no app code. (g), which failed
   beside it, had another cause, a count taken before the card's second opening read, and is fixed there; that cause cannot be this
   one's, whose press already waits for the check. `-g "7.23c · \((e|g)\)" --repeat-each 6` locally: 12 passed.
+  **Fifth sighting, the next push (2026-12-08):** CI run 47956323836 on `98916c24`, the same assertion, 444 passed; `deploy` skipped.
 owner: Story 15.1 (the E2E suite). The test's second half re-opens the card and presses Roll back with a new History header set
   just before the press; a slow CI machine may let the re-read land before the header or the press land before the confirm's
   Cancel is focused. Next sighting: keep the trace, and wait for the confirm's check to end and Cancel to hold focus again after
