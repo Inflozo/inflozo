@@ -71,6 +71,22 @@ const said = (page) => page.locator('#editor-said').innerText()
 const panelsSettle = (page) =>
   page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 150)))))
 
+/** EVERY SERVER ACTION'S ANSWER, WHOLE, READ IN THE PAGE AS THE APP READS IT — call it before the page opens (DW-429, 2026-12-08).
+ *  Never `requestfinished`, and never the network event's own `text()`: Next reads an answer through a stream reader, and Chromium
+ *  reports some of those as `net::ERR_ABORTED` once every byte is in, with no body left to read. Executed with a plain `fetch` and
+ *  reader, no Next at all: about half of them, each answer whole, where `text()` had none. On Next 16.3.1 `next dev`'s timing hid it. */
+async function onActionAnswer(page, answered) {
+  await page.exposeFunction('harnessAnswered', answered)
+  await page.addInitScript(() => {
+    const plain = window.fetch
+    window.fetch = async (input, init) => {
+      const response = await plain(input, init)
+      if (init?.headers?.['next-action']) response.clone().text().then((text) => window.harnessAnswered(text), () => {})
+      return response
+    }
+  })
+}
+
 /** The tab stops a region holds, COUNTED OFF THE PAGE: every element Tab would land on that is drawn. A closed
  *  popover's rows are `display:none`, a roving radio group's unchecked radios are `tabindex="-1"`, a hidden pill is
  *  `visibility: hidden`, and Tab passes all three by, so this does too. Nothing here is a number written down. */
@@ -6055,9 +6071,7 @@ test.describe('Story 5.23b — the panels redraw only what changed, on the long 
     const waiting = []
     let finished = 0
     const isAction = (request) => request.method() === 'POST' && request.headers()['next-action'] !== undefined
-    page.on('requestfinished', (request) => {
-      if (isAction(request)) finished++
-    })
+    await onActionAnswer(page, () => finished++)
     await page.route('**/app/harness/editor**', async (route) => {
       if (holding && isAction(route.request())) await new Promise((go) => waiting.push(go))
       await route.continue()
@@ -11728,12 +11742,12 @@ test('7.23a · (i) the request fails (the network drops it): its fate unknown, t
   // had been when the put-back failed (opening reads once, or twice under `next dev`'s StrictMode: never a number written here)
   let reads = 0
   let atFailure = null
-  page.on('response', async (r) => {
-    if (r.request().method() !== 'POST' || !r.request().headers()['next-action']) return
-    if ((await r.text().catch(() => '')).includes('"liveVersion"')) reads++
+  await onActionAnswer(page, (text) => {
+    if (text.includes('"liveVersion"')) reads++
   })
+  // the drop itself, never an answer Chromium calls aborted (`onActionAnswer`): the confirm's check carries v4's id too
   page.on('requestfailed', (r) => {
-    if ((r.postData() ?? '').includes(v4)) atFailure = reads
+    if ((r.postData() ?? '').includes(v4) && r.failure()?.errorText === 'net::ERR_CONNECTION_RESET') atFailure = reads
   })
   await openHistory(page, 'rollback')
   await expect.poll(() => reads, 'the drawer read its list, opening').toBeGreaterThan(0)
@@ -12296,11 +12310,9 @@ test('7.23b · (g) the request fails (the network drops it): the row unchanged, 
 /** the history reads answered AFTER the last lost put-back — the harness's reads and presses are server actions, sent one at a time, and
  *  only a read's answer carries `liveVersion`. Counted from the lost answer, never from a press: opening reads once, or twice under
  *  `next dev`'s StrictMode, and a count taken between the two failed this gate once */
-function readsSinceLost(page) {
+async function readsSinceLost(page) {
   const seen = { n: null }
-  page.on('response', async (r) => {
-    if (r.request().method() !== 'POST' || !r.request().headers()['next-action']) return
-    const text = await r.text().catch(() => '')
+  await onActionAnswer(page, (text) => {
     if (text.includes('"deploy_lost"')) seen.n = 0
     else if (seen.n !== null && text.includes('"liveVersion"')) seen.n++
   })
@@ -12310,7 +12322,7 @@ const LOST_ROLLBACK = 'We lost track part-way, so v4 may already be live on harn
 const LOST_RESTORE = 'We lost track part-way, so your original theme may already be live on harness.example. Try again to be sure.'
 
 test('7.32 · (a) a Roll back History lost track of: "may already be live" under its row — never "before anything reached your site" — the list read again, focus on its Roll back; where the SWITCH was lost, the re-read draws the row as D2d\'s, the sentence under it and focus on Re-activate; pressing that, lost again, says it again', async ({ page }) => {
-  const reads = readsSinceLost(page)
+  const reads = await readsSinceLost(page)
   await openHistory(page, 'lost')
   await rollBackByKeys(page, 'v4')
   await expect(historyConfirm(page)).not.toHaveAttribute('open', '', { timeout: 15_000 })
@@ -12342,7 +12354,7 @@ test('7.32 · (a) a Roll back History lost track of: "may already be live" under
 })
 
 test('7.32 · (b) a Restore original History lost track of: its sentence under the original\'s row, the list read again, focus back on Restore original, no Download offered', async ({ page }) => {
-  const reads = readsSinceLost(page)
+  const reads = await readsSinceLost(page)
   await openOriginal(page, 'original', 'lost')
   await pressRestore(page)
   await expect(originalRow(page).locator('[data-history-note]')).toHaveText(LOST_RESTORE, { timeout: 15_000 })
@@ -12563,9 +12575,8 @@ test.describe('7.23c · the phone\'s Deploy history card, on the iPhone 13, by t
     // the check carries v4's id too)
     const v4 = '00000000-0000-4000-8000-000000072204'
     let reads = 0
-    page.on('response', async (r) => {
-      if (r.request().method() !== 'POST' || !r.request().headers()['next-action']) return
-      if ((await r.text().catch(() => '')).includes('"liveVersion"')) reads++
+    await onActionAnswer(page, (text) => {
+      if (text.includes('"liveVersion"')) reads++
     })
     await openPhone(page, 'rollback')
     await expect.poll(() => reads, 'the card read History, opening').toBeGreaterThan(0)
@@ -12635,9 +12646,8 @@ test.describe('7.23c · the phone\'s Deploy history card, on the iPhone 13, by t
 
   test('7.23c · (g) stale (409 `elsewhere`): another site\'s v2 between, so the undo is v1 (Live v3); its put-back answered as another site\'s row — stale, so the card reads History again, once; v1 is still the undo, so one sentence under the row, focus back on the Roll back, nothing in the card\'s region', async ({ page }) => {
     let reads = 0
-    page.on('response', async (r) => {
-      if (r.request().method() !== 'POST' || !r.request().headers()['next-action']) return
-      if ((await r.text().catch(() => '')).includes('"liveVersion"')) reads++
+    await onActionAnswer(page, (text) => {
+      if (text.includes('"liveVersion"')) reads++
     })
     await openPhone(page, 'elsewhere')
     await expect(card(page).locator('[data-history-card-line]')).toContainText(`${HW.live} v3 · `)
@@ -12658,7 +12668,7 @@ test.describe('7.23c · the phone\'s Deploy history card, on the iPhone 13, by t
   })
 
   test('7.32 · (c) a Roll back History lost track of, on the phone: "may already be live" under the row, the card read again, focus back on its Roll back; where the switch was lost (R-321) the row is v4\'s as D2d draws it, the sentence under it and focus on Re-activate v4, never Roll back to v3; a page loaded later says D2d\'s line there; one press, busy while it is out, and a re-read that shows it live says so; a re-read that fails still draws the sentence', async ({ page }) => {
-    const reads = readsSinceLost(page)
+    const reads = await readsSinceLost(page)
     await openPhone(page, 'lost')
     await phoneRollBack(page)
     await expect(historyConfirm(page)).not.toHaveAttribute('open', '', { timeout: 15_000 })
