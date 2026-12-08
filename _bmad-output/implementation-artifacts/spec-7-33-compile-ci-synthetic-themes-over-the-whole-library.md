@@ -128,8 +128,13 @@ Ghost (Story 7.34); the stress harness (DW-296, Story 7.35); every Style Pack (t
 - [x] [Review][Patch] Low: the ceiling of "every other control value" is written beside it: one control moves at a time [`otherValues`]
 - [x] [Review][Patch] Low: `docs/section-authoring.md` claimed more than the lane compiles; `epics.md` named 7.33 for the joint gate
   (7.35); stale lines in `epics.md` and `epic-7-context.md`
+- [x] [Review][Patch] Low: the keyboard journey 7.23c (g) counted the card's History reads before its second opening read had landed,
+  so a slow machine saw one too many; pre-existing, test only, fixed because it kept this Review from publishing
+  [`tools/keyboard/journey.spec.mjs`]
 - [x] [Review][Defer] CI is red on the Dev's second head `2b3e8818`, at the Layers-row keyboard journey (DW-402) — deferred, pre-existing;
   that push changed no code
+- [x] [Review][Defer] CI is red on this Review's first head `5263d9c6`, at the keyboard journey 7.23c (e) too (DW-406) — deferred,
+  pre-existing; that push changed no app code
 
 ## Design Notes
 
@@ -238,9 +243,14 @@ its diff holds no migration (R-99).
   nightlies hours late. No on-demand run either. The step summary has no API, so it was read locally and not on GitHub.
 - **Negative controls:** `bc756744`, before the workflow existed, has no Library themes run; `pnpm themes a99` exits 1, naming it.
 
+- **This Review's first head `5263d9c6`:** Library themes run 47886843169 and the render matrix 47886843345 green; CI run 47886843144
+  red at `pnpm keyboard`, 443 passed, 2 failed: 7.23c (e) (DW-406) and (g). `deploy` skipped, and the pin step was not reached.
+  (g)'s cause was executed: with the card's second read held 2.5 s, the old test fails as CI's did (expected 2, received 3) and the
+  new one passes; unheld, five of five.
+
 **The pin step, its shell run against this history with `gh` stubbed:** a pin push runs the lane; the push after a pin push that never
 published runs it (it skipped before); the push after one that published skips; `gh` failing, naming nothing or naming a commit git
-lacks runs it. Its first real run is this Review's own push.
+lacks runs it. Its first real run is the Review push after `5263d9c6`.
 
 **Local, on the reviewed tree (Node 24.18.1):** `pnpm themes` exit 0, every control caught and every design `ok`; `pnpm check` exit 0.
 - **Each check taken out in turn:** exit 1 every time, on its own controls and no other's; a check with no control, exit 1.

@@ -11070,12 +11070,16 @@ origin: Story 7.24's Review (2026-11-27): CI run 45941413602 on the Dev head `96
   **Third sighting, Story 7.26's Dev (2026-11-27):** CI run 46054590709 on `92db97e9`, the same line (`journey.spec.mjs:12349` after
   7.26's lines, "inactive" 34 times), 414 passed; `deploy` skipped, so the Dev head never reached production and the Review push
   was the first to deploy. Story 7.26 touches nothing on that path (it moved `SignedDownload`'s import in `deploy-history.tsx`).
+  **Fourth sighting, Story 7.33's Review (2026-12-07):** CI run 47886843144 on `5263d9c6`, the same assertion
+  (`journey.spec.mjs:12596`, "inactive" 34 times), 443 passed; `deploy` skipped. That push changed no app code. (g), which failed
+  beside it, had another cause, a count taken before the card's second opening read, and is fixed there; that cause cannot be this
+  one's, whose press already waits for the check. `-g "7.23c · \((e|g)\)" --repeat-each 6` locally: 12 passed.
 owner: Story 15.1 (the E2E suite). The test's second half re-opens the card and presses Roll back with a new History header set
   just before the press; a slow CI machine may let the re-read land before the header or the press land before the confirm's
   Cancel is focused. Next sighting: keep the trace, and wait for the confirm's check to end and Cancel to hold focus again after
   `setExtraHTTPHeaders`, as `phoneConfirm` does before its first press.
 location: `tools/keyboard/journey.spec.mjs` (7.23c (e), its "lost answer that LANDED" half)
-reason: two sightings, both in CI on untouched code, green on re-run; the product path it guards is unchanged by Story 7.24.
+reason: every sighting is in CI on untouched code, green on re-run; the product path it guards is unchanged by those stories.
 
 ### DW-407: walk step 121's History drawer presses time out on production, at a different press each run
 

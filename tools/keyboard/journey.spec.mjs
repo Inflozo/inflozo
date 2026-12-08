@@ -12630,8 +12630,13 @@ test.describe('7.23c · the phone\'s Deploy history card, on the iPhone 13, by t
     await expect(card(page).locator('[data-history-card-line]')).toContainText(`${HW.live} v3 · `)
     await expect(cardAct(page), 'another site\'s v2 skipped: the undo is v1').toHaveAccessibleName(HW.rollBackName(1))
     await expect.poll(() => reads, 'the card read History, opening').toBeGreaterThan(0)
+    await phoneConfirm(page)
+    // counted once the confirm's check has ended: `next dev` mounts the card twice, so it reads History twice, and actions run one at
+    // a time, so the second read has landed by then. Counted before it, a slow CI machine saw one read too many (Story 7.33's review)
     const before = reads
-    await phoneRollBack(page)
+    await page.keyboard.press('Tab')
+    await expect(page.locator('#history-confirm-go')).toBeFocused()
+    await page.keyboard.press('Enter')
     await expect(historyConfirm(page)).not.toHaveAttribute('open', '', { timeout: 15_000 })
     await expect(cardNote(page)).toHaveText(HW.refused.elsewhere(1), { timeout: 15_000 })
     await expect.poll(() => reads, 'a stale answer reads History again, once').toBe(before + 1)
