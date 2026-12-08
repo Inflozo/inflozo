@@ -2,7 +2,7 @@
 title: 'Story 7.33 — Compile CI: synthetic themes over the whole library'
 type: 'feature'
 created: '2026-12-07'
-status: 'in-review'
+status: 'done'
 baseline_commit: 'bc7567448ce7d11b2ae28e4765d545a615ebf398'
 owner_test: none
 review_loop_iteration: 0
@@ -264,3 +264,16 @@ lacks runs it. Its first real run is `f0ed5713`'s, above.
 - **Each check taken out in turn:** exit 1 every time, on its own controls and no other's; a check with no control, exit 1.
 - **What passed before and fails now:** no other control value compiled; gscan's errors alone; pictures alone filled; the first
   target alone compiled; the `{{else}}` not walked. The paywall fixture, which failed falsely, passes.
+
+### Deploy results (2026-12-08)
+
+Keys read only into each command's environment, by name (`GITHUB_TOKEN`; `VERCEL_TOKEN`, `VERCEL_TEAM_ID`, `VERCEL_PROJECT`); nothing
+was written to any service. No migration: the story's diff touches nothing under `supabase/`.
+- `Deployment: dpl_9faufpfDX16CjbSRb9FyLHuFfv1G` (`inflozo-cgbz14xqu-umangkagathara.vercel.app`), `READY`, production, built from the
+  last Review head `6cc4a48b`. `app.inflozo.com` and `inflozo.com` both point at it; `app.inflozo.com/sign-in` 200, `inflozo.com/` 200.
+- **GitHub Actions on `6cc4a48b`:** CI run 47966263133, `check`, `rls` and `deploy` success; render matrix 47966263031 success.
+- `pnpm themes` on that head (Node 24.18.1): every control caught, every design `ok`, PASS.
+- **The first nightly:** not started by 03:10 UTC. The workflow is active, and the render matrix's own nightly had not started either, so
+  it is GitHub that is late. Two push runs (47871337934, 47886843169) prove the lane itself; Story 7.34's card carries the read.
+- `owner_test: none`: the lane has no screen, and the one app change (DW-406's focus fix) is held by its keyboard journey, so the story
+  is Done at Deploy.

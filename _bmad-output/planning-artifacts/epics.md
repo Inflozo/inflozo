@@ -5258,6 +5258,8 @@ bars and edge rails
 **And** runs are **serialized per target**, because theme activation is globally stateful, so concurrent runs
 queue and never interleave
 **And** **the T1 droplet is confirmed available to it**, which is the other half of §4's precondition
+**And** *(from Story 7.33's Deploy, 2026-12-08)* this story's Create reads **the first nightly run of Library themes**
+(`themes.yml`, event `schedule`), which GitHub had not started when 7.33 closed: green, or its cause recorded
 **And** it exercises **a page-2 URL**, which FR-D21 promised and no story carried (Story 5.16's Create): Home's
 `/page/2/` and page 2 of an archive whose own posts run past one page, each compared against the canvas's page-2
 preview
