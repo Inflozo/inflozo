@@ -5326,7 +5326,7 @@ the scale proof compiles what the compiler itself would ship (DW-296)
 **And** *(from Story 7.34's Create, owner, 2026-12-08, R-324)* this story's hand test reads, on a project linked to T1 with a collection that lists
 too few posts to fill a page, the panel's note naming that collection ("/tutorials/ lists 2 posts; this section shows up to 3 per page."),
 and Home's under it
-**And** *(from Story 7.34's Review, 2026-12-08)* unless Story 7.34's Deploy has, this story's Create reads **the first nightly run of Fidelity**
+**And** *(from Story 7.34's Review, 2026-12-08)* this story's Create reads **the first nightly run of Fidelity**
 (`fidelity.yml`, event `schedule`): green and T1's own theme read back, or its cause recorded (DW-433)
 **And** **neither E4 nor E7 exits until this gate is green.**
 

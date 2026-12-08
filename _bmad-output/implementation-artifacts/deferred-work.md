@@ -11603,7 +11603,7 @@ plain: The new nightly check on your test site had not run by the time it was re
 status: open
 severity: low
 origin: Story 7.34's Review (2026-12-08). No `schedule` run of `fidelity.yml` by 09:39 UTC, first due 16:23 UTC. The one run by hand is green.
-owner: Story 7.34's Deploy, and if GitHub has not started it by then, Story 7.35's Create, whose card carries it with its id (R-195).
+owner: Story 7.35's Create, whose card carries it with its id (R-195). Story 7.34's Deploy came at 10:20 UTC, before the run was due.
 location: `.github/workflows/fidelity.yml`
 reason: only GitHub can start it, and the `GITHUB_TOKEN` we hold is read only.
 

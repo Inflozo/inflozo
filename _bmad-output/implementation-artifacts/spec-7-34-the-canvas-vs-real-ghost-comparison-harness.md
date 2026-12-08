@@ -2,7 +2,7 @@
 title: 'Story 7.34 — The canvas-vs-real-Ghost comparison harness'
 type: 'feature'
 created: '2026-12-08'
-status: 'in-review'
+status: 'done'
 baseline_commit: '305bd1d41c46e7550c1451b119c07cae07b67d51'
 owner_test: none
 review_loop_iteration: 0
@@ -296,6 +296,20 @@ on `app.inflozo.com` and `inflozo.com`.
 
 **Local (Node 24.18.1):** `pnpm check` and `pnpm themes` exit 0. `fidelity.test.mjs`: every row held; 17 faults put in `t1.mjs` and `cases.mjs` one at a
 time each turn it red. In the matrix's image: a page that never answers is given up on, and the cookie is out of the message.
+
+### Deploy results (2026-12-08)
+
+Keys read only into each command's environment, by name (`GITHUB_TOKEN`; `VERCEL_TOKEN`, `VERCEL_TEAM_ID`, `VERCEL_PROJECT`); nothing
+was written to any service. No migration: the story's diff touches nothing under `supabase/`.
+- `Deployment: dpl_CePjA3CG8C43CT1hnFtcgxthLUHS` (`inflozo-hbx1u44l2-umangkagathara.vercel.app`), `READY`, production, built from the
+  Review's head `a38672bc`, the last commit that changed code. `app.inflozo.com` and `inflozo.com` both point at it;
+  `app.inflozo.com/sign-in` 200, `inflozo.com/` 200.
+- **GitHub Actions:** CI run 48031831867 on `a38672bc`, `check`, `rls` and `deploy` success. `0548e10e` after it changed this spec and the
+  board alone: render matrix 48038135070 success; its CI run 48038134986 was still going at 10:20 UTC.
+- **T1** `ghost6.inflozo.com`, its public page read only: Ghost 6.58, wearing Casper.
+- **Fidelity's first nightly:** not due until 16:23 UTC, and this ran at 10:20, so there is nothing to read yet. The workflow is active and
+  the run by hand (48023405619) is green. DW-433 stays open, and Story 7.35's Create reads it, as its card says.
+- `owner_test: none`: the lane has no screen, and the owner reads R-324's sentence in Story 7.35's hand test, so the story is Done at Deploy.
 
 ## Questions for the owner
 
