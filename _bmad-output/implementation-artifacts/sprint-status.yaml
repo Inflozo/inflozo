@@ -172,7 +172,7 @@ development_status:
   7-32-partial-success-uploaded-not-activated: done
   7-33-compile-ci-synthetic-themes-over-the-whole-library: done
   7-34-the-canvas-vs-real-ghost-comparison-harness: done
-  7-35-the-e4-e7-joint-compile-gate-e7-s-closing-story: backlog
+  7-35-the-e4-e7-joint-compile-gate-e7-s-closing-story: ready-for-dev
   epic-7-retrospective: optional
 
   epic-8: backlog

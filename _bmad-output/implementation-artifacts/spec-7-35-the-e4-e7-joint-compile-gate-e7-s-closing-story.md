@@ -1,0 +1,185 @@
+---
+title: "Story 7.35 — The E4/E7 joint compile gate, E7's closing story"
+type: 'chore'
+created: '2026-12-08'
+status: 'ready-for-dev'
+owner_test: pending
+review_loop_iteration: 0
+context: ['{project-root}/_bmad-output/implementation-artifacts/epic-7-context.md', '{project-root}/tools/probe/RESET-PROTOCOL.md']
+---
+
+## In plain English
+
+This adds nothing new to press: it is the final exam for everything that turns a design into a live Ghost site. One project holding our five
+finished designs is shipped to your test site, changed, shipped again, rolled back and taken off, and you will see that the site always matches
+the editor. When it passes, Epics 4 and 7 are finished.
+
+<frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
+
+## Intent
+
+**Problem:** Each part of "what you see is what ships" was proved by its own story. No one run has taken the five pilots from the editor to a real
+Ghost and back, and Epics 4 and 7 may not close until one has (PRD §8). Two parts have never run end to end: Ship it uploading a routing
+with the Staff Access Token, and the three mode inputs on a theme Inflozo compiled.
+
+**Approach:** One new step of the production walk, 134, is the gate. It ships the pilot project to T1 through the live app and checks T1 apart
+from the app. Beside it run the checks that already hold a criterion (`pnpm check`, `pnpm fidelity`). The stress theme is put right (DW-296).
+The owner then does the same by hand.
+
+**Two questions are open** (below). The plan is their recommended options: T1 alone, and the one known checker warning allowed.
+
+**Frame (R-74): no new surface.** The gate is walked through `S8 Deploy.dc.html` S8a–e, `D2 Deploy History Completed.dc.html` and the pilots' own:
+`A1-1 Rail`, `A4-13 Latest Post`, `A17-1 Three Up`, `A22-1 Inline Row`, `A24-1 Centred`.
+
+## Boundaries & Constraints
+
+**Always:**
+- **The product does it.** Every ship, Roll back, Restore original and Verify upload is pressed on `app.inflozo.com`. T1 is read apart from it, with
+  the staff token.
+- **A result stands behind its control** (the matrix names each).
+- **T1 is left as found**, read back whatever failed: its theme, its `routes.yaml` byte for byte, and the gate theme's Color scheme at Auto before the
+  theme is deleted, because Ghost keeps a deleted theme's settings and would hand them to the next one of that name.
+- **T1 is written only on the owner's go in that session**, in the main session, worded for the whole run, and never during a Fidelity run.
+- **A defect the gate finds is fixed here**, with a test that fails without the fix.
+- Keys are read in-process by name, never printed.
+
+**Ask First:** a change to an emitter or under `packages/library/designs/` (AD-35); calling the gate green with a criterion unmet, a second
+checker warning included; anything left on T1.
+
+**Never:** Ghost 5 (R-238, DW-326); the Ghost(Pro) Starter clause (Story 15.7); a migration, a dependency, or a new app surface; a pilot project
+that only the gate knows how to build.
+
+## I/O & Edge-Case Matrix
+
+| Scenario | Input / State | Expected Output / Behavior | Control |
+|----------|--------------|---------------------------|---------|
+| One source | the five pilots | both emitters draw each from its one `index.html`; the theme compiles to the same bytes twice | `check-snapshots`' own |
+| The checkers | the pilots' theme | 0 errors on both gscans; `page_switch_unused` the one warning, and none behind `SCAFFOLD`; an empty quality verdict | `cards.css` taken out blocks |
+| Ship | T1 wears Ghost's own theme; token stored | "Live!"; T1's theme downloads with no difference from the deploy's `content_manifest`; each pilot's root on its page, in order | T1's `/` carried none before |
+| Routing, by itself | one collection | "Your routing is live on {host}."; T1's `routes.yaml` is `routesYaml`'s bytes; its address lists its own posts alone | that address answered 404 before |
+| Routing, by hand | the token removed, the routing changed | B16; the card's own file uploaded as Ghost Admin does; Verify says "Ghost has your routes.yaml. Your routing is live."; the bytes equal | Verify before the upload: "Ghost doesn't have this file yet…" |
+| The modes | Color scheme Auto, Light, Dark × device light, dark × `data-mode` none, light, dark | every per-mode token as R-239 rules; A4 #13 draws its dark Background whenever the page is dark | its hook taken off, it draws its light value's ground |
+| R-324's notes | linked, few posts in a collection | "{address} lists {n} posts; this section shows up to {m} per page.", and Home's, {n} as T1's Content API counts | with no collection, "This site has {n} posts; …" |
+| Roll back | v2 live, its headline changed | v1's files on T1, no difference from v1's manifest; `routes.yaml` untouched | v2's download differed |
+| Restore original | any version live | T1's own theme live again | — |
+| T1 in use | another theme on, or `inflozo-joint-gate*` there | refused, nothing written | — |
+| The stress theme | an archetype on a template whose scope refuses it | `test-vocabulary.mjs` FAILs, naming both | a feed at `post.hbs` |
+
+</frozen-after-approval>
+
+## Code Map
+
+- `tools/probe/run-verify-editor.cjs` -- step 133 (`:20983`) is the newest shape: header comment, in-process keys, start guard, plant, `finally`. Take from:
+  113b (`:12112`) a collection made on Routes & Templates; 117 (`:13677`, `:13728`) Add token and Remove token; 121 Roll back; 122 (`:15838`) `liveOf122`, Restore
+  original; 124's plant (`:17163`) the token stored through Manage keys; 112 (`:11486`) B16's `data:` file. Run it as a cut (steps 1–5 and 134) from a
+  clean worktree.
+- `tools/probe/seed-editor-project.mjs` `seed({ email, name })` -- the five-pilot project, as it is. A4 #13's `darkOverrides: { bg: 'contrast' }` and Posts per page are
+  patched in by the service key.
+- `apps/web/server/routes-upload.ts` `offerRoutes`, `verifyRoutes` · `packages/section-runtime/src/routes.ts` `routesYaml` · `lib/deploy.ts:484` `routesLive` -- read-only.
+- `apps/web/lib/live-content.ts:714` `SHORTFALL` -- the notes' words; `editor.tsx:4957` draws them in the grid's panel.
+- `tools/keyboard/mode.spec.mjs:45` `ruled` -- R-239's table as one line · `tools/probe/record-mode-resolution.py` `DRIVER_JS` -- the reading, on a probe theme (§69) ·
+  `record-theme-assembly.py:1770` -- Color scheme set by `PUT custom_theme_settings/`, and put back.
+- `tools/check-snapshots.mjs:710`, `:1219-1245` -- the first two matrix rows, already in `pnpm check`.
+- `tools/stress/build.js:73` `TEMPLATES`, `:92` the render with no target · `sections.js:246` `QUERIES`, `TARGET`, `stackFor` · `test-vocabulary.mjs:169-196`.
+- `packages/library/src/contexts.ts:106` `matrixKey` -- `custom-stress.hbs` already reads the static-route row (Story 7.16b), so no matrix change is needed.
+
+## Tasks & Acceptance
+
+**Execution:**
+- [ ] `tools/stress/sections.js`, `build.js`, `test-vocabulary.mjs`, `README.md` -- DW-296: each kind names the templates it may stand on (the header and footer on
+  `default.hbs`; a feed on index, tag and author; `content` on post and page; a query nowhere on error); `stackFor` cycles what a template allows up to its count; every
+  render names its target; the test holds each template's list to what the runtime accepts, both ways.
+- [ ] `tools/probe/run-verify-editor.cjs` -- step 134, the gate, each matrix row from Ship to T1 in use; `STEP134_PLANT=<email>` is Deploy's plant for the hand test.
+- [ ] T1 and production, on the owner's go -- run step 134, `pnpm fidelity` and `pnpm fidelity routes` until all are green. No app code waits for a deploy, so Dev runs it.
+- [ ] `fidelity.yml`'s first nightly (DW-433) -- read it: green and Casper read back, or its cause. Due 16:23 UTC on 2026-12-08, often hours late.
+- [ ] `MEASUREMENTS.md` (§97, the gate; §14, a dated line for the restacked stress theme), `epics.md` (this card), `prd.md` §8 (the gate's dated result),
+  `epic-7-context.md`, `deferred-work.md` (DW-296, DW-433), `tools/doc-audit.py`'s stress row, `tools/matrix/cases.mjs:30` (its six synthesized stacks are Story 15.2's) --
+  then grep for "7.35" and settle every line that promises it.
+
+**Acceptance Criteria:**
+- Given T1 at rest, when step 134 runs on production, then every row holds in one run and T1, the account and its rows are as before.
+- Given T1 at rest, when `pnpm fidelity` and `pnpm fidelity routes` run, then every pilot's live page matches the canvas at 1%.
+- Given the hand test's screens, then the wizard and History match S8a–e and D2, and each design on the site matches its own frame.
+- Given the stress theme, when it is built, then both gscans answer 0 errors and 0 warnings, and no template carries a section its scope refuses.
+- Given a green gate and the owner's test passed, when the story is Done, then `epic-4` and `epic-7` are `done` in `sprint-status.yaml`, as Story 3.9's Done set `epic-3`.
+
+## Design Notes
+
+**What the Create run executed** (2026-12-08; nothing written anywhere):
+- **DW-296 is small.** In a scratch copy, the stack above built 78 sections over 8 templates: 0 errors and 0 warnings on both gscans, an empty quality verdict, no leak.
+- **T1, read only:** Casper on; 33 posts, 5 of them under the primary tag `interviews`, so `/interviews/` lists 5 and Home 28, and Posts per page at 40 makes
+  both notes show.
+- **Fidelity's first nightly had not started** at 10:27 UTC. Its one run, by hand, is green.
+
+**Why a walk step and no new tool.** Every press it needs has a working step to copy, and a second driver would be a second spelling of the sign-in, the wizard and
+the put-back. It is long for that reason, and it need not be clever.
+
+**Fidelity and the gate share T1.** Fidelity refuses, and is red, on any night T1 wears another theme. The nights between the plant and the owner's test stay
+green, because the plant uploads nothing; a night he leaves the gate's theme on will not.
+
+**The six synthesized stacks** that `tools/matrix/cases.mjs` promised to this story stay out: Page and Error synthesize to nothing until Epic 10, so their
+photographs would be thrown away. Story 15.2's card names them.
+
+## Verification
+
+**Commands** (Node 24):
+- `pnpm check` -- expected: exit 0, the pilot rows of `check-snapshots` in it
+- `cd tools/stress && node build.js && node gate.js theme` -- expected: no leak, 0 errors and 0 warnings on both majors
+- `T1_WRITES=1 … node <the cut of run-verify-editor.cjs>` -- expected: every line PASS, T1 put back
+- `pnpm fidelity`, `pnpm fidelity routes` -- expected: every control caught, every design `ok`, T1 read back
+- `python3 tools/doc-audit.py --check`, twice -- expected: PASS
+
+**Real infrastructure (R-82):** production `app.inflozo.com`, Supabase (`SUPABASE_URL`, `SUPABASE_SECRET_KEY`), T1 `ghost6.inflozo.com` 6.58.0 (`GHOST6_URL`,
+`GHOST6_ADMIN_API_KEY`, `GHOST6_CONTENT_API_KEY`, `GHOST6_STAFF_ACCESS_TOKEN`), GitHub Actions (`GITHUB_TOKEN`, read only). The Review runs step 134 again itself.
+
+## Owner's manual test
+
+**Before you start:** Deploy plants a new test account on your go: `umngkmr+joint735@gmail.com`, connected to your test site `ghost6.inflozo.com`, with one project,
+**"Joint gate"** (`<project id>`). Nothing is uploaded yet, so the site shows Casper. Use a laptop at full width. You also need your own login to Ghost Admin there.
+
+1. **URL:** `https://app.inflozo.com/sign-in`. **Screen:** Sign in. **Do:** sign in, then open the link that arrives. **Type:** `umngkmr+joint735@gmail.com`. **See:**
+   Projects, with "Joint gate".
+2. **URL:** `https://app.inflozo.com/projects/<project id>`. **Screen:** the editor, Home. **Do:** click the grid of posts and look at the panel beside the canvas.
+   **See:** "Home lists 28 posts; this section shows up to 40 per page."
+3. **URL:** the same. **Do:** open the Template menu (top centre), choose **Interviews**, and click its grid. **See:** "/interviews/ lists 5 posts; this section shows
+   up to 40 per page."
+4. **URL:** the same. **Do:** press **Ship it**, then **Run checks**, then **Ship it**, and wait. **See:** "0 errors, 1 warning" in yellow among the checks (expected), then
+   confetti, "Live! Your site just got gorgeous." and "Your routing is live on ghost6.inflozo.com."
+5. **URL:** `https://ghost6.inflozo.com`, then `https://ghost6.inflozo.com/interviews/`. **Screen:** your test site. **See:** Home looks as it did in the editor. The second
+   page lists five posts. Open any post: it begins with its title, centred.
+6. **URL:** `https://ghost6.inflozo.com/ghost/#/settings/design/edit`. **Screen:** Ghost's design settings, the **Theme** tab. **Do:** set **Color scheme** to **Dark**, save, and
+   reload the site. **See:** a dark page whose first section stands out on a pale background. Set **Light** and save: everything is light. Set it back to **Auto** and save.
+7. **URL:** `https://app.inflozo.com/projects/<project id>`. **Screen:** the editor, Home. **Do:** click the big headline, change it, press ⌘S, then ship again as in step 4. **Type:**
+   `Second version`. **See:** "Live!" again, and the new headline on `https://ghost6.inflozo.com`.
+8. **URL:** the same editor. **Do:** press the clock (**History**), then **Roll back** on v1, and confirm. **See:** v1 has the green **Live**, and the site shows the first
+   headline again. `https://ghost6.inflozo.com/interviews/` still lists five posts.
+9. **URL:** the same. **Do:** in History press **Restore original**. **See:** the site is Casper again.
+
+**When you are done,** say so. On your go, Claude puts the site's routing back, deletes the test theme and deletes the test account.
+
+## Questions for the owner
+
+### Question 1 — Does the exam pass on your test site alone, or do we rent a Ghost(Pro) site first?
+
+The plan has this exam run on three Ghost sites. One is your test site. One was the Ghost 5 site, which you already moved to the end of the project (R-238). The third is
+a site rented from Ghost's own hosting, Ghost(Pro). We never rented it; the plan's price is $29 a month, billed yearly.
+
+**Example:** everything passes on `ghost6.inflozo.com`. A customer on Ghost(Pro) runs the same Ghost on Ghost's own machines, which may have limits ours does not, such as a smaller
+theme. We meet those limits now, or before launch.
+
+1. **Your test site alone. (RECOMMENDED)** The Ghost(Pro) part joins the Ghost(Pro) check already planned before launch (Story 15.7). Nothing to buy now.
+2. Rent one now. You set it up and give me its keys, and Epics 4 and 7 stay open until the exam has passed there too.
+
+**Ruled:** _(awaiting the owner)_
+
+### Question 2 — Does the one yellow warning you always see count as a pass?
+
+The plan says Ghost's theme checker must find no errors and no warnings. Our five designs get no errors and one warning, the same one in every test you have done.
+
+**Example:** step 4 will say "0 errors, 1 warning". The warning is "The switch that hides a page's title and feature image does nothing on this site." It goes away once post
+headers can be placed on pages, which is Story 10.79, and that story cannot start until this exam has passed.
+
+1. **Yes, that one warning is allowed. (RECOMMENDED)** Any other warning fails the exam, and Story 10.79 removes this one.
+2. No. I build that piece of Story 10.79 now, so the exam shows 0 and 0. This story grows, and Epic 10 goes over the same design again.
+
+**Ruled:** _(awaiting the owner)_

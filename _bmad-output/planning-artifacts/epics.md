@@ -5327,7 +5327,11 @@ the scale proof compiles what the compiler itself would ship (DW-296)
 too few posts to fill a page, the panel's note naming that collection ("/tutorials/ lists 2 posts; this section shows up to 3 per page."),
 and Home's under it
 **And** *(from Story 7.34's Review, 2026-12-08)* this story's Create reads **the first nightly run of Fidelity**
-(`fidelity.yml`, event `schedule`): green and T1's own theme read back, or its cause recorded (DW-433)
+(`fidelity.yml`, event `schedule`): green and T1's own theme read back, or its cause recorded (DW-433) *(not started at the Create, 10:27 UTC;
+its Dev reads it)*
+**And** *(Story 7.35's Create, 2026-12-08)* the gate is step 134 of the production walk: the pilot project shipped, rolled back and taken off T1 through the
+live app, its routing uploaded by Ship it and by hand, which no walk had done; before Dev the owner rules (R-83) whether it closes on T1 alone, with
+Ghost(Pro)'s half at Story 15.7 (Question 1), and whether `page_switch_unused`, the one warning every theme carries until Story 10.79, counts as a pass (Question 2)
 **And** **neither E4 nor E7 exits until this gate is green.**
 
 **FRs:** the joint exit proof. · **Frame:** no new surface — the gate is walked through `S8 Deploy.dc.html` S8a–e and the five pilots' own frames. · **Owner test:** yes. · **Verification:** T1 (6.58.0) and T3 (5.130.6), real
@@ -10347,7 +10351,8 @@ So that nothing regressed after its category gate.
 **When** the sign-off runs
 **Then** the **render matrix** runs across every design × 3 reference packs × light/dark × 3 viewports, at the 1%
 threshold on the pinned renderer, **and the axe-core scan runs on those same renders at zero violations**
-**And** the scope includes **the fixture renders, the six synthesised templates, and the Inflozo app itself**
+**And** the scope includes **the fixture renders, the six synthesised templates, and the Inflozo app itself** *(given an owner by Story 7.35's Create,
+2026-12-08: Story 4.11's "the six synthesized stacks as themselves" join the matrix here, since Page and Error synthesize to nothing until Epic 10)*
 **And** **this is a re-confirmation, not the first run** — every design already cleared both at its category gate
 **And** axe-core additionally runs **over the app surfaces** for reason text on greyed controls, accessible names,
 roles and labels (UX-DR21)
