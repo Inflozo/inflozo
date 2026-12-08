@@ -10183,6 +10183,7 @@ origin: Story 7.16c's Review (2026-10-18), the Blind Hunter and Verification Gap
   Review did not write them.
 owner: Story 7.34 (the canvas-vs-real-Ghost harness), the first to draw these lists from a connected site under routing: its
   Create asks the owner for the words (R-83) — for example "/tutorials/ lists 2 posts; this section shows up to 3 per page."
+  *(2026-12-08: the words are ruled, R-324; Story 7.34's Dev builds them, and Story 7.35's hand test reads them.)*
 location: `apps/web/app/(app)/app/(authed)/projects/[id]/(editor)/editor.tsx` (the shortfall memo) · `apps/web/lib/live-content.ts`
   (`SHORTFALL.feed`, `feedShortfall`)
 reason: the note shows only on a connected site, and its new sentence is the owner's to approve.

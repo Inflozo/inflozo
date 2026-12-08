@@ -5280,10 +5280,14 @@ collection on T1 against the canvas drawn from the CONNECTED site (`sitePage` ha
 runs today
 **And** *(DW-365 — from Story 7.16c's Review, 2026-10-18)* the main feed's shortfall note on a route's list names the route
 rather than "This site" — its words asked of the owner at this story's Create (R-83).
+**And** *(Story 7.34's Create, owner, 2026-12-08)* GitHub runs it on T1 every night, with T1's Admin and Content API keys in its secrets
+(**R-322**); the one click is in the chat, with both pictures side by side (**R-323**); and the note says "/tutorials/ lists 2 posts; this
+section shows up to 3 per page.", "Home lists …" on Home under a collection, and at none "/tutorials/ lists no posts yet, so this section
+shows its empty state." (**R-324**), read by the owner in Story 7.35's hand test
 
 **FRs:** none — this builds NFR-6(c3). · **Owner test:** none (a harness). · **Verification:** T1 (6.58.0) and
 T3 (5.130.6), a real deploy compared against a real canvas (R-82). · **Blocks:** E9 Story 9.1 cannot open until
-this is done.
+this is done. · **Rulings:** R-322, R-323, R-324.
 
 ### Story 7.35: The E4/E7 joint compile gate — E7's closing story
 
@@ -5314,6 +5318,9 @@ alone, resolving as R-239's table says, and an overridden section drawing its da
 **And** the gscan stress harness (`tools/stress/build.js`) **names every template's target and stacks on each only what
 its scope allows** — no feed on post, page or error, and its 40-section static-route template modelled as a target — so
 the scale proof compiles what the compiler itself would ship (DW-296)
+**And** *(from Story 7.34's Create, owner, 2026-12-08, R-324)* this story's hand test reads, on a project linked to T1 with a collection that lists
+too few posts to fill a page, the panel's note naming that collection ("/tutorials/ lists 2 posts; this section shows up to 3 per page."),
+and Home's under it
 **And** **neither E4 nor E7 exits until this gate is green.**
 
 **FRs:** the joint exit proof. · **Frame:** no new surface — the gate is walked through `S8 Deploy.dc.html` S8a–e and the five pilots' own frames. · **Owner test:** yes. · **Verification:** T1 (6.58.0) and T3 (5.130.6), real

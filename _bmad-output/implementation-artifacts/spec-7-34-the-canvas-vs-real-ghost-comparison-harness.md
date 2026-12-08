@@ -27,7 +27,10 @@ cannot open without it.
 drawn from T1's own content, and compares the two in the render matrix's image at its 1%. It prints one sheet and puts T1 back. A workflow of
 its own runs a rotating batch every night. DW-333, DW-347, DW-365 and DW-368 close with it.
 
-**Three questions are open** (below). The spec is written on each one's recommended option. **Dev starts once all three are ruled.**
+**No question is open.** The owner ruled all three option 1 on 2026-12-08 ("1, 1, 1"), which is what this spec planned:
+- **R-322 (Question 1):** GitHub runs it on T1 every night. Dev gives the owner the steps for the two keys, once, and waits for them.
+- **R-323 (Question 2):** he approves a difference in the chat, with the two pictures side by side.
+- **R-324 (Question 3):** the sentence for a route's short list of posts names the page.
 
 **Frame (R-74): none for the harness, which draws no surface.** DW-365 changes the words of the panel's existing note and nothing about how it
 looks; the owner reads it in Story 7.35's hand test, so this story has none.
@@ -69,7 +72,7 @@ by CI.
 | A live page is not ours | its sections are not the canvas's, in order | that design FAILs; no photograph is compared | exit 1 |
 | No page for a design | none of its targets has one on T1 | `FAIL`, naming the targets | exit 1 |
 | A module with no file (DW-347) | A1 #1 | compared at rest on both sides; the line says `nav-drawer has no file yet` | — |
-| A route's list is short (DW-365) | linked site, `/tutorials/` lists 2, page size 3 | Question 3's sentence; with no collection, today's | — |
+| A route's list is short (DW-365) | linked site, `/tutorials/` lists 2, page size 3 | R-324's sentence; with no collection, today's | — |
 
 </frozen-after-approval>
 
@@ -97,10 +100,10 @@ by CI.
 - [ ] `tools/fidelity/fidelity.test.mjs` (new), `package.json` (`test`) -- offline: the batch over 30 nights, approvals, and every guard and restore row against a fake Ghost.
 - [ ] `tools/fidelity/fidelity.spec.mjs`, `playwright.config.mjs`, `run-fidelity.sh`, `approved.json` (new), `package.json` (`"fidelity"`) -- the two photographs, the comparison, the control, the sheet (also `$GITHUB_STEP_SUMMARY`), `--approve`.
 - [ ] `packages/library/fixtures/inline/` (new), `packages/section-runtime/src/core.ts` and its test -- DW-333: a fixture whose repeat is inline; measure it, then make the two agree.
-- [ ] `apps/web/lib/live-content.ts`, `editor.tsx`, `live-content.test.ts` -- DW-365: Question 3's sentence.
+- [ ] `apps/web/lib/live-content.ts`, `editor.tsx`, `live-content.test.ts` -- DW-365: R-324's sentences, below.
 - [ ] `tools/keyboard/journey.spec.mjs` -- DW-368: on a linked site with a collection, Home's read carries `homeList`'s filter, the collection's its own filter and `limit`, and the panel says the sentence.
 - [ ] `.github/workflows/fidelity.yml` (new) -- nightly `--tonight` at `23 16 * * *`, `workflow_dispatch` with `designs`; `contents: read`, concurrency group `ghost-t1` that never cancels, a timeout, an always-run restore, the pictures kept on failure.
-- [ ] `docs/render-matrix.md` (a section), `docs/section-authoring.md` (§ what the theme carries; whitespace between rows), `CLAUDE.md`, `tools/probe/RESET-PROTOCOL.md`, `tools/doc-audit.py` (rows), `prd.md` NFR-6(c3) and Appendix F's CI row, the spine's AD-33 (this story, no longer E15) and tree, `MEASUREMENTS.md` (the run), the cards of 7.34, 7.35 (it reads DW-365's sentence) and 15.3, `epic-7-context.md`, `deferred-work.md` -- then grep for "7.34" and settle every line that promises it.
+- [ ] `docs/render-matrix.md` (a section), `docs/section-authoring.md` (§ what the theme carries; whitespace between rows), `CLAUDE.md`, `tools/probe/RESET-PROTOCOL.md`, `tools/doc-audit.py` (rows), `prd.md` NFR-6(c3) and Appendix F's CI row, the spine's AD-33 (this story, no longer E15) and tree, `MEASUREMENTS.md` (the run), the cards of 7.34, 15.3, 10.83, 10.107 and 10.110 (each adds its row to the harness's pages), `epic-7-context.md`, `deferred-work.md` -- then grep for "7.34" and settle every line that promises it.
 
 **Acceptance Criteria:**
 - Given T1 at rest, when `pnpm fidelity` runs, then every design on disk is compared on every page its targets have there, animations frozen, in the matrix's image, and T1 wears the theme it wore before, read back.
@@ -140,7 +143,8 @@ device's preference on T1 and `data-mode` on the canvas.
 | `error.hbs` | an address that does not exist |
 | `custom-{name}.hbs` | under `pnpm fidelity routes` only (the staff token, so never on GitHub) |
 
-`posts_per_page` is set low enough that every page 2 exists. The table grows with the category that first needs a row: a design with no page fails.
+`posts_per_page` is set low enough that every page 2 exists. The table grows with the category that first needs a row: a design with no page fails. The
+first are A25 (Story 10.83, the body), A32 (10.107, the paywall) and A33 (10.110, the cards, through T1's style-guide page, NFR-6(c3)).
 Pictures are a real WebP made in the browser, the same bytes on both sides.
 
 **One theme name, one upload a design.** An upload under the active theme's name is live at once (§86), so only the first is activated. Ask for the
@@ -150,10 +154,14 @@ active theme before each upload. The theme to put back is saved to a file before
 (day number × batch). So a night GitHub drops costs nothing, and no state is stored. Risky is read off a design's own files: `position: sticky` or
 `fixed`, `data-members=`, or the announcement bar and card categories. Story 15.3 proves the coverage.
 
-**Approval (Question 2).** `approved.json` maps a case to `{ why, date, design }`, `design` the sha256 of its folder, so an edited design asks again.
+**Approval (R-323).** Claude shows the owner both pictures and the difference, and runs `--approve` on his yes. `approved.json` maps a case to `{ why, date, design }`, `design` the sha256 of its folder, so an edited design asks again.
 
 **DW-333, planned and then measured:** the canvas writes the line break Ghost renders, around each row (`expandRepeats`). The theme's other way, `~`,
 would rewrite every snapshot and make the code the customer edits harder to read.
+
+**DW-365 (R-324).** Where a route decides the list (`routeLists` answers for the file), `{page}` is its address, or `Home`: `{page} lists {n} posts;
+this section shows up to {m} per page.`, singular at 1; at none, `{page} lists no posts yet, so this section shows its empty state.` Everywhere else
+today's sentences stand.
 
 **DW-347:** the canvas half runs the theme's own `main.js`, so a module with no file rests on both sides, and the sheet says so from `js.atRest`.
 Preview keeps its no-op until Story 9.1 writes `nav-drawer`.
@@ -191,7 +199,7 @@ made-up members there, one free and one paid, to see pages as they would.
 2. No. I run it from this computer before each category's sign-off, and you add nothing. Between sign-offs nothing checks older designs, so the
    30-day promise goes.
 
-**Ruled:** _(awaiting the owner)_
+**Ruled: option 1 (owner, 2026-12-08).** R-322.
 
 ### Question 2 — When a difference is fine by you, where do you press Approve?
 
@@ -203,7 +211,7 @@ happy with it. The check stays red until you say so.
 1. **Here, in our chat. (RECOMMENDED)** I show you the two pictures side by side with an Approve button. I record your answer, and the check turns green.
 2. On GitHub. You download the pictures from the failed run, open another page there, type the design's name and press Run.
 
-**Ruled:** _(awaiting the owner)_
+**Ruled: option 1 (owner, 2026-12-08).** R-323.
 
 ### Question 3 — What should the editor say when a collection has few posts?
 
@@ -218,4 +226,4 @@ wrong: it gives the collection's number and calls it your whole site's.
 
 With either, you will see it in Story 7.35's test, so this story has no test of its own.
 
-**Ruled:** _(awaiting the owner)_
+**Ruled: option 1 (owner, 2026-12-08).** R-324.
