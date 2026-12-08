@@ -5425,6 +5425,9 @@ not fetched
 (`editorData`'s `images`): a picture chosen or uploaded in the session must reach the canvas's map (`canvasAssets`), or it shows unset
 until a reload.
 *(For this story's Create: the filter above is Image / SVG / Logo and S10a draws Photos / Logos / Illustrations, and no column says what is a logo.)*
+*(This story's Create, 2026-12-08: that filter is the spec's Question 1, for the owner. The picker also uploads, as the Sidebar Kit's image control draws it. No
+section of a real project takes an image until Story 9.1, so its hand test here is the Controls review page, and 9.1's card already has the one in a real
+project (R-309). The embed card's fields above are Story 10.46's.)*
 
 **FRs:** FR-K1. · **Frame:** `S10 Assets.dc.html` S10a. · **Owner test:** yes.
 
@@ -5486,7 +5489,8 @@ So that every project using it updates at once.
 **And** a replace runs the same optimisation and sanitisation path as an upload.
 *(For this story's Create, from Story 8.1's, 2026-12-08: S10d draws "optimized from JPG" and the size before, which the upload does not keep and no
 column holds, so a migration and one line in 8.1's upload; the toast's View becomes the way in here; and no image has a lasting address to copy, since
-every bucket is private (AD-32).)*
+every bucket is private (AD-32). And from Story 8.2's, the same day: the editor's image row also says Replace, as the Sidebar Kit draws it, for choosing another
+image in one section, while this one swaps the file everywhere: one word for two things (R-170).)*
 
 **FRs:** FR-K6. · **Frame:** `S10 Assets.dc.html` S10d. · **Owner test:** yes.
 
@@ -7336,6 +7340,8 @@ So that I can start using Video and Embeds on my own site.
 **And** each design declares its `bindingContext`, `compileTarget`, `ghostCompat`, `darkCapabilities` and `previewSeed`, and `compileTarget` is a **refusal, not a hint**
 **And** each renders in the NFR-6(a) matrix, compiles into a sample theme passing gscan, holds a screenshot baseline, and passes the FR-G8 Baseline checks in **both CSS and JS**
 **And** each design **matches its frame** — `A15-<n> <Name>.dc.html` — and the category's `A15-0 Category Proof.dc.html` tokenisation proof, stress frame and roster
+**And** *(from Story 8.2's Create, 2026-12-08, word for word, R-195)* the embed card's **title, description and poster are authored fields the customer fills in** — required,
+not fetched
 
 **FRs:** FR-G1, FR-G4, FR-G5, FR-G6 (for A15). · **Frame:** `A15-<n> <Name>.dc.html` · `A15-0 Category Proof.dc.html`. · **Owner test:** yes. · **Verification:** deployed and rendered on T1 and T3 (R-82).
 

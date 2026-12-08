@@ -177,7 +177,7 @@ development_status:
 
   epic-8: in-progress
   8-1-upload-optimise-and-sanitise: done
-  8-2-the-library-grid: backlog
+  8-2-the-library-grid: ready-for-dev
   8-3-the-quota-meter: backlog
   8-4-usage-tracking-and-safe-deletion: backlog
   8-5-replace-copy-url-download: backlog

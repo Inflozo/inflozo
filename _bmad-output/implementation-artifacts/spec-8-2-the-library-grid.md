@@ -1,0 +1,206 @@
+---
+title: 'Story 8.2 — The library grid'
+type: 'feature'
+created: '2026-12-08'
+status: 'ready-for-dev'
+owner_test: pending
+review_loop_iteration: 0
+context: ['{project-root}/_bmad-output/implementation-artifacts/epic-8-context.md']
+---
+
+## In plain English
+
+On the **Assets** page you can now find an image: search by its name, show only photos or only logos, and sort by newest, name or size. In the editor, where a section
+holds a picture, **Replace** now opens your own images instead of our sample ones, and you can upload a new one right there. Whatever you choose appears on the page at once.
+
+<frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
+
+## Intent
+
+**Problem:** the library is every image in one long grid with no way to find one, and the editor's Image Picker offers only Inflozo's sample pictures, which never reach a
+customer's site.
+
+**Approach:** S10a's search, filter and sort over the images the Assets page already holds. The editor's Image Picker becomes the same library: choose one, or upload one.
+
+## Boundaries & Constraints
+
+**Always:**
+- **Search, filter and sort run in the browser and re-read nothing.** 8.1's Review: a re-read that fails is a whole navigation, and loses the customer's uploads. The search is
+  still the bar's field, on Enter, in `?q=`, as on Projects and Sites.
+- **The whole library, always.** A read answers a thousand rows at most, so it goes on until there are no more. A read that fails part-way is a failed read, never part of a library.
+- **The filter's buttons are Question 1's.** Dev waits for its ruling.
+- **The picker offers the customer's own images alone.** A sample picture shows on the canvas and never ships, so it is no longer offered. One a section already shows stays.
+- **What a document names, the canvas draws** (DW-345): chosen, uploaded, undone, or brought back by a reload before it was saved, with no reload to see it.
+- **One queue, one set of words.** The picker uploads through 8.1's queue, unchanged, and every sentence is `ASSET_WORDS`' ("image", never "picture", R-170).
+- **There is no Video type** and nothing contacts a video provider (R-9, R-35).
+
+**Ask First:**
+- Any change to the database, a Storage policy, the content-security policy, or a new package.
+
+**Never:**
+- The meter (8.3); the used-in chip and delete (8.4); details, rename and replace, the card's ⋯ (8.5). Image focus (9.8).
+- Remembering the filter or the sort after a reload. Filter or sort inside the picker: it is a chooser, as P0-2 says of icons.
+
+## I/O & Edge-Case Matrix
+
+| Scenario | Input / State | Expected Output / Behavior | Error Handling |
+|---|---|---|---|
+| Search | "HERO", Enter | The images whose name holds it, in any case; `?q=HERO`; no request; how many is announced | None: No images match “HERO”. **Clear search** |
+| Filter | a button pressed | That kind alone; "All · 48" stays the whole library's count | None: "No logos yet.", or with a search "No logos match “x”." |
+| Sort | Newest, Name, Size | Newest first; A to Z, with `img2` before `img10`; largest first by the size its tile shows | N/A |
+| All three | together | They combine | N/A |
+| `?q=` opened, reloaded, gone Back to | `/assets?q=hero` | Searched, the field filled; at 390 the field is open | N/A |
+| Upload while searching | the new image does not match | No tile. The toast's **View** clears the search and the filter, then goes to it | keyboard's place: to the tile if drawn, else the page's heading |
+| Search with no connection | failed lines on the page | It works; the page and its lines stay | N/A |
+| A big library | 1,200 images | All counted, searched and drawn | any part unread → 8.1's "couldn't load" |
+| Nothing uploaded | | D8d alone: no filter, no sort | N/A |
+| Open the picker | Replace, or Choose | Search focused, newest first; tiles in outline until they land | "couldn't load" in the picker; signed out: its own sentence |
+| Choose | an image pressed | The picker closes, the canvas draws it, the row says its name and size. One undo takes it back | N/A |
+| Remove image | a filled slot | The slot is empty on canvas and theme; the row says "No image" and **Choose** | N/A |
+| Uploaded in another tab | after the editor opened | In the list the next time the picker opens | N/A |
+| Upload in the picker | one file, dropped or pressed | Its line and byte count; landed, it is chosen if that picker is still open, else it is in the library | its line says why, Try again, as on Assets |
+| Several at once | three files dropped | All uploaded and listed, none chosen | each on its own line |
+| A missed drop | a file let go elsewhere in the editor | Nothing: the browser never opens it | N/A |
+| Chosen, then reloaded unsaved | only this device holds it | Drawn | N/A |
+| Reading along | another tab edits | Replace and Choose greyed (R-192) | an upload that lands is chosen by nothing |
+| A sample picture | a design's default | Drawn as now; the row says "Sample image" | N/A |
+| An image gone, or not yours | an unknown id | Unset, as now; "No image" | asked for once, not again |
+
+</frozen-after-approval>
+
+## Code Map
+
+`{A}` is `apps/web/app/(app)/app/(authed)`, `{E}` is `{A}/projects/[id]/(editor)`.
+
+**Change:**
+- `apps/web/components/shell/shell.tsx:158` — `BARS`: `/assets` gains `what: 'assets'`, which draws S10a's field, ⌘K and the phone's button. `SearchField` (:176) and the phone's
+  close (:426) navigate; for Assets they use `history.pushState`, which Next copies into `useSearchParams` with no fetch (read in 16.4.6's `app-router.js`), and `next/form`
+  stands aside for a prevented submit (`form.js`). **Dev executes it first.**
+- `{A}/assets/uploader.tsx` — `Library` (:225) holds the tiles in hand. The queue above it (:21-220) is module state, so it can leave for a file of its own.
+- `apps/web/components/controls/image-picker.tsx` — the picker. It draws its grid while closed, once for each image field of the panel; draw it only while open.
+- `components/kit/image-control.tsx` — the asset row always says Replace; `DropZone` is static. `/kit` draws both.
+- `{E}/editor.tsx:3737` — `canvasAssets(pool, images)` at each paint. **The whole map is in the paint's key (:3821), so one new entry repaints the page: it holds only the images the
+  docs name.** `:5903` is the panel's list.
+- `{E}/read.ts:566-572` — reads the images the STORED docs name, so one this device alone holds is missed (the hydrate, `editor.tsx:4659`). `uuidsIn` (:322) finds them.
+- `{A}/controls/review.tsx:114-115` — the review page's own two maps. Its canvas is `/controls/frame`, so an own image's address there is `../canvas?image=…`.
+- `tools/probe/run-verify-controls.cjs:366` — step 14 chooses a sample picture, which the picker no longer offers; its account has no image of its own.
+
+**Reuse:**
+- `controls/icon-picker.tsx` — P0-2's popover: search, grid, `gridKeys`, the no-match line, Remove at the foot. `kit/select.tsx` — `openPopover`, `Menu`. `kit/input.tsx` `SearchInput`.
+- `lib/projects.ts` — `CLEAR_SEARCH`, and `filterProjects`' rule for `?q=`.
+- `{A}/canvas/route.ts:56` — `?image=<id>&w=400` draws an own image anywhere; `lib/canvas.ts:224` `OwnImage`, `ownImages`.
+- `{A}/assets/upload/route.ts` — the shape of a JSON route: 401 and never a redirect, `no-store`, codes logged.
+- `harness/editor` — its fixture section has a Picture, so the keyboard gate runs the picker in the real editor; `tools/keyboard/assets.spec.mjs` `serve` stands in for Supabase.
+
+**Facts:**
+- **No section of a real project takes an image until Story 9.1.** The picker's hand test is `/controls`; the same test in a real project is already on 9.1's card (R-309).
+- `deploy/project-input.ts:89` — only an uploaded image's id is read at deploy: a sample picture ships unset.
+- The canvas already refuses a dropped file (`editor.tsx:4279`); the editor's own page does not.
+
+## Tasks & Acceptance
+
+**Execution:**
+- [ ] `apps/web/lib/assets.ts`, `assets.test.ts` — `findImages(images, { q, type, sort })`, the filter's rule and the new words. Each matrix row tested at its edge.
+- [ ] `apps/web/server/asset-list.ts`, `{A}/assets/list/route.ts`, `apps/web/asset-list.test.ts` (new) — the caller's whole library, a thousand rows at a time on their own session. One
+  reader, for the page, the route and `/controls`.
+- [ ] `shell.tsx`, `{A}/assets/page.tsx`, `uploader.tsx`, `loading.tsx` — the search, the filter, the sort, their empty lines and the count announced; the skeleton grows their row.
+- [ ] `apps/web/lib/upload-queue.ts`, `components/assets/upload-line.tsx` (new) — the queue and its line, moved out of `uploader.tsx` as they are, for both surfaces.
+- [ ] `image-picker.tsx`, `kit/image-control.tsx`, `sidebar.tsx` — the picker: search, the images, the upload, Remove image; read when it opens.
+- [ ] `{E}/read.ts`, `{E}/editor.tsx` — each image's name, size and type for the row. An id the docs name and the editor does not know is asked for once; the map and the repaint follow. A
+  missed drop does nothing.
+- [ ] `{A}/controls/page.tsx`, `review.tsx` — the same picker over the signed-in customer's own images.
+- [ ] `packages/theme-compiler/src/compile.test.ts` — no file of a compiled theme is under `assets/media/`.
+- [ ] `tools/keyboard/assets.spec.mjs` — in CI: search, filter, sort and View; and in the editor harness the picker: choose, upload, remove, another tab's image, the unsaved reload, no request
+  while closed.
+- [ ] `tools/probe/run-verify-assets.mjs`, `run-verify-controls.cjs` — the walks, under Verification.
+- [ ] Propagate, dated: Question 1's ruling to the ledger and FR-K1; EXPERIENCE's Assets rows and state row; the comments at `shell.tsx:42`, `:156` and `assets/page.tsx:15`.
+
+**Acceptance Criteria:**
+- **Matches the frames.** Given `S10 Assets.dc.html` at 1440, when `/assets` has images, then it is **S10a**: the 320×36 "Search assets…" with ⌘K in the bar; the pills, "All · 48" filled
+  ink and the rest outlined; the 32px sort at the right. Given `Editor Sidebar Kit.dc.html`, when a section's image is read in the panel, then it is the **image control**: "hero-shot.jpg", "380 KB · WebP",
+  Replace, and the dashed "Drop an image — we'll optimize it ✨" inside the picker.
+  Undrawn, so extrapolated (R-74): the picker, from **P0-2**'s; the pills at 390, which wrap.
+- Given a keyboard alone, when the customer uses any of it, then ⌘K, the pills, the sort menu and the picker all answer: the picker opens on its search, the arrows walk its images, and Escape
+  returns to Replace.
+- Given 390, 834 or 1440, when `/assets` is drawn in any state, then nothing scrolls sideways and axe finds nothing.
+- Given an editor whose docs name no image and whose picker is never opened, when it is used, then it reads no library.
+
+## Design Notes
+
+**Why one story.** It finds an image of yours, wherever you need one. The editor's half is the card's own line and DW-345's fourth point.
+
+**What moved (R-195):** the embed card's title, description and poster as the customer's own required fields → Story 10.46's card; no section has them before A15.
+
+**Choosing after an upload is the risky line.** The upload lands seconds later, and the panel's `onValue` was built from the section as it stood. Choose through the latest one, and only while that
+picker is open, or it undoes what was edited meanwhile.
+
+**Routine calls:** sort by the size on the tile, not the four stored sizes; the picker keeps the Kit's word Replace, though 8.5's Replace swaps the file itself (noted on its card); the list is read again at each
+opening, with what is known shown meanwhile.
+
+**The words** (`ASSET_WORDS`, beside 8.1's):
+
+| | |
+|---|---|
+| the picker | Images · Search assets · Remove image |
+| nothing in it | No images yet. The ones you upload collect here. |
+| signed out | You're signed out. Sign in again to see your images. |
+| the row | No image · Choose / Sample image · Replace |
+| announced | 3 images / 1 image |
+
+## Verification
+
+**Dev gate:** Question 1's ruling. No Schema phase, unless he rules option 3.
+
+**Commands** (Node 24):
+- `pnpm check` and `pnpm build` -- expected: exit 0
+- `pnpm keyboard` -- expected: every journey passes, the new ones seen red under a planted reversion
+- `node tools/probe/run-verify-assets.mjs`, on the real Supabase: at Dev against a local production build, at Review against `app.inflozo.com` -- expected: every line PASS, its accounts, rows and files gone
+  after. **It makes throwaway accounts, so it needs the owner's go in that session.** New in it:
+  - the search, filter and sort on images it uploaded, and again with the connection taken away, the failed line still there; no request leaves as they change;
+  - 1,200 rows planted on the second account, with no files: "All · 1200", and the last one found by name. The control: one plain read of them answers fewer;
+  - `GET /assets/list`: its own account's images alone, and 401 signed out;
+  - `/controls`: the picker lists those images; one chosen, and one uploaded there, is the section's picture;
+  - the editor of a project whose planted doc names an uploaded image opens (its read of the new columns);
+  - S10a photographed; axe at 1440, 834 and 390.
+- `run-verify-controls.cjs`, on the same go, whose step 14 now reads an empty picker: "No images yet…" and the drop zone, with no sample offered -- expected: PASS
+- `python3 tools/doc-audit.py --check`, twice -- expected: PASS
+
+**Manual checks:**
+- The photographs beside S10a and the Kit's image control.
+
+**Real infrastructure (R-82):** Supabase's Auth, database and Storage, and Vercel. Resend, Dodo and T1 are not touched.
+
+## Questions for the owner
+
+### Question 1 — What should the filter buttons on the Assets page be?
+
+Your plan says **Image / SVG / Logo**. Your design draws **Photos / Logos / Illustrations**. The two disagree, and Inflozo cannot look at an image and tell what it shows. All it knows is the file's
+name and its type: a photo file (JPG, PNG or WebP), or an SVG, which is the drawing kind most logos come as.
+
+**Example:** you have `beach.jpg`, `logo.svg` and `old-logo.png`.
+
+1. **All · Photos · Logos, sorted by themselves. (RECOMMENDED)** Logos shows every SVG and any image with the word "logo" in its name: here `logo.svg` and `old-logo.png`. Photos shows the rest. Nobody has to do
+   anything. The one catch: a drawing saved as an SVG is listed under Logos too.
+2. **All · Photos · SVGs, by file type alone.** Never wrong, but `old-logo.png` is listed under Photos, and "SVG" means nothing to many people.
+3. **All · Photos · Logos, and the customer says which is a logo.** Always right, but each customer has to mark their own, and it needs a change to the database first.
+
+**Ruled:** _(awaiting the owner)_
+
+## Owner's manual test
+
+**Before you start:** sign in with your own account, where the four images of your last test still are. Two new files will be in the same folder on this computer, `~/Downloads/inflozo-images/`:
+`harbour.jpg` and `lighthouse.jpg` (Deploy puts them there).
+
+1. **URL:** `https://app.inflozo.com/assets`. **Screen:** Assets. **See:** a search box at the top, "Search assets…"; under it "All · 4", "Photos" and "Logos"; at the right, "Newest".
+2. **URL:** `https://app.inflozo.com/assets`. **Do:** press **Logos**, then **Photos**, then **All**. **See:** the logo alone, then the three photos, then all four.
+3. **URL:** `https://app.inflozo.com/assets`. **Do:** press **Newest** and choose **Name**. **See:** logo, photo, portrait, street. **Do:** press it again and choose **Size**. **See:** move the mouse over each
+   image: the sizes go down from left to right.
+4. **URL:** `https://app.inflozo.com/assets`. **Do:** type `port` in the search box and press Enter. **See:** the portrait alone. **Do:** type `zebra` and press Enter. **See:** "No images match “zebra”." Press
+   **Clear search**: all four are back.
+5. **URL:** `https://app.inflozo.com/assets`. **Do:** press **Logos**, then **Upload**, and pick `harbour.jpg`. **See:** the "Optimized" note at the bottom, and still only the logo, because the harbour is not
+   one. Press **View** in the note: every image is back, and the harbour has a ring around it.
+6. **URL:** `https://app.inflozo.com/controls`. **Screen:** Controls review, our test page (nothing on it is saved; no section in a real project holds a photo until Story 9.1, where you will do this again). **Do:**
+   in the panel on the right, at **Picture**, press **Replace**. **See:** your own images, newest first, with a search box. **Do:** press the harbour. **See:** it becomes the section's picture at once, and the
+   row says `harbour.jpg` and its size.
+7. **URL:** `https://app.inflozo.com/controls`. **Do:** press **Replace** again and drag `lighthouse.jpg` from the folder onto the box. **See:** its line counts up, then the lighthouse becomes the section's
+   picture. Open Assets: it is the first image there too.

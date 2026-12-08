@@ -60,6 +60,8 @@ A user uploads their own images once, into one account-wide library, and uses th
 
 - **8.1 comes first**: its rows feed every other story. 8.5 reuses its pipeline, and 8.4's index backs the details view in 8.5.
 - **Editor picker (8.2):** today it offers only the bundled sample pictures. The editor loads an owner's images once, on open, and only those its docs already name, so one chosen or uploaded mid-session must also be added to the canvas's map or it stays blank until reload (DW-345).
+  - From 8.2's Create (2026-12-08): the server reads the STORED docs, so an image only this device's unsaved copy names is missed at a reload too; the map sits in the paint's key, so it must hold only what the docs name; a sample picture never ships, so the picker stops offering them; and the picker's hand test is `/controls`.
+  - 8.2 gives the library one reader (`server/asset-list.ts`, every row, a thousand at a time) and moves 8.1's upload queue to `lib/upload-queue.ts`, so later stories read and upload through those. Its search, filter and sort run in the browser and re-read nothing.
 - **Deleted images (8.4):** the compile treats an unknown asset id as simply unset, so "compile blocks until resolved" is new behaviour there. A replaced image already makes a checked theme stale.
 - **No library design takes a customer's image until Story 9.1** (A1's logo), so placement, usage and replace need a planted document here. Story 9.1 carries the owner's hand tests of bundling and the too-big message (R-309).
 - **Later epics:** image focus (DW-107) is Story 9.8's; downgrade sheets and billing are Epic 12's.
