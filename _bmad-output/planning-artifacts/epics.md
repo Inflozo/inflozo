@@ -5259,7 +5259,9 @@ bars and edge rails
 queue and never interleave
 **And** **the T1 droplet is confirmed available to it**, which is the other half of §4's precondition
 **And** *(from Story 7.33's Deploy, 2026-12-08)* this story's Create reads **the first nightly run of Library themes**
-(`themes.yml`, event `schedule`), which GitHub had not started when 7.33 closed: green, or its cause recorded
+(`themes.yml`, event `schedule`), which GitHub had not started when 7.33 closed: green, or its cause recorded (DW-431)
+**And** *(the same)* unless a hotfix has done it first, the live app's `next`, `sharp` and `zod` are at versions that clear GitHub's
+security alerts on them, pushed on their own ahead of the harness (DW-429)
 **And** it exercises **a page-2 URL**, which FR-D21 promised and no story carried (Story 5.16's Create): Home's
 `/page/2/` and page 2 of an archive whose own posts run past one page, each compared against the canvas's page-2
 preview
@@ -10408,6 +10410,8 @@ row taken and released in two short statements, which pins nothing (DW-408)
 **And** *(given an owner by Story 7.32's Review, 2026-12-07)* what History records stays true after a failure of ours: Re-activate never
 records one version live over another's files — an upload Ghost kept whose answer was lost replaced them under the same name (DW-427) — and
 a ship whose last write failed never leaves two versions marked Live (DW-428)
+**And** *(given an owner by Story 7.33's Deploy, 2026-12-08)* every open package security alert on GitHub is updated away or dismissed
+there with its reason, the pinned gscans' trees (AD-34) included (DW-430)
 **Owner test:** none. · **Verification:** a real restore drill on the production project (R-82).
 
 ### Story 15.6: G1 and G2, measured rather than asserted

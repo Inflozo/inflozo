@@ -11514,3 +11514,46 @@ owner: Story 15.5 (reliability), whose card carries it with its id (R-195): reco
   `put-back.ts` does.
 location: `apps/web/server/deploy/run.ts` (`goLive`)
 reason: pre-existing (Story 7.18a), outside 7.32's frozen scope (History's second press), and the next ship mends it.
+
+## Deferred from: Story 7.33's Deploy (2026-12-08)
+
+### DW-429: the live app runs a Next.js and a Zod with published security holes
+
+plain: Two of the outside packages the live site runs on, Next.js (the framework) and Zod (which checks what customers send us), have
+  published security holes, and newer versions fix them. At least one could let a stranger slow the app down with crafted requests.
+status: open
+severity: high
+origin: Story 7.33's Deploy (2026-12-08). GitHub warned on the push, and its alerts were read with `GITHUB_TOKEN`: `next` 16.3.1, of which
+  five are critical, cleared by 16.4.5; `sharp` 0.35.4, through Next, by 0.35.5; `zod` 4.4.3, by 4.6.6. Two fit what we run: crafted
+  requests to Server Actions (GHSA-p3m5-59mp-jv5r, no workaround) and oversized arrays in Zod (GHSA-mrhx-c7xc-m3w5). The five criticals
+  look out of reach, by a search of the code: no `use cache`, no `next/og`, no `next/image`, no `images.remotePatterns`, and not Windows.
+  NOT checked: whether Vercel's `/_next/image` runs our copy of `sharp`, and whether an oversized array reaches one of our schemas.
+owner: Story 7.34, the next one built, whose card carries it with its id (R-195); a hotfix may close it sooner.
+location: `apps/web/package.json` · `packages/section-runtime/package.json` · `pnpm-lock.yaml` · the spine's Stack table
+reason: a framework upgrade changes every page, so it wants its own push with every gate and the deployed walk behind it.
+
+### DW-430: the rest of GitHub's package security alerts are unsorted
+
+plain: GitHub lists many more warnings, about packages inside Ghost's theme checkers and our own test tools. Most look harmless to
+  customers, but nobody has gone through them, and until someone does the long list hides any new one that matters.
+status: open
+severity: low
+origin: Story 7.33's Deploy (2026-12-08), the same read. 241 alerts were open that day, over 100 separate advisories, because one
+  advisory is listed again for each file that names the package. Beyond DW-429 they are: `tools/stress` and `tools/probe/csp`, which are
+  never deployed; the trees of the two pinned gscans (`undici`, `multer`, `form-data`, `extract-zip`, `proxy-addr`), which the deploy
+  function does load; and Handlebars 4.7.9 and the lint and build tools.
+owner: Story 15.5 (reliability), whose card carries it with its id (R-195): each alert updated, or dismissed on GitHub with its reason.
+location: `pnpm-lock.yaml` · `tools/stress/package-lock.json` · `tools/probe/csp/package.json` · `packages/theme-compiler/vendor/`
+reason: AD-34 pins each gscan to the copy its Ghost major bundles, so its tree cannot simply be updated; the rest is test and build tooling.
+
+### DW-431: the first nightly run of the library's theme check has not been read
+
+plain: The new nightly check on every design had not run by the time its story closed, because GitHub starts nightly jobs late. Someone
+  has to look once and confirm that it runs on its own.
+status: open
+severity: low
+origin: Story 7.33's Deploy (2026-12-08). No `schedule` run of `themes.yml` by 03:10 UTC, due 21:00 UTC; the render matrix's nightly had
+  not started either. Its two push runs are green.
+owner: Story 7.34, whose Create reads it and whose card carries it with its id (R-195).
+location: `.github/workflows/themes.yml`
+reason: only GitHub can start it, and the `GITHUB_TOKEN` we hold is read only.
