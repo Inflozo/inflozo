@@ -237,6 +237,25 @@ due at the Review's push either. The owner gave it to the Review ("1", in Dev's 
 **When you are done,** say so. On your go, Claude checks that the test theme's Color scheme is back at Auto, puts the site's routing back, deletes the theme and deletes the test
 account.
 
+## Owner's test findings
+
+**Owner's test (owner, 2026-12-08): passed.** The owner replied *"passed"* on the deployed site (`dpl_7pbxwcxEMnZhEKG72rxEYABEb3JR`, `https://app.inflozo.com`). No findings.
+`owner_test` stays `pending` until the first nightly run is read (DW-433), because the board reads `passed` as Done and Done waits for that run.
+
+**What production and the test site showed before the record** (GET only; `SUPABASE_SECRET_KEY` and `GHOST6_STAFF_ACCESS_TOKEN`, read in process; times UTC, 2026-12-08):
+- **Step 1:** the sign-in at 13:05:29.
+- **Step 4:** v1 shipped, 13:06:20 to 13:07:20: no errors, `page_switch_unused` the one warning (R-326). T1's `routes.yaml` became the routing's file (344 bytes, its sha the one stored).
+- **Step 7:** Home saved with "Second version" at 13:09:16, and v2 live at 13:09:37 with the same one warning.
+- **Step 9:** v1 live again at 13:10:05. T1's copy of the theme differed from v1's manifest in nothing, and from v2's in the headline's two files and `package.json`.
+- **Step 10:** T1 on `casper`. **Step 6:** the theme's Color scheme read Auto, as he was asked to leave it.
+- Steps 2, 3, 5 and 8 and the words on screen are recorded on the owner's word.
+
+**Cleaned up on the owner's go** (2026-12-08, *"Clean up everything"*), a scratchpad script, keys read in process:
+- **T1:** the theme switched on to read its Color scheme (Auto, so nothing set), `casper` on again (200), `routes.yaml` put back (200) and `inflozo-joint-gate` deleted (204). Read back:
+  the plant's starting list with `casper*`, `routes.yaml` Ghost's own 130 bytes, `/` 200 and `/interviews/` 404.
+- **Production:** the project's two zips and the site's snapshot removed (200 each, 0 left), then `umngkmr+joint735@gmail.com` deleted through the Auth Admin API (200). 0 projects, sites,
+  deploys, jobs, templates, notifications or entitlements of it are left. Users 30 to 29, projects 23 to 22.
+
 ## Questions for the owner
 
 ### Question 1 — Does the exam pass on your test site alone, or do we rent a Ghost(Pro) site first?
