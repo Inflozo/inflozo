@@ -253,13 +253,13 @@ Both carry an identical seeded fixture — 32 posts, 8 featured, 6 tags, 3 autho
 hidden tier, announcement bar, comments on — and both are credentialed in `tools/probe/.env`
 (Admin key, Content key, Staff Access Token). Rounds 3 and 4 executed against them extensively.
 
-**Still owed:** T2 (Ghost(Pro) Publisher, $29/mo) before the deploy paths are verified end to end,
+**Still owed:** T2 (Ghost(Pro) Publisher, $29/mo) at the pre-launch Ghost(Pro) gate, Story 15.7 (R-325),
 and T4 (Ghost(Pro) Starter) which is deferred but ⛔ **launch-blocking** — see the table at the
 end of this file.
 
 ### What remains, and it is blocked by choice rather than by effort
 
-T2 (Ghost(Pro) Publisher, $29/mo) is needed before the deploy paths are verified end to end.
+T2 (Ghost(Pro) Publisher, $29/mo) is needed at the pre-launch Ghost(Pro) gate, Story 15.7 (R-325).
 **T4 (Ghost(Pro) Starter) is deferred until after MVP by your decision** — but its gate is
 ⛔ launch-blocking, and you asked to be reminded before launch.
 
@@ -1567,7 +1567,7 @@ keeps the verifier's set under the same names **(RECOMMENDED)**, or *(b)* one sh
 | ~~② Walk 5b, then 5c~~ | ✅ **DONE 2026-09-04.** The owner walked 5b and wrote the date under step 5b, *The walk*. UI issues are **fixed in their stories, not by another design pass first — R-80** (§A13, as amended): he tests each UI story on the deployed site and reports what he finds |
 | **③ Now — step 6, the story breakdown** | **Open since 2026-09-04.** Run the step-6 prompt from the board. Per R-74 every story with a surface names its frame; per R-80 every story with a screen carries the owner's manual-test script and waits for his test after deploy. Then the loop of step 7, watched from `STORY-BOARD.html` (R-84), with a commit after every phase (R-81) and review on the real infrastructure (R-82). Runs in parallel with ①, which blocks nothing |
 | **Launch checklist** | **Enable Dodo's *Upcoming Renewal Reminder*** — Settings → Communication → Customer Emails, **off by default**. Note this is now a *backstop*, not the mechanism: by owner decision (register 37b) **Inflozo sends its own** reminder at **30 days before an annual renewal and 7 before a monthly one**, because the exposure was always the *timing* — ~2 days is very likely short of the statutory window for an annual term, and Appendix F assumes a 60% yearly mix. The two do not collide: ours is the heads-up, Dodo's is the final nudge |
-| Before deploy paths are verified end to end | **T2** — Ghost(Pro) Publisher, $29/mo |
+| At the pre-launch Ghost(Pro) gate, Story 15.7 (R-325) | **T2** — Ghost(Pro) Publisher, $29/mo |
 | ⛔ **Before the Live project takes real customer data** | **Put Live on the Supabase Pro plan** *(register 42)*. The **Free plan has NO automatic backups at all** — that gap, not the point-in-time question, is the real cliff, and AD-26 provisions Live as a **fresh project** at go-live, so this is a step someone must perform rather than inherit. The gate is: Pro active, daily backups visible in the dashboard, **and one real restore performed** using `RESTORE-RUNBOOK.md` — a backup nobody has restored from is a hypothesis, which is exactly how the first drill found two defects |
 | Deliberately NOT bought yet | **Point-in-time recovery**, at $100/month per 7 days of retention — roughly eight Pro subscribers of margin against an 11–16 subscriber break-even, buying 2-minute recovery over 24-hour. It is also worth less here than to a typical product: **a database rewind cannot rewind the customer's Ghost site**, so the most consequential state is out of its reach. **Revisit trigger:** ~50 paying customers, or the first time any customer loses work for any reason. Until then a scheduled `pg_dump` gives most of the value for a few dollars |
 | ⛔ **Before public launch** | **The Ghost(Pro) gate** — acquire a Ghost(Pro) **Starter** site, capture the real `GET /admin/config/` `hostSettings.limits` payload, and verify FR-C2's Preview-only detection against that recording. Until it clears, that path is a **KNOWN UNTESTED PATH** and no marketing may target Ghost(Pro) users. You asked to be reminded of this one |

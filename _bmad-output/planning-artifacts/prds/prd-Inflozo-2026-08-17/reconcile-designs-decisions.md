@@ -6962,6 +6962,32 @@ posts yet, so this section shows its empty state." It names the page, as the Rou
   - ✅ `epics.md`: Story 7.34's card (a dated note) and Story 7.35's (R-195); `deferred-work.md` DW-365's note; `epic-7-context.md`;
   - ✅ `apps/web/lib/live-content.ts` `SHORTFALL` — Story 7.34's Dev.
 
+**R-325 — The E4/E7 joint gate closes on T1 alone.** Story 7.35's Create, Question 1, ruled **option 1** (owner, 2026-12-08): *"Your test site alone. The
+Ghost(Pro) part joins the Ghost(Pro) check already planned before launch (Story 15.7). Nothing to buy now. (RECOMMENDED)"*
+
+- **Why it was a question.** PRD §8 has the gate deploy to T1–T3 and the pilot project rolled back on all of them. T3 is retired (R-238), and T2, a Ghost(Pro)
+  Publisher site, was never rented.
+- **The rule.** Epics 4 and 7 exit on T1. The gate's Ghost(Pro) half runs at Story 15.7, on a Ghost(Pro) site that takes themes; its Ghost 5 half is DW-326's.
+- **Declined.** Option 2, renting a Ghost(Pro) site now, with both epics open until the gate passed there.
+- Targets:
+  - ✅ this entry;
+  - ✅ Story 7.35's spec (Question 1's Ruled line, the Intent);
+  - ✅ `epics.md`: Story 7.35's card and Story 15.7's (R-195); `prd.md` §4 (T2) and §8 (the joint gate), dated notes; `build-sequence.md`'s three T2 lines;
+    `epic-7-context.md`.
+
+**R-326 — The joint gate allows the one warning every theme carries.** Story 7.35's Create, Question 2, ruled **option 1** (owner, 2026-12-08): *"Yes, that one
+warning is allowed. Any other warning fails the exam, and Story 10.79 removes this one. (RECOMMENDED)"*
+
+- **Why it was a question.** The gate asks for 0 errors and 0 warnings. Every theme is warned on Ghost's page switch (`page_switch_unused`) until Story 10.79, which
+  cannot start before Epic 7 exits.
+- **The rule.** At the gate, `page_switch_unused` passes and any other warning fails.
+- **Declined.** Option 2, building that piece of Story 10.79 in Story 7.35.
+- Targets:
+  - ✅ this entry;
+  - ✅ Story 7.35's spec (Question 2's Ruled line, the Intent);
+  - ✅ `epics.md`: Story 7.35's card; `prd.md` §8 (the joint gate), a dated note; `epic-7-context.md`;
+  - the gate itself (walk step 134) — Story 7.35's Dev.
+
 ## B · Approved decisions superseded by this session
 
 Standing rule: D1–D39 were settled on 2026-08-24 and are not reopened — **except** where step 4a

@@ -5330,15 +5330,16 @@ and Home's under it
 (`fidelity.yml`, event `schedule`): green and T1's own theme read back, or its cause recorded (DW-433) *(not started at the Create, 10:27 UTC;
 its Dev reads it)*
 **And** *(Story 7.35's Create, 2026-12-08)* the gate is step 134 of the production walk: the pilot project shipped, rolled back and taken off T1 through the
-live app, its routing uploaded by Ship it and by hand, which no walk had done; before Dev the owner rules (R-83) whether it closes on T1 alone, with
-Ghost(Pro)'s half at Story 15.7 (Question 1), and whether `page_switch_unused`, the one warning every theme carries until Story 10.79, counts as a pass (Question 2)
+live app, its routing uploaded by Ship it and by hand, which no walk had done. **Ruled (owner, 2026-12-08):** "T1–T3" and "all Ghost deploy targets" here are
+T1 alone, Ghost(Pro)'s half Story 15.7's and Ghost 5's DW-326's (**R-325**); "0 warnings" allows `page_switch_unused`, which every theme carries until Story
+10.79, and no other (**R-326**)
 **And** **neither E4 nor E7 exits until this gate is green.**
 
 **FRs:** the joint exit proof. · **Frame:** no new surface — the gate is walked through `S8 Deploy.dc.html` S8a–e and the five pilots' own frames. · **Owner test:** yes. · **Verification:** T1 (6.58.0) and T3 (5.130.6), real
 deploys and a real rollback (R-82).
 
 *Exit:* pilot project deployed **and rolled back on all Ghost deploy targets**; routes round-trip verified by
-byte comparison; **the E4/E7 joint gate green**.
+byte comparison; **the E4/E7 joint gate green** *(on T1 alone, R-325)*.
 
 ---
 
@@ -10498,6 +10499,8 @@ Requirements page, which may not ship claiming verified Ghost(Pro) behaviour unt
 **And** before `tools/probe/record-mode-resolution.py` runs again on any server, its three cleanup gaps are closed (DW-332, from Story 6.5's Review, 2026-10-05): the upload sits inside the `try`, an interrupt during the restore still returns the article to draft, and the publish fallback is triggered by the missing `scheme-dark` body class rather than by the page's status alone.
 **And** *(given an owner by Story 7.23a's Review, 2026-11-25)* each deploy records the Ghost major it was compiled for, and the History drawer's Roll back of a version compiled for a major the site has since left is refused, warned or allowed as this pass decides — the Ghost 5 server is the one place both majors meet (DW-401).
 **And** *(given an owner by Story 7.29's Dev, 2026-12-01 — DW-421, word for word)* Ghost(Pro)'s theme-size limit is measured on a Ghost(Pro) site that uploads themes — this story's Create decides how to reach one (T4 Starter cannot upload a theme; no Publisher site, T2, is provisioned) — and recorded in MEASUREMENTS; if it is lower than `THEME_BUDGET`'s 45 MiB, the budget is recomputed by R-310's rule (90% of the lowest observed, whole MiB down) and the owner asked first.
+**And** *(from Story 7.35's Create, owner, 2026-12-08, R-325)* **the joint gate's Ghost(Pro) half runs here**: on a Ghost(Pro) site that takes themes (T2, Publisher), the pilot
+project deploys, rolls back and round-trips its routes, as step 134 of the production walk does on T1
 
 **Owner test:** yes. · **Verification:** a real Ghost(Pro) Starter site (T4). · **Note:** the owner already
 holds this as an action item with a trigger — buy the Starter trial when E13 closes and E14 opens.

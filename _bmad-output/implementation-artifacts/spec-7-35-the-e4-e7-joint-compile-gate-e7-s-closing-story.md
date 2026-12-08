@@ -26,7 +26,9 @@ with the Staff Access Token, and the three mode inputs on a theme Inflozo compil
 from the app. Beside it run the checks that already hold a criterion (`pnpm check`, `pnpm fidelity`). The stress theme is put right (DW-296).
 The owner then does the same by hand.
 
-**Two questions are open** (below). The plan is their recommended options: T1 alone, and the one known checker warning allowed.
+**No question is open.** The owner ruled both option 1 on 2026-12-08 ("1, 1"), which is what this spec planned:
+- **R-325 (Question 1):** the gate closes on T1 alone; its Ghost(Pro) half is Story 15.7's.
+- **R-326 (Question 2):** `page_switch_unused` is allowed, and any other warning fails the gate.
 
 **Frame (R-74): no new surface.** The gate is walked through `S8 Deploy.dc.html` S8a–e, `D2 Deploy History Completed.dc.html` and the pilots' own:
 `A1-1 Rail`, `A4-13 Latest Post`, `A17-1 Three Up`, `A22-1 Inline Row`, `A24-1 Centred`.
@@ -170,7 +172,7 @@ theme. We meet those limits now, or before launch.
 1. **Your test site alone. (RECOMMENDED)** The Ghost(Pro) part joins the Ghost(Pro) check already planned before launch (Story 15.7). Nothing to buy now.
 2. Rent one now. You set it up and give me its keys, and Epics 4 and 7 stay open until the exam has passed there too.
 
-**Ruled:** _(awaiting the owner)_
+**Ruled: option 1 (owner, 2026-12-08).** R-325.
 
 ### Question 2 — Does the one yellow warning you always see count as a pass?
 
@@ -182,4 +184,4 @@ headers can be placed on pages, which is Story 10.79, and that story cannot star
 1. **Yes, that one warning is allowed. (RECOMMENDED)** Any other warning fails the exam, and Story 10.79 removes this one.
 2. No. I build that piece of Story 10.79 now, so the exam shows 0 and 0. This story grows, and Epic 10 goes over the same design again.
 
-**Ruled:** _(awaiting the owner)_
+**Ruled: option 1 (owner, 2026-12-08).** R-326.
