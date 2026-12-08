@@ -7000,7 +7000,7 @@ words *"1"*): All · Photos · Logos, sorted by themselves, the recommended opti
   - ✅ this entry;
   - ✅ Story 8.2's spec (Question 1's Ruled line, Always, the Dev gate);
   - ✅ `epics.md`: Story 8.2's card; `prd.md` FR-K1, a dated note; `epic-8-context.md`;
-  - ⬜ `apps/web/lib/assets.ts` — Story 8.2's Dev.
+  - ✅ `apps/web/lib/assets.ts` (`isLogo`, `findImages`) — Story 8.2's Dev, 2026-12-08.
 
 ## B · Approved decisions superseded by this session
 

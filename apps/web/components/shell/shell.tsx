@@ -39,8 +39,8 @@ import type { ShellUser } from '@/lib/shell-user'
    by where its file sits. THE SURFACES THAT CARRY A TOP BAR are `BARS` below, the whole of the
    difference between them: Projects searches projects and offers "New project", Sites searches
    sites and offers "Connect site" (the owner's finding 5 on Story 3.2 — "make it similar to
-   Projects page"), and Assets offers "Upload" with no search until Story 8.2 (S10a). Every other
-   surface has neither, because there it would be a control with nothing to act on. */
+   Projects page"), and Assets searches assets and offers "Upload" (S10a, Stories 8.1 and 8.2). Every
+   other surface has neither, because there it would be a control with nothing to act on. */
 
 /** STORY 5.22 — THE USER, FOR A SURFACE THE SHELL DRAWS NO CHROME AROUND. On an editor path the shell is `<main>` alone,
  *  so the Small Screen Notice has no account row to read the user off; D4f draws their avatar in its bar, and this is
@@ -152,13 +152,23 @@ export function UploadButton({ look }: { look: 'bar' | 'mobile' }) {
 /**
  * THE SURFACES WITH A TOP BAR, and everything that differs between them. `what` is the noun the
  * field's label, its placeholder and the phone's button all read from, so another surface is a row
- * here rather than a branch in four places. WITH NO `what` THERE IS NOTHING TO SEARCH (Story 8.1:
- * Assets has an action alone until 8.2), so no field, no ⌘K and no search button on a phone.
+ * here rather than a branch in four places. `search` is how its search moves, where that is not a
+ * navigation (Story 8.2).
  */
-const BARS: Record<string, { what?: string; action: ReactNode }> = {
+const BARS: Record<string, { what: string; action: ReactNode; search?: (q: string) => void }> = {
   '/': { what: 'projects', action: <NewProjectButton look="bar" /> },
   '/sites': { what: 'sites', action: <ConnectSiteButton look="bar" /> },
-  '/assets': { action: <UploadButton look="bar" /> },
+  '/assets': { what: 'assets', action: <UploadButton look="bar" />, search: searchAssets },
+}
+
+/**
+ * STORY 8.2 — ASSETS SEARCHES WHAT ITS PAGE ALREADY HOLDS, so its search moves the address and asks the
+ * server for nothing: Next copies a `pushState` into `useSearchParams`. A navigation would read the
+ * page again, and one that fails is a whole page load, which loses the uploads (8.1's Review).
+ */
+export function searchAssets(q: string) {
+  const to = q === '' ? location.pathname : `${location.pathname}?${new URLSearchParams({ q })}`
+  if (to !== `${location.pathname}${location.search}`) window.history.pushState(null, '', to)
 }
 
 /**
@@ -177,20 +187,38 @@ function SearchField({
   id,
   wide,
   what,
+  search,
   focused = false,
 }: {
   id: string
   wide: boolean
-  /** "projects" or "sites" — the label and the placeholder are composed from it, never typed. */
+  /** "projects", "sites" or "assets" — the label and the placeholder are composed from it, never typed. */
   what: string
+  search?: (q: string) => void
   focused?: boolean
 }) {
   const q = useSearchParams().get('q') ?? ''
   const pathname = usePathname()
+  const field = useRef<HTMLInputElement>(null)
+  const was = useRef(q)
+  // The value is whatever the URL says, and a new URL is a new value. Never a new field: that took the
+  // keyboard's place away with every search (Story 8.2).
+  useEffect(() => {
+    if (field.current && was.current !== q) field.current.value = q
+    was.current = q
+  }, [q])
   return (
     <Form
       action={pathname}
       role="search"
+      // `next/form` stands aside for a submit that is already prevented
+      onSubmit={
+        search &&
+        ((event) => {
+          event.preventDefault()
+          search(String(new FormData(event.currentTarget).get('q')).trim())
+        })
+      }
       className={`flex h-9 items-center gap-2 rounded-sm border border-line bg-surface px-[10px] has-[:focus-visible]:border-coral-text has-[:focus-visible]:shadow-focus ${
         wide ? 'w-full' : 'w-[320px]'
       }`}
@@ -200,11 +228,10 @@ function SearchField({
         Search {what}
       </label>
       <input
+        ref={field}
         id={id}
         name="q"
         type="search"
-        // The value is whatever the URL says, and a new URL is a new field.
-        key={q}
         defaultValue={q}
         // THE PHONE'S FIELD IS FOCUSED BY BEING RENDERED. The search button used to set the
         // state and then chase the field with a `requestAnimationFrame`, which fires before
@@ -270,10 +297,13 @@ function NavItem({
 export function Shell({
   user,
   plan,
+  path: at,
   children,
 }: {
   user: ShellUser
   plan: PlanId
+  /** the surface, where its address does not say it: the keyboard harness's alone (Story 8.2) */
+  path?: string
   children: ReactNode
 }) {
   // EVERY signed-in page load judges this tab's lock id (Story 7.18a's review): a page that never read it left the mark a
@@ -283,7 +313,7 @@ export function Shell({
   // The raw path is what a navigation is written with; `stripApp` answers "where am I" at both
   // addresses (see the note above `isActive`).
   const here = usePathname()
-  const path = stripApp(here)
+  const path = at ?? stripApp(here)
   // The surface's own bar, or none. Sites got one on the owner's finding 5 (Story 3.2).
   const bar = BARS[path]
   const drawer = useRef<HTMLDialogElement>(null)
@@ -298,9 +328,11 @@ export function Shell({
   // the state still started `false`, so a refresh, a bookmark, a restored tab or a shared link
   // at 390 arrived at the filtered grid — or "No projects match …" — with no field on screen and
   // nothing to clear it, which is the same trap by the other door (review, 2026-09-06).
-  const [searchOpen, setSearchOpen] = useState(Boolean(q))
+  const [opened, setSearchOpen] = useState(Boolean(q))
+  // …and for one it is taken Back to (Story 8.2).
+  const searchOpen = opened || q !== ''
   const router = useRouter()
-  const what = bar?.what
+  const { what, search } = bar ?? {}
   // The effect below depends on WHETHER there is a search, not on which one: a boolean, so moving
   // between two surfaces that have one does not tear the listener down and put it back.
   const searches = what !== undefined
@@ -423,8 +455,8 @@ export function Shell({
                 aria-label={`Search ${what}`}
                 aria-expanded={searchOpen}
                 onClick={() => {
-                  if (searchOpen && q) router.replace(here)
-                  setSearchOpen((open) => !open)
+                  if (searchOpen && q) (search ?? (() => router.replace(here)))('')
+                  setSearchOpen(!searchOpen)
                 }}
                 className={`inline-flex size-11 items-center justify-center rounded-sm text-ink-soft ${ring}`}
               >
@@ -435,15 +467,15 @@ export function Shell({
         </header>
         {what && searchOpen ? (
           <div className="border-b border-line p-[10px_12px] tablet:hidden">
-            <SearchField id="q-mobile" wide what={what} focused />
+            <SearchField id="q-mobile" wide what={what} search={search} focused />
           </div>
         ) : null}
 
-        {/* ── the 64px top bar at 1440, on the surfaces that have one: the field, if any, on the left, the
+        {/* ── the 64px top bar at 1440, on the surfaces that have one: the field on the left, the
             surface's own action on the right, the frame's rule under both (S3a :49, S11a :49). */}
         {bar ? (
           <div className="hidden h-16 shrink-0 items-center gap-3 border-b border-line px-6 tablet:flex">
-            {what ? <SearchField id="q" wide={false} what={what} /> : null}
+            <SearchField id="q" wide={false} what={bar.what} search={search} />
             <div className="ml-auto">{bar.action}</div>
           </div>
         ) : null}

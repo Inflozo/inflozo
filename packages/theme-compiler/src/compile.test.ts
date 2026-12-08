@@ -2423,6 +2423,20 @@ test('(7.29) only what the theme references ships: no sizes → the original alo
   assert.deepEqual(Object.keys(t.pictures).sort(), ['pic-1', 'pic-2'], 'a picture nothing references is in no record')
 })
 
+test('(8.2, R-9) there is no Video type: no file of a compiled theme is under assets/media/, with every kind of file it ships in it', () => {
+  const home = { 'home.hbs': docOf(gallery({ hero: 'pic-1', mark: 'pic-2' })) }
+  const files = Object.keys(pictured(home, { cardDesigns: { toggle: { chevron: 'left' }, divider: { glyph: 'on' } } }).files)
+  // the control: the customer's own pictures, the fonts, the scripts and the stylesheets are all there
+  for (const dir of ['images', 'fonts', 'js', 'css']) assert.ok(files.some((f) => f.startsWith(`assets/${dir}/`)), dir)
+  assert.deepEqual(files.filter((f) => f.startsWith('assets/media/')), [])
+})
+
+test('(8.2) Remove image: a slot the picker emptied is no picture in the theme — the control: the same slot filled', () => {
+  const slot = (hero: string | null) => galleryPartial(pictured({ 'home.hbs': docOf(gallery({ hero })) }))
+  assert.match(slot('pic-1'), /a4-7__hero/)
+  assert.doesNotMatch(slot(null), /a4-7__hero/)
+})
+
 test('(7.29) placed twice — two sections, two templates — each file is written once and its bytes counted once; the record names both templates', () => {
   const t = pictured({ 'home.hbs': docOf(gallery({ hero: 'pic-1' })), 'tag.hbs': docOf(gallery({ hero: 'pic-1', mark: 'pic-1' })) })
   assert.equal(imagesOf(t).length, 4)

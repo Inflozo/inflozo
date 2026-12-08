@@ -22,7 +22,7 @@ import { Stepper } from '@/components/kit/stepper'
 import { SwatchRow } from '@/components/kit/swatch-row'
 import { Toggle } from '@/components/kit/toggle'
 import { IconPicker } from './icon-picker'
-import { ImagePicker, type Asset } from './image-picker'
+import { ImagePicker, type ImageSource } from './image-picker'
 import { ItemList } from './item-list'
 import { DataGroup, type DataLists } from './data-group'
 import { LinkPicker, type LinkResources } from './link-picker'
@@ -170,7 +170,8 @@ export type SidebarProps = {
   /** the site's time zone name, printed under a date (the value itself is never converted) */
   timezone: string
   links: LinkResources
-  assets: readonly Asset[]
+  /** Story 8.2 — the Image Picker's library. Absent (`/pilots`, whose designs take no image before Story 9.1), no image field. */
+  images?: ImageSource
   /** each Ghost-sourced query's rows as the canvas shows them — Story 5.19: a hand-picked list's picks are read against
    *  them, so a pick the source in force does not hold says so on its row */
   sourceRows: Readonly<Record<string, readonly unknown[]>>
@@ -339,7 +340,7 @@ const AUDIENCE: readonly { value: MemberState; label: string }[] = [
    the section kept by value, every handler of fixed identity — so a hover, a move or another section's edit leaves it
    alone, and a change to THIS section redraws it in the render that commits it (FR-F4). React's `<Profiler>` inside
    counts its renders for the keyboard gate (`lib/renders.ts`). */
-export const Sidebar = memo(function Sidebar({ entry, state, onChange, visibility, swatches, timezone, links, assets, sourceRows, lists = SAMPLE_LISTS, mode, onClearDark, page, shownPage, siteWide, readOnly = false, note, settingsHref, routesHref, promotion }: SidebarProps) {
+export const Sidebar = memo(function Sidebar({ entry, state, onChange, visibility, swatches, timezone, links, images, sourceRows, lists = SAMPLE_LISTS, mode, onClearDark, page, shownPage, siteWide, readOnly = false, note, settingsHref, routesHref, promotion }: SidebarProps) {
   const base = useId()
   const [open, setOpen] = useState<Readonly<Record<string, boolean>>>({})
   const [floor, setFloor] = useState<{ path: string; sentence: string } | null>(null)
@@ -413,7 +414,7 @@ export const Sidebar = memo(function Sidebar({ entry, state, onChange, visibilit
           </div>
         )
       case 'image':
-        return <ImagePicker key={id} id={id} label={prop.label} value={value} assets={assets} onChange={onValue} aside={aside} />
+        return images === undefined ? null : <ImagePicker key={id} id={id} label={prop.label} value={value} source={images} onChange={onValue} aside={aside} />
       case 'url':
         return <LinkPicker key={id} id={id} label={prop.label} value={value} resources={links} onChange={onValue} />
       case 'icon':

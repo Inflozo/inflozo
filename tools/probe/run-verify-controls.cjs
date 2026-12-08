@@ -25,12 +25,15 @@
 // grey list went, and a **Source** row heads the group — read here against the vocabulary's one list of its words.
 // Story 5.23 (R-205) — every design remembers itself — adds Image position to the ring walk's long way round: a setting
 // design 2 SHARES and design 3 lacks, which the rule as built at 5.11 brought back on its default.
+// Story 8.2 re-shaped step 14: the Image Picker offers the customer's own images, of which this account has none. Node 24, for
+// the app's own words (`lib/assets.ts`, type stripping).
 // the repository's own Playwright and axe, as every other walk takes them (DW-216: this walk reached into a checkout
 // outside the repository, so it ran another copy's browser and broke the day that copy moved)
 const { chromium } = require('@playwright/test')
 const AXE = require.resolve('axe-core/axe.min.js')
 const diePips = require('./die-pips.cjs')
-const APP = 'https://app.inflozo.com'
+// Story 8.2: a local production build, as `run-verify-assets.mjs` takes one — APP_ORIGIN=http://localhost:3100 APP_PREFIX=/app
+const APP = (process.env.APP_ORIGIN || 'https://app.inflozo.com') + (process.env.APP_PREFIX ?? '')
 const SB = process.env.SUPABASE_URL.replace(/\/$/, '')
 const SECRET = process.env.SUPABASE_SECRET_KEY
 // no OUT_DIR: a temp directory of its own, never a folder called `undefined` in whatever directory it was run from
@@ -362,11 +365,19 @@ async function main() {
     check('step 13 — the section shows 2026-11-01 and the time zone Etc/UTC under the field', c.date === '2026-11-01' && (await content.innerText()).includes('Site time zone: Etc/UTC'), c.date)
 
     // ── step 14
+    // Story 8.2: the picker offers the customer's own images alone, and this account has none — so no sample is offered, and the
+    // one the section came with stays. Choosing and uploading one is `run-verify-assets.mjs`'s, whose account has images.
     const src14 = (await canvas()).imgSrc
-    await page.getByRole('button', { name: 'Replace Picture' }).click()
-    const pool = page.getByRole('dialog', { name: 'Choose the picture' })
-    await pool.locator('button[aria-pressed="false"]').first().click()
-    check('step 14 — the section\'s picture changes', (await canvas()).imgSrc !== src14, `${src14} → ${(await canvas()).imgSrc}`)
+    const { ASSET_WORDS: W } = await import(require('node:url').pathToFileURL(require('node:path').join(__dirname, '..', '..', 'apps', 'web', 'lib', 'assets.ts')).href)
+    const replace = page.getByRole('button', { name: 'Replace Picture' })
+    const row14 = await replace.locator('..').innerText()
+    await replace.click()
+    const picker = page.getByRole('dialog', { name: W.images })
+    await picker.getByText(W.none).waitFor({ timeout: 30000 }).catch(() => {})
+    const empty14 = { says: (await picker.innerText()).replace(/\s+/g, ' '), offered: await picker.locator('[data-cell]').count() }
+    check('step 14 — the row says Sample image; the picker says there are no images yet, with the drop zone, and offers no sample', row14.includes(W.sample) && empty14.says.includes(W.none) && empty14.says.includes(W.dropOne) && empty14.offered === 0, JSON.stringify(empty14))
+    await page.keyboard.press('Escape')
+    check('step 14 — Escape goes back to Replace, and the picture is as it was', (await replace.evaluate((el) => el === document.activeElement)) && (await canvas()).imgSrc === src14, `${src14} → ${(await canvas()).imgSrc}`)
 
     // ── step 15
     const newest3 = (await canvas()).posts

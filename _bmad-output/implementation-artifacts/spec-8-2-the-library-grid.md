@@ -2,7 +2,8 @@
 title: 'Story 8.2 — The library grid'
 type: 'feature'
 created: '2026-12-08'
-status: 'ready-for-dev'
+status: 'in-progress'
+baseline_commit: '89f99c1088014c2492773d5ce7840e6554b37e84'
 owner_test: pending
 review_loop_iteration: 0
 context: ['{project-root}/_bmad-output/implementation-artifacts/epic-8-context.md']
@@ -101,20 +102,20 @@ customer's site.
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `apps/web/lib/assets.ts`, `assets.test.ts` — `findImages(images, { q, type, sort })`, R-327's rule and the new words. Each matrix row tested at its edge.
-- [ ] `apps/web/server/asset-list.ts`, `{A}/assets/list/route.ts`, `apps/web/asset-list.test.ts` (new) — the caller's whole library, a thousand rows at a time on their own session. One
+- [x] `apps/web/lib/assets.ts`, `assets.test.ts` — `findImages(images, { q, type, sort })`, R-327's rule and the new words. Each matrix row tested at its edge.
+- [x] `apps/web/server/asset-list.ts`, `{A}/assets/list/route.ts`, `apps/web/asset-list.test.ts` (new) — the caller's whole library, a thousand rows at a time on their own session. One
   reader, for the page, the route and `/controls`.
-- [ ] `shell.tsx`, `{A}/assets/page.tsx`, `uploader.tsx`, `loading.tsx` — the search, the filter, the sort, their empty lines and the count announced; the skeleton grows their row.
-- [ ] `apps/web/lib/upload-queue.ts`, `components/assets/upload-line.tsx` (new) — the queue and its line, moved out of `uploader.tsx` as they are, for both surfaces.
-- [ ] `image-picker.tsx`, `kit/image-control.tsx`, `sidebar.tsx` — the picker: search, the images, the upload, Remove image; read when it opens.
-- [ ] `{E}/read.ts`, `{E}/editor.tsx` — each image's name, size and type for the row. An id the docs name and the editor does not know is asked for once; the map and the repaint follow. A
+- [x] `shell.tsx`, `{A}/assets/page.tsx`, `uploader.tsx`, `loading.tsx` — the search, the filter, the sort, their empty lines and the count announced; the skeleton grows their row.
+- [x] `apps/web/lib/upload-queue.ts`, `components/assets/upload-line.tsx` (new) — the queue and its line, moved out of `uploader.tsx` as they are, for both surfaces.
+- [x] `image-picker.tsx`, `kit/image-control.tsx`, `sidebar.tsx` — the picker: search, the images, the upload, Remove image; read when it opens.
+- [x] `{E}/read.ts`, `{E}/editor.tsx` — each image's name, size and type for the row. An id the docs name and the editor does not know is asked for once; the map and the repaint follow. A
   missed drop does nothing.
-- [ ] `{A}/controls/page.tsx`, `review.tsx` — the same picker over the signed-in customer's own images.
-- [ ] `packages/theme-compiler/src/compile.test.ts` — no file of a compiled theme is under `assets/media/`.
-- [ ] `tools/keyboard/assets.spec.mjs` — in CI: search, filter, sort and View; and in the editor harness the picker: choose, upload, remove, another tab's image, the unsaved reload, no request
+- [x] `{A}/controls/page.tsx`, `review.tsx` — the same picker over the signed-in customer's own images.
+- [x] `packages/theme-compiler/src/compile.test.ts` — no file of a compiled theme is under `assets/media/`.
+- [x] `tools/keyboard/assets.spec.mjs` — in CI: search, filter, sort and View; and in the editor harness the picker: choose, upload, remove, another tab's image, the unsaved reload, no request
   while closed.
-- [ ] `tools/probe/run-verify-assets.mjs`, `run-verify-controls.cjs` — the walks, under Verification.
-- [ ] Propagate, dated: R-327's `lib/assets.ts` target in the ledger; EXPERIENCE's Assets rows and state row; the comments at `shell.tsx:42`, `:156` and `assets/page.tsx:15`.
+- [x] `tools/probe/run-verify-assets.mjs`, `run-verify-controls.cjs` — the walks, under Verification.
+- [x] Propagate, dated: R-327's `lib/assets.ts` target in the ledger; EXPERIENCE's Assets rows and state row; the comments at `shell.tsx:42`, `:156` and `assets/page.tsx:15`.
 
 **Acceptance Criteria:**
 - **Matches the frames.** Given `S10 Assets.dc.html` at 1440, when `/assets` has images, then it is **S10a**: the 320×36 "Search assets…" with ⌘K in the bar; the pills, "All · 48" filled
@@ -169,7 +170,28 @@ opening, with what is known shown meanwhile.
 **Manual checks:**
 - The photographs beside S10a and the Kit's image control.
 
-**Real infrastructure (R-82):** Supabase's Auth, database and Storage, and Vercel. Resend, Dodo and T1 are not touched.
+**Dev's results (2026-12-09):**
+- **"Dev executes it first": it holds.** On a production build, a `pushState` and a Back fetch nothing of the page, with the connection or without; only the side menu's own links are read ahead, as on any change of
+  address.
+- **The walks, on the owner's go in the session: green.** A local production build (`pnpm build`, `next start`, port 3100) against the hosted Supabase project.
+  - `run-verify-assets.mjs`: 0 FAIL, 176 PASS. The first run was 173 to 2, both the walk's own: it counted the side menu's read-ahead as the search's. Supabase's plain read of the 1,200 rows answered 1,000; the page said
+    "All · 1200" and found the last by name. `GET /assets/list` answered 16 images to one account and 1,200 to the other, and 401 signed out or as somebody else. On `/controls`, an image chosen and one uploaded became the
+    section's picture. The editor of a project naming an image opened. Users 29 before and after, every row and file gone.
+  - `run-verify-controls.cjs`: 0 FAIL, 116 PASS, step 14 among them; users 29 before and after. It takes `APP_ORIGIN` and `APP_PREFIX` now, as the other does.
+- **`pnpm keyboard`:** 462 passed, 0 failed, then one test more, passed alone: the editor taken over by another tab part-way through an upload, which is chosen by nothing. 25 planted reversions, each seen red. Nobody has yet
+  seen that last test red: two guards hold it, and either alone is enough.
+- **The matrix:** every row ran. The big library's 1,200 is the walk's, its part-read `asset-list.test.ts`'s; the sizes, the sort's edges and R-327's are `assets.test.ts`'s; Remove image in the theme is `compile.test.ts`'s.
+- **The frames:** the walk's photographs were read beside S10a and the Kit's image control. They match, less R-327's pills and what Never leaves to 8.3, 8.4 and 8.5. axe found nothing at 1440, 834 and 390, nor in the picker.
+- **Locally:** `pnpm check` and `pnpm build` exit 0; `tools/check-traces.mjs` PASS; the doc gate PASS twice.
+
+**For the Review:** both walks on `app.inflozo.com`, which Dev has not touched. And five calls the spec does not make:
+- a capital starts a word, so `AcmeLogo.png` is a logo;
+- a lone file that is already in the library, or lost a part, is chosen, but the picker stays open so its line can be read;
+- an image uploaded in the picker is drawn from its original, not its smaller sizes, until the editor is next opened;
+- Projects' and Sites' search field, which is the same one, keeps the keyboard's place after Enter, and on a phone opens when Back returns to a search;
+- an image the editor could not ask for (no connection) is asked for again at each edit until it is answered.
+
+**Real infrastructure (R-82):** Supabase's Auth, database and Storage (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`). Vercel serves it from the Dev push. Resend, Dodo and T1 are not touched.
 
 ## Questions for the owner
 
@@ -201,7 +223,7 @@ name and its type: a photo file (JPG, PNG or WebP), or an SVG, which is the draw
 5. **URL:** `https://app.inflozo.com/assets`. **Do:** press **Logos**, then **Upload**, and pick `harbour.jpg`. **See:** the "Optimized" note at the bottom, and still only the logo, because the harbour is not
    one. Press **View** in the note: every image is back, and the harbour has a ring around it.
 6. **URL:** `https://app.inflozo.com/controls`. **Screen:** Controls review, our test page (nothing on it is saved; no section in a real project holds a photo until Story 9.1, where you will do this again). **Do:**
-   in the panel on the right, at **Picture**, press **Replace**. **See:** your own images, newest first, with a search box. **Do:** press the harbour. **See:** it becomes the section's picture at once, and the
+   in the panel on the right, press **Content** to open it, then at **Picture** press **Replace**. **See:** your own images, newest first, with a search box. **Do:** press the harbour. **See:** it becomes the section's picture at once, and the
    row says `harbour.jpg` and its size.
 7. **URL:** `https://app.inflozo.com/controls`. **Do:** press **Replace** again and drag `lighthouse.jpg` from the folder onto the box. **See:** its line counts up, then the lighthouse becomes the section's
    picture. Open Assets: it is the first image there too.

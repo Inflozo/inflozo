@@ -218,7 +218,6 @@ export function Review({
   }, [])
 
   const scale = Math.min(1, pane / width)
-  const panelAssets = pool.map((a) => ({ id: a.id, src: `controls/frame?image=${a.id}`, meta: `${Math.max(1, Math.round(a.bytes / 1024))} KB · SVG` }))
   const state = entry ? (states[entry.id] ?? {}) : {}
 
   return (
@@ -288,7 +287,6 @@ export function Review({
             mode={mode}
             timezone={timezone}
             links={links}
-            assets={panelAssets}
             sourceRows={shown(entry, state)}
           />
         ) : null}

@@ -16,6 +16,9 @@ export const QUALITY = 0.82
 /** NFR-3's upload limit: images an account may add in an hour */
 export const UPLOADS_PER_HOUR = 300
 
+/** Images asked for by their ids in one call (Story 8.2): an address is only so long */
+export const IDS_AT_ONCE = 100
+
 /** How long a call, an encoder, or an upload whose bytes have stopped moving may say nothing before its file is given up on */
 export const QUIET_MS = 120_000
 
@@ -50,6 +53,39 @@ export function objectNames(mime: StoredMime, w: number | null): Record<string, 
   return Object.fromEntries(['original', ...keys].map((key) => [key, `${key}.${PICTURE_EXT[mime]}`]))
 }
 
+/* ───────── STORY 8.2 — FINDING AN IMAGE: the search, the filter and the sort, over images already in hand. */
+
+/** What the filter and the sort read, and no more: the page's tiles and the picker's are both one */
+type Findable = { display_name: string; bytes: number; mime: string }
+
+export const ASSET_TYPES = ['all', 'photos', 'logos'] as const
+export type AssetType = (typeof ASSET_TYPES)[number]
+export const ASSET_SORTS = ['newest', 'name', 'size'] as const
+export type AssetSort = (typeof ASSET_SORTS)[number]
+
+/** R-327: Logos is every SVG, and any image with the word "logo" in its name; Photos is the rest, so an image is in exactly one. A
+ *  word starts at a capital too (`AcmeLogo.png`), and never inside another (`catalogo.jpg`). */
+export const isLogo = ({ mime, display_name }: Pick<Findable, 'mime' | 'display_name'>): boolean =>
+  mime === 'image/svg+xml' || /(?<!\p{L})logos?(?!\p{L})/iu.test(display_name.replace(/(\p{Ll})(?=\p{Lu})/gu, '$1 '))
+
+/** The images to draw, of those in hand, which come newest first. `q` is what was searched for: in the name, in any case. */
+export function findImages<T extends Findable>(images: readonly T[], { q = '', type = 'all', sort = 'newest' }: { q?: string; type?: AssetType; sort?: AssetSort }): T[] {
+  // a Mac hands a file's name over with its accents apart from their letters, and a keyboard types them together
+  const plain = (s: string) => s.normalize('NFC').toLowerCase()
+  const needle = plain(q.trim())
+  const found = images.filter((i) => plain(i.display_name).includes(needle) && (type === 'all' || isLogo(i) === (type === 'logos')))
+  // `img2` before `img10`
+  if (sort === 'name') found.sort((a, b) => a.display_name.localeCompare(b.display_name, 'en', { numeric: true }))
+  if (sort === 'size') found.sort((a, b) => b.bytes - a.bytes)
+  return found
+}
+
+/** What is said where a search or a filter finds nothing */
+export function noneFound(q: string, type: AssetType): string {
+  const what = type === 'all' ? 'images' : type
+  return q.trim() === '' ? `No ${what} yet.` : `No ${what} match “${q.trim()}”.`
+}
+
 const MB = 1024 * 1024
 
 /** "380 KB", "4.2 MB" — and "0 KB" for nothing at all, never for a little */
@@ -57,6 +93,9 @@ export function bytesLabel(bytes: number): string {
   const kb = bytes === 0 ? 0 : Math.max(1, Math.round(bytes / 1024))
   return kb < 1024 ? `${kb} KB` : `${Math.round((bytes / MB) * 10) / 10} MB`
 }
+
+/** "380 KB · WebP": an image of the customer's own, or a sample, which is an SVG */
+export const imageMeta = ({ bytes, mime }: { bytes: number; mime: string }) => `${bytesLabel(bytes)} · ${mime === 'image/svg+xml' ? 'SVG' : 'WebP'}`
 
 /** ONE LIST, so every place says a thing one way (R-170). "image", never "picture". */
 export const ASSET_WORDS = {
@@ -87,8 +126,26 @@ export const ASSET_WORDS = {
   lost: (name: string) => `${name} is uploaded. We removed parts that could run as code, so check it looks right.`,
   signedOut: "You're signed out. Sign in again to upload.",
   tooMany: "That's a lot of images at once. Try again in an hour.",
-  // the page's own: the list it could not read
+  // the list that could not be read
   unread: "We couldn't load your images just now. Try again in a moment.",
+  // Story 8.2 — finding one
+  filter: 'Show',
+  type: (type: AssetType, all: number) => (type === 'all' ? `All · ${all}` : type === 'photos' ? 'Photos' : 'Logos'),
+  sort: 'Sort',
+  sorts: { newest: 'Newest', name: 'Name', size: 'Size' },
+  found: (n: number) => (n === 1 ? '1 image' : `${n} images`),
+  // …and the editor's Image Picker
+  images: 'Images',
+  search: 'Search assets',
+  loading: 'Loading images…',
+  none: 'No images yet. The ones you upload collect here.',
+  dropOne: "Drop an image — we'll optimize it ✨",
+  remove: 'Remove image',
+  unseen: "You're signed out. Sign in again to see your images.",
+  noImage: 'No image',
+  sample: 'Sample image',
+  chooseOne: 'Choose',
+  replace: 'Replace',
 } as const
 
 /** What stops a file before anything is read or sent, as the sentence its line says; null when nothing does */

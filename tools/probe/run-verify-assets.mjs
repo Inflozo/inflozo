@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Story 8.1's I/O matrix, executed in a browser against the app and the live Supabase (R-82).
+// Story 8.1's I/O matrix, and Story 8.2's, executed in a browser against the app and the live Supabase (R-82).
 //
 //   env $(grep -E '^SUPABASE_(URL|SECRET_KEY|PUBLISHABLE_KEY)=' tools/probe/.env | xargs) OUT_DIR=/tmp/x node tools/probe/run-verify-assets.mjs
 //   APP_ORIGIN=http://localhost:3100 APP_PREFIX=/app …            # Dev: a local production build
@@ -22,7 +22,8 @@ const web = createRequire(new URL('../../apps/web/package.json', import.meta.url
 const { chromium } = here('@playwright/test')
 const { createClient } = web('@supabase/supabase-js')
 const AXE = here.resolve('axe-core/axe.min.js')
-const { UPLOADS_PER_HOUR } = await import('../../apps/web/lib/assets.ts')
+const { ASSET_WORDS: W, isLogo, noneFound, UPLOADS_PER_HOUR } = await import('../../apps/web/lib/assets.ts')
+const { seed } = await import('./seed-editor-project.mjs')
 
 const { SUPABASE_URL, SUPABASE_SECRET_KEY, SUPABASE_PUBLISHABLE_KEY } = process.env
 if (!SUPABASE_URL || !SUPABASE_SECRET_KEY || !SUPABASE_PUBLISHABLE_KEY) throw new Error('SUPABASE_URL / SUPABASE_SECRET_KEY / SUPABASE_PUBLISHABLE_KEY must be set')
@@ -259,14 +260,14 @@ try {
     await one.waitFor({ timeout: 100_000 }).catch(() => {})
     return ((await one.count()) > 0 ? await one.innerText() : (await lines(page).allInnerTexts()).join(' | ')).replace(/\s+/g, ' ')
   }
-  const axe = async (page, what) => {
-    for (const width of [1440, 834, 390]) {
+  const axe = async (page, what, { widths = [1440, 834, 390], within = null } = {}) => {
+    for (const width of widths) {
       await page.setViewportSize({ width, height: 900 })
       await page.waitForTimeout(250)
       await page.addScriptTag({ path: AXE }).catch(() => {})
       // the app's policy refuses an injected script, so axe goes in through the debugger
       if (!(await page.evaluate(() => 'axe' in window))) await page.evaluate(`${(await import('node:fs')).readFileSync(AXE, 'utf8')};0`)
-      const found = await page.evaluate(async () => (await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'] })).violations.map((v) => `${v.id} (${v.impact}): ${v.nodes[0]?.html.slice(0, 120)}`))
+      const found = await page.evaluate(async (within) => (await window.axe.run(within ?? document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'] })).violations.map((v) => `${v.id} (${v.impact}): ${v.nodes[0]?.html.slice(0, 120)}`), within)
       check(`axe, ${what}, ${width}`, found.length === 0, found.join(' · ') || 'nothing')
       const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
       check(`nothing hangs off the side, ${what}, ${width}`, wide === 0, `${wide}px`)
@@ -316,14 +317,7 @@ try {
   const none = await page.locator('main').innerText()
   const zone = ["Drop images — we'll optimize them ✨", 'Choose files', 'JPG, PNG, SVG or WebP · up to 10 MB each', "Images are optimized (WebP, max 2400 px); originals aren't stored"]
   check('D8d: the zone’s words, in its order', zone.every((w, i) => none.includes(w) && (i === 0 || none.indexOf(w) > none.indexOf(zone[i - 1]))), none.replace(/\s+/g, ' '))
-  const pressed = await page.evaluate(() => {
-    const key = new KeyboardEvent('keydown', { key: 'k', metaKey: true, bubbles: true, cancelable: true })
-    document.body.dispatchEvent(key)
-    return key.defaultPrevented
-  })
-  await page.setViewportSize({ width: 390, height: 844 })
-  check('no search, no ⌘K, and no search button on a phone', !pressed && (await page.locator('input[name="q"], button[aria-label^="Search"]').count()) === 0)
-  await page.setViewportSize({ width: 1440, height: 900 })
+  check('D8d alone: no filter and no sort', (await page.locator('#assets-sort, main [role="group"]').count()) === 0)
   await axe(page, 'D8d none yet')
 
   // ── the keyboard, and the photo
@@ -467,6 +461,18 @@ try {
     return { across: grid.filter((li) => box(li).top === tile.top).length, ratio: tile.width / tile.height, radius: getComputedStyle(grid[0]).borderRadius, upload: { h: box(bar).height, right: innerWidth - box(bar).right }, bar: box(bar.closest('div.h-16')).height, foot: foot.opacity, pill: { x: pill.x + pill.width / 2, bottom: innerHeight - pill.bottom } }
   })
   check('S10a: five across, 4:3, at radius 10; Upload 36 high in the 64px bar, 24 from its edge; the hovered tile’s foot; the toast centred 22 up', s10a.across === 5 && Math.abs(s10a.ratio - 4 / 3) < 0.01 && s10a.radius === '10px' && s10a.upload.h === 36 && s10a.upload.right === 24 && s10a.bar === 64 && s10a.foot === '1' && Math.abs(s10a.pill.x - (220 + 1220 / 2)) < 2 && Math.abs(s10a.pill.bottom - 22) < 1, s10a)
+  await page.mouse.move(0, 0)
+  const bar = await page.evaluate(() => {
+    const box = (el) => el.getBoundingClientRect()
+    const search = document.querySelector('#q').closest('form')
+    const [all, photos] = document.querySelectorAll('main [role="group"] button')
+    const sort = document.querySelector('#assets-sort')
+    const look = (el) => [el.textContent, getComputedStyle(el).backgroundColor]
+    return { search: [box(search).width, box(search).height, document.querySelector('#q').placeholder, search.querySelector('kbd').textContent], all: look(all), photos: look(photos), sort: [sort.textContent, box(sort).height, innerWidth - box(sort).right] }
+  })
+  const [INK, SURFACE] = ['rgb(28, 27, 26)', 'rgb(255, 255, 255)']
+  check('S10a: the 320×36 search with ⌘K; "All · n" filled ink and the rest outlined; the 32px sort, 24 from the right', same(bar.search, [320, 36, 'Search assets…', '⌘K']) && same(bar.all, [W.type('all', (await rows()).length), INK]) && same(bar.photos, ['Photos', SURFACE]) && same(bar.sort, ['Newest', 32, 24]), bar)
+  await page.screenshot({ path: join(OUT, 'S10a-1440.png') })
   check('the line about originals is on this one too', (await page.locator('main').innerText()).includes(zone[3]))
 
   // ── S10b: dragged over
@@ -519,6 +525,70 @@ try {
   await lines(page).getByRole('button', { name: 'Try again' }).click()
   await toasted(page)
   check('… and it lands when the connection is back', (await rows()).length === online + 2 && (await lines(page).count()) === 0)
+
+  // ── Story 8.2: found — the search, the filter and the sort, over what it uploaded, and nothing is asked for
+  const library = await rows()
+  const names = () => tiles(page).evaluateAll((all) => all.map((li) => li.querySelector('span').textContent))
+  const where = (f) => library.filter(f).map((r) => r.display_name)
+  const requests = []
+  // a tile drawn again may ask for its picture again, and the browser answers that itself; and Next reads the side menu's own links
+  // ahead, again at any change of address for one it has no copy of — on a local build all of them, which are 404 there (PREFIX)
+  const hear = (r) => r.resourceType() !== 'image' && r.headers()['next-router-prefetch'] === undefined && requests.push(`${r.method()} ${r.url()}`)
+  const settle = () => page.waitForTimeout(400)
+  const find = async (words) => {
+    await page.keyboard.press('ControlOrMeta+k')
+    await page.locator('#q').fill(words)
+    await page.keyboard.press('Enter')
+    await settle()
+  }
+  const show = async (type) => (await page.locator('main [role="group"] button', { hasText: type }).click(), settle())
+  const sortBy = async (name) => {
+    await page.locator('#assets-sort').click()
+    await page.locator('#assets-sort-menu button', { hasText: name }).click()
+    await settle()
+  }
+  await page.waitForLoadState('networkidle').catch(() => {})
+  page.on('request', hear)
+  await find('THREE')
+  check('the search: in any case, in the address, how many announced, the keyboard’s place kept', same(await names(), where((r) => /three/i.test(r.display_name))) && page.url().endsWith('?q=THREE') && (await page.locator('#assets-count').innerText()) === W.found(3) && (await page.evaluate(() => document.activeElement?.id)) === 'q', (await names()).join(' · '))
+  await show('Photos')
+  await sortBy('Size')
+  check('… with the filter and the sort', same(await names(), library.filter((r) => /three/i.test(r.display_name)).sort((a, b) => b.bytes - a.bytes).map((r) => r.display_name)))
+  await show('Logos')
+  check('none: the sentence, and a way back', (await page.locator('main').innerText()).includes(noneFound('THREE', 'logos')) && (await tiles(page).count()) === 0)
+  check('nothing was asked of the server', requests.length === 0, requests.join(' '))
+  // another width draws other links, which Next reads ahead
+  await axe(page, 'S10a nothing found')
+  await page.waitForLoadState('networkidle').catch(() => {})
+  requests.length = 0
+  await page.getByRole('button', { name: 'Clear search' }).click()
+  await settle()
+  check('Logos: each SVG, and nothing else of these; All still counts the whole library', same((await names()).sort(), where(isLogo).sort()) && (await page.locator('main [role="group"] button').first().innerText()) === W.type('all', library.length), (await names()).join(' · '))
+  await show('All')
+  await sortBy('Name')
+  check('Name: A to Z', same(await names(), where(() => true).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))), (await names()).join(' · '))
+  await sortBy('Newest')
+  await page.goBack()
+  await settle()
+  check('gone Back to, it is searched again, the field filled', (await page.locator('#q').inputValue()) === 'THREE' && (await names()).length === 3)
+  check('… and still nothing was asked of it', requests.length === 0, requests.join(' '))
+  // …and with the connection taken away, a failed file on the page
+  await slow(-1, true)
+  await choose(page, file('offline.jpg', await picture(lab, { w: 640, h: 480, type: 'image/jpeg', quality: 0.9, seed: 81 })))
+  await line(page, "offline.jpg didn't upload.")
+  requests.length = 0
+  await find('pair')
+  await page.waitForTimeout(1500)
+  check('with no connection the search works, and the page and its failed line stay', (await still()) && same(await names(), where((r) => r.display_name.startsWith('pair'))) && (await lines(page).count()) === 1 && requests.length === 0, `${(await names()).join(' · ')} ${requests.join(' ')}`)
+  page.off('request', hear)
+  await slow(-1)
+  // …whose image, tried again under that search, has no tile until View takes the search off
+  await lines(page).getByRole('button', { name: 'Try again' }).click()
+  await toasted(page)
+  check('an upload the search hides has no tile, and the keyboard’s place is the heading', !(await names()).includes('offline.jpg') && (await page.evaluate(() => document.activeElement?.id)) === 'assets-heading')
+  await toast(page).getByText('View').click()
+  await settle()
+  check('View takes the search off, and goes to it', (await page.evaluate(() => document.activeElement?.id)) === `asset-${(await rows())[0].id}` && !page.url().includes('q=') && (await names()).length === (await rows()).length)
 
   // ── another page of the app, part-way (under the internal prefix a link leaves it, so this is a deployed app's alone)
   if (PREFIX === '') {
@@ -604,6 +674,101 @@ try {
   check(`${UPLOADS_PER_HOUR} in the hour: "try again in an hour", for every file waiting`, (await line(busy.page, "That's a lot")) === "many.jpg That's a lot of images at once. Try again in an hour." && (await lines(busy.page).allInnerTexts()).every((t) => t.includes('Try again in an hour.')) && busy.log.posts === 1 && busy.log.puts === 0)
   await busy.c.close()
   await admin.from('assets').delete().eq('user_id', B.id)
+
+  // ── Story 8.2: a big library — 1,200 rows with no files, on the second account, and taken away again
+  const BIG = 1200
+  const catalogue = Array.from({ length: BIG }, (_, i) => ({ user_id: B.id, path: `${B.id}/planted`, display_name: i === BIG - 1 ? 'the-last-of-them.jpg' : `item-${i}.jpg`, bytes: i + 1, stored_bytes: 1, mime: 'image/webp', w: 1, h: 1, hash: sha(`catalogue-${i}`), renditions: { original: `${B.id}/planted` }, created_at: new Date(stamp - i * 1000).toISOString() }))
+  for (let i = 0; i < BIG; i += 400) {
+    const { error } = await admin.from('assets').insert(catalogue.slice(i, i + 400))
+    if (error) throw new Error(`the big library could not be planted: ${error.code}`)
+  }
+  const plain = await admin.from('assets').select('id').eq('user_id', B.id)
+  check('the control: one plain read answers fewer than there are', plain.error === null && plain.data.length < BIG, `${plain.data?.length}`)
+  const big = await context(B)
+  await open(big.page)
+  check(`${BIG} images: all counted, and all drawn`, (await big.page.locator('main [role="group"] button').first().innerText()) === W.type('all', BIG) && (await tiles(big.page).count()) === BIG, await big.page.locator('main [role="group"] button').first().innerText())
+  await big.page.locator('#q').fill('LAST-OF')
+  await big.page.keyboard.press('Enter')
+  await big.page.waitForTimeout(800)
+  check('… and the last of them is found by its name', same(await tiles(big.page).evaluateAll((all) => all.map((li) => li.querySelector('span').textContent)), ['the-last-of-them.jpg']))
+  await big.c.close()
+  const listed = async (who, query = '') => {
+    const r = await fetch(at(`/assets/list${query}`), { headers: who ? { cookie: who.header } : {}, redirect: 'manual' })
+    return { status: r.status, cache: r.headers.get('cache-control'), images: r.status === 200 ? (await r.json()).images : null }
+  }
+  const ofA = await listed(A)
+  const ofB = await listed(B)
+  check('GET /assets/list: its own account’s images alone, newest first, and all of them', same(ofA.images.map((i) => i.id), (await rows()).map((r) => r.id)) && ofB.images.length === BIG && ofB.images.at(-1).display_name === 'the-last-of-them.jpg' && ofA.cache === 'no-store', `${ofA.images.length} and ${ofB.images.length}`)
+  check('… by their ids: another account’s is not there to be asked for', same((await listed(A, `?ids=${ofA.images[0].id},${ofB.images[0].id}`)).images.map((i) => i.id), [ofA.images[0].id]))
+  check('… and 401, with no redirect, signed out or signed in as somebody else', (await listed(null)).status === 401 && (await listed(B, `?owner=${A.id}`)).status === 401)
+  await admin.from('assets').delete().eq('user_id', B.id)
+
+  // ── Story 8.2: the Image Picker, on the Controls review page (no section of a real project takes an image before Story 9.1)
+  const panel = await context(A)
+  await panel.page.goto(at('/controls'), { waitUntil: 'load' })
+  const sample = () => panel.page.evaluate(() => {
+    const img = document.querySelector('iframe[title="The controls sample section"]').contentDocument.querySelector('.cx__picture')
+    return { src: img?.getAttribute('src') ?? null, open: Boolean(img?.complete && img.naturalWidth > 0) }
+  })
+  const drawn = async (id) => {
+    for (let i = 0; i < 60 && !((await sample()).src?.includes(id) && (await sample()).open); i += 1) await panel.page.waitForTimeout(250)
+    return sample()
+  }
+  await drawn('feature-')
+  await panel.page.locator('aside#section-controls button[id$="-group-content"]').click()
+  const trigger = panel.page.locator('button[id$="-prop-picture"]')
+  const picker = panel.page.locator(`[role="dialog"][aria-label="${W.images}"]`)
+  const cells = picker.locator('[data-cell]')
+  const says = async () => (await trigger.locator('..').innerText()).replace(/\s+/g, ' ')
+  check('the picker’s row names a sample for what it is', (await says()).startsWith(W.sample) && (await trigger.innerText()) === W.replace, await says())
+  let lists = 0
+  panel.page.on('request', (r) => new URL(r.url()).pathname.endsWith('/assets/list') && (lists += 1))
+  await panel.page.waitForTimeout(800)
+  check('closed, it reads no library', lists === 0)
+  await trigger.click()
+  await cells.first().waitFor({ timeout: 30_000 })
+  const offered = await cells.evaluateAll((all) => all.map((b) => b.title))
+  check('/controls: the picker lists the customer’s own images alone, newest first, its search focused', same(offered, (await rows()).map((r) => r.display_name)) && lists === 1 && (await panel.page.evaluate(() => document.activeElement?.id.endsWith('-q'))), offered.join(' · '))
+  // the images scrolled out of it are not asked for yet (`loading="lazy"`)
+  const unopened = async () => cells.locator('img').evaluateAll((all) => all.slice(0, 8).filter((i) => !i.complete || i.naturalWidth === 0).length)
+  for (let i = 0; i < 60 && (await unopened()) > 0; i += 1) await panel.page.waitForTimeout(250)
+  check('… and each opens its picture', (await unopened()) === 0, `${await unopened()} did not`)
+  // at the width it is at: another would move the page under the popover, which closes with it
+  await axe(panel.page, 'the picker', { widths: [1440], within: `[role="dialog"][aria-label="${W.images}"]` })
+  const target = (await rows()).find((r) => r.display_name === 'edge.png')
+  await cells.and(panel.page.locator('[title="edge.png"]')).click()
+  const chosen = await drawn(target.id)
+  check('one chosen is the section’s picture, and it opens', chosen.src === `../canvas?image=${target.id}` && chosen.open && /^edge\.png \d+ KB · WebP Replace$/.test(await says()), `${JSON.stringify(chosen)} ${await says()}`)
+  await trigger.click()
+  await cells.first().waitFor()
+  await picker.locator('input[type="file"]').setInputFiles([file('from-the-picker.jpg', await picture(lab, { w: 900, h: 700, type: 'image/jpeg', quality: 0.9, seed: 91 }))])
+  await picker.waitFor({ state: 'hidden', timeout: 90_000 })
+  const [uploaded] = await rows()
+  const sent = await drawn(uploaded.id)
+  check('one uploaded there is in the library, and is the section’s picture', uploaded.display_name === 'from-the-picker.jpg' && sent.src?.endsWith(uploaded.id) && sent.open && (await says()).startsWith('from-the-picker.jpg'), `${JSON.stringify(sent)} ${await says()}`)
+  await trigger.locator('..').screenshot({ path: join(OUT, 'the-row.png') })
+  await trigger.click()
+  await picker.getByRole('button', { name: W.remove }).click()
+  await panel.page.waitForTimeout(400)
+  check('Remove image empties the slot', (await sample()).src === null && (await says()) === `${W.noImage} — ${W.chooseOne}`, await says())
+  check('nothing threw there, and the policy refused nothing', panel.log.errors.length === 0 && panel.log.policy.length === 0, [...panel.log.errors, ...panel.log.policy].join(' · '))
+  await panel.c.close()
+
+  // ── Story 8.2: the editor of a project whose doc names an image: its read of the image's new columns
+  const project = await seed({ email: `assets-harness-${stamp}-a@inflozo.com`, name: 'Assets walk' })
+  const { data: home } = await admin.from('project_templates').select('doc').eq('project_id', project.id).eq('template_key', 'home').single()
+  home.doc.instances[0].content.picture = first.id
+  const named = await admin.from('project_templates').update({ doc: home.doc }).eq('project_id', project.id).eq('template_key', 'home')
+  if (named.error) throw new Error(`the doc could not be planted: ${named.error.code}`)
+  const editor = await context(A)
+  const editorLists = []
+  editor.page.on('request', (r) => new URL(r.url()).pathname.endsWith('/assets/list') && editorLists.push(r.url()))
+  const opened = await editor.page.goto(at(`/projects/${project.id}`), { waitUntil: 'load' })
+  const html = await opened.text()
+  const painted = await editor.page.frameLocator('iframe[title$="canvas"]').locator('#canvas > *').first().waitFor({ timeout: 60_000 }).then(() => true, () => false)
+  await editor.page.waitForTimeout(1500)
+  check('the editor of a project whose doc names an image opens, its name read with it, and asks for none', opened.status() === 200 && painted && html.includes(first.id) && html.includes(first.display_name) && editorLists.length === 0 && editor.log.errors.length === 0, `HTTP ${opened.status()} ${editorLists.join(' ')} ${editor.log.errors.join(' ')}`)
+  await editor.c.close()
 
   // ── signed out, under an open page
   await main.c.clearCookies()

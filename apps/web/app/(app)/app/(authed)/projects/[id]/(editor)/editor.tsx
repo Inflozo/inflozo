@@ -35,7 +35,12 @@ import { BINDING_WORDS, type Binding } from '@/lib/template-binding'
 import { ViewAs } from '@/components/editor/view-as'
 import { CanvasNote, InlineTools, type InlineToolsHandle, type ScreenSelection } from '@/components/controls/mark-toolbar'
 import { SectionPill, type PillBox } from '@/components/controls/section-pill'
+import type { ImageSource } from '@/components/controls/image-picker'
 import { PromoteAside, Sidebar, type Edit, type Promotion } from '@/components/controls/sidebar'
+import { IDS_AT_ONCE } from '@/lib/assets'
+import { PLANS } from '@/lib/plan'
+import { listImages, refuseFiles } from '@/lib/upload-queue'
+import type { LibraryImage } from '@/server/asset-list'
 import { bindingsOf, locked, lockedContent, namesOn, parkedOn, promoteHref, THEME_WORDS, unlocked } from '@/lib/theme-settings'
 import { MainFeedChip, ProBadge } from '@/components/kit/badge'
 import { AddButton, Button, IconButton } from '@/components/kit/button'
@@ -50,7 +55,7 @@ import { glyphOf, LayerThumb } from '@/components/kit/layers-row'
 import { Menu, type MenuItem } from '@/components/kit/select'
 import { PanelLabel } from '@/components/kit/labels'
 import { movesByItself, startBehaviours } from '@/lib/behaviours'
-import { addressOf, canvasAssets, canvasSrc, packed, paywallPage, renderSection, rowsFor, sampleRows, shownRows, sitePage, surfaceSheetSrc, wearPack, wheelToFrame, type DesignRows, type Queries, type RenderContext, type SitePage } from '@/lib/canvas'
+import { addressOf, canvasAssets, canvasSrc, imagesIn, imagesNamed, packed, paywallPage, renderSection, rowsFor, sampleRows, shownRows, sitePage, surfaceSheetSrc, wearPack, wheelToFrame, type DesignRows, type Queries, type RenderContext, type SitePage } from '@/lib/canvas'
 import { chromeLayers, dropChromeLayers, pinned, place, prepareChrome, type ChromeLayers } from '@/lib/canvas-layer'
 import { DESKTOP, DEVICES, deviceShown, fitFor, type Device } from '@/lib/device'
 import { COMPACT, PHONE } from '@/lib/floor'
@@ -870,7 +875,7 @@ function EditorShell({
   entries,
   postsPerPage,
   pool,
-  images = [],
+  images,
   links,
   memberVisibility,
   timezone,
@@ -1683,6 +1688,16 @@ function EditorShell({
   useLayoutEffect(() => {
     latest.current = { ...latest.current, key, canAdd, compact, contentSource, subject: previewing.subject, stored: storedSubject, packList }
   })
+  /** Story 8.2 — the owner's images in hand, by id: the paint and the handlers read the ref, the panel's row the state */
+  const [knownImages, setKnownImages] = useState<ReadonlyMap<string, LibraryImage>>(() => new Map(images?.map((i) => [i.id, i])))
+  const imagesNow = useRef(knownImages)
+  const learnImages = useCallback((found: readonly LibraryImage[]) => {
+    if (found.length === 0) return
+    imagesNow.current = new Map([...imagesNow.current, ...found.map((i) => [i.id, i] as const)])
+    setKnownImages(imagesNow.current)
+  }, [])
+  /** …and the ids asked for already: the stored docs', which the server's own read answered for — unless it failed (`images` absent) */
+  const [imagesAsked] = useState(() => new Set(images === undefined ? [] : imagesNamed(stored)))
   /** Story 5.16 — R-180: the site-wide sections that have asked on THIS visit to page 2, by instance id. Emptied on
    *  every change of page, so a section asks again the next time page 2 is shown. */
   const asked = useRef(new Set<string>())
@@ -3733,8 +3748,10 @@ function EditorShell({
     const lock = noteRef.current?.kind === 'lock' ? { words: noteRef.current.words, at: sameLock(noteRef.current.words).indexOf(noteRef.current.el) } : null
     showNote(null)
     try {
-      // Story 7.29 — the sample pool's pictures and the owner's own images (`editorData`'s `images`), each through the canvas route
-      const assets = canvasAssets(pool, images)
+      // Story 7.29 — the sample pool's pictures and the owner's own images, each through the canvas route. Story 8.2 — of those, the
+      // ones this page's sections name: the map is in the paint's key below, so one more entry repaints the page
+      const pictured = new Set(now.stack.flatMap((i) => imagesIn(i.content)))
+      const assets = canvasAssets(pool, [...imagesNow.current.values()].filter((i) => pictured.has(i.id)))
       // STORY 5.16 — THE PAGE IN FORCE, at the render door: `second` is page 2 of the list this page renders, and the
       // page's own ADDRESS — `/`, `/page/2/`, `/tag/<slug>/`… — is handed to EVERY section, the site-wide header
       // included, which renders at `default.hbs` and would otherwise always be told `/`. So `{{navigation}}` marks what
@@ -4697,6 +4714,33 @@ function EditorShell({
     }
     // one project, one mount — the `[id]` layout keeps this component through every canvas change
   }, [])
+
+  /* ─── Story 8.2 — THE OWNER'S IMAGES THE DOCS NAME (DW-345) ──────────────────────────────────────────────────────
+   *
+   * The server read the STORED docs' own, and one chosen or uploaded in the picker is told of by it. Any other a doc comes to name —
+   * held by this device's unsaved copy alone, or brought back by an undo it kept — is asked for here, once, and drawn when it is
+   * answered. One nobody answers for, gone or another account's, stays unset; a read that failed is asked again with the next change.
+   */
+  useEffect(() => {
+    const ids = imagesNamed(docs).filter((id) => !imagesNow.current.has(id) && !imagesAsked.has(id))
+    for (let n = 0; n < ids.length; n += IDS_AT_ONCE) {
+      const ask = ids.slice(n, n + IDS_AT_ONCE)
+      for (const id of ask) imagesAsked.add(id)
+      listImages(userId, ask).then(
+        (found) => {
+          if (gone.current) return
+          learnImages(found)
+          const shown = latest.current.stack.flatMap((i) => imagesIn(i.content))
+          if (found.some((i) => shown.includes(i.id))) paint()
+        },
+        () => {
+          for (const id of ask) imagesAsked.delete(id)
+        },
+      )
+    }
+  }, [docs])
+  // the canvas refuses a dropped file itself (`wire`); this is the editor's own page
+  useEffect(() => refuseFiles(), [])
 
   /* ─── Story 5.8 — the three flush callers ─────────────────────────────────────────────────────────────────────
    *
@@ -5900,7 +5944,11 @@ function EditorShell({
   const viewedHere = useMemo(() => seen(viewed[own] ?? NOT_VIEWED_YET, viewAs), [viewed, own, viewAs])
   /** THE DICE'S COUNT IS THIS CANVAS'S OWN DOC (R-161), derived from the rings, never written down (standing rule 4) */
   const remixCount = useMemo(() => remixable(editedDoc(docs, own, library)?.instances ?? [], ringOf), [docs, own, library])
-  const assets = useMemo(() => pool.map((a) => ({ id: a.id, src: `${src}?image=${a.id}`, meta: `${Math.max(1, Math.round(a.bytes / 1024))} KB · SVG` })), [pool, src])
+  /** Story 8.2 — the Image Picker's library. `learn` first, so the edit that chooses an image is the paint that draws it */
+  const imageSource = useMemo<ImageSource>(
+    () => ({ owner: userId, capMb: PLANS[plan].uploadMb, pictures: src.split('?')[0] as string, samples: pool, known: [...knownImages.values()], learn: (image) => learnImages([image]) }),
+    [userId, plan, src, pool, knownImages, learnImages],
+  )
   /** Story 5.16 — D5d's row, on the main feed of a page that has a page 2 (R-176): a plain callback, never an edit */
   const pageRow = useMemo(
     () => (feedHere !== null && chosen !== undefined && same(chosen, feedHere) ? { value: page, onChange: on.choosePage } : undefined),
@@ -6729,7 +6777,7 @@ function EditorShell({
               // puts the zero note here, not on the canvas), and R-194's door beside it: the pill's own Sample content
               // row, which then takes the focus. OUTSIDE the panel's `ReadOnly`: a source is a view (R-192).
               note={shortfallNote}
-              assets={assets}
+              images={imageSource}
               sourceRows={chosenRows}
               // Story 5.19 — what P0·5's tag, writer and post pickers offer: the source in force's own rows
               lists={dataLists}

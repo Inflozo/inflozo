@@ -9643,6 +9643,8 @@ note: Story 7.29's Review (2026-12-01) — four things the deploy now relies on 
     session must reach the canvas's map (`canvasAssets`), or it shows unset until a reload.
 note: Story 8.1's Create (2026-12-08) — the rendition set and the first three points are in 8.1's spec and on its card; the fourth is on Story 8.2's
   card word for word, since 8.2 builds the choosing. Closed by 8.1's Dev.
+note: Story 8.2's Dev (2026-12-08) — the fourth point is built: an image chosen, uploaded, undone to, or held by this device's unsaved copy
+  alone is drawn with no reload (`editor.tsx`'s `learnImages` and the ask beside it), held by `tools/keyboard/assets.spec.mjs`.
 
 ## Deferred from: spec-7-5-js-bundling-two-files-two-origins (2026-10-08)
 

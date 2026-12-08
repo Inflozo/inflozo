@@ -1,6 +1,11 @@
 import type { Metadata, Viewport } from 'next'
+import { headers } from 'next/headers'
 import { orbitWeekly } from '@inflozo/library'
 import { imagePool, linkResources, referenceSwatches, samples } from '@/lib/controls-review'
+import { resolveEntitlement } from '@/lib/entitlement'
+import { PLANS } from '@/lib/plan'
+import { currentUser } from '@/lib/supabase/server'
+import { canvasRouteOn } from '@/routing'
 import { Review } from './review'
 
 /* ────────────────────────────────────────────────────────────────── the review surface
@@ -27,8 +32,12 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { width: 'device-width', initialScale: 1 }
 
-export default function ControlsReview() {
+export default async function ControlsReview() {
+  const user = await currentUser()
+  // The layout's guard has already redirected anyone without one; this is the type narrowing.
+  if (!user) return null
   const designs = samples()
+  const [{ plan }, sent] = await Promise.all([resolveEntitlement(user.id), headers()])
 
   // No `main` here: the shell owns the page's one `<main>` (kit/page.tsx). The heading sits over the canvas
   // pane; the panel docks to the right edge, and neither moves the window (review.tsx).
@@ -40,7 +49,8 @@ export default function ControlsReview() {
       // Story 5.19 — no rows handed over: a query is the INSTANCE's now (its Source, tag, writer or picks), so the page
       // resolves the sample's per state with the editor's own `sampleRows`
       links={linkResources()}
-      pool={imagePool()}
+      // Story 8.2 — the customer's own images behind the Image Picker, and the sample's own picture
+      images={{ owner: user.id, capMb: PLANS[plan].uploadMb, pictures: canvasRouteOn(sent.get('host')), samples: imagePool(), known: [] }}
       timezone={orbitWeekly.site().timezone}
     >
       <header className="flex max-w-[820px] flex-col gap-[6px]">

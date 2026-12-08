@@ -1,242 +1,44 @@
 'use client'
 
-import { memo, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useSearchParams } from 'next/navigation'
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Uploads, UploadsSaid } from '@/components/assets/upload-line'
 import { Banner } from '@/components/kit/banner'
-import { Button, IconButton } from '@/components/kit/button'
-import { Upload, X } from '@/components/kit/icons'
-import { Progress } from '@/components/kit/loading'
-import { BusyLabel } from '@/components/kit/submit'
+import { Button } from '@/components/kit/button'
+import { ring } from '@/components/kit/greyed'
+import { ChevronDown, Upload } from '@/components/kit/icons'
+import { Menu, openPopover } from '@/components/kit/select'
 import { Toast } from '@/components/kit/toast'
-import { UploadButton } from '@/components/shell/shell'
-import { ACCEPT, ASSET_FILES, ASSET_WORDS as W, bytesLabel, QUIET_MS, refusal, toastOf } from '@/lib/assets'
-import { prepareImage } from '@/lib/prepare-image'
-import { isApp } from '@/routing'
+import { searchAssets, UploadButton } from '@/components/shell/shell'
+import { ACCEPT, ASSET_FILES, ASSET_SORTS, ASSET_TYPES, ASSET_WORDS as W, bytesLabel, findImages, noneFound, type AssetSort, type AssetType } from '@/lib/assets'
+import { arrowKeys } from '@/lib/menu'
+import { CLEAR_SEARCH } from '@/lib/projects'
+import { useSaid } from '@/lib/renders'
+import { add, CHOOSE, dropToast, HEADING, holdsFiles, tileId, useUploads } from '@/lib/upload-queue'
 import type { Tile } from '@/server/asset-upload'
 
-/* ───────── STORY 8.1 — THE LIBRARY AND ITS UPLOAD: S10a with images, D8d with none, S10b while files are dragged over.
+/* ───────── STORY 8.1 — THE LIBRARY AND ITS UPLOAD: S10a with images, D8d with none, S10b while files are dragged over. STORY 8.2 —
+   S10a's search, filter and sort, over the images already here: none of them asks the server for anything.
 
    Undrawn, so extrapolated (R-74): the progress lines, the Kit's `Progress` in a Kit card above the tiles; and 390, two tiles
-   across under S3's full-width button. */
-
-/* THE QUEUE IS THE MODULE'S AND NOT THE PAGE'S, so it outlives a soft navigation: a customer who opens Sites while twenty photos
-   go up loses none of them, and finds their lines again on the way back. One file at a time, whatever is added meanwhile. */
-
-type Line = {
-  key: number
-  file: File
-  /** `failed` may be tried again; `said` has nothing left to do and stays until it is dismissed */
-  step: 'waiting' | 'optimizing' | 'sending' | 'failed' | 'said'
-  sent: number
-  total: number
-  words: string
-  /** Try again was pressed: its button says so until the file lands (R-98) */
-  again: boolean
-}
-type State = {
-  /** whose queue this is: another account signed in to the same tab starts with none of it */
-  owner: string
-  lines: readonly Line[]
-  /** what this tab uploaded, newest first: drawn with the server's own list, which is never read again for it. Next makes a re-read
-   *  that fails, the connection or the session gone, a whole navigation, and that would take every failed file with it */
-  added: readonly Tile[]
-  toast: { words: string; sizes: string | null; tile: string } | null
-  /** what the live region has said lately. A list, so two things said at once are both heard */
-  said: readonly { key: number; words: string }[]
-}
-
-const NOTHING: State = { owner: '', lines: [], added: [], toast: null, said: [] }
-let state = NOTHING
-let keys = 0
-let running = false
-const readers = new Set<() => void>()
-
-const set = (next: Partial<State>) => {
-  state = { ...state, ...next }
-  for (const read of readers) read()
-}
-const setLine = (key: number, next: Partial<Line>) => set({ lines: state.lines.map((l) => (l.key === key ? { ...l, ...next } : l)) })
-const say = (words: string) => set({ said: [...state.said.slice(-9), { key: (keys += 1), words }] })
-const dropLine = (key: number) => set({ lines: state.lines.filter((l) => l.key !== key) })
-const subscribe = (read: () => void) => {
-  readers.add(read)
-  return () => void readers.delete(read)
-}
-
-function add(files: readonly File[], owner: string, capMb: number) {
-  if (files.length === 0) return
-  if (state.owner !== owner) set({ ...NOTHING, owner })
-  const lines = files.map((file): Line => {
-    const words = refusal(file, capMb)
-    return { key: (keys += 1), file, step: words === null ? 'waiting' : 'said', sent: 0, total: 0, words: words ?? '', again: false }
-  })
-  const refused = lines.filter((l) => l.step === 'said').map((l) => l.words)
-  set({ lines: [...state.lines, ...lines] })
-  if (refused.length > 0) say(refused.join(' '))
-  void run()
-}
-
-function tryAgain(key: number) {
-  setLine(key, { step: 'waiting', again: true, sent: 0, total: 0 })
-  void run()
-}
-
-/** The browser's own "leave?" warning: closing the tab now loses a file part-way */
-const warn = (event: BeforeUnloadEvent) => event.preventDefault()
-
-async function run() {
-  if (running || waiting() === undefined) return
-  running = true
-  window.addEventListener('beforeunload', warn)
-  set({ toast: null })
-  const done: { name: string; from: number; to: number; tile: string }[] = []
-  let { owner } = state
-  for (let line = waiting(); line !== undefined; line = waiting()) {
-    const tile = await upload(line)
-    if (state.owner !== owner) done.length = 0
-    owner = state.owner
-    if (tile !== null) done.unshift({ name: line.file.name, from: line.file.size, to: tile.bytes, tile: tile.id })
-  }
-  running = false
-  window.removeEventListener('beforeunload', warn)
-  const [newest] = done
-  if (newest !== undefined) set({ toast: { ...toastOf(done), tile: newest.tile } })
-}
-
-/** What held the keyboard's place is about to go — a line as its file lands, or Choose files as the first image does: it is kept on
- *  what comes instead, never lost to the top */
-function refocus(from: string, to: string) {
-  if (document.getElementById(from)?.contains(document.activeElement)) requestAnimationFrame(() => document.querySelector<HTMLElement>(to)?.focus({ preventScroll: true }))
-}
-
-const waiting = () => state.lines.find((l) => l.step === 'waiting')
-
-/** One file, from the browser's copy to a row. Its line is gone when it lands, and says why when it does not. */
-async function upload({ key, file }: Line): Promise<Tile | null> {
-  const { name } = file
-  const { owner } = state
-  // another account has taken this tab's queue meanwhile: nothing of this one's is put in it, and nothing more of this one's is sent
-  const left = () => state.owner !== owner
-  const ends = (step: 'failed' | 'said', words: string) => {
-    if (left()) return null
-    refocus(lineId(key), `#${lineId(key)} button`)
-    setLine(key, { step, words, again: false })
-    say(words)
-    return null
-  }
-  const show = (tile: Tile) => {
-    refocus(CHOOSE, `#${tileId(tile.id)}`)
-    set({ added: [tile, ...state.added.filter((t) => t.id !== tile.id)] })
-  }
-  try {
-    setLine(key, { step: 'optimizing' })
-    say(W.isOptimizing(name))
-    const image = await prepareImage(file)
-    if (typeof image === 'string') return ends('said', W[image](name))
-    const { mime, w, h, hash, objects } = image
-
-    if (left()) return null
-    const signed = await post({ intent: 'sign', owner, hash, mime, w })
-    if (left()) return null
-    if ('already' in signed) {
-      show(signed.already)
-      return ends('said', W.already(name))
-    }
-    setLine(key, { step: 'sending', total: [...objects.values()].reduce((n, b) => n + b.size, 0) })
-    say(W.isUploading(name))
-    let before = 0
-    for (const { key: rendition, url } of signed.uploads) {
-      const blob = objects.get(rendition) as Blob
-      await put(url, blob, (sent) => setLine(key, { sent: before + sent }))
-      before += blob.size
-    }
-
-    const answer = await post({ intent: 'done', owner, id: signed.id, hash, mime, w, h, name: name.slice(0, 255) })
-    if (left()) return null
-    const tile = 'asset' in answer ? answer.asset : answer.already
-    show(tile)
-    if ('already' in answer) return ends('said', W.already(name))
-    if (image.lost) ends('said', W.lost(name))
-    else {
-      refocus(lineId(key), `#${tileId(tile.id)}`)
-      dropLine(key)
-      say(W.isUploaded(name))
-    }
-    return tile
-  } catch (error) {
-    const words = error instanceof Answered ? (error.status === 401 ? W.signedOut : error.status === 429 ? W.tooMany : null) : null
-    if (words === null || left()) return ends('failed', W.failed(name))
-    // the same answer awaits every file behind it, so none is worked on to hear it
-    for (const behind of state.lines) if (behind.step === 'waiting') setLine(behind.key, { step: 'said', words, again: false })
-    return ends('said', words)
-  }
-}
-
-class Answered extends Error {
-  status: number
-  constructor(status: number) {
-    super(`the upload route answered ${status}`)
-    this.status = status
-  }
-}
-
-type Reply = { id: string; uploads: { key: string; url: string }[] } | { already: Tile }
-type Row = { asset: Tile } | { already: Tile }
-async function post(call: { intent: 'sign' } & Record<string, unknown>): Promise<Reply>
-async function post(call: { intent: 'done' } & Record<string, unknown>): Promise<Row>
-async function post(call: Record<string, unknown>): Promise<Reply | Row> {
-  const answer = await fetch(`${isApp(location.pathname) ? '/app' : ''}/assets/upload`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(call),
-    signal: AbortSignal.timeout(QUIET_MS),
-  })
-  if (!answer.ok) throw new Answered(answer.status)
-  return answer.json()
-}
-
-/** To Storage on its signed link. `XMLHttpRequest`, because `fetch` counts no bytes on the way up — and let go when they have not
- *  moved for `QUIET_MS`, since one file at a time means a stalled one holds up every file behind it. */
-function put(url: string, blob: Blob, sent: (bytes: number) => void): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const request = new XMLHttpRequest()
-    let quiet: number | undefined
-    const moved = () => {
-      window.clearTimeout(quiet)
-      quiet = window.setTimeout(() => request.abort(), QUIET_MS)
-    }
-    request.open('PUT', url)
-    request.setRequestHeader('content-type', blob.type)
-    // an object is never written twice, so it may be kept as long as a cache likes
-    request.setRequestHeader('cache-control', 'max-age=31536000')
-    request.upload.onprogress = (event) => {
-      moved()
-      sent(event.loaded)
-    }
-    request.onload = () => (request.status === 200 ? resolve() : reject(new Error(`storage answered ${request.status}`)))
-    request.onerror = request.onabort = () => reject(new Error('the connection was lost'))
-    request.onloadend = () => window.clearTimeout(quiet)
-    moved()
-    request.send(blob)
-  })
-}
-
-/* ───────────────────────────── the page ───────────────────────────── */
+   across under S3's full-width button, the pills wrapping. */
 
 export function Library({ owner, images, pictures, capMb }: { owner: string; images: readonly Tile[] | null; pictures: string; capMb: number }) {
-  const all = useSyncExternalStore(subscribe, () => state, () => NOTHING)
-  const { lines, added, toast, said } = all.owner === owner ? all : NOTHING
+  const { lines, added, toast, said } = useUploads(owner)
   const input = useRef<HTMLInputElement>(null)
   const [over, setOver] = useState(false)
+  const q = useSearchParams().get('q')?.trim() ?? ''
+  const [type, setType] = useState<AssetType>('all')
+  const [sort, setSort] = useState<AssetSort>('newest')
 
   // a toast is for who is looking: coming back to the page is not a second upload
-  useEffect(() => () => set({ toast: null }), [])
+  useEffect(() => dropToast, [])
 
   /* FILES, DRAGGED OVER THE WINDOW AND NOT OVER A BOX: a file let go anywhere the page does not take it makes the browser open it
      in the app's place. Only files are taken; dragged text, or a link, passes as if this were not here. */
   useEffect(() => {
-    const holds = (event: DragEvent) => event.dataTransfer?.types.includes('Files') ?? false
     const hover = (event: DragEvent) => {
-      if (!holds(event)) return
+      if (!holdsFiles(event)) return
       event.preventDefault()
       setOver(true)
     }
@@ -244,7 +46,7 @@ export function Library({ owner, images, pictures, capMb }: { owner: string; ima
     const leave = (event: DragEvent) => event.relatedTarget === null && setOver(false)
     const drop = (event: DragEvent) => {
       setOver(false)
-      if (!holds(event)) return
+      if (!holdsFiles(event)) return
       event.preventDefault()
       add([...(event.dataTransfer?.files ?? [])], owner, capMb)
     }
@@ -260,13 +62,36 @@ export function Library({ owner, images, pictures, capMb }: { owner: string; ima
     }
   }, [owner, capMb])
 
-  const mine = images ?? []
-  const tiles = [...added.filter((t) => !mine.some((m) => m.id === t.id)), ...mine]
+  const tiles = useMemo(() => [...added.filter((t) => !images?.some((m) => m.id === t.id)), ...(images ?? [])], [added, images])
   const empty = tiles.length === 0 && images !== null
+  // a library that could not be read is never searched: what is not found in part of one may be in the rest
+  const shown = useMemo(() => (images === null ? tiles : findImages(tiles, { q, type, sort })), [images, tiles, q, type, sort])
+
+  const [count, sayCount] = useSaid()
+  const counted = useRef({ q, type })
+  useEffect(() => {
+    if (counted.current.q === q && counted.current.type === type) return
+    counted.current = { q, type }
+    if (!empty && images !== null) sayCount(shown.length === 0 ? noneFound(q, type) : W.found(shown.length))
+    // how many a search or a filter found, and never how many an upload made them
+  }, [q, type])
+
+  /** The image View is on its way to: a search or a filter that hid it comes off first, and it is drawn a moment after */
+  const [going, setGoing] = useState<string | null>(null)
+  useEffect(() => {
+    const tile = going === null ? null : document.getElementById(tileId(going))
+    if (tile === null) return
+    tile.scrollIntoView({ block: 'center' })
+    tile.focus({ preventScroll: true })
+    setGoing(null)
+  })
   const view = (id: string) => {
-    const tile = document.getElementById(tileId(id))
-    tile?.scrollIntoView({ block: 'center' })
-    tile?.focus({ preventScroll: true })
+    if (!shown.some((t) => t.id === id)) {
+      setType('all')
+      searchAssets('')
+    }
+    setGoing(id)
+    dropToast()
   }
 
   return (
@@ -287,11 +112,10 @@ export function Library({ owner, images, pictures, capMb }: { owner: string; ima
           event.target.value = ''
         }}
       />
-      <div role="log" aria-label="Uploads, as they happen" className="sr-only">
-        {said.map((s) => (
-          <p key={s.key}>{s.words}</p>
-        ))}
-      </div>
+      <UploadsSaid said={said} />
+      <p id="assets-count" aria-live="polite" className="sr-only">
+        <span key={count.n}>{count.words}</span>
+      </p>
       {/* D8d's zone stands 14 in from its edges; under the tiles, room for the toast to clear the last row */}
       <div className={`flex flex-1 flex-col gap-[18px] ${empty ? 'p-[14px]' : 'p-[16px_20px_96px] tablet:p-[20px_24px_96px]'}`}>
         {/* 390 puts the action first, full width, as S3 does: the bar that holds it is not drawn there. */}
@@ -300,13 +124,8 @@ export function Library({ owner, images, pictures, capMb }: { owner: string; ima
             <UploadButton look="mobile" />
           </div>
         )}
-        {lines.length > 0 ? (
-          <ul aria-label="Uploads" className="flex flex-col rounded border border-line bg-surface px-4 shadow-sm">
-            {lines.map((line) => (
-              <UploadLine key={line.key} line={line} />
-            ))}
-          </ul>
-        ) : null}
+        {empty || images === null ? null : <Finder type={type} onType={setType} sort={sort} onSort={setSort} all={tiles.length} />}
+        <Uploads lines={lines} />
         {images === null ? <Banner kind="error">{W.unread}</Banner> : null}
         {empty ? (
           <DropZone capMb={capMb}>
@@ -317,11 +136,30 @@ export function Library({ owner, images, pictures, capMb }: { owner: string; ima
         ) : (
           <>
             <p className="text-[12.5px] text-ink-soft">{W.tradeOff}</p>
-            <ul aria-label="Images" className="grid grid-cols-2 gap-[14px] tablet:grid-cols-3 min-[1200px]:grid-cols-5">
-              {tiles.map((tile) => (
-                <ImageTile key={tile.id} tile={tile} pictures={pictures} />
-              ))}
-            </ul>
+            {shown.length === 0 && images !== null ? (
+              <p className="text-ui-dense text-ink-soft [overflow-wrap:anywhere]">
+                {noneFound(q, type)}{' '}
+                {q === '' ? null : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      // the button goes with the search it ends, so the keyboard's place goes to the page's heading
+                      document.getElementById(HEADING)?.focus()
+                      searchAssets('')
+                    }}
+                    className={`font-medium text-coral-text underline ${ring}`}
+                  >
+                    {CLEAR_SEARCH}
+                  </button>
+                )}
+              </p>
+            ) : (
+              <ul aria-label="Images" className="grid grid-cols-2 gap-[14px] tablet:grid-cols-3 min-[1200px]:grid-cols-5">
+                {shown.map((tile) => (
+                  <ImageTile key={tile.id} tile={tile} pictures={pictures} />
+                ))}
+              </ul>
+            )}
           </>
         )}
       </div>
@@ -334,13 +172,7 @@ export function Library({ owner, images, pictures, capMb }: { owner: string; ima
       {toast !== null ? (
         <div className="pointer-events-none fixed inset-x-0 bottom-[22px] z-10 flex justify-center px-4 tablet:left-[220px]">
           <div className="pointer-events-auto">
-            <Toast
-              action={W.view}
-              onAction={() => {
-                view(toast.tile)
-                set({ toast: null })
-              }}
-            >
+            <Toast action={W.view} onAction={() => view(toast.tile)}>
               {toast.words}
               {toast.sizes === null ? null : <span className="font-mono text-control-label"> {toast.sizes}</span>}
             </Toast>
@@ -351,10 +183,43 @@ export function Library({ owner, images, pictures, capMb }: { owner: string; ima
   )
 }
 
-const HEADING = 'assets-heading'
-const CHOOSE = 'choose-files'
-const tileId = (id: string) => `asset-${id}`
-const lineId = (key: number) => `upload-${key}`
+/** S10a's row: the pills, and the sort at the right */
+function Finder({ type, onType, sort, onSort, all }: { type: AssetType; onType: (type: AssetType) => void; sort: AssetSort; onSort: (sort: AssetSort) => void; all: number }) {
+  return (
+    <div className="flex items-center gap-2">
+      <div role="group" aria-label={W.filter} className="flex flex-wrap gap-2">
+        {ASSET_TYPES.map((t) => (
+          <button
+            key={t}
+            type="button"
+            aria-pressed={t === type}
+            onClick={() => onType(t)}
+            className={`rounded-pill border px-[14px] py-1 text-[12.5px] transition-colors coarse:min-h-11 ${ring} ${t === type ? 'border-ink bg-ink font-semibold text-paper' : 'border-line bg-surface font-medium text-ink-soft hover:text-ink'}`}
+          >
+            {W.type(t, all)}
+          </button>
+        ))}
+      </div>
+      <button
+        type="button"
+        id="assets-sort"
+        aria-label={`${W.sort}: ${W.sorts[sort]}`}
+        popoverTarget="assets-sort-menu"
+        onClick={(event) => {
+          const menu = document.getElementById('assets-sort-menu')
+          if (menu) openPopover(menu, event.currentTarget, { side: 'down', align: 'right' }, menu.querySelector<HTMLElement>('[aria-current="true"]'))
+        }}
+        className={`ml-auto flex h-8 shrink-0 items-center gap-[6px] rounded-sm border border-line bg-surface px-[11px] text-[12.5px] font-medium text-ink transition-colors hover:border-line-strong coarse:h-11 ${ring}`}
+      >
+        {W.sorts[sort]}
+        <ChevronDown size={11} className="text-ink-soft" />
+      </button>
+      <div id="assets-sort-menu" popover="auto" onKeyDown={arrowKeys} className="overflow-visible border-0 bg-transparent p-0">
+        <Menu label={W.sort} width="w-[160px]" items={ASSET_SORTS.map((s) => ({ label: W.sorts[s], active: s === sort, onSelect: () => onSort(s) }))} />
+      </div>
+    </div>
+  )
+}
 
 /** D8d's zone, and S10b's, which is the same one with no button in it */
 function DropZone({ capMb, children = null }: { capMb: number; children?: ReactNode }) {
@@ -391,49 +256,3 @@ const ImageTile = memo(function ImageTile({ tile, pictures }: { tile: Tile; pict
     </li>
   )
 })
-
-function UploadLine({ line: { key, file, step, sent, total, words, again } }: { line: Line }) {
-  const ended = step === 'failed' || step === 'said'
-  const named = words.includes(file.name)
-  return (
-    <li id={lineId(key)} className="flex items-center gap-3 border-t border-line-soft py-3 first:border-t-0">
-      <div className="min-w-0 flex-1">
-        {ended ? (
-          <p className="text-control-label text-ink [overflow-wrap:anywhere]">
-            {named ? null : <span className="block font-medium">{file.name}</span>}
-            {words}
-          </p>
-        ) : step === 'sending' ? (
-          <Progress label={file.name} count={W.count(sent, total)} percent={total === 0 ? 0 : (sent / total) * 100} />
-        ) : (
-          <p className="flex justify-between gap-3">
-            <span className="truncate text-control-label font-medium text-ink">{file.name}</span>
-            <span className="shrink-0 text-helper-caption text-ink-soft">{step === 'waiting' ? W.waiting : W.optimizing}</span>
-          </p>
-        )}
-      </div>
-      {step === 'failed' || again ? (
-        <Button size={28} aria-disabled={again || undefined} aria-busy={again || undefined} onClick={again ? undefined : () => tryAgain(key)}>
-          <BusyLabel pending={again} busy={W.tryingAgain}>
-            {W.tryAgain}
-          </BusyLabel>
-        </Button>
-      ) : null}
-      {ended ? (
-        <IconButton
-          label={W.dismiss(file.name)}
-          className="coarse:size-11"
-          onClick={(event) => {
-            // focus goes to the line that takes its place, or to the page's heading after the last one
-            const li = event.currentTarget.closest('li')
-            const next = (li?.nextElementSibling ?? li?.previousElementSibling)?.querySelector('button') ?? document.getElementById(HEADING)
-            next?.focus()
-            dropLine(key)
-          }}
-        >
-          <X size={14} />
-        </IconButton>
-      ) : null}
-    </li>
-  )
-}

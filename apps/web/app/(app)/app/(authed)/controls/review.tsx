@@ -13,8 +13,10 @@ import { RemixDice, type RemixHandle } from '@/components/editor/remix-dice'
 import { ring, slimScrollbar } from '@/components/kit/greyed'
 import { Panel } from '@/components/kit/icons'
 import type { LinkResources } from '@/components/controls/link-picker'
+import type { ImageSource } from '@/components/controls/image-picker'
 import { Sidebar, type Edit } from '@/components/controls/sidebar'
-import { sampleRows, shownRows, wheelToFrame } from '@/lib/canvas'
+import { imagesIn, sampleRows, shownRows, wheelToFrame } from '@/lib/canvas'
+import { refuseFiles } from '@/lib/upload-queue'
 import { holdsCaret, shortcutFor, singleKeyOwned } from '@/lib/keymap'
 import { remixPicks, remixable } from '@/lib/remix'
 import { announce, pillPosition, shuffleTo, step } from '@/lib/ring'
@@ -63,7 +65,7 @@ export function Review({
   designs,
   swatches,
   links,
-  pool,
+  images,
   timezone,
   children,
 }: {
@@ -71,7 +73,7 @@ export function Review({
   designs: readonly SectionRegistryEntry[]
   swatches: Readonly<Record<Mode, Readonly<Record<string, string>>>>
   links: LinkResources
-  pool: readonly { id: string; bytes: number }[]
+  images: ImageSource
   timezone: string
   /** the page's heading, drawn above the canvas in the scrolling column */
   children?: ReactNode
@@ -111,8 +113,10 @@ export function Review({
 
   // An asset id resolves only through this map (AD-27(b)). Relative, so each document resolves it
   // against its own address: the panel sits at /controls, the canvas at /controls/frame.
+  // Story 8.2: an image of the customer's own is the canvas route's, beside it.
+  const pool = images.samples
   const canvasAssets = Object.fromEntries(pool.map((a) => [a.id, `frame?image=${a.id}`]))
-  const panelAssets = pool.map((a) => ({ id: a.id, src: `controls/frame?image=${a.id}`, meta: `${Math.max(1, Math.round(a.bytes / 1024))} KB · SVG` }))
+  const assetsFor = (s: ControlState) => ({ ...canvasAssets, ...Object.fromEntries(imagesIn(s.content).map((id) => [id, `../canvas?image=${id}`])) })
 
   /** Each query's rows as the canvas shows them. STORY 5.19 — resolved PER STATE through the editor's own two
    *  functions: `sampleRows` over the instance's FOLDED queries (a Source, a tag, a writer or picks the server cannot know
@@ -149,7 +153,7 @@ export function Review({
       data: s.data,
       dataBindings: e.dataBindings,
       getRows: shown(s, e),
-      assets: canvasAssets,
+      assets: assetsFor(s),
       icons: lookup,
     })
     frame.current.dataset.renderMs = (performance.now() - started).toFixed(1)
@@ -227,7 +231,12 @@ export function Review({
   useEffect(() => {
     let alive = true
     const el = frame.current
-    const ready = () => paint(current.current)
+    // Story 8.2: a file let go beside the picker is opened in the place of neither the page nor the sample
+    const refused = refuseFiles()
+    const ready = () => {
+      if (el?.contentWindow) refuseFiles(el.contentWindow)
+      paint(current.current)
+    }
     void loadIcons().then(
       (m) => {
         if (!alive) return
@@ -244,6 +253,7 @@ export function Review({
     el?.addEventListener('load', ready)
     return () => {
       alive = false
+      refused()
       el?.removeEventListener('load', ready)
     }
     // mount only: the handlers read the latest state through `current`
@@ -374,7 +384,7 @@ export function Review({
           mode="light"
           timezone={timezone}
           links={links}
-          assets={panelAssets}
+          images={images}
           sourceRows={shown(state)}
         />
       </aside>

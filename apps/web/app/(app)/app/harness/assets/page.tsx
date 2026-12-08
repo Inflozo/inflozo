@@ -1,5 +1,7 @@
+import { headers } from 'next/headers'
 import { notFound } from 'next/navigation'
 import { Library } from '@/app/(app)/app/(authed)/assets/uploader'
+import { Shell } from '@/components/shell/shell'
 import { HARNESS } from '@/lib/harness'
 import { PLANS } from '@/lib/plan'
 
@@ -7,12 +9,28 @@ import { PLANS } from '@/lib/plan'
  *  before it publishes (`tools/keyboard/assets.spec.mjs`). Until this the optimiser, its Safari path and the upload queue were run
  *  by the walk and by nothing else, and the walk is by hand. The page reads no library here and the spec answers its calls.
  *  `?read=failed` is the page as a database that did not answer leaves it. Outside `(authed)`, as `harness/brand` is: production
- *  answers 404 (`app-routes.test.ts`'s HARNESS_ONLY). */
+ *  answers 404 (`app-routes.test.ts`'s HARNESS_ONLY).
+ *
+ *  STORY 8.2 — inside the real `Shell`, whose bar holds the search, and with six images under `x-inflozo-harness-images: on`: a
+ *  header, since the search rewrites the page's own query. */
+
+const OWNER = '00000000-0000-4000-8000-0000000000aa'
+const KB = 1024
+const IMAGES = [
+  ['img10.jpg', 300 * KB, 'image/webp'],
+  ['old-logo.png', 20 * KB, 'image/webp'],
+  ['Hero-shot.jpg', 2150 * KB, 'image/webp'],
+  ['mark.svg', 4 * KB, 'image/svg+xml'],
+  ['img2.jpg', 310 * KB, 'image/webp'],
+  ['a hero.webp', 90 * KB, 'image/webp'],
+].map(([display_name, bytes, mime], n) => ({ id: `00000000-0000-4000-8000-00000000f00${n}`, display_name, bytes, mime }) as { id: string; display_name: string; bytes: number; mime: string })
+
 export default async function HarnessAssets({ searchParams }: { searchParams: Promise<{ read?: string }> }) {
   if (!HARNESS) notFound()
+  const images = (await headers()).get('x-inflozo-harness-images') === 'on' ? IMAGES : []
   return (
-    <main className="flex min-h-screen flex-col bg-paper">
-      <Library owner="00000000-0000-4000-8000-0000000000aa" images={(await searchParams).read === 'failed' ? null : []} pictures="/app/canvas" capMb={PLANS.free.uploadMb} />
-    </main>
+    <Shell user={{ id: OWNER, email: 'harness@example.com', displayName: null }} plan="free" path="/assets">
+      <Library owner={OWNER} images={(await searchParams).read === 'failed' ? null : images} pictures="/app/canvas" capMb={PLANS.free.uploadMb} />
+    </Shell>
   )
 }

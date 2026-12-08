@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { ACCEPT, ASSET_WORDS as W, bytesLabel, fit, kindOf, objectNames, refusal, renditionWidths, toastOf } from './lib/assets.ts'
+import { ACCEPT, ASSET_WORDS as W, bytesLabel, findImages, fit, imageMeta, isLogo, kindOf, noneFound, objectNames, refusal, renditionWidths, toastOf } from './lib/assets.ts'
 import { PLANS } from './lib/plan.ts'
 
 /* STORY 8.1 — the image library's pure half, at each edge of the spec's matrix. */
@@ -75,6 +75,62 @@ test('the toast: one image, several, and none that became smaller', () => {
   assert.deepEqual(toastOf([image('same.png', 3 * KB, 3 * KB)]), { words: 'Uploaded same.png', sizes: null })
   assert.deepEqual(toastOf([image('nearly.png', 3 * KB, 3 * KB - 9)]), { words: 'Uploaded nearly.png', sizes: null }, 'never "3 KB → 3 KB"')
   assert.deepEqual(toastOf([image('a', KB, 2 * KB), image('b', KB, 2 * KB)]), { words: 'Uploaded 2 images', sizes: null })
+})
+
+/* ───────── STORY 8.2 — finding one. */
+
+const tile = (display_name: string, bytes = KB, mime = 'image/webp') => ({ display_name, bytes, mime })
+/** newest first, as the library is read */
+const LIBRARY = [tile('img10.jpg', 300 * KB), tile('old-logo.png', 20 * KB), tile('Hero-shot.JPG', 2.1 * MB), tile('mark.svg', 4 * KB, 'image/svg+xml'), tile('img2.jpg', 300 * KB), tile('a hero.webp', 90 * KB)]
+const names = (o: Parameters<typeof findImages>[1]) => findImages(LIBRARY, o).map((i) => i.display_name)
+
+test('R-327: Logos is every SVG and any image with the word in its name; Photos is the rest', () => {
+  for (const name of ['old-logo.png', 'Logo2.webp', 'Logos.png', 'LOGO.png', 'logo.jpg', 'my_logo_final.png', 'the logo (1).png', 'AcmeLogo.png', 'logoDark.png']) assert.ok(isLogo(tile(name)), name)
+  for (const name of ['catalogo.jpg', 'logout.png', 'prologo.webp', 'logotipo.png', 'hero.jpg', 'lógos.png']) assert.ok(!isLogo(tile(name)), name)
+  assert.ok(isLogo(tile('drawing.svg', KB, 'image/svg+xml')), 'an SVG, whatever it is called')
+  assert.ok(!isLogo(tile('drawing.svg', KB)), 'by what is stored, never by the name’s ending')
+  // each in exactly one
+  assert.deepEqual([...names({ type: 'photos' }), ...names({ type: 'logos' })].sort(), names({}).sort())
+  assert.deepEqual(names({ type: 'logos' }), ['old-logo.png', 'mark.svg'])
+})
+
+test('the search: in the name, in any case, however an accent was typed', () => {
+  assert.deepEqual(names({ q: 'HERO' }), ['Hero-shot.JPG', 'a hero.webp'])
+  assert.deepEqual(names({ q: '  hero ' }), ['Hero-shot.JPG', 'a hero.webp'])
+  assert.deepEqual(names({ q: '   ' }), names({}))
+  assert.deepEqual(names({ q: 'zebra' }), [])
+  // never a pattern
+  assert.deepEqual(names({ q: 'img.' }), [])
+  // a Mac's "é" is two characters
+  assert.equal(findImages([tile('cafe\u0301.jpg')], { q: 'CAF\u00c9' }).length, 1)
+})
+
+test('the sort: newest as they come, names A to Z with 2 before 10, and the largest first by the size the tile shows', () => {
+  assert.deepEqual(names({ sort: 'newest' }), LIBRARY.map((i) => i.display_name))
+  assert.deepEqual(names({ sort: 'name' }), ['a hero.webp', 'Hero-shot.JPG', 'img2.jpg', 'img10.jpg', 'mark.svg', 'old-logo.png'])
+  // two of one size stay newest first
+  assert.deepEqual(names({ sort: 'size' }), ['Hero-shot.JPG', 'img10.jpg', 'img2.jpg', 'a hero.webp', 'old-logo.png', 'mark.svg'])
+})
+
+test('all three together, and the list handed in is left as it was', () => {
+  const before = [...LIBRARY]
+  assert.deepEqual(names({ q: 'G', type: 'photos', sort: 'name' }), ['Hero-shot.JPG', 'img2.jpg', 'img10.jpg'])
+  assert.deepEqual(names({ q: 'o', type: 'logos', sort: 'size' }), ['old-logo.png'])
+  assert.deepEqual(LIBRARY, before)
+})
+
+test('what is said where nothing is found, and how many are', () => {
+  assert.equal(noneFound('HERO', 'all'), 'No images match “HERO”.')
+  assert.equal(noneFound(' x ', 'logos'), 'No logos match “x”.')
+  assert.equal(noneFound('', 'logos'), 'No logos yet.')
+  assert.equal(noneFound(' ', 'photos'), 'No photos yet.')
+  assert.deepEqual([W.found(0), W.found(1), W.found(3)], ['0 images', '1 image', '3 images'])
+  assert.deepEqual((['all', 'photos', 'logos'] as const).map((t) => W.type(t, 48)), ['All · 48', 'Photos', 'Logos'])
+})
+
+test('the panel’s row: a size and a type', () => {
+  assert.equal(imageMeta(tile('hero-shot.jpg', 380 * KB)), '380 KB · WebP')
+  assert.equal(imageMeta(tile('mark.svg', 4 * KB, 'image/svg+xml')), '4 KB · SVG')
 })
 
 test('every page of the app loads this file through its shell, so it names the runtime’s two lists and never its index, which holds both emitters', () => {
