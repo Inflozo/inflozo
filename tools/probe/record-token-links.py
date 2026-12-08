@@ -363,7 +363,7 @@ def section(recs, gates, tokens):
             'majors) takes the same look, because the rule is document-wide; a classed link keeps its own.',
             "- **What this does NOT say.** Nothing here was compiled by Inflozo's emitter — the theme is a probe carrying the "
             'token block verbatim, as Epic 7 will. The owner pin (`scheme-*`) is Story 6.5\'s, and its on-Ghost proof is '
-            "Story 7.35's.", '']
+            '§97 (Story 7.35).', '']
     return '\n'.join(out)
 
 

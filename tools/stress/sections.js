@@ -219,13 +219,6 @@ const A = {
 
 const ORDER = ['header', 'hero', 'feed', 'pricing', 'gallery', 'cta', 'content', 'footer'];
 
-// 40 distinct placed designs for the stress template, cycling the archetypes.
-function stressStack(n) {
-  const out = [];
-  for (let i = 0; i < n; i++) out.push({ kind: ORDER[i % ORDER.length], i: i + 1 });
-  return out;
-}
-
 // Story 5.19 (review, 2026-09-25): the feed as the LIBRARY's own feed is shaped — its list inside `data-if="posts"` and one
 // element holding every `data-pagination` mark — so gscan judges the `{{#if posts}}` a secondary feed wraps around the
 // design's own, and the pager it leaves out. Only on paginated templates: `data-pagination` refuses any other (R-7).
@@ -242,19 +235,37 @@ const pagedFeed = (i) => A.feed(i)
 
 const source = ({ kind, i }) => (kind === 'pagedFeed' ? pagedFeed(i) : A[kind](i));
 
-// Each kind's declared {{#get}} queries — design.json's `dataBindings`, the key its data-repeat names — and its own target,
-// where `test-vocabulary.mjs` renders it (FR-H7). R-7 refuses a get on the error template, so `stackFor` keeps a kind with
-// queries off error.hbs (`test-vocabulary.mjs` holds it). The stack itself still renders with no target: DW-296's, Story 7.35's.
+// Each kind's declared {{#get}} queries — design.json's `dataBindings`, the key its data-repeat names.
 const QUERIES = {
   pricing: { plans: { source: 'tiers', filter: 'type:paid+visibility:public' } },   // as fixtures/paywall/2 declares it
   content: { related: { source: 'posts', limit: 3, order: 'published_at desc' } },
 };
-const TARGET = {
-  header: 'default.hbs', hero: 'index.hbs', feed: 'index.hbs', pricing: 'page.hbs',
-  gallery: 'page.hbs', cta: 'post.hbs', content: 'post.hbs', footer: 'default.hbs',
+
+// The theme `build.js` assembles: each file and how many sections stand on it. `default` carries the site's header and
+// footer; `custom-stress` is a routes.yaml static route, whose scope is the matrix's route row (Story 7.16b).
+const TEMPLATES = [
+  { file: 'custom-stress', sections: 40 },   // the 40-section stress template
+  { file: 'index', sections: 5 }, { file: 'post', sections: 5 }, { file: 'page', sections: 5 },
+  { file: 'tag', sections: 5 }, { file: 'author', sections: 5 }, { file: 'error', sections: 5 },
+  { file: 'default', sections: 2 },
+];
+
+// Story 7.35 (DW-296): the templates each kind may stand on, so every render can name its target. The site's own sections
+// stand on `default` alone and no other stands there; for the rest the list is what the runtime accepts (FR-H7's scopes,
+// and R-7's refusal of a query on `error`), which `test-vocabulary.mjs` holds both ways.
+const BODY = TEMPLATES.map((t) => t.file).filter((f) => f !== 'default');
+const STANDS = {
+  header: ['default'], footer: ['default'],
+  hero: BODY, gallery: BODY, cta: BODY,
+  pricing: BODY.filter((f) => f !== 'error'),
+  feed: ['index', 'tag', 'author'],
+  content: ['post', 'page'],
 };
 
-/** The stack `build.js` renders into one template: every kind, but a query-carrying one off `error` (R-7). */
-const stackFor = (file, n) => stressStack(n).filter((s) => !(file === 'error' && QUERIES[s.kind]));
+/** The stack `build.js` renders into one template: the kinds it allows, in ORDER, cycled up to `n` sections. */
+const stackFor = (file, n) => {
+  const kinds = ORDER.filter((kind) => STANDS[kind].includes(file));
+  return Array.from({ length: n }, (_, i) => ({ kind: kinds[i % kinds.length], i: i + 1 }));
+};
 
-module.exports = { A, ORDER, stressStack, stackFor, source, QUERIES, TARGET };
+module.exports = { A, ORDER, TEMPLATES, STANDS, stackFor, source, QUERIES };

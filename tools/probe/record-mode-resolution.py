@@ -27,7 +27,7 @@ device's scheme AND `data-mode` (DW-318); here each input is read alone.
      section (a plain and a classed link) and page-ground plain link, A22 #1 with its stylesheet, `{{{body}}}` and
      `{{ghost_foot}}`, inside `<body class="{{body_class}}{{#is "post"}} scheme-dark{{/is}}{{#is "author"}} scheme-light{{/is}}">`
      — so `/` is Auto, the post is pinned Dark and an author page pinned Light: a server-rendered class composed with
-     `{{body_class}}`, and no setting written (the `@custom.color_scheme` chain is Story 7.11's, proved at 7.35). It gates
+     `{{body_class}}`, and no setting written (the `@custom.color_scheme` chain is Story 7.11's, proved by Story 7.35, MEASUREMENTS §97). It gates
      the theme through tools/stress/gate.js — 0 errors on both majors, or nothing is uploaded.
   3. On T1, behind record-shim.py's `start_guard`, the theme is uploaded and activated and `/` read until it serves this
      run's nonce. The post is record-cards.py's own DRAFT article, read through Ghost's draft preview `/p/{uuid}/` — a
@@ -439,7 +439,7 @@ def section(rec, gates, tokens, instance):
             "`darkOverrideCss` is what moves it (DW-195).",
             "- **What this does NOT say.** Nothing here was compiled by Inflozo's emitter — the theme is a probe carrying the "
             "token block and one section's rules verbatim, as Epic 7 will (Story 7.4); the pin is written by a probe "
-            "`{{#is}}`, not by `@custom.color_scheme` (Story 7.11), and the compiled theme's confirmation is Story 7.35's. "
+            "`{{#is}}`, not by `@custom.color_scheme` (Story 7.11), and the compiled theme's confirmation is §97 (Story 7.35). "
             "Ghost 5's half is DW-326's, at Story 15.7 (R-238: T3 retired).", '']
     return '\n'.join(out)
 

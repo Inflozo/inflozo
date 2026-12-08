@@ -15,7 +15,7 @@ const { renderSection, renderSecondary, feedQuery, UserText, U0, U1, qualityGate
 const { IMAGE_SIZES } = require('../../packages/library/src/vocabulary.ts');
 // FR-J4's tag for main.js, the one spelling the compiler writes (Story 7.5)
 const { MAIN_JS_TAG } = require('../../packages/library/src/modules.ts');
-const { stackFor, source, QUERIES } = require('./sections');
+const { TEMPLATES, stackFor, source, QUERIES } = require('./sections');
 
 const OUT = path.join(__dirname, 'theme');
 const ms = (t) => Number(process.hrtime.bigint() - t) / 1e6;
@@ -70,13 +70,7 @@ function contentFor(kind, i) {
   return c;
 }
 
-// ---------------------------------------------------------------- 7 templates, every archetype (the run prints the count)
-const TEMPLATES = [
-  { file: 'custom-stress', sections: 40 },   // the 40-section stress template
-  { file: 'index', sections: 5 }, { file: 'post', sections: 5 }, { file: 'page', sections: 5 },
-  { file: 'tag', sections: 5 }, { file: 'author', sections: 5 }, { file: 'error', sections: 5 },
-];
-
+// ---------------------------------------------------------------- every template, every archetype (the run prints the counts)
 const t0 = process.hrtime.bigint();
 const users = new UserText();
 const rendered = [];        // { tmpl, layer, hbs }
@@ -85,13 +79,11 @@ let sectionCount = 0;
 
 const tRender = process.hrtime.bigint();
 for (const t of TEMPLATES) {
-  // R-7: a {{#get}} on the error template compounds the outage it reports, so `stackFor` keeps a kind with queries off
-  // it — held by test-vocabulary.mjs, since nothing runs this script in CI. The stack's other placements (a feed on
-  // post, page and error) are DW-296's, Story 7.35's.
-  const stack = stackFor(t.file, t.sections);
-  stack.forEach((s, n) => {
+  // every render names its target (DW-296, Story 7.35), so a kind on a template whose scope refuses it stops the build;
+  // nothing runs this script in CI, so test-vocabulary.mjs holds the same placements there
+  stackFor(t.file, t.sections).forEach((s, n) => {
     const layer = `${s.kind}-${n + 1}`;
-    const r = renderSection(source(s), contentFor(s.kind, sectionCount), users, undefined, QUERIES[s.kind]);
+    const r = renderSection(source(s), contentFor(s.kind, sectionCount), users, `${t.file}.hbs`, QUERIES[s.kind]);
     rendered.push({ tmpl: t.file, layer, hbs: r.template });
     for (const [name, body] of Object.entries(r.partials)) sharedPartials[name] = body;
     sectionCount++;
@@ -135,7 +127,9 @@ for (const r of rendered) write(`partials/sections/${r.tmpl}/${r.layer}.hbs`, `{
 // partials/<name>.hbs. Filing it in a subdirectory silently breaks every reference.
 for (const [name, body] of Object.entries(sharedPartials)) write(`partials/${name}.hbs`, `${body}\n`);
 
-const includes = (t) => rendered.filter((r) => r.tmpl === t).map((r) => `{{> "sections/${t}/${r.layer}"}}`).join('\n');
+const invocations = (t) => rendered.filter((r) => r.tmpl === t).map((r) => `{{> "sections/${t}/${r.layer}"}}`);
+const includes = (t) => invocations(t).join('\n');
+const [siteHeader, siteFooter] = invocations('default');
 
 // AD-17: all three FR-Q5 dark built-ins declared AND referenced through real chains, under the keys AD-17 names (the
 // dark accent's renamed to match at Story 7.11; the compiler's own chains are packages/theme-compiler/src/compile.ts's,
@@ -160,7 +154,9 @@ write('default.hbs', `<!DOCTYPE html>
 </head>
 <body class="{{body_class}} {{#match @custom.color_scheme "Dark"}}scheme-dark{{else}}{{#match @custom.color_scheme "Light"}}scheme-light{{/match}}{{/match}}">
   <a class="skip-link" href="#main">Skip to content</a>
+  ${siteHeader}
   <main id="main">{{{body}}}</main>
+  ${siteFooter}
   ${MAIN_JS_TAG}
   {{ghost_foot}}
 </body>

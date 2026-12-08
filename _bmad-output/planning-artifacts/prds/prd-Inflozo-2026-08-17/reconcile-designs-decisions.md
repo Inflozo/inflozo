@@ -6986,7 +6986,7 @@ warning is allowed. Any other warning fails the exam, and Story 10.79 removes th
   - ✅ this entry;
   - ✅ Story 7.35's spec (Question 2's Ruled line, the Intent);
   - ✅ `epics.md`: Story 7.35's card; `prd.md` §8 (the joint gate), a dated note; `epic-7-context.md`;
-  - the gate itself (walk step 134) — Story 7.35's Dev.
+  - ✅ the gate itself: walk step 134 reads each ship's two verdicts (`clean134`) — Story 7.35's Dev.
 
 ## B · Approved decisions superseded by this session
 

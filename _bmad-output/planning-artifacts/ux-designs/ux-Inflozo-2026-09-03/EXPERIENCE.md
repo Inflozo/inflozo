@@ -1599,7 +1599,7 @@ R-290.)*
   every row and hidden from a screen reader (no record holds a version's look, and none is rendered to make one); the chip with
   Live, PINNED or D2d's "Uploaded, not live"; the Changed line — this version's files against the version below it, sections by
   the layer name they shipped with, "added"/"removed" before a template the other lacks, "First deploy" on the first and "No
-  changes since v{n}" when nothing differs; the gscan chip, the action and the pin. The rest stay compact, each with the quiet
+  changes since v{n}" when nothing differs but the theme's own version number (Story 7.35); the gscan chip, the action and the pin. The rest stay compact, each with the quiet
   Roll back before its pin — FR-J9's "any retained artifact", though the frame draws it on three. D2d's row has Re-activate (one
   press, no confirm) in place of Roll back.
 - **No by-line.** The frame's "by Maya" names a person; R-189 rules no surface names one, so it is not drawn, in the rows or in

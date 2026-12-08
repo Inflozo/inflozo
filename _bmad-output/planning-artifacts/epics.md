@@ -2859,7 +2859,7 @@ a scheme class or on `data-mode`
 **FRs:** FR-E4. · **Owner test:** none (a theme mechanism, visible through 6.3). · **Verification:** on the
 canvas in all three states, plus a unit assertion over the emitted token block — **not on T1/T3, because the
 compiler is E7's and does not exist yet.** The on-Ghost confirmation of all three states lands at the **E4/E7
-joint gate (Story 7.35)**, which is where a compiled theme first reaches a real Ghost. *(Corrected by the step-6
+joint gate (Story 7.35)** *(confirmed there, 2026-12-08, MEASUREMENTS §97)*, which is where a compiled theme first reaches a real Ghost. *(Corrected by the step-6
 stress test, finding F1: this line originally named T1 and T3, which E6 cannot reach.)*
 
 ### Story 6.6: Auto-branding seeds the pack
@@ -5322,21 +5322,24 @@ alone, resolving as R-239's table says, and an overridden section drawing its da
 §69 recorded on a probe theme, now on Inflozo's own emitter (from Story 6.5's Dev, 2026-10-05; Ghost 5's half is DW-326's)
 **And** the gscan stress harness (`tools/stress/build.js`) **names every template's target and stacks on each only what
 its scope allows** — no feed on post, page or error, and its 40-section static-route template modelled as a target — so
-the scale proof compiles what the compiler itself would ship (DW-296)
+the scale proof compiles what the compiler itself would ship (DW-296) *(done by this story's Dev, 2026-12-08: `STANDS` in
+`tools/stress/sections.js`, held by `test-vocabulary.mjs`)*
 **And** *(from Story 7.34's Create, owner, 2026-12-08, R-324)* this story's hand test reads, on a project linked to T1 with a collection that lists
 too few posts to fill a page, the panel's note naming that collection ("/tutorials/ lists 2 posts; this section shows up to 3 per page."),
 and Home's under it
 **And** *(from Story 7.34's Review, 2026-12-08)* this story's Create reads **the first nightly run of Fidelity**
-(`fidelity.yml`, event `schedule`): green and T1's own theme read back, or its cause recorded (DW-433) *(not started at the Create, 10:27 UTC;
-its Dev reads it)*
+(`fidelity.yml`, event `schedule`): green and T1's own theme read back, or its cause recorded (DW-433) *(not started at the Create, 10:27 UTC,
+nor due by its Dev, 11:30 UTC; its Review reads it, the owner's word of 2026-12-08)*
 **And** *(Story 7.35's Create, 2026-12-08)* the gate is step 134 of the production walk: the pilot project shipped, rolled back and taken off T1 through the
 live app, its routing uploaded by Ship it and by hand, which no walk had done. **Ruled (owner, 2026-12-08):** "T1–T3" and "all Ghost deploy targets" here are
 T1 alone, Ghost(Pro)'s half Story 15.7's and Ghost 5's DW-326's (**R-325**); "0 warnings" allows `page_switch_unused`, which every theme carries until Story
 10.79, and no other (**R-326**)
+*(this story's Dev, 2026-12-08: **green on T1**, every row in one run, MEASUREMENTS §97; `pnpm fidelity` and `pnpm fidelity routes` beside it. One defect found and
+fixed: History's Changed line named "Theme settings" on every ship, because `package.json` carries the version)*
 **And** **neither E4 nor E7 exits until this gate is green.**
 
-**FRs:** the joint exit proof. · **Frame:** no new surface — the gate is walked through `S8 Deploy.dc.html` S8a–e and the five pilots' own frames. · **Owner test:** yes. · **Verification:** T1 (6.58.0) and T3 (5.130.6), real
-deploys and a real rollback (R-82).
+**FRs:** the joint exit proof. · **Frame:** no new surface — the gate is walked through `S8 Deploy.dc.html` S8a–e and the five pilots' own frames. · **Owner test:** yes. · **Verification:** T1 (6.58.0), real
+deploys and a real rollback (R-82); T3's half is DW-326's (R-238).
 
 *Exit:* pilot project deployed **and rolled back on all Ghost deploy targets**; routes round-trip verified by
 byte comparison; **the E4/E7 joint gate green** *(on T1 alone, R-325)*.

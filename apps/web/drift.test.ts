@@ -35,7 +35,7 @@ test('the manifest: every file in code order, a section partial fingerprinted by
   const m = await contentManifest(files, { 'partials/sections/home/hero.hbs': { id: 'inst-1', layer: 'Hero', category: 'a4' } })
   assert.deepEqual(Object.keys(m), ['assets/fonts/x.woff2', 'package.json', 'partials/sections/home/hero.hbs'])
   assert.deepEqual({ ...m['partials/sections/home/hero.hbs'], sha256: '' }, { sha256: '', fingerprint: 'inst-1', layer: 'Hero', category: 'a4' })
-  assert.deepEqual({ ...m['package.json'], sha256: '' }, { sha256: '', fingerprint: 'package.json' })
+  assert.deepEqual(Object.keys(m['package.json'] ?? {}), ['sha256', 'fingerprint', 'settings'], 'Story 7.35: package.json alone is hashed a second time, without its version')
   const live = await liveManifest({ 'package.json': enc('{}\n') })
   assert.deepEqual(Object.keys(live['package.json'] ?? {}), ['sha256'])
   assert.equal(live['package.json']?.sha256, m['package.json']?.sha256)

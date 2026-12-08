@@ -26,7 +26,7 @@ const require = createRequire(import.meta.url)
 const here = dirname(fileURLToPath(import.meta.url))
 const REPO = join(here, '..', '..')
 
-const { A, ORDER, source, stackFor, QUERIES, TARGET } = require('./sections.js')
+const { A, ORDER, TEMPLATES, STANDS, source, stackFor, QUERIES } = require('./sections.js')
 const { DIRECTIVES, UNIVERSAL_CONTROLS, modeScopedOffers, modeScopedRules, rootClassOf, scanTags, validateMarkup, validateDesign } =
   await import(join(REPO, 'packages/library/src/index.ts'))
 const { TOKEN_NAMES, TOKEN_ROWS } = await import(join(REPO, 'packages/section-runtime/src/tokens.ts'))
@@ -164,33 +164,32 @@ check('every controls sample renders with a named target and raises no chrome li
   }
 })
 
-// Story 5.24c (DW-125): a render that names its template checks every binding against the context matrix (FR-H7), which
-// a render naming none cannot. Each archetype renders at its own target with its own queries; the control is a render
-// the matrix refuses, a feed at post.hbs, so a target that stopped being checked would fail here.
-check('every archetype renders at its own target with its own queries, and a feed at post.hbs is still refused', () => {
-  const refused = []
-  for (const kind of ORDER) {
-    try {
-      renderTheme(jsdoc(), source({ kind, i: 1 }), { target: TARGET[kind], dataBindings: QUERIES[kind] })
-    } catch (e) {
-      refused.push(`${kind} at ${TARGET[kind]}: ${e.message.split('\n').slice(0, 2).join(' ')}`)
+// Story 5.24c (DW-125) and 7.35 (DW-296): a render that names its template checks every binding against the context matrix
+// (FR-H7) and R-7's rule for a query on the error template. `build.js` runs by hand and gscan has no rule for either, so
+// its stacks are held here, both ways: what stands on a template renders there, and what is kept off it is refused there.
+// The site's header and footer are kept to `default` by the theme's own shape, never by scope, so they and `default` are
+// asked the first way only. The control is a feed at post.hbs: a target that stopped being checked would fail here.
+check('the stress theme stacks on each template exactly what its scope allows, and a feed at post.hbs is refused', () => {
+  const refusal = (kind, file) => {
+    try { renderTheme(jsdoc(), source({ kind, i: 1 }), { target: `${file}.hbs`, dataBindings: QUERIES[kind] }) } catch (e) { return e.message.split('\n').slice(0, 2).join(' ') }
+    return null
+  }
+  const site = (kind) => STANDS[kind].includes('default')
+  const wrong = []
+  const stood = new Set()
+  for (const { file, sections } of TEMPLATES) {
+    const stack = new Set(stackFor(file, sections).map((s) => s.kind))
+    for (const kind of ORDER) {
+      if (stack.has(kind)) stood.add(kind)
+      const no = refusal(kind, file)
+      if (stack.has(kind) && no !== null) wrong.push(`${kind} stands on ${file}.hbs, which refuses it: ${no}`)
+      if (!stack.has(kind) && no === null && file !== 'default' && !site(kind)) wrong.push(`${kind} is kept off ${file}.hbs, which accepts it`)
     }
   }
-  if (refused.length) throw new Error(refused.join('\n       '))
-  let control = null
-  try { renderTheme(jsdoc(), source({ kind: 'feed', i: 1 }), { target: 'post.hbs' }) } catch (e) { control = e }
-  if (!/"posts" is not available/.test(control?.message ?? '')) throw new Error(`the control rendered: a feed at post.hbs must be refused (FR-H7) — ${control?.message ?? 'no error'}`)
-})
-
-// review 5.24c: `build.js` runs by hand and gscan has no rule for it, so R-7's filter is held here — the error template's
-// stack carries no kind that declares a query, and every other template's carries them all
-check('the stress stack keeps every query-carrying kind off error.hbs (R-7), and off nothing else', () => {
-  const kinds = (file) => new Set(stackFor(file, 40).map((s) => s.kind))
-  const queried = Object.keys(QUERIES)
-  const onError = queried.filter((k) => kinds('error').has(k))
-  if (onError.length) throw new Error(`error.hbs would carry a {{#get}} from ${onError.join(', ')}`)
-  const offIndex = queried.filter((k) => !kinds('index').has(k))
-  if (offIndex.length) throw new Error(`the control: index.hbs lost ${offIndex.join(', ')}`)
+  for (const kind of ORDER) if (!stood.has(kind)) wrong.push(`${kind} stands on no template`)
+  if (wrong.length) throw new Error(wrong.join('\n       '))
+  const control = refusal('feed', 'post')
+  if (!/"posts" is not available/.test(control ?? '')) throw new Error(`the control rendered: a feed at post.hbs must be refused (FR-H7) — ${control ?? 'no error'}`)
 })
 
 check('no archetype still carries the retired data-prop-attr2', () => {

@@ -84,7 +84,8 @@ export function actionOf(
  * `compareManifests`, each file named as it SHIPPED: a section partial by the manifest's own `layer` (`labelOf` with no current
  * names), a template by `fileLabel` — "added "/"removed " before one the other lacks — and every other file by `labelOf`'s kind
  * word. Deduped, in the frame's shape "Changed: A, B · added C", past three names "and {k} more", and with nothing different "No
- * changes since v{p}".
+ * changes since v{p}". STORY 7.35: `package.json` differs on every ship, by the version it carries, so it counts only where the rest of
+ * it moved (`settings`); a deploy stored before that second hash is named as before.
  */
 export function changedLine(manifest: ContentManifest | null, prev: { version: string; manifest: ContentManifest | null } | null): string | null {
   if (prev === null) return HISTORY_WORDS.firstDeploy
@@ -98,7 +99,9 @@ export function changedLine(manifest: ContentManifest | null, prev: { version: s
   // each name once, a template the other lacks marked "added"/"removed"; the plain names lead, as the frame draws them
   const named: { words: string; marked: boolean }[] = []
   const add = (words: string, marked = false) => void (named.some((n) => n.words === words) || named.push({ words, marked }))
-  for (const path of diff.changed) add(name(path))
+  const settings = manifest['package.json']?.settings
+  const onlyVersion = settings !== undefined && settings === prev.manifest['package.json']?.settings
+  for (const path of diff.changed) if (path !== 'package.json' || !onlyVersion) add(name(path))
   for (const path of diff.added) add(isTemplate(path) ? HISTORY_WORDS.addedTemplate(name(path)) : name(path), isTemplate(path))
   for (const path of diff.removed) add(isTemplate(path) ? HISTORY_WORDS.removedTemplate(name(path)) : name(path), isTemplate(path))
   if (named.length === 0) return HISTORY_WORDS.noChanges(versionNumber(prev.version))

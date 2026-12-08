@@ -446,6 +446,11 @@ against the spike's toy hero at **5 elements and 3 directives**. 70 renders over
 (`custom-stress` 40, six others 5 each), 197 files, 10.20 MB uncompressed / 10.09 MB zipped, with
 80 hashed renditions and 8 woff2 subsets generated as incompressible seeded bytes.
 
+*(Story 7.35, 2026-12-08, DW-296: the fixture is restacked. Each template now carries only the kinds its scope allows — the header and
+footer on `default.hbs` alone, a feed on the lists, the article on post and page, no query on error — and every render names its target.
+The run printed 78 sections over 8 templates in 199 files: no leak, an empty quality verdict, and 0 errors / 0 warnings on gscan 4.49.7
+and 6.4.2. The shape above and the table below are the record of what ran in Round 3.)*
+
 The pipeline it runs is the one **as decided**, not the one the spike ships: AD-5 numeric entities,
 AD-4's splice-after-serialization, R2-5's substitute-last-over-the-file-tree, R2-7's unforgeable
 token and R1 decision 7's nested repeats.
@@ -3405,7 +3410,7 @@ missing snapshot, a snapshot with no design, a `title` binding added to A1 #1 at
 `checkBindings` at each of its targets, rendered on both emitters, and produced one theme text across its targets;
 `--update` wrote the snapshots and the next run passed. The check prints its totals and stores none.
 
-**(e) What this does NOT say.** No theme was compiled or deployed (Epic 7, the joint gate Story 7.35), no pixel was
+**(e) What this does NOT say.** No theme was compiled or deployed (Epic 7; the joint gate, Story 7.35, is §97), no pixel was
 compared (Story 4.11), and no signed-in member was rendered by Ghost. Nor was the other arm of two rows: neither box
 has a logo and both allow self-signup, so `{{#if @site.logo}}`'s LOGO arm and `{{#if @site.allow_self_signup}}`'s
 empty arm were never printed by Ghost — the contract test derives their expectation from the box's own site row and
@@ -4528,7 +4533,7 @@ colour Ghost put on a recorded page, so `tokens.test.ts` admits it.
 
 - **R-173 holds in a real theme on both majors.** A plain link on the page ground reads the reference set's link colour and decoration in light (R-112: ink words, accent underline) and in dark (the accent's words), and on a contrast ground keeps the ground's words, underlined in `--accent-on-contrast` — the values `tokens.ts` computes, read back from Chromium.
 - **R-229 holds.** The plain link Ghost's own renderer prints in a post's body (`{{content}}`, class-less on both majors) takes the same look, because the rule is document-wide; a classed link keeps its own.
-- **What this does NOT say.** Nothing here was compiled by Inflozo's emitter — the theme is a probe carrying the token block verbatim, as Epic 7 will. The owner pin (`scheme-*`) is Story 6.5's, and its on-Ghost proof is Story 7.35's.
+- **What this does NOT say.** Nothing here was compiled by Inflozo's emitter — the theme is a probe carrying the token block verbatim, as Epic 7 will. The owner pin (`scheme-*`) is Story 6.5's, and its on-Ghost proof is §97 (Story 7.35).
 
 ## 69. FR-E4's three mode inputs, one at a time, and a section's dark override — the token block and `darkOverrideCss` on a probe theme, T1 · 2026-10-05
 
@@ -4565,7 +4570,7 @@ colour Ghost put on a recorded page, so `tokens.test.ts` admits it.
 
 - **The pin composes with `{{body_class}}` on a real Ghost, and wins as R-239 ruled.** A server-rendered `scheme-dark` on the post and `scheme-light` on the author page resolve the whole palette to their mode whatever the device and whatever `data-mode` says; on `/` (Auto, no class) the visitor's `data-mode` wins over the device, and with neither the device decides. Each input was read alone (DW-318).
 - **A section's dark override reaches a visitor.** A22 #1, Base in light, draws Contrast in dark from each input alone, and Base in light; with the per-instance rules disabled it draws Base in every mode — so `darkOverrideCss` is what moves it (DW-195).
-- **What this does NOT say.** Nothing here was compiled by Inflozo's emitter — the theme is a probe carrying the token block and one section's rules verbatim, as Epic 7 will (Story 7.4); the pin is written by a probe `{{#is}}`, not by `@custom.color_scheme` (Story 7.11), and the compiled theme's confirmation is Story 7.35's. Ghost 5's half is DW-326's, at Story 15.7 (R-238: T3 retired).
+- **What this does NOT say.** Nothing here was compiled by Inflozo's emitter — the theme is a probe carrying the token block and one section's rules verbatim, as Epic 7 will (Story 7.4); the pin is written by a probe `{{#is}}`, not by `@custom.color_scheme` (Story 7.11), and the compiled theme's confirmation is §97 (Story 7.35). Ghost 5's half is DW-326's, at Story 15.7 (R-238: T3 retired).
 
 ## 70. Theme assembly — the five pilots compiled by `compileTheme` to the formatting contract, rendered by Ghost, T1 · 2026-10-06
 
@@ -9267,3 +9272,34 @@ minutes of comparison in a 3.4-minute job.
   customer's own picture). Planted: the collection's wait failing for the first design, after which T1's `routes.yaml` was still its own (sha256
   `b2d675260a6071be…` before and after); a design hidden on both sides, FAIL; a run killed with the theme on, put back by the next one, and with its
   saved file gone, refused with the address in Ghost Admin.
+
+## 97. The E4/E7 joint compile gate — the five pilots shipped to T1 from the live app, their routing uploaded by Ship it and by hand, the three mode inputs read on the compiled theme, a second version, Roll back and Restore original, T1 read apart from the app and put back byte for byte · production and T1 · 2026-12-08
+
+**Why.** PRD §8: neither E4 nor E7 closes until one run has taken the five pilots from the editor to a real Ghost and back. Nothing had uploaded a
+routing through Ship it, and §69 had read the modes on a probe theme.
+
+**Command.** `T1_WRITES=1 node <a cut of tools/probe/run-verify-editor.cjs: steps 1–5 and 134>` (Node 24), from a clean worktree at the deployed commit
+(`2dd44d3f`, `dpl_8SVEJiSqD28QCqar1EXCTTEiD1fY`), with `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `VERCEL_TOKEN`, `VERCEL_TEAM_ID`, `GHOST6_URL`,
+`GHOST6_ADMIN_API_KEY`, `GHOST6_CONTENT_API_KEY`, `GHOST6_STAFF_ACCESS_TOKEN` and `RESEND_TEST_INBOX`; the owner's go in the session, in the main session. The first run:
+0 FAIL, 64 PASS, about four minutes. T1 is Ghost 6.58.0.
+
+| What | Read on T1, with the staff token or as a visitor | Its control |
+|---|---|---|
+| Ship it | the theme downloads with no difference from `deploys.content_manifest` (28 files); Home is A1 #1, A4 #13, A17 #1, A22 #1, a post A1 #1, A24 #1, the collection A1 #1, A17 #1; both verdicts empty but `page_switch_unused` (R-326) | `/` carried no pilot before |
+| The routing, by itself | "Your routing is live on ghost6.inflozo.com."; `routes.yaml` is `routesYaml`'s 344 bytes; `/interviews/` lists its 5 posts and Home the other 28, as the Content API names them | `/interviews/` was 404, and the file Ghost's own 130 bytes |
+| R-324's notes, in the editor | "Home lists 28 posts; this section shows up to 40 per page." and "/interviews/ lists 5 posts; …" | with no collection, "This site has 33 posts; …" |
+| The modes | Color scheme × device × `data-mode`, 18 readings: all 21 tokens that differ by mode as R-239 rules; A4 #13 on Contrast in the 9 dark ones and on Base in the light | its `data-instance` hook taken off, Base in all 18 |
+| The routing, by hand | the token removed and the collection given its own page size: v2 live with B16; the card's own 358 bytes uploaded; "Ghost has your routes.yaml. Your routing is live." | Verify before the upload: "Ghost doesn't have this file yet. …" |
+| Roll back to v1 | no difference from v1's manifest, v1's headline, `routes.yaml` untouched | v2's download differed in four files |
+| Restore original | "Your original theme is live on ghost6.inflozo.com.", Casper live, no pilot on `/` | — |
+| Put back | Casper on, `inflozo-joint-gate` gone, its Color scheme at Auto before it went, `routes.yaml` byte for byte; the account, its rows and files gone | — |
+
+Beside it, the same day: `pnpm fidelity` (every pilot's live page matches the canvas at 1%, its control caught, 3.9 minutes) and `pnpm fidelity routes`
+(the same under a collection, 2.1 minutes), T1 read back by each.
+
+- **One defect, found by reading the run's pictures and fixed in the same story.** History said "Changed: Read me, Theme settings, Hero — Latest Post" of a
+  version that changed no setting: `package.json` carries the version, so every ship moves its hash, and "No changes since v1" could never be said.
+  `package.json` is now hashed a second time without it (`ManifestEntry.settings`), which `changedLine` alone reads; the drift check still reads every byte. The
+  step gained a check, and a second run against the site without the fix failed on that line and on no other.
+- **"Read me" is true, and stays:** the theme's README carries the project's routes, which v2 changed.
+- **What this does NOT say.** Ghost 5's half is DW-326's and Ghost(Pro)'s is Story 15.7's (R-238, R-325). One Style Pack, Paper.

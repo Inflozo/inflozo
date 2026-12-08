@@ -2,9 +2,10 @@
 title: "Story 7.35 — The E4/E7 joint compile gate, E7's closing story"
 type: 'chore'
 created: '2026-12-08'
-status: 'ready-for-dev'
+status: 'in-progress'
 owner_test: pending
 review_loop_iteration: 0
+baseline_commit: 2dd44d3f6e7571209bb5d6c6ff44caaf5dc8484e
 context: ['{project-root}/_bmad-output/implementation-artifacts/epic-7-context.md', '{project-root}/tools/probe/RESET-PROTOCOL.md']
 ---
 
@@ -88,13 +89,14 @@ that only the gate knows how to build.
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `tools/stress/sections.js`, `build.js`, `test-vocabulary.mjs`, `README.md` -- DW-296: each kind names the templates it may stand on (the header and footer on
+- [x] `tools/stress/sections.js`, `build.js`, `test-vocabulary.mjs`, `README.md` -- DW-296: each kind names the templates it may stand on (the header and footer on
   `default.hbs`; a feed on index, tag and author; `content` on post and page; a query nowhere on error); `stackFor` cycles what a template allows up to its count; every
   render names its target; the test holds each template's list to what the runtime accepts, both ways.
-- [ ] `tools/probe/run-verify-editor.cjs` -- step 134, the gate, each matrix row from Ship to T1 in use; `STEP134_PLANT=<email>` is Deploy's plant for the hand test.
-- [ ] T1 and production, on the owner's go -- run step 134, `pnpm fidelity` and `pnpm fidelity routes` until all are green. No app code waits for a deploy, so Dev runs it.
-- [ ] `fidelity.yml`'s first nightly (DW-433) -- read it: green and Casper read back, or its cause. Due 16:23 UTC on 2026-12-08, often hours late.
-- [ ] `MEASUREMENTS.md` (§97, the gate; §14, a dated line for the restacked stress theme), `epics.md` (this card), `prd.md` §8 (the gate's dated result),
+- [x] `tools/probe/run-verify-editor.cjs` -- step 134, the gate, each matrix row from Ship to T1 in use; `STEP134_PLANT=<email>` is Deploy's plant for the hand test.
+- [x] T1 and production, on the owner's go -- run step 134, `pnpm fidelity` and `pnpm fidelity routes` until all are green. No app code waits for a deploy, so Dev runs it.
+- [x] `apps/web/lib/drift.ts`, `lib/retention.ts` and their tests -- the defect the gate found: History's Changed line said "Theme settings" of every version after the first,
+  because `package.json` carries the version. Step 134f reads the line.
+- [x] `MEASUREMENTS.md` (§97, the gate; §14, a dated line for the restacked stress theme), `epics.md` (this card), `prd.md` §8 (the gate's dated result),
   `epic-7-context.md`, `deferred-work.md` (DW-296, DW-433), `tools/doc-audit.py`'s stress row, `tools/matrix/cases.mjs:30` (its six synthesized stacks are Story 15.2's) --
   then grep for "7.35" and settle every line that promises it.
 
@@ -131,6 +133,24 @@ photographs would be thrown away. Story 15.2's card names them.
 - `pnpm fidelity`, `pnpm fidelity routes` -- expected: every control caught, every design `ok`, T1 read back
 - `python3 tools/doc-audit.py --check`, twice -- expected: PASS
 
+**Dev's results (2026-12-08):**
+- **The gate, on the owner's go in the session: green.** Step 134 in a cut (steps 1–5 and 134) from a clean worktree at `2dd44d3f`, which production served
+  (`dpl_8SVEJiSqD28QCqar1EXCTTEiD1fY`): 0 FAIL, 64 PASS, every row from Ship to T1 in use in one run, in about four minutes. T1 read back as found (Casper on, no
+  `inflozo-joint-gate*` theme, `routes.yaml` its 130 bytes); the account, its rows and its files gone, users and projects counted back. MEASUREMENTS §97.
+- **One defect, fixed here.** History said "Changed: Read me, Theme settings, Hero — Latest Post" of a v2 that changed no setting. `retention.test.ts` and `drift.test.ts` failed
+  before the fix and pass with it. Step 134 gained a check of that line; run again on production, which does not have the fix yet, that check failed and nothing else did
+  (64 PASS, T1 put back). **The Review's run, on the Dev deployment, is the first that can pass it.**
+- **T1 against the canvas:** `pnpm fidelity` exit 0 (the control caught; A1 #1, A4 #13, A17 #1, A22 #1 and A24 #1 all `ok`; 3.9 minutes) and `pnpm fidelity routes` exit 0 (2.1 minutes;
+  T1's `routes.yaml` back byte for byte), Casper read back by both.
+- **The frames:** the run's pictures were read beside S8a, S8b, S8d, S8e, D2a, D2c and the pilots' own. They match. A4 #13's picture is its title on a panel, the frame's own
+  "no feature image" state, because T1's newest post has no picture. Not photographed: S8c, on screen for a few seconds, and A22 #1, below the fold; the step now takes the
+  site's pages whole, so the Review's run has it.
+- **Locally:** `pnpm check` exit 0, the two first rows' checks in it (the pilots compiled twice to the same bytes; both gscans' verdicts and the `cards.css` control). `tools/stress`: no leak, an empty
+  quality verdict, 0 errors and 0 warnings on both majors.
+
+**The Review's to read (DW-433):** `fidelity.yml`'s first nightly, event `schedule`: green and Casper read back, or its cause. Due 16:23 UTC on 2026-12-08, often hours late.
+It was a Dev task; at 11:30 UTC the owner said to push Dev and let the Review read it ("1", in the session).
+
 **Real infrastructure (R-82):** production `app.inflozo.com`, Supabase (`SUPABASE_URL`, `SUPABASE_SECRET_KEY`), T1 `ghost6.inflozo.com` 6.58.0 (`GHOST6_URL`,
 `GHOST6_ADMIN_API_KEY`, `GHOST6_CONTENT_API_KEY`, `GHOST6_STAFF_ACCESS_TOKEN`), GitHub Actions (`GITHUB_TOKEN`, read only). The Review runs step 134 again itself.
 
@@ -145,16 +165,16 @@ photographs would be thrown away. Story 15.2's card names them.
    **See:** "Home lists 28 posts; this section shows up to 40 per page."
 3. **URL:** the same. **Do:** open the Template menu (top centre), choose **Interviews**, and click its grid. **See:** "/interviews/ lists 5 posts; this section shows
    up to 40 per page."
-4. **URL:** the same. **Do:** press **Ship it**, then **Run checks**, then **Ship it**, and wait. **See:** "0 errors, 1 warning" in yellow among the checks (expected), then
+4. **URL:** the same. **Do:** press **Ship it**, then **Run checks**, then **Ship it**, and wait. **See:** "0 errors · 1 warning" in yellow among the checks (expected), then
    confetti, "Live! Your site just got gorgeous." and "Your routing is live on ghost6.inflozo.com."
 5. **URL:** `https://ghost6.inflozo.com`, then `https://ghost6.inflozo.com/interviews/`. **Screen:** your test site. **See:** Home looks as it did in the editor. The second
    page lists five posts. Open any post: it begins with its title, centred.
 6. **URL:** `https://ghost6.inflozo.com/ghost/#/settings/design/edit`. **Screen:** Ghost's design settings, the **Theme** tab. **Do:** set **Color scheme** to **Dark**, save, and
    reload the site. **See:** a dark page whose first section stands out on a pale background. Set **Light** and save: everything is light. Set it back to **Auto** and save.
-7. **URL:** `https://app.inflozo.com/projects/<project id>`. **Screen:** the editor, Home. **Do:** click the big headline, change it, press ⌘S, then ship again as in step 4. **Type:**
+7. **URL:** `https://app.inflozo.com/projects/<project id>`. **Screen:** the editor, Home. **Do:** click the big headline, change it, press ⌘S, then press **Ship update** (the same button, renamed), **Run checks** and **Ship it**. **Type:**
    `Second version`. **See:** "Live!" again, and the new headline on `https://ghost6.inflozo.com`.
-8. **URL:** the same editor. **Do:** press the clock (**History**), then **Roll back** on v1, and confirm. **See:** v1 has the green **Live**, and the site shows the first
-   headline again. `https://ghost6.inflozo.com/interviews/` still lists five posts.
+8. **URL:** the same editor. **Do:** press the clock (**History**), then **Roll back** on v1, and confirm. **See:** before you roll back, v2
+   says "Changed: Hero — Latest Post". After it, v1 has the green **Live**, and the site shows the first headline again. `https://ghost6.inflozo.com/interviews/` still lists five posts.
 9. **URL:** the same. **Do:** in History press **Restore original**. **See:** the site is Casper again.
 
 **When you are done,** say so. On your go, Claude puts the site's routing back, deletes the test theme and deletes the test account.

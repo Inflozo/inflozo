@@ -47,6 +47,9 @@
 //   STEP133_PLANT=<email> T1_WRITES=1 …   # Story 7.32: step 133 as Deploy's plant, in a cut copy (steps 1–5 and 133): a NEW
 //                   address — "Partial test" shipped to T1 TWICE with Deploy only, the record then saying v2 failed (a lost answer);
 //                   T1 keeps its own theme live
+//   STEP134_PLANT=<email> T1_WRITES=1 …   # Story 7.35: step 134 as Deploy's plant, in a cut copy (steps 1–5 and 134): a NEW
+//                   address — "Joint gate", the five pilots linked to T1 with one collection, /interviews/, its Staff Access Token
+//                   stored and its Backup confirmed. NOTHING is uploaded to T1
 //   STEP124_PLANT=<a email>,<b email> T1_WRITES=1 …   # Story 7.24: step 124 as Deploy's plant, in a cut copy (steps 1–5 and 124):
 //                   two NEW addresses — A's "Name test" shipped Deploy only (`inflozo-name-test` on T1, unused); B's "Name test" linked
 //                   to T1, nothing shipped, its staff token stored through Manage keys and its Backup confirmed — B's Destination
@@ -596,6 +599,12 @@
 // D3c since v2, and D3a with its manifest set aside, as does the check before a Roll back; (e) R-321, the phone finishing a Roll back
 // that did not finish; (d) one job planted dead at `activating`: the nightly pass says it may already be
 // live and emails nobody. `STEP133_PLANT=<address>` is Deploy's plant instead.
+// Story 7.35 adds step 134, WRITING TO T1 and to production, so it runs only with `T1_WRITES=1` on the owner's in-session go: THE E4/E7
+// JOINT COMPILE GATE (PRD §8; R-325, R-326). A Free throwaway with the seed's five pilots as "Joint gate" on T1 and one collection made
+// on Routes & Templates: (a) R-324's notes; (b) Ship it — T1's download equal to the deploy's manifest, each pilot on its page; (c) the
+// routing uploaded by Ship it, byte for byte; (d) Color scheme × device × `data-mode` as R-239 rules; (e) the token removed, B16's file
+// uploaded by hand and verified; (f) Roll back; (g) Restore original — and T1 as found, its Color scheme at Auto before the theme goes.
+// `STEP134_PLANT=<address>` is Deploy's plant instead, and uploads nothing.
 // Story 7.12 also RE-EXPECTS STEP 52: the rail's Theme settings and Translations are drawn, and only Credits and the rail's
 // three Ghost links (absent on a project with no site) stay absent. Story 7.28 RE-EXPECTS IT AGAIN: Credits is drawn — on the seeded
 // Free project, D6b's greyed switch ON with its reason and Go Pro — and only the three Ghost links stay absent.
@@ -703,7 +712,7 @@ async function main() {
   // Story 7.18a: `c` is step 113's account, swept too should a run die before its own `finally`
   // Story 7.18b: `d` is step 114's; Story 7.18c: `e` is step 115's; Story 7.19: `f` and `g` are step 116's; Story 7.20a: `h` is 117's;
   // Story 7.20b: `i` is 118's; Story 7.21: `j` is 119's (never the plant's address, which is the owner's); Story 7.22: `k` is 120's;
-  // Story 7.23a: `l` is 121's. Story 7.31: step 132's account (and Story 7.32's 133's) is a `+deploy-harness-…` alias of the test inbox, and 114's `d` stands on
+  // Story 7.23a: `l` is 121's. Story 7.31: step 132's account (and Story 7.32's 133's, Story 7.35's 134's) is a `+deploy-harness-…` alias of the test inbox, and 114's `d` stands on
   // Resend's own sink
   const stale = all.filter((u) => /^editor-harness-[abcdefghijkl]-\d+@inflozo\.com$|^delivered\+editor-harness-d-\d+@resend\.dev$|\+deploy-harness-\d+@/.test(u.email || ''))
   for (const u of stale) await admin(`/admin/users/${u.id}`, { method: 'DELETE', body: '{}' })
@@ -719,7 +728,7 @@ async function main() {
   const ids = []
   let browser = null
   let entitlementBack = null
-  // what a Deploy plant leaves on purpose (STEP120_PLANT, STEP121_PLANT, STEP122_PLANT, STEP123_PLANT, STEP124_PLANT, STEP126_PLANT, STEP127_PLANT, STEP128_PLANT, STEP129_PLANT, STEP130_PLANT, STEP131_PLANT, STEP132_PLANT, STEP133_PLANT), so the end-of-run counts expect it
+  // what a Deploy plant leaves on purpose (STEP120_PLANT, STEP121_PLANT, STEP122_PLANT, STEP123_PLANT, STEP124_PLANT, STEP126_PLANT, STEP127_PLANT, STEP128_PLANT, STEP129_PLANT, STEP130_PLANT, STEP131_PLANT, STEP132_PLANT, STEP133_PLANT, STEP134_PLANT), so the end-of-run counts expect it
   const plantKept = { users: 0, projects: 0 }
   try {
     // ── step 1 — the fixtures ──
@@ -21475,6 +21484,635 @@ async function main() {
         }
       }
       check('step 133 — the step\'s contexts recorded zero CSP violations', csp133.length === 0, JSON.stringify(csp133.slice(0, 3)))
+    }
+
+    /* ── step 134 — Story 7.35: THE E4/E7 JOINT COMPILE GATE (PRD §8; R-325, R-326), WRITING TO T1 ──
+       Runs only with `T1_WRITES=1`, on the owner's in-session go worded for the whole run: two ships, a Roll back and a Restore original
+       through the product, one routing uploaded by Ship it and one by hand, the gate theme's Color scheme changed and put back to Auto,
+       with the put-back of T1; and one throwaway account on PRODUCTION. Everything is pressed on the app; T1 is read apart from it, with
+       the staff token and the Content API. One Free account U on a `+deploy-harness-…` alias of `RESEND_TEST_INBOX`, T1 connected through
+       the wizard, the token stored through Manage keys, the seed's five pilots as "Joint gate" — A4 #13's Background Contrast in Dark and
+       Posts per page 40 patched in — and one collection, /interviews/, made on Routes & Templates.
+       (a) R-324's NOTES: the grid's own sentence with no collection (the control), then Home's and /interviews/', each as T1 counts.
+       (b) SHIP: T1's / carried no pilot and /interviews/ was 404 (the controls). "Live!", no finding but R-326's one; T1's theme downloads
+           with no difference from the deploy's manifest; each pilot's root on its page, in order.
+       (c) ROUTING, BY ITSELF: "Your routing is live on …"; T1's routes.yaml is routesYaml's bytes; /interviews/ lists its own posts alone.
+       (d) THE MODES: Color scheme × device × `data-mode`, every per-mode token as R-239 rules, A4 #13's dark Background whenever the page
+           is dark; the control, its hook taken off.
+       (e) ROUTING, BY HAND: the token removed, the routing changed, v2 shipped — B16; Verify before the upload (the control), the card's
+           own file uploaded as Ghost Admin does, Verify.
+       (f) ROLL BACK to v1: v1's files, no difference; v2's differed (the control); routes.yaml untouched; History's Changed line for v2
+           names no theme setting, which v2 did not change.  (g) RESTORE ORIGINAL.
+       The matrix's first two rows are `check-snapshots`', in `pnpm check`, and the canvas against the site is `pnpm fidelity`'s.
+       FINALLY, whatever failed: Color scheme at Auto BEFORE the theme goes (Ghost keeps a deleted theme's settings and hands them to the
+       next one of that name), T1's theme, its routes.yaml byte for byte and the gate's themes deleted, all read back; the account and its
+       rows. The start refuses a T1 wearing anything but Ghost's own theme — so a Fidelity run stops this one — or holding an
+       `inflozo-joint-gate*` theme or binding, and writes nothing.
+       `STEP134_PLANT=<email>` (with `T1_WRITES=1`, in a cut copy of steps 1–5 and this one) is Deploy's plant for the owner's test
+       instead: a NEW address with all of the above up to (a), and NOTHING uploaded to T1. Keys are read in-process by NAME and scrubbed;
+       never printed, and no address is. */
+    if (process.env.T1_WRITES !== '1') {
+      note('step 134 — NOT RUN', 'it writes to T1 (two ships, a Roll back, a Restore original, two routings, the gate theme\'s Color scheme, and the put-back) and to production (a throwaway account): set T1_WRITES=1 on the owner\'s in-session go')
+    } else {
+      const imp134 = (f) => import(require('node:url').pathToFileURL(path.join(REPO, f)).href)
+      const [DEP134, CR134, PR134, AR134, RU134, RET134, DR134, ZIP134, RT134, RW134, ED134, JR134, LC134, SP134, RUN134, FID134] = await Promise.all([
+        imp134('apps/web/lib/deploy.ts'), imp134('apps/web/lib/connect-rule.ts'), imp134('apps/web/lib/probe-rule.ts'), imp134('apps/web/server/ghost-admin/admin-rule.ts'),
+        imp134('apps/web/lib/routes-upload.ts'), imp134('apps/web/lib/retention.ts'), imp134('apps/web/lib/drift.ts'), imp134('apps/web/server/deploy/zip.ts'),
+        imp134('packages/section-runtime/src/routes.ts'), imp134('apps/web/lib/routes.ts'), imp134('apps/web/lib/editor.ts'), imp134('apps/web/lib/journal.ts'),
+        imp134('apps/web/lib/live-content.ts'), imp134('apps/web/lib/style-pack.ts'), imp134('packages/section-runtime/src/index.ts'), imp134('tools/fidelity/t1.mjs'),
+      ])
+      const W134 = DEP134.DEPLOY_WORDS
+      const HW134 = RET134.HISTORY_WORDS
+      const WR134 = RW134.ROUTES_WORDS
+      const FB134 = RU134.ROUTES_FALLBACK_WORDS
+      const until134 = async (read, test, ms) => {
+        const by = Date.now() + ms
+        for (;;) {
+          const v = await read()
+          if (test(v) || Date.now() > by) return v
+          await new Promise((r) => setTimeout(r, 500))
+        }
+      }
+      const ENV134 = {}
+      const NAMES134 = ['GHOST6_URL', 'GHOST6_ADMIN_API_KEY', 'GHOST6_CONTENT_API_KEY', 'GHOST6_STAFF_ACCESS_TOKEN', 'RESEND_TEST_INBOX']
+      for (const line of fs.readFileSync(path.join(REPO, 'tools/probe/.env'), 'utf8').split('\n')) {
+        const m = /^([A-Z0-9_]+)=(.*)$/.exec(line)
+        if (m && NAMES134.includes(m[1]) && m[2].trim()) ENV134[m[1]] = m[2].trim()
+      }
+      const missing134 = NAMES134.filter((k) => !ENV134[k])
+      if (missing134.length) throw new Error(`step 134: ${missing134.join(', ')} not in tools/probe/.env`)
+      const URL134 = CR134.normaliseSiteUrl(ENV134.GHOST6_URL)
+      const { origin: ORIGIN134, host: HOST134 } = new URL(ENV134.GHOST6_URL)
+      const SLUG134 = 'joint-gate'
+      const BASE134 = DEP134.themeNameFor({ slug: SLUG134, bound: null, held: [] })
+      const ours134 = (name) => name === BASE134 || name.startsWith(`${BASE134}-`)
+      const LIST134 = { path: '/interviews/', tag: 'interviews', display: 'Interviews', file: RT134.templateName('Interviews').file }
+      const PER_PAGE134 = 40
+      const HEADLINE134 = 'Second version'
+      const PLANT134 = (process.env.STEP134_PLANT ?? '').trim().toLowerCase()
+      const STOP134 = Symbol('step 134 planted')
+      const [LOCAL134, DOMAIN134] = ENV134.RESEND_TEST_INBOX.toLowerCase().split('@')
+      const U134 = { email: PLANT134 || `${LOCAL134}+deploy-harness-${stamp}@${DOMAIN134}`, id: null, site: null, project: null, pg: null }
+      const SECRETS134 = [ENV134.GHOST6_ADMIN_API_KEY, ENV134.GHOST6_STAFF_ACCESS_TOKEN].flatMap((k) => [k, k.split(':')[1] ?? '']).concat([ENV134.GHOST6_CONTENT_API_KEY, ENV134.RESEND_TEST_INBOX, SECRET ?? '']).filter((x) => x.length >= 8)
+      const scrub134 = (x) => SECRETS134.concat(PLANT134 ? [] : [U134.email]).reduce((t, k) => t.split(k).join('<key>'), String(x))
+      const said134 = (e) => scrub134(String(e?.message ?? e).split('\n')[0])
+
+      // ── T1, read (and put back) with the staff token and the Content API, apart from the app ──
+      const staff134 = async (method, p, body) => {
+        const { url, init } = AR134.adminRequest({ credential: ENV134.GHOST6_STAFF_ACCESS_TOKEN, siteUrl: ENV134.GHOST6_URL, method, path: p, body, major: 6 })
+        const r = await fetch(url, { ...init, signal: AbortSignal.timeout(90_000) })
+        const bytes = Buffer.from(await r.arrayBuffer())
+        let parsed = null
+        try { parsed = JSON.parse(bytes.toString('utf8')) } catch {}
+        return { ok: r.ok, status: r.status, body: parsed, bytes }
+      }
+      const themes134 = async () => {
+        const r = await staff134('GET', 'themes/').catch(() => null)
+        return r?.ok && Array.isArray(r.body?.themes) ? r.body.themes.map((t) => ({ name: t.name, active: t.active === true })) : null
+      }
+      const active134 = async () => (await themes134())?.find((t) => t.active)?.name ?? null
+      const routesFile134 = async () => {
+        const r = await staff134('GET', RU134.ROUTES_PATH).catch(() => null)
+        return r?.ok ? r.bytes : null
+      }
+      const isFile134 = (bytes, text) => bytes !== null && typeof text === 'string' && Buffer.compare(bytes, Buffer.from(text, 'utf8')) === 0
+      /** every file T1's copy of a theme differs in from a deploy's stored manifest (the drift check's own comparison); null unread */
+      const differs134 = async (name, manifest) => {
+        const r = await staff134('GET', `themes/${encodeURIComponent(name)}/download/`).catch(() => null)
+        if (!r?.ok || !manifest || Object.keys(manifest).length === 0) return null
+        const d = DR134.compareManifests(manifest, await DR134.liveManifest(ZIP134.unzipTheme(new Uint8Array(r.bytes))))
+        return [...d.changed, ...d.added, ...d.removed]
+      }
+      const schemes134 = async () => {
+        const r = await staff134('GET', 'custom_theme_settings/').catch(() => null)
+        return r?.ok && Array.isArray(r.body?.custom_theme_settings) ? Object.fromEntries(r.body.custom_theme_settings.map((s) => [s.key, s.value])) : null
+      }
+      /** the ACTIVE theme's Color scheme set, and read back */
+      const setScheme134 = async (value) => {
+        const r = await staff134('PUT', 'custom_theme_settings/', { custom_theme_settings: [{ key: 'color_scheme', value }] })
+        const now = r.ok ? (await schemes134())?.color_scheme : undefined
+        if (now !== value) throw new Error(`T1's Color scheme was not set to ${value} (HTTP ${r.status}, it reads ${now ?? 'nothing'})`)
+      }
+      /** T1's published posts under a filter, as paths — its Content API, whose addresses follow the routing it holds */
+      const posts134 = async (filter) => {
+        const q = new URLSearchParams({ key: ENV134.GHOST6_CONTENT_API_KEY, limit: '100', fields: 'id,url', ...(filter ? { filter } : {}) })
+        const r = await fetch(`${ORIGIN134}/ghost/api/content/posts/?${q}`, { headers: { 'Accept-Version': LC134.API_VERSION }, signal: AbortSignal.timeout(30_000) }).catch(() => null)
+        const body = r?.ok ? await r.json().catch(() => null) : null
+        return Array.isArray(body?.posts) && body.meta?.pagination?.total === body.posts.length ? body.posts.map((p) => new URL(p.url).pathname) : null
+      }
+      const heldAtT1_134 = async () => {
+        const records = (await call('/rest/v1', `/sites?url=eq.${encodeURIComponent(URL134)}&select=id`)).body
+        if (!Array.isArray(records)) return null
+        if (records.length === 0) return []
+        const held = (await call('/rest/v1', `/project_site_bindings?site_id=in.(${records.map((r) => r.id).join(',')})&select=theme_name`)).body
+        return Array.isArray(held) ? held.map((b) => b.theme_name).filter(ours134).sort() : null
+      }
+      /** THE START GUARD, pure: why T1 is not the gate's to write to, or null (`AT_REST`, the fidelity lane's own rule) */
+      const refusal134 = (themes, held, routes) => {
+        if (themes === null || held === null || routes === null) return 'its themes, its routes.yaml or the names held at its address could not be read'
+        const on = themes.find((t) => t.active)?.name ?? null
+        if (!FID134.AT_REST.includes(on)) return `it wears ${on ?? 'no theme it names'}, so it is in use`
+        const left = [...themes.map((t) => t.name).filter(ours134), ...held]
+        return left.length > 0 ? `${left.join(', ')} is already there` : null
+      }
+
+      // ── production's rows ──
+      const row134 = async (p) => (await call('/rest/v1', p)).body?.[0] ?? null
+      const patch134 = async (p, fields) => {
+        const r = await call('/rest/v1', p, { method: 'PATCH', body: JSON.stringify(fields) })
+        if (![200, 204].includes(r.status)) throw new Error(`step 134: a row was not set (HTTP ${r.status})`)
+      }
+      const siteRow134 = () => (U134.site === null ? null : row134(`/sites?id=eq.${U134.site}&select=id,disconnected_at,credentials_present`))
+      const jobById134 = (id) => row134(`/deploy_jobs?id=eq.${id}&select=id,stage,error,deploy_id,stage_timings`)
+      const lastJob134 = () => (U134.project === null ? null : row134(`/deploy_jobs?project_id=eq.${U134.project}&site_id=not.is.null&select=id,stage,error,deploy_id,stage_timings&order=started_at.desc&limit=1`))
+      const deploy134 = (id) => (id == null ? null : row134(`/deploys?id=eq.${id}&select=id,status,version,theme_name,content_manifest,gscan,quality`))
+      const doc134 = async (key) => (await row134(`/project_templates?project_id=eq.${U134.project}&template_key=eq.${encodeURIComponent(key)}&select=doc`))?.doc ?? null
+      const routing134 = async () => {
+        const r = await row134(`/routes_config?project_id=eq.${U134.project}&select=config,yaml`)
+        const parsed = r === null ? null : RT134.parseRoutesConfig(r.config)
+        return parsed?.ok ? { config: parsed.config, yaml: r.yaml } : null
+      }
+      const atRest134 = (j) => j === null || !DEP134.MOVING.includes(j.stage)
+      const storage134 = { apikey: SECRET, Authorization: `Bearer ${SECRET}` }
+      const listed134 = (bucket, prefix) => fetch(`${SB}/storage/v1/object/list/${bucket}`, { method: 'POST', headers: { ...storage134, 'Content-Type': 'application/json' }, body: JSON.stringify({ prefix, limit: 100, offset: 0 }) })
+        .then((r) => r.json()).then((l) => (Array.isArray(l) ? l.filter((o) => typeof o?.name === 'string' && o.id !== null) : [])).catch(() => [])
+      const removeObject134 = (bucket, key) => fetch(`${SB}/storage/v1/object/${bucket}/${key}`, { method: 'DELETE', headers: storage134 }).then((r) => r.status).catch(() => 0)
+
+      // ── the app, pressed ──
+      const shot134 = (pg, name) => pg.screenshot({ path: path.join(OUT, `134-${name}.png`), fullPage: name.startsWith('site-') }).catch(() => {})   // the Review's side-by-side with S8, D2 and the pilots' frames
+      const handBack134 = () => (U134.pg === null || U134.project === null ? Promise.resolve() : U134.pg.evaluate(async (url) => {
+        const id = sessionStorage.getItem('inflozo-lock-session')
+        if (!id) return
+        await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ intent: 'release', session: id }) })
+      }, `${PREFIX}/projects/${U134.project}/lock`).catch(() => {}))
+      const painted134 = (key) => U134.pg.waitForFunction((k) => document.querySelector('section[aria-label="Canvas"] iframe')?.dataset.painted === k, key, { timeout: 60000 }).then(() => true, () => false)
+      const editor134 = async () => {
+        await U134.pg.goto(at(`/projects/${U134.project}`), { waitUntil: 'load' })
+        if (!(await painted134('home'))) throw new Error('step 134: the editor did not paint Home')
+      }
+      const keys134 = () => U134.pg.goto(at(CR134.keysPath(U134.site)), { waitUntil: 'load' })
+      const addToken134 = async () => {
+        await keys134()
+        await U134.pg.locator('#keys-staff').fill(ENV134.GHOST6_STAFF_ACCESS_TOKEN)
+        await U134.pg.locator('form:has(#keys-staff) button[type="submit"]').click()
+        return (await until134(siteRow134, (r) => r?.credentials_present?.staff === true, 45000))?.credentials_present?.staff === true
+      }
+      const removeToken134 = async () => {
+        await keys134()
+        await U134.pg.getByRole('button', { name: CR134.KEYS.staff.remove, exact: true }).click()
+        return (await until134(siteRow134, (r) => r?.credentials_present?.staff === false, 30000))?.credentials_present?.staff === false
+      }
+      const SHEET134 = 'dialog[aria-labelledby="routes-sheet-title"][open]'
+      const esc134 = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      const saveSheet134 = async (test) => {
+        await U134.pg.locator(`${SHEET134} button[type="submit"]`).click()
+        await U134.pg.waitForFunction((s) => !document.querySelector(s), SHEET134, { timeout: 20000 })
+        return until134(routing134, (r) => r !== null && test(r.config), 20000)
+      }
+      /** the collection, made on Routes & Templates with a new template (step 113b's way) */
+      const collect134 = async () => {
+        const pg = U134.pg
+        await pg.goto(at(ED134.routesPath(U134.project)), { waitUntil: 'load' })
+        await pg.getByRole('button', { name: WR134.newCollection, exact: true }).first().click()
+        const sheet = pg.locator(SHEET134)
+        await sheet.locator('#routes-path').fill(LIST134.path)
+        const add = sheet.locator('button[popovertarget$="-add-menu"]')
+        await add.click()
+        await pg.locator(`[id="${await add.getAttribute('popovertarget')}"] button`).filter({ hasText: new RegExp(`^${esc134(RW134.FIELDS.find((f) => f.field === 'primary_tag').label)}`) }).click()
+        await pg.waitForTimeout(200)
+        await sheet.locator(`input[placeholder="${WR134.add}"]`).fill(LIST134.tag)
+        await sheet.locator(`input[placeholder="${WR134.add}"]`).press('Enter')
+        await pg.locator('#routes-template').click()
+        await pg.locator('[id="routes-template-menu"] button').filter({ hasText: new RegExp(`^${esc134(WR134.newTemplateOption)}$`) }).click()
+        await pg.waitForTimeout(200)
+        await sheet.locator('#routes-sheet-template').fill(LIST134.display)
+        return saveSheet134((c) => c.collections.length === 1)
+      }
+      /** …and changed there: its own page size, so the file differs and what each address lists does not */
+      const resize134 = async () => {
+        const pg = U134.pg
+        await pg.goto(at(ED134.routesPath(U134.project)), { waitUntil: 'load' })
+        const more = pg.locator(`button[aria-label="${WR134.more(LIST134.path)}"]`)
+        await more.click()
+        await pg.locator(`[id="${await more.getAttribute('popovertarget')}"] button`).filter({ hasText: new RegExp(`^${esc134(WR134.edit)}$`) }).click()
+        await pg.locator(`${SHEET134} #routes-own-size`).click()
+        return saveSheet134((c) => c.collections[0]?.limit !== undefined)
+      }
+      /** the grid on a canvas chosen from its Layers row, and the panel's note: the sentence waited for, else whatever is there */
+      const note134 = async (key, canvas, want) => {
+        const grid = (await doc134(key))?.instances?.find((i) => i.designId === 'a17/1')?.instanceId ?? null
+        if (grid === null) return `no grid stored on ${key}`
+        await editor134()
+        if (canvas !== 'home') {
+          await U134.pg.locator('#editor-template').click()
+          await U134.pg.locator(`#editor-template-menu button[data-canvas="${canvas}"]`).click()
+          if (!(await painted134(canvas))) return `${canvas} was not painted`
+        }
+        await U134.pg.locator(`#editor-layers [data-layer-row$=":${grid}"] button`).first().click()
+        return until134(() => U134.pg.evaluate(() => document.querySelector('#editor-controls [data-shortfall] span')?.textContent ?? null).catch(() => null), (s) => s === want, 45000)
+      }
+      const wiz134 = () => U134.pg.evaluate(() => {
+        const d = document.querySelector('dialog[data-deploy-wizard]')
+        if (!d) return null
+        const box = d.querySelector('[data-check-rows]')
+        const b16 = d.querySelector('section[data-routes-fallback]')
+        return {
+          at: d.getAttribute('data-deploy-wizard'), reading: d.querySelector('#deploy-drift-reading') !== null, passes: box ? [...box.children].filter((c) => !c.hasAttribute('data-finding')).length : 0,
+          title: d.querySelector('#deploy-title')?.textContent ?? null, routing: d.querySelector('[data-routes-ending="live"]')?.textContent ?? null,
+          b16: b16 && { cause: b16.getAttribute('data-routes-fallback'), text: b16.textContent, href: b16.querySelector('a[data-download]')?.getAttribute('href') ?? null, said: b16.querySelector('[data-verify-said]')?.textContent ?? null },
+        }
+      }).catch(() => null)
+      /** a press of one of the wizard's buttons that POSTs, once it is live; pressed once more where no POST went (step 131's two runs) */
+      const pressed134 = async (selector) => {
+        const b = U134.pg.locator(selector)
+        await b.waitFor({ state: 'visible', timeout: 30000 })
+        await until134(() => b.getAttribute('aria-disabled').catch(() => 'true'), (v) => v !== 'true', 60000)
+        const went = U134.pg.waitForRequest((r) => r.method() === 'POST' && new URL(r.url()).pathname.endsWith(`/projects/${U134.project}/deploy`), { timeout: 10000 }).then(() => true, () => false)
+        await b.click()
+        if (!(await went)) {
+          note(`step 134 — ${selector} sent nothing in 10 s, pressed once more`, scrub134(JSON.stringify(await wiz134())))
+          await b.click()
+        }
+      }
+      /** ONE SHIP: Ship it, Run checks, Ship it, to the Live ending (a token is stored at the first, so it archives T1's theme: no B12b) */
+      const ship134 = async (n) => {
+        await editor134()
+        await U134.pg.locator('#editor-ship').click()
+        await until134(wiz134, (w) => w?.at === 'destination', 20000)
+        await shot134(U134.pg, `v${n}-destination`)
+        const was = (await lastJob134())?.id ?? null
+        await pressed134('#deploy-run')
+        const pre = await until134(lastJob134, (j) => j !== null && j.id !== was && ['awaiting_ship', 'failed', 'cancelled'].includes(j.stage), 180000)
+        if (pre?.stage !== 'awaiting_ship' || pre.id === was) throw new Error(`step 134: v${n}'s checks ended ${pre?.stage ?? 'unread'} (${JSON.stringify(pre?.error ?? null)})`)
+        await until134(wiz134, (w) => w?.at === 'check' && !w.reading && w.passes > 0, 60000)
+        await shot134(U134.pg, `v${n}-check`)
+        await pressed134('#deploy-ship')
+        const end = await until134(() => jobById134(pre.id), (j) => j?.stage === 'done' || j?.stage === 'failed', 300000)
+        const win = await until134(wiz134, (w) => w?.at === 'live' && (w.routing !== null || w.b16 !== null), 60000)
+        await shot134(U134.pg, `v${n}-live`)
+        return { end, win, row: await deploy134(end?.deploy_id) }
+      }
+      /** R-326: the one warning the gate allows, and an empty quality verdict */
+      const clean134 = (row) => row?.gscan?.blocked === false && row.gscan.errors.length === 0 && row.gscan.warnings.map((f) => f.code).join() === 'page_switch_unused' &&
+        row.quality?.blocked === false && row.quality.errors.length === 0 && row.quality.warnings.length === 0
+      const verdict134 = (row) => row && { gscan: row.gscan && { errors: row.gscan.errors?.map((f) => f.code), warnings: row.gscan.warnings?.map((f) => f.code) }, quality: row.quality && { errors: row.quality.errors?.map((f) => f.code), warnings: row.quality.warnings?.map((f) => f.code) } }
+      /** History opened from the bar's clock on a fresh editor, and what it says once its press has ended as `want` */
+      const drawer134 = async () => {
+        await editor134()
+        await U134.pg.locator('#deploy-history-open').click()
+        await U134.pg.waitForFunction(() => document.querySelector('dialog[data-deploy-history]') && !document.querySelector('[data-history-loading]'), null, { timeout: 20000 })
+      }
+      const heard134 = (want) => until134(() => U134.pg.evaluate(() => {
+        const d = document.querySelector('dialog[data-deploy-history]')
+        return d?.querySelector('[data-history-said]')?.textContent || d?.querySelector('[data-history-note], #history-original-note')?.textContent || ''   // said, or what refused it, under its row
+      }).catch(() => ''), (s) => s === want, 180000)
+
+      // ── T1 as a visitor sees it ──
+      const ctxs134 = []
+      const csp134 = []
+      const visitor134 = async (over = {}) => {
+        const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce', ...over })
+        ctxs134.push(ctx)
+        return ctx.newPage()
+      }
+      /** a page of T1: its status, its pilots' roots in document order, and the addresses the grid's cards open */
+      const page134 = async (pg, p) => {
+        const r = await pg.goto(`${ORIGIN134}${p}?walk134=${Date.now()}`, { waitUntil: 'load', timeout: 60000 }).catch(() => null)
+        const read = r === null ? null : await pg.evaluate(() => ({
+          roots: [...document.querySelectorAll('[class]')].flatMap((e) => [...e.classList].filter((c) => /^a\d+-\d+$/.test(c))).join(' '),
+          cards: [...document.querySelectorAll('.a17-1 a.a17-1__card')].map((a) => a.pathname),
+          headline: document.querySelector('.a4-13__headline')?.textContent.trim() ?? null,
+        })).catch(() => null)
+        return { status: r?.status() ?? 0, roots: null, cards: [], headline: null, ...read }
+      }
+      /** the same addresses, each once: a routing Ghost is still taking in gives every post one address, its 404 */
+      const same134 = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length > 0 && new Set(a).size === a.length && JSON.stringify([...a].sort()) === JSON.stringify([...b].sort())
+      /** R-239, as `mode.spec.mjs` writes it: the owner's pin; on Auto the visitor's explicit choice; then the device */
+      const ruled134 = (scheme, device, visitor) => (scheme === 'Dark' ? 'dark' : scheme === 'Light' ? 'light' : visitor ?? device)
+      /** one reading of Home in one mode: the inputs as they read back, every per-mode token, and A4 #13's ground with its hook and without */
+      const look134 = (pg, visitor, names, grounds) => pg.evaluate(({ visitor, names, grounds }) => {
+        const html = document.documentElement
+        if (visitor) html.setAttribute('data-mode', visitor)
+        else html.removeAttribute('data-mode')
+        const hero = document.querySelector('.a4-13')
+        const hook = hero?.getAttribute('data-instance') ?? null
+        const ground = () => (hero === null ? null : getComputedStyle(hero).backgroundColor)
+        const on = ground()
+        hero?.removeAttribute('data-instance')
+        const off = ground()
+        if (hook !== null) hero.setAttribute('data-instance', hook)
+        const swatch = document.body.appendChild(document.createElement('i'))
+        const drawn = Object.fromEntries(Object.entries(grounds).map(([k, v]) => { swatch.style.backgroundColor = v; return [k, getComputedStyle(swatch).backgroundColor] }))
+        swatch.remove()
+        return {
+          pins: [...document.body.classList].filter((c) => c.startsWith('scheme-')).join(' '), visitor: html.getAttribute('data-mode'), dark: matchMedia('(prefers-color-scheme: dark)').matches,
+          tokens: Object.fromEntries(names.map((n) => [n, getComputedStyle(html).getPropertyValue(n).trim().toLowerCase()])), hook, on, off, drawn,
+        }
+      }, { visitor, names, grounds })
+
+      const usersBefore134 = (await users())?.length ?? null
+      const projectsBefore134 = await projectCount()
+      /** T1's own theme, set once the guard has passed: while it is null this step has written nothing to T1 and puts nothing back */
+      let prev134 = null
+      let routesBefore134 = null
+      let theme134 = null
+      let schemeSet134 = false
+      let planted134 = false
+
+      try {
+        const [start, routes, held] = [await themes134(), await routesFile134(), await heldAtT1_134()]
+        const no = refusal134(start, held, routes)
+        const at0 = [{ name: 'casper', active: true }]
+        check(`step 134 — T1 at rest: ${start?.find((t) => t.active)?.name ?? 'unread'} on, routes.yaml read, no ${BASE134}* theme there nor any binding of that name at its address; the control: the same guard refuses a Fidelity run's theme, anyone else's, a gate theme left there and a name held`,
+          no === null && refusal134(at0, [], routes) === null && [[[{ name: FID134.THEME, active: true }], []], [[{ name: 'edition', active: true }], []], [[...at0, { name: BASE134, active: false }], []], [at0, [`${BASE134}-2`]]].every(([t, h]) => refusal134(t, h, routes) !== null),
+          JSON.stringify({ refused: no, themes: start?.map((t) => `${t.name}${t.active ? '*' : ''}`) ?? null, held }))
+        if (no !== null) throw new Error(`step 134: T1 is not the gate's to write to — ${no}; ask the owner. Nothing was written`)
+        if (PLANT134) {
+          const all = await users()
+          if (all === null) throw new Error('step 134: the user list is unreadable, so the plant cannot tell its address is new')
+          if (all.some((u) => (u.email ?? '').toLowerCase() === PLANT134)) throw new Error('step 134: the plant\'s address must be new, and it already has an account')
+        }
+        const guest = await visitor134()
+        const [home0, list0] = [await page134(guest, '/'), await page134(guest, LIST134.path)]
+        const [all134, inList134] = [await posts134(), await posts134(`primary_tag:${LIST134.tag}`)]
+        const ready = check(`step 134 — the controls, before anything ships: T1's / answers 200 and carries no pilot, ${LIST134.path} answers 404, and its Content API counts some posts under the tag and more without it, all fewer than ${PER_PAGE134}`,
+          home0.status === 200 && home0.roots === '' && list0.status === 404 && inList134 !== null && inList134.length > 0 && all134 !== null && all134.length > inList134.length && all134.length < PER_PAGE134,
+          JSON.stringify({ home: [home0.status, home0.roots], list: list0.status, posts: [all134?.length ?? null, inList134?.length ?? null] }))
+        if (!ready) throw new Error('step 134: T1 is not the ground the gate stands on')
+
+        // ── the fixture: U Free, T1 connected through the wizard, the seed's five pilots as "Joint gate" ──
+        const made = await admin('/admin/users', { method: 'POST', body: JSON.stringify({ email: U134.email, email_confirm: true }) })
+        U134.id = made.status === 200 ? made.body.id ?? null : null
+        if (!UUID.test(U134.id ?? '')) throw new Error('step 134: the account was not made')
+        const ctx = steadyRequests(await browser.newContext({ viewport: { width: 1440, height: 900 } }))
+        ctxs134.push(ctx)
+        await recorder(ctx, csp134)
+        U134.pg = steady(await ctx.newPage())
+        U134.pg.on('pageerror', (e) => note('pageerror 134', scrub134(String(e))))
+        await U134.pg.goto(await magic(U134.email), { waitUntil: 'load' })
+        await U134.pg.goto(at('/sites/connect?step=keys'), { waitUntil: 'load' })
+        await U134.pg.locator('#s2b-api-url').fill(ENV134.GHOST6_URL)
+        await U134.pg.locator('#s2b-admin-key').fill(ENV134.GHOST6_ADMIN_API_KEY)
+        await U134.pg.locator('#s2b-content-key').fill(ENV134.GHOST6_CONTENT_API_KEY)
+        await U134.pg.locator('form:has(#s2b-api-url) button[type="submit"]').click()
+        await U134.pg.waitForURL((u) => !u.pathname.endsWith('/sites/connect'), { timeout: 60000 })
+        const use = U134.pg.getByRole('button', { name: PR134.BRAND_COPY.use, exact: true })
+        if (await use.waitFor({ state: 'visible', timeout: 20000 }).then(() => true, () => false)) await use.click()
+        const linked = await until134(async () => (await call('/rest/v1', `/projects?user_id=eq.${U134.id}&select=id,linked_site_id`)).body ?? [], (ps) => ps.some((p) => p.linked_site_id !== null), 45000)
+        U134.site = linked.find((p) => p.linked_site_id !== null)?.linked_site_id ?? null
+        if (U134.site === null) throw new Error('step 134: T1 did not connect')
+        for (const p of linked) await call('/rest/v1', `/projects?id=eq.${p.id}`, { method: 'DELETE' })
+        const seeded = await seed({ email: U134.email, name: 'Joint gate' })
+        if (!seeded?.created) throw new Error('step 134: "Joint gate" was not seeded')
+        U134.project = seeded.id
+        const homeDoc = await doc134('home')
+        const hero134 = homeDoc?.instances.find((i) => i.designId === 'a4/13')?.instanceId ?? null
+        if (hero134 === null) throw new Error('step 134: the seeded Home holds no A4 #13')
+        await patch134(`/project_templates?project_id=eq.${U134.project}&template_key=eq.home`, { doc: { ...homeDoc, instances: homeDoc.instances.map((i) => (i.instanceId === hero134 ? { ...i, darkOverrides: { bg: 'contrast' } } : i)) } })
+        await patch134(`/projects?id=eq.${U134.project}`, { linked_site_id: U134.site, posts_per_page: PER_PAGE134 })
+        await patch134(`/sites?id=eq.${U134.site}`, { backup_confirmed_at: new Date().toISOString() })
+        const project = await row134(`/projects?id=eq.${U134.project}&select=slug,linked_site_id,posts_per_page,style_pack,dark_enabled`)
+        theme134 = project?.slug === SLUG134 ? await productThemeName(DEP134, { projectId: U134.project, siteId: U134.site, slug: project.slug }) : null
+        const token = await addToken134()
+        const fixture = check(`step 134 — the fixture: T1 connected, "Joint gate" linked (theme ${theme134}), Light + Dark with A4 #13 on Contrast in Dark, Posts per page ${PER_PAGE134}, the token stored through Manage keys and Backup confirmed (the service key)`,
+          theme134 === BASE134 && project.linked_site_id === U134.site && project.posts_per_page === PER_PAGE134 && project.dark_enabled === true && token, JSON.stringify({ ...project, style_pack: undefined, theme134, token }))
+        if (!fixture) throw new Error('step 134: the fixture did not hold')
+
+        // ── 134a — R-324's notes in the grid's panel: no collection (the control), then Home's and the collection's ──
+        const CANVAS134 = LIST134.file.replace(/\.hbs$/, '')
+        const wantSite = LC134.SHORTFALL.feed('site', all134.length, PER_PAGE134)
+        const siteNote = await note134('home', 'home', wantSite)
+        check(`step 134a — the control, no collection: Home's grid says "${wantSite}"`, siteNote === wantSite, JSON.stringify(siteNote))
+        await handBack134()
+        const one = await collect134()
+        const made1 = one?.config.collections[0] ?? null
+        const collected = check(`step 134a — the collection made on Routes & Templates: ${LIST134.path}, Primary tag ${LIST134.tag}, its new template ${LIST134.file}; the stored file is routesYaml of it`,
+          made1?.path === LIST134.path && made1.template === LIST134.file && RT134.filterNql(made1.filter) === RT134.filterNql({ match: 'all', conditions: [{ field: 'primary_tag', op: 'any', values: [LIST134.tag] }] }) && one.yaml === RT134.routesYaml(one.config), JSON.stringify(one))
+        if (!collected) throw new Error('step 134: the collection was not stored')
+        const [onHome134, onList134] = [await posts134(RT134.indexFilter(one.config.collections)), await posts134(RT134.filterNql(made1.filter))]
+        const want = { home: LC134.SHORTFALL.route('/', onHome134?.length ?? -1, PER_PAGE134), list: LC134.SHORTFALL.route(LIST134.path, onList134?.length ?? -1, PER_PAGE134) }
+        const got = { home: await note134('home', 'home', want.home), list: await note134(`custom:${LIST134.file}`, CANVAS134, want.list) }
+        await shot134(U134.pg, 'note')
+        await handBack134()
+        check(`step 134a — R-324: Home's grid says "${want.home}" and ${LIST134.display}'s "${want.list}", each count T1's Content API's own under the routing's filters, and the two every post T1 has`,
+          got.home === want.home && got.list === want.list && onHome134.length + onList134.length === all134.length, JSON.stringify(got))
+
+        if (PLANT134) {
+          if (got.home !== want.home || got.list !== want.list || siteNote !== wantSite) throw new Error('step 134: the plant\'s notes are not what the owner\'s test says')
+          planted134 = true
+          plantKept.users += 1
+          plantKept.projects += 1
+          note('step 134 — PLANT for the owner\'s test', `${U134.email} (Free) · "Joint gate" <id> = ${U134.project} · editor ${at(`/projects/${U134.project}`)} · linked to ${ORIGIN134}, its Staff Access Token stored and Backup confirmed; NOTHING uploaded (the theme will be ${theme134}) · the notes: "${want.home}" "${want.list}" · T1's routes.yaml, to put back after his test: ${routes.length} bytes, ${isFile134(routes, RU134.GHOST_DEFAULT_ROUTES) ? 'Ghost\'s own default' : 'NOT Ghost\'s default — keep a copy before he ships'}`)
+          throw STOP134
+        }
+
+        // ── 134b — Ship it ──
+        fs.writeFileSync(path.join(OUT, '134-t1-routes-before.yaml'), routes)   // a killed run's put-back copy: `finally` never runs then
+        prev134 = start.find((t) => t.active).name
+        routesBefore134 = routes
+        const v1 = await ship134(1)
+        check(`step 134b — Ship it: "${W134.liveTitle}", v1 live, no error, the one warning R-326 allows and an empty quality verdict`,
+          v1.end?.stage === 'done' && v1.win?.at === 'live' && v1.win.title === W134.liveTitle && v1.row?.status === 'live' && v1.row.version === DEP134.versionOf(1) && v1.row.theme_name === theme134 && clean134(v1.row),
+          scrub134(JSON.stringify({ stage: v1.end?.stage ?? null, error: v1.end?.error ?? null, at: v1.win?.at ?? null, title: v1.win?.title ?? null, row: v1.row && { status: v1.row.status, version: v1.row.version }, verdict: verdict134(v1.row) })))
+        if (v1.row?.status !== 'live') throw new Error(`step 134: v1 ended ${v1.row?.status ?? 'unread'}`)
+        await U134.pg.keyboard.press('Escape').catch(() => {})
+        const [on1, differ1] = [await active134(), await differs134(theme134, v1.row.content_manifest)]
+        check(`step 134b — T1 wears ${theme134}, and its own download of it has no difference from the deploy's content_manifest (${Object.keys(v1.row.content_manifest ?? {}).length} files)`, on1 === theme134 && differ1?.length === 0, JSON.stringify({ on: on1, differ: differ1 }))
+        // read until the page and the Content API name the same posts: Ghost takes a new routing in a moment after it accepts it
+        const listed = (p, filter) => until134(async () => ({ ...(await page134(guest, p)), posts: await posts134(filter) }), (x) => x.status === 200 && same134(x.cards, x.posts), 60000)
+        const list1 = await listed(LIST134.path, RT134.filterNql(made1.filter))
+        await shot134(guest, 'site-interviews')
+        const home1 = await listed('/', RT134.indexFilter(one.config.collections))
+        await shot134(guest, 'site-home')
+        const post1 = await page134(guest, home1.posts?.[0] ?? LIST134.path)
+        await shot134(guest, 'site-post')
+        check('step 134b — each pilot\'s root on its page, in order: Home is A1 #1, A4 #13, A17 #1, A22 #1; a post A1 #1, A24 #1; the collection A1 #1, A17 #1 — where T1\'s / carried none before',
+          home1.status === 200 && home1.roots === 'a1-1 a4-13 a17-1 a22-1' && post1.status === 200 && post1.roots === 'a1-1 a24-1' && list1.roots === 'a1-1 a17-1',
+          JSON.stringify({ home: [home1.status, home1.roots], post: [post1.status, post1.roots], list: [list1.status, list1.roots] }))
+
+        // ── 134c — the routing, uploaded by Ship it ──
+        const file1 = await routesFile134()
+        check(`step 134c — the routing by itself: "${W134.routesLive(HOST134)}", and T1's routes.yaml is the file Inflozo writes, byte for byte, where it was not before`,
+          v1.win?.routing === W134.routesLive(HOST134) && isFile134(file1, one.yaml) && !isFile134(routesBefore134, one.yaml), JSON.stringify({ said: v1.win?.routing ?? null, b16: v1.win?.b16?.cause ?? null, bytes: [routesBefore134.length, file1?.length ?? null] }))
+        check(`step 134c — ${LIST134.path}, 404 before, lists its own posts alone and Home every other one, as T1's Content API names them`,
+          list1.status === 200 && same134(list1.cards, list1.posts) && same134(home1.cards, home1.posts) && !home1.cards.some((p) => list1.cards.includes(p)), JSON.stringify({ list: list1.cards, should: list1.posts, home: [home1.cards.length, home1.posts?.length ?? null] }))
+
+        // ── 134d — the three mode inputs on the theme Inflozo compiled ──
+        const tokens = RUN134.packTokens(SP134.enginePackOf(project.style_pack).pack)
+        const perMode = Object.keys(tokens.light).filter((n) => tokens.light[n] !== tokens.dark[n])
+        const grounds = Object.fromEntries(['light', 'dark'].flatMap((m) => [[`${m} page`, tokens[m]['--bg-page']], [`${m} contrast`, tokens[m]['--bg-contrast']]]))
+        const PINS134 = { Auto: '', Light: RUN134.SCHEME_CLASS.light, Dark: RUN134.SCHEME_CLASS.dark }
+        const modes = { read: 0, void: [], wrong: [], hero: [], bare: [], hooked: 0 }
+        const was134 = await schemes134()
+        try {
+          for (const scheme of Object.keys(PINS134)) {
+            schemeSet134 = true
+            await setScheme134(scheme)
+            for (const device of ['light', 'dark']) {
+              const pg = await visitor134({ colorScheme: device })
+              // Ghost serves the new setting a moment after it takes it: loaded until the page carries its class
+              await until134(async () => {
+                await pg.goto(`${ORIGIN134}/?walk134=${Date.now()}`, { waitUntil: 'load', timeout: 60000 }).catch(() => null)
+                return (await look134(pg, null, [], {}).catch(() => null))?.pins
+              }, (pins) => pins === PINS134[scheme], 30000)
+              for (const visitor of [null, 'light', 'dark']) {
+                const where = `Color scheme ${scheme} · device ${device} · data-mode ${visitor ?? 'none'}`
+                const mode = ruled134(scheme, device, visitor)
+                const r = await look134(pg, visitor, perMode, grounds)
+                modes.read++
+                if (r.pins !== PINS134[scheme] || r.visitor !== visitor || r.dark !== (device === 'dark') || r.hook === null) modes.void.push(`${where}: ${JSON.stringify({ pins: r.pins, visitor: r.visitor, dark: r.dark, hook: r.hook })}`)
+                for (const n of perMode) if (r.tokens[n] !== tokens[mode][n].toLowerCase()) modes.wrong.push(`${where}: ${n} ${r.tokens[n]}, not ${tokens[mode][n]}`)
+                if (r.on !== r.drawn[mode === 'dark' ? 'dark contrast' : 'light page']) modes.hero.push(`${where}: ${r.on}`)
+                if (r.off !== r.drawn[`${mode} page`]) modes.bare.push(`${where}: ${r.off}`)
+                if (r.on !== r.off) modes.hooked++
+              }
+              if (scheme !== 'Auto' && device === 'light') await shot134(pg, `site-home-${scheme.toLowerCase()}`)
+              await pg.context().close()
+            }
+          }
+        } finally {
+          await setScheme134('Auto')
+          schemeSet134 = false
+        }
+        const darks = Object.keys(PINS134).flatMap((s) => ['light', 'dark'].flatMap((d) => [null, 'light', 'dark'].filter((v) => ruled134(s, d, v) === 'dark'))).length
+        check(`step 134d — the modes: Color scheme × device × data-mode, ${modes.read} readings on ${HOST134}, each input read back as set, and every one of the ${perMode.length} tokens that differ by mode as R-239 rules`,
+          modes.read > 0 && modes.void.length === 0 && perMode.length > 0 && modes.wrong.length === 0, JSON.stringify({ void: modes.void.slice(0, 3), wrong: modes.wrong.slice(0, 6), darkAccent: was134?.dark_accent_color ?? null }))
+        check(`step 134d — A4 #13 draws its dark Background (Contrast) in each of the ${darks} dark readings and its own (Base) in every light one; the control: its data-instance hook taken off, it draws Base's ground in all of them, so the hook moved exactly the dark ones`,
+          modes.hero.length === 0 && modes.bare.length === 0 && modes.hooked === darks && darks > 0, JSON.stringify({ hero: modes.hero.slice(0, 3), bare: modes.bare.slice(0, 3), hooked: modes.hooked }))
+        check('step 134d — Color scheme put back to Auto on T1, read back', !schemeSet134 && (await schemes134())?.color_scheme === 'Auto', '')
+
+        // ── 134e — the routing by hand: the token removed, the routing changed, the headline too (v2) ──
+        const two = await resize134()
+        await editor134()
+        await U134.pg.locator(`#editor-layers [data-layer-row="home:${hero134}"] button`).first().click()
+        await U134.pg.waitForTimeout(400)
+        const content = U134.pg.locator('#editor-controls').getByRole('button', { name: 'Content', exact: true })
+        if ((await content.getAttribute('aria-expanded').catch(() => null)) !== 'true') await content.click().catch(() => {})
+        await U134.pg.locator('#editor-controls').getByLabel('Headline', { exact: true }).fill(HEADLINE134, { timeout: 15000 })
+        await U134.pg.waitForTimeout(300)
+        await U134.pg.locator('header').first().click({ position: { x: 2, y: 2 } }).catch(() => {})
+        await U134.pg.keyboard.press('ControlOrMeta+s')
+        const saved = await until134(() => doc134('home'), (d) => JSON.stringify(d).includes(HEADLINE134), 45000)
+        const synced = await U134.pg.waitForFunction((s) => document.querySelector('#editor-save-state [data-sync-state]')?.getAttribute('data-sync-state') === s, JR134.labelOf({ kind: 'rest', owed: false }), { timeout: 20000 }).then(() => true, () => false)
+        await handBack134()
+        const gone = await removeToken134()
+        const changed = check(`step 134e — v2's changes, made in the product: ${LIST134.path} given its own page size (the stored file moves), the headline "${HEADLINE134}" saved, the token removed in Manage keys`,
+          two?.yaml === RT134.routesYaml(two.config) && two.yaml !== one.yaml && JSON.stringify(saved).includes(HEADLINE134) && synced && gone, JSON.stringify({ moved: two?.yaml !== one.yaml, synced, gone }))
+        if (!changed) throw new Error('step 134: v2\'s changes were not stored')
+        const v2 = await ship134(2)
+        const b16 = v2.win?.b16 ?? null
+        const card = b16?.href?.startsWith('data:') ? decodeURIComponent(b16.href.slice(b16.href.indexOf(',') + 1)) : null
+        const between = await routesFile134()
+        check(`step 134e — v2 live with no token: the Live ending carries B16, "${FB134.title}", its file routesYaml's, and T1 still holds v1's routes.yaml`,
+          v2.row?.status === 'live' && v2.row.version === DEP134.versionOf(2) && clean134(v2.row) && b16?.cause === 'no_token' && b16.text.includes(FB134.title) && b16.text.includes(FB134.body.no_token) && b16.href === RU134.downloadHref(two.yaml) && card === two.yaml && isFile134(between, one.yaml),
+          scrub134(JSON.stringify({ row: v2.row && { status: v2.row.status, version: v2.row.version }, error: v2.end?.error ?? null, verdict: verdict134(v2.row), cause: b16?.cause ?? null, card: card === two.yaml, routing: v2.win?.routing ?? null })))
+        if (v2.row?.status !== 'live' || card === null) throw new Error('step 134: v2 or its B16 did not land')
+        const verify134 = async (test) => {
+          await U134.pg.locator('dialog[data-deploy-wizard] section[data-routes-fallback] form button[type="submit"]').click()
+          return (await until134(wiz134, (w) => test(w?.b16), 60000))?.b16 ?? null
+        }
+        const early = await verify134((c) => (c?.said ?? null) !== null || c?.cause === 'verified')
+        check(`step 134e — the control: Verify upload before anything is uploaded says "${FB134.notYet}"`, early?.said === FB134.notYet && early.cause === 'no_token', JSON.stringify({ said: early?.said ?? null, cause: early?.cause ?? null }))
+        const put = await staff134('POST', RU134.ROUTES_PATH, RU134.routesForm(card))
+        const late = await verify134((c) => c?.cause === 'verified')
+        await shot134(U134.pg, 'v2-verified')
+        const file2 = await routesFile134()
+        check(`step 134e — the card's own file uploaded as Ghost Admin uploads one, then Verify upload: "${FB134.verified}", and T1's routes.yaml is that file byte for byte`,
+          put.ok && late?.cause === 'verified' && late.text.includes(FB134.verified) && isFile134(file2, two.yaml), JSON.stringify({ put: put.status, cause: late?.cause ?? null, text: late?.text ?? null, bytes: file2?.length ?? null }))
+        await U134.pg.keyboard.press('Escape').catch(() => {})
+        await handBack134()
+        const back = await addToken134()
+        const home2 = await until134(() => page134(guest, '/'), (p) => p.headline === HEADLINE134, 45000)
+        check(`step 134e — T1 shows v2's headline, "${HEADLINE134}", and v1's was another; the token is stored again`, home2.headline === HEADLINE134 && home1.headline !== null && home1.headline !== HEADLINE134 && back, JSON.stringify({ v1: home1.headline, v2: home2.headline, back }))
+
+        // ── 134f — Roll back to v1 ──
+        const differ2 = await differs134(theme134, v1.row.content_manifest)
+        await drawer134()
+        await shot134(U134.pg, 'history')
+        const said2 = await U134.pg.locator('dialog[data-deploy-history] [data-history-row="v2"] [data-history-changed]').textContent().catch(() => null)
+        check('step 134f — History says what v2 changed, and only that: v2 changed no theme setting, so the version package.json carries does not say it did',
+          said2 === RET134.changedLine(v2.row.content_manifest, { version: v1.row.version, manifest: v1.row.content_manifest }) && said2.startsWith(HW134.changed) && !said2.includes(DR134.DRIFT_WORDS.labels.settings), JSON.stringify(said2))
+        await U134.pg.locator('dialog[data-deploy-history] [data-history-row="v1"] [data-history-act]').click()
+        // the confirm, and its own drift check ended (R-291), before its Roll back is pressed
+        await U134.pg.waitForFunction(() => document.querySelector('dialog[data-history-confirm]')?.open === true && /^(clean|found|unverified|none|failed)$/.test(document.querySelector('dialog[data-history-confirm] [data-history-check]')?.getAttribute('data-history-check') ?? '') &&
+          document.querySelector('#history-confirm-go')?.getAttribute('aria-disabled') !== 'true', null, { timeout: 120000 })
+        await shot134(U134.pg, 'roll-back')
+        await U134.pg.locator('#history-confirm-go').click()
+        const rolled = await heard134(HW134.said.live(1, HOST134))
+        const [differ3, routes3, on3] = [await differs134(theme134, v1.row.content_manifest), await routesFile134(), await active134()]
+        const home3 = await until134(() => page134(guest, '/'), (p) => p.headline === home1.headline, 45000)
+        check(`step 134f — Roll back to v1: "${HW134.said.live(1, HOST134)}"; T1's download has no difference from v1's manifest and shows v1's headline, where v2's differed (the control); routes.yaml untouched`,
+          rolled === HW134.said.live(1, HOST134) && (differ2?.length ?? 0) > 0 && differ3?.length === 0 && on3 === theme134 && home3.headline === home1.headline && isFile134(routes3, two.yaml),
+          JSON.stringify({ rolled, v2: differ2, v1: differ3, on: on3, headline: home3.headline, routes: isFile134(routes3, two.yaml) }))
+
+        // ── 134g — Restore original ──
+        await drawer134()
+        await shot134(U134.pg, 'history-rolled-back')
+        await U134.pg.locator('#history-restore').click()
+        const restored = await heard134(HW134.restored.live(HOST134))
+        const home4 = await until134(() => page134(guest, '/'), (p) => p.roots === '', 45000)
+        check(`step 134g — Restore original: "${HW134.restored.live(HOST134)}", ${prev134} live on T1 again and its / carrying no pilot`,
+          restored === HW134.restored.live(HOST134) && (await active134()) === prev134 && home4.status === 200 && home4.roots === '', JSON.stringify({ restored, on: await active134(), home: [home4.status, home4.roots] }))
+      } catch (e) {
+        if (e !== STOP134) check('step 134 — the step ran to its end', false, said134(e))
+      } finally {
+        await handBack134()
+        for (const ctx of ctxs134) await ctx.close().catch(() => {})
+        if (!planted134 && U134.project !== null) await until134(lastJob134, atRest134, 330000).catch(() => {})
+        if (planted134) {
+          note('step 134 — the plant is left in place', `${U134.email} keeps T1's site record and "Joint gate"; T1 was not written to; the owner's test ships it, and ends with T1's routing put back, its theme and the account deleted on his go`)
+        } else {
+          if (prev134 !== null) {
+            // T1 as found. Each part is tried whatever became of the one before it, and the reading back is the check
+            const part = (what, act) => act().catch((e) => note(`step 134 — finally: ${what} threw`, said134(e)))
+            const installed = async () => ((await themes134()) ?? []).map((t) => t.name)
+            await part('Color scheme', async () => {
+              if (!schemeSet134) return
+              if ((await active134()) !== theme134 && (await installed()).includes(theme134)) await staff134('PUT', `themes/${encodeURIComponent(theme134)}/activate/`)
+              await setScheme134('Auto')
+              schemeSet134 = false
+            })
+            await part('the theme', async () => { if ((await active134()) !== prev134) await staff134('PUT', `themes/${encodeURIComponent(prev134)}/activate/`) })
+            await part('routes.yaml', async () => {
+              const now = await routesFile134()
+              if (now === null || Buffer.compare(routesBefore134, now) !== 0) await staff134('POST', RU134.ROUTES_PATH, RU134.routesForm(routesBefore134.toString('utf8')))
+            })
+            await part('the gate\'s themes', async () => { for (const name of (await installed()).filter(ours134)) await staff134('DELETE', `themes/${encodeURIComponent(name)}/`) })
+            const [after, routesAfter] = [await themes134(), await routesFile134()]
+            check(`step 134 — finally: T1 as found — the gate theme's Color scheme at Auto, ${prev134} active, every ${BASE134}* theme deleted, routes.yaml byte for byte as at the start, read back`,
+              !schemeSet134 && after !== null && after.find((t) => t.active)?.name === prev134 && !after.some((t) => ours134(t.name)) && routesAfter !== null && Buffer.compare(routesAfter, routesBefore134) === 0,
+              JSON.stringify({ scheme: schemeSet134 ? 'NOT put back' : 'Auto', themes: (after ?? []).map((t) => `${t.name}${t.active ? '*' : ''}`), routes: `${routesBefore134.length} → ${routesAfter?.length ?? 'unread'} bytes` }))
+          }
+          const prefixes = U134.project === null ? [] : [U134.project, `${U134.project}/live`]
+          if (U134.id !== null && U134.site !== null) for (const o of await listed134('site-snapshots', `${U134.id}/${U134.site}`)) await removeObject134('site-snapshots', `${U134.id}/${U134.site}/${o.name}`)
+          for (const prefix of prefixes) for (const o of await listed134(DEP134.ARTIFACT_BUCKET, prefix)) await removeObject134(DEP134.ARTIFACT_BUCKET, `${prefix}/${o.name}`)
+          const row = await Promise.resolve(siteRow134()).catch(() => null)
+          if (row !== null && row.disconnected_at === null) {
+            const ctx = steadyRequests(await browser.newContext({ viewport: { width: 1440, height: 900 } }))
+            try {
+              const pd = steady(await ctx.newPage())
+              await pd.goto(await magic(U134.email), { waitUntil: 'load' })
+              await pd.goto(at(`/sites/disconnect?site=${U134.site}`), { waitUntil: 'load' })
+              // pressed once more where the first sent nothing (133's: Vercel shows no POST in the 30 s after it)
+              for (let press = 0; press < 2 && (await siteRow134())?.disconnected_at == null; press++) {
+                await pd.locator('form').getByRole('button', { name: CR134.DISCONNECT.menu, exact: true }).first().click()
+                await until134(siteRow134, (r) => r?.disconnected_at != null, 15000)
+              }
+            } catch {} finally {
+              await ctx.close().catch(() => {})
+            }
+          }
+          const leftObjects = [...(U134.id === null || U134.site === null ? [] : await listed134('site-snapshots', `${U134.id}/${U134.site}`)), ...(await Promise.all(prefixes.map((p) => listed134(DEP134.ARTIFACT_BUCKET, p)))).flat()]
+          const disconnected = U134.site === null || (await Promise.resolve(siteRow134()).catch(() => null))?.disconnected_at != null
+          const del = U134.id === null ? 200 : (await admin(`/admin/users/${U134.id}`, { method: 'DELETE', body: '{}' })).status
+          const usersAfter = (await users())?.length ?? null
+          const projectsAfter = await projectCount()
+          check(`step 134 — finally: no object left under the project's prefixes, T1 disconnected, ${PLANT134 ? 'the failed plant\'s account' : 'U'} deleted (its site, project, jobs and deploys with it), users and projects counted back`,
+            leftObjects.length === 0 && disconnected && del === 200 && usersBefore134 !== null && usersAfter === usersBefore134 && projectsBefore134 !== null && projectsAfter === projectsBefore134,
+            `objects ${leftObjects.length}, disconnected ${disconnected}, HTTP ${del}, users ${usersBefore134} → ${usersAfter}, projects ${projectsBefore134} → ${projectsAfter}`)
+        }
+      }
+      check('step 134 — the step\'s contexts recorded zero CSP violations', csp134.length === 0, JSON.stringify(csp134.slice(0, 3)))
     }
 
     // ── step 9 — the skeleton streams first ──

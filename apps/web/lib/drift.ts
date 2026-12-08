@@ -21,8 +21,9 @@ import { DEPLOY_WORDS, fileLabel, SNAPSHOT_WORDS, versionLabel } from './deploy.
  * failure on the live side is a cause (`DriftCause`) and the deploy goes on.
  */
 
-/** One file of a deploy's content manifest. `layer` and `category` are a section partial's (its label's and its icon's). */
-export type ManifestEntry = { sha256: string; fingerprint: string; layer?: string; category?: string }
+/** One file of a deploy's content manifest. `layer` and `category` are a section partial's (its label's and its icon's). Story 7.35:
+ *  `settings` is `package.json`'s alone — its hash with the theme's version left out, since every ship moves that (`changedLine`). */
+export type ManifestEntry = { sha256: string; fingerprint: string; layer?: string; category?: string; settings?: string }
 /** `deploys.content_manifest`: relative path → the entry (SCHEMA.sql's comment names the shape) */
 export type ContentManifest = Readonly<Record<string, ManifestEntry>>
 /** A manifest as the comparison reads it — the live theme's has hashes alone */
@@ -80,10 +81,12 @@ export async function contentManifest(
   const out: Record<string, ManifestEntry> = {}
   for (const path of Object.keys(files).sort(byCode)) {
     const section = sections[path]
+    const body = files[path] as string | Uint8Array
     out[path] = {
-      sha256: await sha256Hex(normalizedBytes(files[path] as string | Uint8Array)),
+      sha256: await sha256Hex(normalizedBytes(body)),
       fingerprint: section?.id ?? path,
       ...(section === undefined ? {} : { layer: section.layer, category: section.category }),
+      ...(path === 'package.json' && typeof body === 'string' ? { settings: await sha256Hex(normalizedBytes(body.replace(/^ {2}"version": .*$/m, ''))) } : {}),
     }
   }
   return out

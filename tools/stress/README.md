@@ -4,17 +4,18 @@ Closes **Round 1 decision 10**, open since round 1 and blocking `MEASUREMENTS.md
 
     pnpm install           # at the repo root, once — compile.js resolves @inflozo/section-runtime through the workspace
     npm install            # here
-    node build.js          # compile the stress sections (the run prints how many) — every archetype over every template
-                           # its scope allows (R-7 keeps a query-carrying kind off error.hbs),
-                           # and since Story 5.19 the feed as a secondary feed once per Source — assemble, gate, zip — Node 24
+    node build.js          # compile the stress sections (the run prints how many) — each template stacked with the kinds its
+                           # scope allows, every render naming its target (Story 7.35, DW-296), and since Story 5.19 the
+                           # feed as a secondary feed once per Source — assemble, gate, zip — Node 24
     node gate.js theme     # the AD-34 two-checker verdict (gscan 4.49.7 + 6.4.2)
 
 `sections.js` holds the annotated-HTML archetypes, one per kind, sized from `sections-inventory.md`
 against the spike's toy hero — the ~7.4x Round 1 measured and could not re-measure because no
 fixture was checked in; the sizes are `MEASUREMENTS.md` §14's, dated — before Story 5.24c moved the header's and
 footer's navigation and pricing's tiers onto Ghost's own helpers and queries, which made those three smaller. Each archetype declares its
-own `{{#get}}` queries and the template it renders at, and `test-vocabulary.mjs` renders it there
-(Story 5.24c, DW-125).
+own `{{#get}}` queries (Story 5.24c, DW-125) and the templates it may stand on (`STANDS`; Story 7.35, DW-296): the header and
+footer on `default.hbs` alone, a feed on the lists, the article on post and page, a query never on `error.hbs`. `test-vocabulary.mjs`,
+which CI runs, holds each template's stack to what the runtime accepts, both ways.
 
 `compile.js` is a **thin CommonJS adapter** over `@inflozo/section-runtime`, which is where
 the pipeline now lives (Story 4.2). It runs **as decided**, not as the spike ships it: AD-5

@@ -236,13 +236,14 @@ DOCS = [
   'run prints its own count.'),
  ('tools/stress/build.js', 'tool', 'The stress fixture',
   'Builds a deliberately heavy stress theme, prints its own section count and the compile budget. The measurement '
-  'behind AD-11.'),
+  'behind AD-11. Since Story 7.35 (DW-296) every render names its target, so a section on a template whose scope '
+  'refuses it stops the build.'),
  ('tools/stress/gate.js', 'tool', 'The stress fixture\'s gscan run',
   'Runs the gscan version each Ghost major actually BUNDLES — 4.49.7 for Ghost 5, 6.4.2 for Ghost 6 — over the stress '
   'fixture, on tools/stress\'s own npm install. Running one gscan twice with different flags looks equivalent and is not. '
-  'Since Story 7.7 it is the stress fixture\'s alone (DW-296, Story 7.35): the product\'s gate is '
+  'Since Story 7.7 it is the stress fixture\'s alone: the product\'s gate is '
   '@inflozo/theme-compiler/gate (gscanGate, runGscan), which CI and the theme-assembly recorder run.'),
- ('tools/stress/sections.js', 'tool', 'Fixture sections', 'The annotated HTML the fixture compiles.'),
+ ('tools/stress/sections.js', 'tool', 'Fixture sections', 'The annotated HTML the fixture compiles, and the templates each kind may stand on.'),
  ('tools/stress/test-vocabulary.mjs', 'tool', 'Proof the vocabulary describes what was executed',
   "Story 4.1's control. Runs packages/library's validator over sections.js's eight EXECUTED "
   'archetypes and over the on-disk reference fixture: if the settled grammar cannot describe the '

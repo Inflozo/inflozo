@@ -26,8 +26,8 @@
 //   A32  a gated post.hbs                                      ← not derivable yet: Orbit Weekly carries no gated subject;
 //                                                                the row lands with the fixture, from the markup's `access`
 //   an empty tag                                               ← the paginating design's `empty` row, at its own target
-//   the six synthesized stacks                                 ← Epic 7's templates, not designs; they join this list as
-//                                                                directories when the compiler synthesizes them (Story 7.35)
+//   the six synthesized stacks                                 ← templates, not designs: Story 15.2's, because Page and Error
+//                                                                synthesize to nothing until Epic 10
 // A design whose markup gates by member (`data-members=`) is photographed once per visitor. A design whose category
 // carries R-124's Member visibility row (`carriesMemberVisibility`, read off R-113's register — the rule the editor and
 // `/pilots` draw Show to by) is photographed once per Show-to audience as a visitor it HIDES from — an arm shown to its

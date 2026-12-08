@@ -5713,7 +5713,7 @@ resolution: Story 6.5's Dev (2026-10-05) built the planned expression and AD-30 
   `dark-override.test.ts` (the I/O matrix's rows, each rule's specificity) and in the keyboard gate's agreement sweep
   (`tools/keyboard/mode.spec.mjs`: the theme's way equals the canvas's way, element by element, from each input alone,
   under every reference pack, behind a withheld-block control). Epic 7's token block appends it (Story 7.4); the editor
-  stamps the same hook. The on-Ghost reading is MEASUREMENTS §69 (DW-318), and a compiled theme's is Story 7.35's.
+  stamps the same hook. The on-Ghost reading is MEASUREMENTS §69 (DW-318), and a compiled theme's is §97 (Story 7.35).
 severity: high
 origin: Story 5.6's Create run (2026-09-18), read in the normative documents. `ARCHITECTURE-SPINE.md:345`
   (AD-30) says **Background role** "is a Style Pack swatch role, so it resolves through the token block and
@@ -8440,7 +8440,12 @@ resolution: Story 5.24d's Dev (2026-10-01): the wizard's `alive` ref is set `tru
 plain: The big test theme that proves Ghost accepts Inflozo's output at scale puts some sections on pages where they
   cannot work — a list of posts on a single post's page, for example. Ghost still accepts the theme, so nothing is
   broken, but the test proves less than it could, and it cannot yet be checked the way a customer's theme is.
-status: open
+status: done 2026-12-08 (Story 7.35)
+resolution: Story 7.35's Dev (2026-12-08): `tools/stress/sections.js` names the templates each kind may stand on (`STANDS`), `stackFor`
+  cycles what a template allows up to its count, the header and footer stand on `default.hbs`, and every render in `build.js` names its
+  target. No matrix row was needed: `custom-stress.hbs` reads the static-route row since Story 7.16b. `test-vocabulary.mjs` holds each
+  template's stack to what the runtime accepts, both ways, in `pnpm check`: red with a feed put on post, with a query put on error and
+  with a kind kept off a template that takes it. Built: no leak, 0 errors and 0 warnings on both gscans (MEASUREMENTS §14).
 severity: low
 origin: Story 5.24c's Create (2026-09-29), executed read-only in a scratch copy of `tools/stress/`: rendering the stack
   with each template named refuses the feed on post, page and error (`"posts" is not a field of the post scope`), and
@@ -11603,8 +11608,8 @@ plain: The new nightly check on your test site had not run by the time it was re
 status: open
 severity: low
 origin: Story 7.34's Review (2026-12-08). No `schedule` run of `fidelity.yml` by 09:39 UTC, first due 16:23 UTC. The one run by hand is green.
-owner: Story 7.35's Dev, whose card and spec carry it with its id (R-195). Story 7.34's Deploy (10:20 UTC) and Story 7.35's Create (10:27 UTC) both came before
-  the run was due.
+owner: Story 7.35's Review, whose card and spec carry it with its id (R-195). Story 7.34's Deploy (10:20 UTC), Story 7.35's Create (10:27 UTC) and its Dev (11:30 UTC) all came
+  before the run was due, and the owner said at Dev to let the Review read it (2026-12-08).
 location: `.github/workflows/fidelity.yml`
 reason: only GitHub can start it, and the `GITHUB_TOKEN` we hold is read only.
 

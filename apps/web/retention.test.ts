@@ -14,7 +14,7 @@ import {
 import { droppedKeys } from './lib/preflight.ts'
 import { PREFLIGHT_WORDS } from './lib/preflight.ts'
 import { DEPLOY_WORDS, deployError } from './lib/deploy.ts'
-import { DRIFT_WORDS, type ContentManifest } from './lib/drift.ts'
+import { contentManifest, DRIFT_WORDS, type ContentManifest } from './lib/drift.ts'
 import { pruneProject, strictPlan, type RetentionIo } from './server/retention.ts'
 
 const P = '00000000-0000-4000-8000-0000000000aa'
@@ -362,6 +362,16 @@ test('7.23a: the Changed line, the matrix\'s four — "First deploy" with no ear
   const fonts = m({ 'assets/fonts/a.woff2': '1', 'assets/fonts/b.woff2': '2' })
   assert.equal(changedLine(m({ 'assets/fonts/a.woff2': '9', 'assets/fonts/b.woff2': '8' }), { version: '4.0.0', manifest: fonts }), 'Changed: Font')
   assert.equal(changedLine(m({ 'assets/fonts/c.woff2': '1', 'assets/fonts/b.woff2': '2' }), { version: '4.0.0', manifest: fonts }), 'No changes since v4')
+})
+
+test('7.35: the version alone moving in package.json is no change — every ship moves it, so "Theme settings" was on every row and "No changes since" on none; a setting that moved is still named, and so is a deploy stored before the second hash', async () => {
+  const shipped = (version: string, perPage: number) => contentManifest({ 'package.json': `${JSON.stringify({ name: 'inflozo-notes', version, config: { posts_per_page: perPage } }, null, 2)}\n`, 'index.hbs': 'a' }, {})
+  const [v1, v2, v3] = [await shipped('1.0.0', 12), await shipped('2.0.0', 12), await shipped('3.0.0', 40)]
+  assert.notEqual(v2['package.json']?.sha256, v1['package.json']?.sha256, 'the drift check still reads every byte')
+  assert.equal(changedLine(v2, { version: '1.0.0', manifest: v1 }), 'No changes since v1')
+  assert.equal(changedLine(v3, { version: '2.0.0', manifest: v2 }), 'Changed: Theme settings')
+  const old = { ...v1, 'package.json': { sha256: v1['package.json']?.sha256 ?? '', fingerprint: 'package.json' } }
+  assert.equal(changedLine(v2, { version: '1.0.0', manifest: old }), 'Changed: Theme settings')
 })
 
 const accepted = (n: number, over: Partial<AcceptedRow> = {}): AcceptedRow =>
