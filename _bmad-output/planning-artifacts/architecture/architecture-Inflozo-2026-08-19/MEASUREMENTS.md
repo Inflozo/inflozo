@@ -9354,6 +9354,7 @@ The walk on the hosted project: 0 FAIL, 135 PASS; its two accounts, their rows a
   now `@inflozo/section-runtime/picture`, as DW-323 did for the font pool.
 - **A file cut short is refused by `createImageBitmap`,** which is why the decode needs no check of its own: a JPEG, a PNG and a WebP cut at 2, 20, 50, 90 and 99.9 % of their bytes were each
   refused in Chromium, and each whole file, the control, was taken. An `<img>` took every one of the cut files.
-- **The deployed app, at Story 8.1's Review (2026-12-08):** the same walk on `app.inflozo.com` (`46132af6`): 0 FAIL, 135 PASS. The worker's file and the `.wasm` are served by Vercel with no
+- **The deployed app, at Story 8.1's Review (2026-12-08):** the same walk on `app.inflozo.com` (`46132af6`): 0 FAIL, 135 PASS; and with the Review's
+  patches and checks (`71385b8a`): 0 FAIL, 143 PASS. The worker's file and the `.wasm` are served by Vercel with no
   policy, and the encoder ran.
 - **What this does NOT say.** Nothing about a real Safari (§98); and nothing about a file cut short in Safari or Firefox, which no one here has asked.

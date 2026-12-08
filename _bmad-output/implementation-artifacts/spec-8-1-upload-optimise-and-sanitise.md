@@ -245,13 +245,19 @@ to the page).
 **The Review's results (2026-12-08):**
 - **The walk on `app.inflozo.com`, on the owner's go in the session: green on the Dev deployment** (`46132af6`, `dpl_BZB2PRE92DSjVu89kLogdud6dHmA`, CI's jobs green, the full `pnpm keyboard`
   among them): 0 FAIL, 135 PASS, users 29 before and after. So the encoder Safari needs runs as Vercel serves it.
+- **And on the Review's own version** (`71385b8a`, `dpl_CwsBKEJJYhmBHEiuYrXuHzsphfF4`, CI's jobs green, the new browser checks among them), with the review's checks in the walk: **0 FAIL, 143 PASS**,
+  users 29 before and after. The connection really taken away part-way leaves the page where it is; Postgres itself refuses the second of two copies; Safari's encoder weighs 223,522 bytes beside the
+  browser's own 223,406.
+- **Seven runs, on the owner's two goes; why five were not whole.** Two on the review's own new check: the walk's slow-line setting overrode its "go offline", so it never was. Two on the second
+  upload of a photo, stuck on "Optimizing…" for over a minute. That was then caught with a trace in the page (the seventh run): the image was made in 0.8 s and the call sent at once, but it reached Vercel 69 s
+  later and was answered in 1.7 s. So it was held between this computer and Vercel (DW-204's kind), and nothing of the page's. The walk now waits it out, and the page gives up at two minutes with Try again.
 - **Read apart, signed out:** `POST /assets/upload` is 401, `no-store` and no redirect, over six bodies (control: a path beside it redirects). The worker's file and both `.wasm` files carry no
   content-security policy, and the deployed worker made a see-through WebP from the sign-in page, which was itself refused the same compile.
 - **The schema (R-99): nothing owed.** Every column, key, grant and policy the code uses was read off production, read only. The `assets` bucket is private, with no size or type limit (DW-437).
 - **The two packages:** at their pins, npm's own hashes, and no advisory for either (control: `dompurify` 2.0.0 has 27).
 - **Each defect was seen red first, or its fix seen red under a planted reversion:** the lost connection and the lost focus against Dev's own code, the rest by reversion.
 
-**For the Review to read:** the walk on `app.inflozo.com`, which is also the first time the worker's file is served by Vercel; and the full `pnpm keyboard`, of which Dev ran only the skip link
+**Dev left for the Review, and it is read above:** the walk on `app.inflozo.com`, which is also the first time the worker's file is served by Vercel; and the full `pnpm keyboard`, of which Dev ran only the skip link
 (CI runs it all).
 
 **Real infrastructure (R-82):** Supabase's Auth, database and Storage (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`). Vercel has served it since the Dev push. Resend,

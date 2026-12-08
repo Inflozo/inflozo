@@ -255,7 +255,8 @@ try {
   /** The line that says this, waited for: what it says in full, or what the lines say instead */
   const line = async (page, sentence) => {
     const one = lines(page).filter({ hasText: sentence }).first()
-    await one.waitFor({ timeout: 30_000 }).catch(() => {})
+    // a call has been held for 69 seconds between this browser and Vercel, and answered at once when it got there (DW-204)
+    await one.waitFor({ timeout: 100_000 }).catch(() => {})
     return ((await one.count()) > 0 ? await one.innerText() : (await lines(page).allInnerTexts()).join(' | ')).replace(/\s+/g, ' ')
   }
   const axe = async (page, what) => {
@@ -334,9 +335,10 @@ try {
     for (let i = 0; i < 50 && log.windows.length === opened; i += 1) await page.waitForTimeout(100)
     check(`${name}, from the keyboard, opens the file window, for several`, log.windows.length === opened + 1 && log.windows.at(-1).isMultiple())
   }
-  // a slow line, so the byte count is really seen to move
+  // a slow line, so the byte count is really seen to move; and none at all, through the same session, whose word the browser takes
+  // over Playwright's own `setOffline` once it has been given
   const cdp = await main.c.newCDPSession(page)
-  const slow = (bytes) => cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 20, downloadThroughput: -1, uploadThroughput: bytes })
+  const slow = (bytes, offline = false) => cdp.send('Network.emulateNetworkConditions', { offline, latency: bytes < 0 ? 0 : 20, downloadThroughput: -1, uploadThroughput: bytes })
   await slow(300 * 1024)
   await choose(page, file('photo.jpg', photo))
   await page.waitForFunction(() => /\d+ [KM]B of /.test(document.querySelector('ul[aria-label="Uploads"]')?.textContent ?? ''), null, { timeout: 60_000 })
@@ -365,7 +367,8 @@ try {
   // ── the same one again
   const puts = log.puts
   await choose(page, file('photo.jpg', photo))
-  check('the same image again', (await line(page, 'photo.jpg is already in your library.')).startsWith('photo.jpg is already'))
+  const twin = await line(page, 'photo.jpg is already in your library.')
+  check('the same image again', twin.startsWith('photo.jpg is already'), `${twin} (${log.posts} calls made)`)
   check('… nothing sent, and no second row', log.puts === puts && (await rows()).length === 1 && (await tiles(page).count()) === 1)
   await lines(page).getByRole('button', { name: 'Dismiss photo.jpg' }).click()
   check('… and its line goes when it is dismissed, the focus kept on the page', (await lines(page).count()) === 0 && (await page.evaluate(() => document.activeElement?.id)) === 'assets-heading')
@@ -504,7 +507,7 @@ try {
   await page.route('**/assets/upload', async (route) => {
     if (route.request().postDataJSON().intent !== 'done') return route.continue()
     const response = await route.fetch()
-    await main.c.setOffline(true)
+    await slow(-1, true)
     return route.fulfill({ response })
   })
   await choose(page, ...pair.map((b, i) => file(`pair-${i + 1}.jpg`, b)))
@@ -512,14 +515,14 @@ try {
   await page.waitForTimeout(2500)
   check('the connection gone part-way: the page stays, with the one that failed', (await still()) && (await line(page, "pair-2.jpg didn't upload.")).startsWith("pair-2.jpg didn't upload.") && (await rows()).length === online + 1, page.url())
   await page.unroute('**/assets/upload')
-  await main.c.setOffline(false)
+  await slow(-1)
   await lines(page).getByRole('button', { name: 'Try again' }).click()
   await toasted(page)
   check('… and it lands when the connection is back', (await rows()).length === online + 2 && (await lines(page).count()) === 0)
 
   // ── another page of the app, part-way (under the internal prefix a link leaves it, so this is a deployed app's alone)
   if (PREFIX === '') {
-    await slow(60 * 1024)
+    await slow(30 * 1024)
     await choose(page, file('away.jpg', await picture(lab, { w: 2000, h: 1500, type: 'image/jpeg', quality: 0.9, seed: 71, grain: 3 })))
     await page.waitForFunction(() => /\d+ [KM]B of /.test(document.querySelector('ul[aria-label="Uploads"]')?.textContent ?? ''), null, { timeout: 60_000 })
     await page.locator('nav[aria-label="Sections"] a:visible', { hasText: 'Sites' }).click()
