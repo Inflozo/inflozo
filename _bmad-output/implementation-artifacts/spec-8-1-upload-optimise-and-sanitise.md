@@ -260,22 +260,33 @@ to the page).
 **Dev left for the Review, and it is read above:** the walk on `app.inflozo.com`, which is also the first time the worker's file is served by Vercel; and the full `pnpm keyboard`, of which Dev ran only the skip link
 (CI runs it all).
 
+**Deploy (2026-12-08):**
+
+**Deployment: `dpl_CwsBKEJJYhmBHEiuYrXuHzsphfF4`** (`inflozo-2a2lcdqcf-umangkagathara.vercel.app`), READY, target production, built from `71385b8a` (the Review's commit), and what `app.inflozo.com` and
+`inflozo.com` both serve.
+- Read with `VERCEL_TOKEN`, `VERCEL_TEAM_ID` and `VERCEL_PROJECT`, none printed. Signed out, `https://app.inflozo.com/assets` answers 307 to `/sign-in`; `/sign-in` and `https://inflozo.com/` answer 200.
+- **CI on `71385b8a`, green** (`GITHUB_TOKEN`, read only): run 48095693805 and the Render matrix 48095693757. The Review's last commit, `3adeb2f8`, changes no app code; its own CI was still running.
+- **Schema:** none. The story has no migration; `SCHEMA.sql`'s change is a comment.
+- **The walk was not run again:** it is green on this same deployment (the Review's results, 143 PASS).
+- **The owner's six test files** are in `~/Downloads/inflozo-images/`: three stock photos from picsum.photos, `portrait.jpg` saved on its side with the camera's "turn me" mark, so step 3 tests it; a
+  `logo.svg` coloured by `<style>`, with a script and an `onclick`, which `cleanSvg` turned into two coloured shapes with neither and nothing lost; `too-big.jpg` at 11.1 MB; and a one-page `notes.pdf`.
+
 **Real infrastructure (R-82):** Supabase's Auth, database and Storage (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`). Vercel has served it since the Dev push. Resend,
 Dodo and the Ghost test server T1 are not touched by this story.
 
 ## Owner's manual test
 
-**Before you start:** Deploy puts six test files in a folder on this computer, `~/Downloads/inflozo-images/`: `photo.jpg`, `street.jpg`, `portrait.jpg`, `logo.svg`,
-`too-big.jpg` and `notes.pdf`. Use your own account. The images you upload stay in your library; deleting comes with Story 8.4.
+**Before you start:** six test files are in a folder on this computer, `~/Downloads/inflozo-images/`: `photo.jpg`, `street.jpg`, `portrait.jpg`, `logo.svg`, `too-big.jpg` and `notes.pdf`. Sign in
+with your own account. The images you upload stay in your library; deleting comes with Story 8.4.
 
-1. **URL:** `https://app.inflozo.com/assets` *(confirmed at Deploy)*. **Screen:** Assets, from the side menu. **See:** a large dashed coral box, "Drop images — we'll optimize them ✨", a
-   **Choose files** button, "JPG, PNG, SVG or WebP · up to 10 MB each", and "Images are optimized (WebP, max 2400 px); originals aren't stored".
-2. **Screen:** the same. **Do:** press **Choose files** and pick `photo.jpg`. **See:** a line for it that says "Optimizing…", then counts up, such as "240 KB of 610 KB". Then a note at
-   the bottom, "Optimized: … → …" with a much smaller second number, and the photo as the first image on the page.
-3. **Do:** drag `street.jpg` and `portrait.jpg` together from the folder onto the page, and hold before you let go. **See:** the dashed coral box covers the page. Let go: a line
-   each, then "Optimized 2 images: … → …", and both appear, `portrait.jpg` upright.
-4. **Do:** press **Upload** (top right) and pick `logo.svg`. **See:** the logo, red and blue as in the file. Move the mouse over it: its name and size.
-5. **Do:** press **Upload** and pick `photo.jpg` again. **See:** "photo.jpg is already in your library." and no second copy.
-6. **Do:** drag `too-big.jpg` and `notes.pdf` onto the page. **See:** two lines, one saying the file is over 10 MB, the other "notes.pdf isn't a JPG, PNG, SVG or WebP." Neither
-   is added. Reload the page: your four images are still there.
-7. **Only if you have a Mac or an iPad:** open the same page in **Safari** and upload any photo. **See:** the same as step 2.
+1. **URL:** `https://app.inflozo.com/assets`. **Screen:** Assets, from the side menu. **See:** a large dashed coral box, "Drop images — we'll optimize them ✨", a **Choose files** button, "JPG, PNG, SVG
+   or WebP · up to 10 MB each", and "Images are optimized (WebP, max 2400 px); originals aren't stored".
+2. **URL:** `https://app.inflozo.com/assets`. **Do:** press **Choose files** and pick `photo.jpg`. **See:** a line for it that says "Optimizing…", then counts up, such as "240 KB of 610 KB". Then a note
+   at the bottom, "Optimized: 4.2 MB → …" with a much smaller second number, and the photo as the first image on the page.
+3. **URL:** `https://app.inflozo.com/assets`. **Do:** drag `street.jpg` and `portrait.jpg` together from the folder onto the page, and hold before you let go. **See:** the dashed coral box covers the
+   page. Let go: a line each, then "Optimized 2 images: … → …", and both appear, the dog in `portrait.jpg` upright.
+4. **URL:** `https://app.inflozo.com/assets`. **Do:** press **Upload** (top right) and pick `logo.svg`. **See:** the logo, a red circle and a blue square. Move the mouse over it: its name and size.
+5. **URL:** `https://app.inflozo.com/assets`. **Do:** press **Upload** and pick `photo.jpg` again. **See:** "photo.jpg is already in your library." and no second copy.
+6. **URL:** `https://app.inflozo.com/assets`. **Do:** drag `too-big.jpg` and `notes.pdf` onto the page. **See:** two lines, "too-big.jpg is 11.1 MB. Images can be up to 10 MB each." and "notes.pdf isn't
+   a JPG, PNG, SVG or WebP." Neither is added. Reload the page: your four images are still there.
+7. **Only if you have a Mac or an iPad. URL:** `https://app.inflozo.com/assets`, in **Safari**. **Do:** upload any photo. **See:** the same as step 2.
