@@ -176,7 +176,7 @@ development_status:
   epic-7-retrospective: optional
 
   epic-8: in-progress
-  8-1-upload-optimise-and-sanitise: in-progress
+  8-1-upload-optimise-and-sanitise: done
   8-2-the-library-grid: backlog
   8-3-the-quota-meter: backlog
   8-4-usage-tracking-and-safe-deletion: backlog

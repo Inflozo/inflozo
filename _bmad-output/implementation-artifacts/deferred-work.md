@@ -11672,3 +11672,16 @@ added: Story 8.1's Review (2026-12-08), three more ways round the upload route t
   their owner may delete; and a token whose session was ended (R-223) may still reach that folder until it expires, at most an hour (read, not executed).
 location: `supabase/migrations/20260904120000_complete_schema.sql:1559` (`assets_owner`) · Story 8.1's upload route
 reason: nobody but the owner has an account before launch, deleting an account empties its folder, and what counts as room used is 8.3's to decide.
+
+## Deferred from: spec-8-1-upload-optimise-and-sanitise's owner test (2026-12-08)
+
+### DW-438: nobody has uploaded an image in a real Safari
+
+plain: Safari cannot shrink photos the way other browsers do, so on a Mac or an iPad Inflozo uses its own tool for it. That tool is tested by making Chrome
+  behave like Safari, but nobody has tried it in Safari itself.
+status: open
+severity: medium
+origin: Story 8.1's owner test (2026-12-08): step 7, the only look at Safari, was optional and was not walked (no Safari in Vercel's request rows).
+owner: Story 15.1 (the E2E suite), whose card carries it with its id (R-195).
+location: `apps/web/lib/prepare-image.ts` · `apps/web/lib/webp.worker.ts`
+reason: there is no Safari on the owner's machine; CI and the walk run the same encoder in Chromium with `toBlob` answering a PNG, as Safari's does.

@@ -2,9 +2,9 @@
 title: 'Story 8.1 — Upload, optimise and sanitise'
 type: 'feature'
 created: '2026-12-08'
-status: 'in-review'
+status: 'done'
 baseline_commit: '74bf11ca33b0649bd23b222979892767211e347e'
-owner_test: pending
+owner_test: passed
 review_loop_iteration: 0
 context: ['{project-root}/_bmad-output/implementation-artifacts/epic-8-context.md']
 ---
@@ -290,3 +290,18 @@ with your own account. The images you upload stay in your library; deleting come
 6. **URL:** `https://app.inflozo.com/assets`. **Do:** drag `too-big.jpg` and `notes.pdf` onto the page. **See:** two lines, "too-big.jpg is 11.1 MB. Images can be up to 10 MB each." and "notes.pdf isn't
    a JPG, PNG, SVG or WebP." Neither is added. Reload the page: your four images are still there.
 7. **Only if you have a Mac or an iPad. URL:** `https://app.inflozo.com/assets`, in **Safari**. **Do:** upload any photo. **See:** the same as step 2.
+
+## Owner's test findings
+
+**Owner's test (owner, 2026-12-08): passed.** The owner replied *"passed"* on the deployed site, `https://app.inflozo.com`. No findings.
+
+**What Vercel's request rows showed before the record** (`VERCEL_TOKEN`, `VERCEL_TEAM_ID`, read only; times UTC, 2026-12-08; desktop Chrome). The site moved from `dpl_CwsBKEJJYhmBHEiuYrXuHzsphfF4` to
+`dpl_CHxTnFeZBSvFffjyaB4fr4WSC3pC` (`3adeb2f8`, the same app code) at about 17:28, part-way through.
+- **Step 1:** signed in and on `/assets` at 17:27:09.
+- **Steps 2 to 4:** four uploads, at 17:27:43, 17:28:46, 17:28:53 and 17:29:26: each two `POST /assets/upload`, both 200, then the new tile's own image.
+- **Step 5:** at 17:29:43, one `POST` and no second, which is "already in your library".
+- **Step 6:** nothing sent, as it should be, then the reload at 17:30:30.
+- **Step 7, the optional one:** no Safari in the rows, so nobody has seen this in a real Safari yet (DW-438).
+- The words on screen are recorded on the owner's word.
+
+His four images stay in his library, as the test says. Nothing to clean up.

@@ -10363,6 +10363,8 @@ walk: as Free, `#credits` reads `aria-checked="true"`, `aria-disabled="true"` an
 saves — "Saving…", then the stored value flipped and read back (DW-420)
 **And** *(given an owner by the Next.js hotfix, 2026-12-08)* the deployed editor walk passes from its first step to its last: its steps that
 predate Ship it and History are re-expected, and it reads a server action's answer in the page, never by `response.text()` (DW-432)
+**And** *(given an owner by Story 8.1's owner test, 2026-12-08)* a photo is uploaded on `/assets` in a real Safari, on a Mac or an iPad, and comes
+out as WebP with its smaller sizes: until then the fallback encoder has run in Chromium alone (DW-438)
 
 **Owner test:** none (automated). · **Verification:** production stack, T1–T3 (R-82).
 
