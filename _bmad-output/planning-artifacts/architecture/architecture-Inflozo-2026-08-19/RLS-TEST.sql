@@ -3850,3 +3850,163 @@ set storage.allow_delete_query = 'true';
 delete from storage.objects where name like '83838383-8300-0000-0000-00000000000%';
 reset storage.allow_delete_query;
 delete from auth.users where id in ('83838383-8300-0000-0000-000000000001','83838383-8300-0000-0000-000000000002');
+
+-- ============================================================================
+-- Story 8.5 — a replace of an image's file, and the facts S10d reads. `add_asset()` keeps the customer's own file type and size;
+-- `replace_asset()` moves a row's files within the cap it is handed, counting the old row out and the new one in, under the
+-- account's own lock, and is the service role's; another account's id is `gone`; `path` is always the original's (DW-439); and a
+-- customer's own session renames its own image and nothing more. With 20261209120200 withheld this block ABORTS at its first call.
+-- ============================================================================
+reset role;
+delete from auth.users where id in ('85858585-8500-0000-0000-000000000001','85858585-8500-0000-0000-000000000002');
+insert into auth.users(id) values ('85858585-8500-0000-0000-000000000001'),('85858585-8500-0000-0000-000000000002');
+insert into public.projects(id,user_id,name,slug,style_pack) values
+  ('85858585-8502-0000-0000-000000000001','85858585-8500-0000-0000-000000000001','R85','r85','{}');
+
+set role service_role;
+do $$
+declare
+  a constant uuid = '85858585-8500-0000-0000-000000000001';
+  b constant uuid = '85858585-8500-0000-0000-000000000002';
+  r jsonb;
+begin
+  -- (1) the upload keeps the customer's own file: its type and its size
+  r = public.add_asset(jsonb_build_object('id', '85858585-8501-0000-0000-000000000001', 'user_id', a, 'path', a || '/1/original.webp',
+        'display_name', 'harbour.jpg', 'bytes', 60, 'stored_bytes', 100, 'mime', 'image/webp', 'w', 900, 'h', 600, 'hash', 'h851',
+        'renditions', jsonb_build_object('400', a || '/1/400.webp', 'original', a || '/1/original.webp'),
+        'source_mime', 'image/jpeg', 'source_bytes', 1300), 1000);
+  if r is distinct from '{"added": true, "used": 100}'::jsonb then raise exception 'FAIL (8.5): the first upload answered %', r; end if;
+  if not exists (select 1 from public.assets where id = '85858585-8501-0000-0000-000000000001'
+                   and source_mime = 'image/jpeg' and source_bytes = 1300 and replaced_at is null) then
+    raise exception 'FAIL (8.5): add_asset did not keep the customer''s own file type and size'; end if;
+  raise notice 'PASS (8.5): add_asset keeps the customer''s own file type and size, and a new image is not replaced';
+  -- a second image of A's with no source (a row as before 8.5), and one of B's
+  r = public.add_asset(jsonb_build_object('id', '85858585-8501-0000-0000-000000000002', 'user_id', a, 'path', a || '/2/original.webp',
+        'display_name', 'street.jpg', 'bytes', 50, 'stored_bytes', 50, 'mime', 'image/webp', 'hash', 'h852',
+        'renditions', jsonb_build_object('original', a || '/2/original.webp')), 1000);
+  if r is distinct from '{"added": true, "used": 150}'::jsonb then raise exception 'FAIL (8.5): a row with no source answered %', r; end if;
+  r = public.add_asset(jsonb_build_object('id', '85858585-8501-0000-0000-000000000003', 'user_id', b, 'path', b || '/3/original.webp',
+        'display_name', 'B''s', 'bytes', 10, 'stored_bytes', 10, 'mime', 'image/webp', 'hash', 'h853',
+        'renditions', jsonb_build_object('original', b || '/3/original.webp')), 1000);
+  if r ->> 'added' is distinct from 'true' then raise exception 'FAIL (8.5): B''s image answered %', r; end if;
+  -- (2) the source is one of the four accepted types, and a size
+  begin
+    perform public.add_asset(jsonb_build_object('id', gen_random_uuid(), 'user_id', a, 'path', a || '/4/original.webp', 'display_name', 'x',
+      'bytes', 1, 'stored_bytes', 1, 'mime', 'image/webp', 'hash', 'h854', 'renditions', jsonb_build_object('original', a || '/4/original.webp'),
+      'source_mime', 'image/gif', 'source_bytes', 5), 1000);
+    raise exception 'FAIL (8.5): a GIF was kept as an image''s source';
+  exception when check_violation then raise notice 'PASS (8.5): a source that is not one of the four accepted types is 23514'; end;
+  begin
+    perform public.add_asset(jsonb_build_object('id', gen_random_uuid(), 'user_id', a, 'path', a || '/4/original.webp', 'display_name', 'x',
+      'bytes', 1, 'stored_bytes', 1, 'mime', 'image/webp', 'hash', 'h854', 'renditions', jsonb_build_object('original', a || '/4/original.webp'),
+      'source_mime', 'image/png', 'source_bytes', 0), 1000);
+    raise exception 'FAIL (8.5): a source of 0 bytes was kept';
+  exception when check_violation then raise notice 'PASS (8.5): a source of 0 bytes is 23514'; end;
+  -- (3) DW-439: a row whose `path` is not its original is refused; the two above, whose `path` is, are the control
+  begin
+    insert into public.assets(id, user_id, path, display_name, bytes, stored_bytes, mime, hash, renditions)
+      values (gen_random_uuid(), a, a || '/5/elsewhere.webp', 'x', 1, 1, 'image/webp', 'h855', jsonb_build_object('original', a || '/5/original.webp'));
+    raise exception 'FAIL (8.5): a row whose path is not its original was written — the nightly pass could take the file it names';
+  exception when check_violation then raise notice 'PASS (8.5): a row whose path is not its original is 23514 (DW-439)'; end;
+  -- the index row a replace must leave alone, and a renditions_version a replace must put back
+  insert into public.asset_usages(asset_id, project_id, user_id)
+    values ('85858585-8501-0000-0000-000000000001', '85858585-8502-0000-0000-000000000001', a);
+  update public.assets set renditions_version = 2 where id = '85858585-8501-0000-0000-000000000001';
+end $$;
+reset role;
+
+set role service_role;
+do $$
+declare
+  a constant uuid = '85858585-8500-0000-0000-000000000001';
+  b constant uuid = '85858585-8500-0000-0000-000000000002';
+  one constant uuid = '85858585-8501-0000-0000-000000000001';
+  made timestamptz = (select created_at from public.assets where id = '85858585-8501-0000-0000-000000000001');
+  next jsonb;
+  r jsonb;
+begin
+  next = jsonb_build_object('user_id', a, 'path', a || '/9/original.webp', 'bytes', 140, 'stored_bytes', 151, 'mime', 'image/webp',
+    'w', 1200, 'h', 800, 'hash', 'h859', 'renditions', jsonb_build_object('800', a || '/9/800.webp', 'original', a || '/9/original.webp'),
+    'source_mime', 'image/png', 'source_bytes', 610, 'display_name', 'ignored', 'id', gen_random_uuid(), 'created_at', '2000-01-01');
+  -- (4) one byte over: 150 − 100 + 151 = 201 against 200. Nothing moves, and the answer is the total as it stands
+  r = public.replace_asset(one, next, 200);
+  if r is distinct from '{"replaced": false, "used": 150}'::jsonb then raise exception 'FAIL (8.5): a replace one byte over answered %', r; end if;
+  if not exists (select 1 from public.assets where id = one and hash = 'h851' and path = a || '/1/original.webp' and stored_bytes = 100) then
+    raise exception 'FAIL (8.5): a refused replace moved the row'; end if;
+  raise notice 'PASS (8.5): a replace one byte over the cap moves nothing, counting the old row out';
+  -- (4b) EXECUTED: the call just made, the first of this transaction, holds the account's own exclusive lock — `add_asset`'s key, so
+  -- an upload and a replace at once wait for each other
+  if not exists (select 1 from pg_locks l, lateral (select hashtextextended('add_asset:' || a::text, 0) k) key
+                  where l.locktype = 'advisory' and l.pid = pg_backend_pid() and l.mode = 'ExclusiveLock' and l.granted
+                    and l.objsubid = 1 and l.classid = ((key.k >> 32) & 4294967295)::oid and l.objid = (key.k & 4294967295)::oid) then
+    raise exception 'FAIL (8.5): replace_asset holds no exclusive lock on the account — a replace and an upload could both take the last of the room'; end if;
+  raise notice 'PASS (8.5): replace_asset holds add_asset''s own lock on the account';
+  -- (5) another account's id is gone, and so is an id that is no row; neither moves anything
+  r = public.replace_asset('85858585-8501-0000-0000-000000000003', next, 1000);
+  if r is distinct from '{"gone": true}'::jsonb then raise exception 'FAIL (8.5): another account''s image answered %', r; end if;
+  if not exists (select 1 from public.assets where id = '85858585-8501-0000-0000-000000000003' and user_id = b and hash = 'h853') then
+    raise exception 'FAIL (8.5): another account''s image moved'; end if;
+  r = public.replace_asset(gen_random_uuid(), next, 1000);
+  if r is distinct from '{"gone": true}'::jsonb then raise exception 'FAIL (8.5): an id that is no row answered %', r; end if;
+  raise notice 'PASS (8.5): another account''s id, and an id that is no row, are gone and move nothing';
+  -- (6) another of the account's images already holds the hash: 23505, as an upload's
+  begin
+    perform public.replace_asset(one, next || '{"hash": "h852"}'::jsonb, 1000);
+    raise exception 'FAIL (8.5): a replace took a hash another image holds';
+  exception when unique_violation then raise notice 'PASS (8.5): a hash another image holds is 23505'; end;
+  -- (7) exactly the cap: the files move, and the image stays the image
+  r = public.replace_asset(one, next, 201);
+  if r is distinct from '{"replaced": true, "used": 201}'::jsonb then raise exception 'FAIL (8.5): a replace at exactly the cap answered %', r; end if;
+  if not exists (select 1 from public.assets where id = one and user_id = a and display_name = 'harbour.jpg' and created_at = made
+      and path = a || '/9/original.webp' and renditions = jsonb_build_object('800', a || '/9/800.webp', 'original', a || '/9/original.webp')
+      and hash = 'h859' and mime = 'image/webp' and w = 1200 and h = 800 and bytes = 140 and stored_bytes = 151
+      and source_mime = 'image/png' and source_bytes = 610 and renditions_version = 1 and replaced_at is not null) then
+    raise exception 'FAIL (8.5): replace_asset did not move the files'' columns and keep the image''s own'; end if;
+  if (select count(*) from public.asset_usages where asset_id = one) <> 1 then
+    raise exception 'FAIL (8.5): a replace touched the usage index'; end if;
+  raise notice 'PASS (8.5): exactly the cap fits; the files move, renditions_version is back to 1, replaced_at is stamped, and the id, name, owner, created_at and usage row stay';
+end $$;
+reset role;
+
+-- (8) a customer's own session: the functions are not its, it renames its own image and changes nothing else
+set role authenticated;
+set request.jwt.claim.sub = '85858585-8500-0000-0000-000000000001';
+do $$
+declare n int;
+begin
+  begin
+    perform public.replace_asset('85858585-8501-0000-0000-000000000001', '{}'::jsonb, 9223372036854775807);
+    raise exception 'FAIL (8.5): authenticated executed replace_asset — a client could choose its own cap';
+  exception when insufficient_privilege then raise notice 'PASS (8.5): authenticated gets % on executing replace_asset', sqlstate; end;
+  update public.assets set display_name = 'boats.jpg' where id = '85858585-8501-0000-0000-000000000001';
+  get diagnostics n = row_count;
+  if n <> 1 then raise exception 'FAIL (8.5, the control): A renamed % of its own images, not 1', n; end if;
+  raise notice 'PASS (8.5, the control): a customer''s own session renames its own image';
+  begin
+    update public.assets set hash = 'mine' where id = '85858585-8501-0000-0000-000000000001';
+    raise exception 'FAIL (8.5): a customer''s own session changed its image''s hash';
+  exception when insufficient_privilege then raise notice 'PASS (8.5): a customer''s own session gets % on its image''s hash', sqlstate; end;
+  update public.assets set display_name = 'taken' where id = '85858585-8501-0000-0000-000000000003';
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FAIL (8.5): A renamed another account''s image'; end if;
+  raise notice 'PASS (8.5): another account''s image is no row to rename';
+end $$;
+reset role;
+set request.jwt.claim.sub = '';
+do $$ begin
+  if not exists (select 1 from public.assets where id = '85858585-8501-0000-0000-000000000001' and display_name = 'boats.jpg' and hash = 'h859')
+     or not exists (select 1 from public.assets where id = '85858585-8501-0000-0000-000000000003' and display_name = 'B''s') then
+    raise exception 'FAIL (8.5): the rename did not land, or another account''s name moved'; end if;
+  -- (9) the shapes: who may execute it, an invoker, and the lock before the sum
+  if has_function_privilege('anon', 'public.replace_asset(uuid, jsonb, bigint)', 'EXECUTE')
+     or has_function_privilege('authenticated', 'public.replace_asset(uuid, jsonb, bigint)', 'EXECUTE')
+     or not has_function_privilege('service_role', 'public.replace_asset(uuid, jsonb, bigint)', 'EXECUTE') then
+    raise exception 'FAIL (8.5): replace_asset''s EXECUTE is not the service role''s alone'; end if;
+  if exists (select 1 from pg_proc where oid = 'public.replace_asset(uuid, jsonb, bigint)'::regprocedure and prosecdef) then
+    raise exception 'FAIL (8.5): replace_asset is a definer'; end if;
+  if (select position('pg_advisory_xact_lock' in prosrc) from pg_proc where proname = 'replace_asset') not between 1 and
+     (select position('sum(' in prosrc) from pg_proc where proname = 'replace_asset') then
+    raise exception 'FAIL (8.5): replace_asset no longer takes the account''s lock before it adds up'; end if;
+  raise notice 'PASS (8.5): the rename landed alone; replace_asset is the service role''s, an invoker, and locks before it adds up';
+end $$;
+delete from auth.users where id in ('85858585-8500-0000-0000-000000000001','85858585-8500-0000-0000-000000000002');

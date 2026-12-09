@@ -2,9 +2,10 @@
 title: 'Story 8.5 — Replace, copy URL, download'
 type: 'feature'
 created: '2026-12-09'
-status: 'ready-for-dev'
+status: 'in-progress'
 owner_test: pending
 review_loop_iteration: 0
+baseline_commit: 'd3f03fa20c5f8b2711362b4773cf7b856b486488'
 context: ['{project-root}/_bmad-output/implementation-artifacts/epic-8-context.md']
 ---
 
@@ -140,7 +141,7 @@ From there you can rename it, download it, copy a link to it, or replace its fil
 ## Tasks & Acceptance
 
 **Execution — the Schema phase, pushed first and alone (R-99):**
-- [ ] `supabase/migrations/20261209120200_asset_replace.sql`, `SCHEMA.sql`, `RLS-TEST.sql` and their copies. The RLS-TEST rows:
+- [x] `supabase/migrations/20261209120200_asset_replace.sql`, `SCHEMA.sql`, `RLS-TEST.sql` and their copies. The RLS-TEST rows:
   - `replace_asset` at the cap and one byte over, counting the old row out;
   - another account's id `gone`; `authenticated` refused the function;
   - the check refusing a row whose `path` is not its original;
@@ -216,6 +217,11 @@ From there you can rename it, download it, copy a link to it, or replace its fil
 ## Verification
 
 **Dev gate:** none. All three questions are ruled (R-329, R-330, R-331), and Dev builds the ruled options as written. The Schema phase comes first, and it needs the owner's go in that session for the production read and the apply, as the walk does.
+
+**Schema phase (done 2026-12-09, on the owner's in-session go):**
+- The production read, read-only through `SUPABASE_DB_POOLER_URL`: `assets` held 7 rows, 7 with `renditions ->> 'original' = path` and none without an `original`; no `replace_asset`; `assets_owner` already dropped (8.3).
+- `bash supabase/tests/run-rls-gate.sh`: exit 0, every `PASS (8.5)` line printed (the source kept, a GIF source and a 0-byte source 23514, DW-439's check 23514, one byte over moves nothing, the account's exclusive lock held, another account's id and a missing id `gone`, a held hash 23505, exactly the cap moves the files and keeps id, name, owner, `created_at` and the usage row, `renditions_version` back to 1, authenticated 42501 on the function and on `hash`, its own rename lands, another account's is no row). **The control:** with the migration withheld (and HEAD's `SCHEMA.sql` as the architecture, so the schema diff passes), the gate exits 3 at the block's first read: `column "source_mime" does not exist`.
+- The apply, through the pooler in one transaction: the three columns (nullable), `assets_path_is_original` and both column checks read back from `pg_constraint`; `add_asset`'s and `replace_asset`'s `prosrc` equal the file's bodies; neither is a definer; `replace_asset`'s EXECUTE is the service role's alone; still 7 of 7 rows match. PostgREST: anon's `POST /rest/v1/rpc/replace_asset` (`SUPABASE_PUBLISHABLE_KEY`) answers 401 `42501`, so the schema cache knows the function.
 
 **Commands** (Node 24):
 - `bash supabase/tests/run-rls-gate.sh` -- expected: exit 0, and red with the migration withheld

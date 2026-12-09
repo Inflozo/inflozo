@@ -446,7 +446,15 @@ create table public.assets (
   renditions_version smallint not null default 1,        -- bump when the encoder, quality or 2400px cap changes;
                                                          -- part of the identity key so a re-upload can supersede
   created_at    timestamptz not null default now(),
-  unique (user_id, hash, renditions_version)
+  -- Story 8.5: the customer's own file before Inflozo optimized it (one of the four accepted types, and its size), for S10d's
+  -- "optimized from JPG" and the struck size; null on a row made before 8.5. And when its file was last replaced. LAST, because
+  -- `add column` appends.
+  source_mime   text check (source_mime in ('image/jpeg', 'image/png', 'image/webp', 'image/svg+xml')),
+  source_bytes  bigint check (source_bytes > 0),
+  replaced_at   timestamptz,
+  unique (user_id, hash, renditions_version),
+  -- Story 8.5 (DW-439): `path` is always the original's name, so it never names a file the nightly pass may take.
+  constraint assets_path_is_original check (renditions ->> 'original' = path)
 );
 create index on public.assets (user_id, created_at desc);
 
@@ -2087,9 +2095,10 @@ begin
     return jsonb_build_object('added', false, 'used', v_used);
   end if;
 
-  insert into public.assets(id, user_id, path, display_name, bytes, stored_bytes, mime, w, h, hash, renditions)
+  insert into public.assets(id, user_id, path, display_name, bytes, stored_bytes, mime, w, h, hash, renditions,
+                            source_mime, source_bytes)
     values (v_row.id, v_row.user_id, v_row.path, v_row.display_name, v_row.bytes, v_row.stored_bytes, v_row.mime,
-            v_row.w, v_row.h, v_row.hash, v_row.renditions);
+            v_row.w, v_row.h, v_row.hash, v_row.renditions, v_row.source_mime, v_row.source_bytes);
   return jsonb_build_object('added', true, 'used', v_used + v_row.stored_bytes);
 end $$;
 
@@ -2112,3 +2121,48 @@ grant  execute on function public.add_asset(jsonb, bigint) to service_role;
 
 revoke execute on function public.uncounted_asset_objects(timestamptz, int) from public, anon, authenticated;
 grant  execute on function public.uncounted_asset_objects(timestamptz, int) to service_role;
+
+-- ============================================================================
+-- 17. Story 8.5 — a replace of an image's file
+-- ============================================================================
+--
+-- `replace_asset(p_id, p_row, p_cap)`: a replace's one write, in `add_asset`'s shape and under ITS lock key, so a replace and an
+-- upload at the same moment cannot both take the last of the room. The row `for update` where the id is `p_id` and the owner is
+-- `p_row.user_id`, or {"gone": true}. It fits when the total minus the old row's `stored_bytes` plus the new one's is within the
+-- cap (exactly the cap fits), or {"replaced": false, "used"}, the total as it stands. Then the files' columns move,
+-- `renditions_version` goes back to its default and `replaced_at` is stamped: {"replaced": true, "used"}. The id, name, owner and
+-- `created_at` stay, and `asset_usages` is not touched, because the image is the same image. A hash another of the account's
+-- images holds is 23505. The old files are the nightly pass's: no row names them any more (AD-32). Since 8.5 `add_asset` (§16)
+-- also inserts `source_mime` and `source_bytes`.
+--
+-- Mirrors `supabase/migrations/20261209120200_asset_replace.sql`.
+create or replace function public.replace_asset(p_id uuid, p_row jsonb, p_cap bigint)
+returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_row public.assets = jsonb_populate_record(null::public.assets, p_row);
+  v_old public.assets;
+  v_used bigint;
+begin
+  perform pg_advisory_xact_lock(hashtextextended('add_asset:' || v_row.user_id::text, 0));
+
+  select * into v_old from public.assets where id = p_id and user_id = v_row.user_id for update;
+  if not found then
+    return jsonb_build_object('gone', true);
+  end if;
+
+  select coalesce(sum(stored_bytes), 0) into v_used from public.assets where user_id = v_row.user_id;
+  if (v_used - v_old.stored_bytes + v_row.stored_bytes <= p_cap) is not true then
+    return jsonb_build_object('replaced', false, 'used', v_used);
+  end if;
+
+  update public.assets
+     set path = v_row.path, renditions = v_row.renditions, hash = v_row.hash, mime = v_row.mime, w = v_row.w, h = v_row.h,
+         bytes = v_row.bytes, stored_bytes = v_row.stored_bytes, source_mime = v_row.source_mime,
+         source_bytes = v_row.source_bytes, renditions_version = default, replaced_at = now()
+   where id = p_id;
+  return jsonb_build_object('replaced', true, 'used', v_used - v_old.stored_bytes + v_row.stored_bytes);
+end $$;
+
+revoke execute on function public.replace_asset(uuid, jsonb, bigint) from public, anon, authenticated;
+grant  execute on function public.replace_asset(uuid, jsonb, bigint) to service_role;
