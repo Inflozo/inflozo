@@ -283,11 +283,22 @@ do $$ begin
     if sqlstate = 'P0001' and sqlerrm like 'FAIL%' then raise; end if;
     raise notice 'PASS: storage assets are folder-scoped to the owner (%)', sqlstate; end;
 
+  -- Story 8.3 (DW-437): and not into its OWN either. `assets` has no policy at all, so every byte in it came on a link the
+  -- server signed and is counted. The control is the same insert, one bucket over, where A's own folder IS A's to write.
   begin
     insert into storage.objects(bucket_id, name)
       values ('assets','11111111-1111-1111-1111-111111111111/mine.webp');
-    raise notice 'PASS: A can write its own asset folder';
-  exception when others then raise exception 'FAIL: A cannot write its own asset folder (%)', sqlstate; end;
+    raise exception 'FAIL (8.3): A wrote into its own asset folder on its own token, past the meter';
+  exception when others then
+    -- the block's own FAIL sentinel must ABORT, never be swallowed and reported as a PASS.
+    if sqlstate = 'P0001' and sqlerrm like 'FAIL%' then raise; end if;
+    raise notice 'PASS (8.3): A cannot write its own asset folder on its own token (%)', sqlstate; end;
+
+  begin
+    insert into storage.objects(bucket_id, name)
+      values ('suggestion-images','11111111-1111-1111-1111-111111111111/mine.webp');
+    raise notice 'PASS (8.3, the control): A can write its own suggestion-images folder';
+  exception when others then raise exception 'FAIL (8.3): A cannot write its own suggestion-images folder (%), so the refusal above proves nothing', sqlstate; end;
 end $$;
 
 reset role;
@@ -3665,3 +3676,147 @@ begin
   end loop;
   raise notice 'PASS (7.30): deploys.binding_opened_at and binding_nudged_at are nullable timestamptz with no default, commented and client-unwritable';
 end $$;
+
+-- ============================================================================
+-- Story 8.3 — FR-K3's image space. `assets_used()` is the caller's own total; `add_asset()` inserts within the cap it is
+-- handed, or not at all, and is the service role's; `uncounted_asset_objects()` names the files no row accounts for and
+-- nothing else, and is the service role's. And the `assets` bucket has no policy: a customer's own token reaches nothing in
+-- it. With 20261209120000 withheld this block ABORTS at its first call; with 20261209120100 withheld, the block near the top
+-- aborts first and the class assertion at the end of this one would.
+-- ============================================================================
+reset role;
+set storage.allow_delete_query = 'true';   -- the fixture's own objects, on a re-run; the platform's own escape hatch
+delete from storage.objects where name like '83838383-8300-0000-0000-00000000000%';
+reset storage.allow_delete_query;
+delete from auth.users where id in ('83838383-8300-0000-0000-000000000001','83838383-8300-0000-0000-000000000002');
+insert into auth.users(id) values ('83838383-8300-0000-0000-000000000001'),('83838383-8300-0000-0000-000000000002');
+
+-- (1) the account is A's own total, at nothing, then its rows'; another account's rows are not in it
+set role authenticated;
+set request.jwt.claim.sub = '83838383-8300-0000-0000-000000000001';
+do $$ begin
+  if public.assets_used() is distinct from 0::bigint then raise exception 'FAIL (8.3): an empty library uses % bytes, not 0', public.assets_used(); end if;
+  raise notice 'PASS (8.3): an empty library uses 0 bytes';
+end $$;
+reset role;
+set request.jwt.claim.sub = '';
+
+set role service_role;
+do $$
+declare
+  a constant uuid = '83838383-8300-0000-0000-000000000001';
+  b constant uuid = '83838383-8300-0000-0000-000000000002';
+  r jsonb;
+  one jsonb;
+begin
+  one = jsonb_build_object('id', '83838383-8301-0000-0000-000000000001', 'user_id', a, 'path', a || '/1/original.webp',
+    'display_name', 'One', 'bytes', 60, 'stored_bytes', 100, 'mime', 'image/webp', 'w', 900, 'h', 600, 'hash', 'h831',
+    'renditions', jsonb_build_object('400', a || '/1/400.webp', 'original', a || '/1/original.webp'));
+
+  -- (2) one byte over the cap: nothing written, and the answer carries the total as it stands
+  r = public.add_asset(one, 99);
+  if r is distinct from '{"added": false, "used": 0}'::jsonb or exists (select 1 from public.assets where user_id = a) then
+    raise exception 'FAIL (8.3): 100 bytes against a cap of 99 answered %', r; end if;
+  raise notice 'PASS (8.3): one byte over the cap adds nothing';
+  -- (3) exactly the cap: written, whole
+  r = public.add_asset(one, 100);
+  if r is distinct from '{"added": true, "used": 100}'::jsonb then raise exception 'FAIL (8.3): 100 bytes against a cap of 100 answered %', r; end if;
+  if not exists (select 1 from public.assets where id = '83838383-8301-0000-0000-000000000001' and user_id = a and path = a || '/1/original.webp'
+      and display_name = 'One' and bytes = 60 and stored_bytes = 100 and mime = 'image/webp' and w = 900 and h = 600 and hash = 'h831'
+      and renditions ->> '400' = a || '/1/400.webp' and renditions_version = 1 and created_at is not null) then
+    raise exception 'FAIL (8.3): add_asset did not write the row it was handed'; end if;
+  raise notice 'PASS (8.3): exactly the cap fits, and the row is written whole';
+  -- (4) B's room is B's own: A's hundred are not in it, and B's are not in A's
+  r = public.add_asset(one || jsonb_build_object('id', '83838383-8301-0000-0000-000000000002', 'user_id', b, 'path', b || '/1/original.webp',
+        'renditions', jsonb_build_object('original', b || '/1/original.webp'), 'stored_bytes', 40), 100);
+  if r is distinct from '{"added": true, "used": 40}'::jsonb then raise exception 'FAIL (8.3): another account''s first 40 bytes answered %', r; end if;
+  -- (5) full: A's next byte is refused, and the total is not a guess
+  r = public.add_asset(one || '{"id": "83838383-8301-0000-0000-000000000003", "hash": "h833", "stored_bytes": 1}'::jsonb, 100);
+  if r is distinct from '{"added": false, "used": 100}'::jsonb then raise exception 'FAIL (8.3): a byte past a full library answered %', r; end if;
+  -- (6) a cap, or a size, that is not a number adds nothing
+  r = public.add_asset(one || '{"id": "83838383-8301-0000-0000-000000000003", "hash": "h833", "stored_bytes": 1}'::jsonb, null);
+  if r ->> 'added' is distinct from 'false' then raise exception 'FAIL (8.3): no cap at all answered %', r; end if;
+  raise notice 'PASS (8.3): a full library, and a cap that is not a number, add nothing';
+  -- (7) the same image twice is still 23505, which the route answers as "already"
+  begin
+    perform public.add_asset(one || '{"id": "83838383-8301-0000-0000-000000000003"}'::jsonb, 1000);
+    raise exception 'FAIL (8.3): the same image twice was inserted twice';
+  exception when unique_violation then
+    raise notice 'PASS (8.3): the same image twice is 23505, as it was'; end;
+end $$;
+reset role;
+
+set role authenticated;
+set request.jwt.claim.sub = '83838383-8300-0000-0000-000000000001';
+do $$
+declare n bigint = public.assets_used();
+begin
+  if n <> 100 then raise exception 'FAIL (8.3): A''s own total is %, not 100 (B''s 40 are not A''s)', n; end if;
+  raise notice 'PASS (8.3): the total is the caller''s own';
+  -- (8) neither privileged function is a customer's
+  begin
+    perform public.add_asset('{}'::jsonb, 9223372036854775807);
+    raise exception 'FAIL (8.3): authenticated executed add_asset — a client could choose its own cap';
+  exception when insufficient_privilege then raise notice 'PASS (8.3): authenticated gets % on executing add_asset', sqlstate; end;
+  begin
+    perform public.uncounted_asset_objects(now(), 10);
+    raise exception 'FAIL (8.3): authenticated executed uncounted_asset_objects — every account''s file names';
+  exception when insufficient_privilege then raise notice 'PASS (8.3): authenticated gets % on executing uncounted_asset_objects', sqlstate; end;
+end $$;
+reset role;
+set request.jwt.claim.sub = '';
+
+-- (9) the nightly pass's names: old and unnamed only. Four objects of A's and one in another bucket; one is found, and the
+-- same one is NOT found by a pass that asks about an earlier moment
+insert into storage.objects(bucket_id, name, created_at) values
+  ('assets',           '83838383-8300-0000-0000-000000000001/1/original.webp', now() - interval '40 days'),   -- a row's `original`
+  ('assets',           '83838383-8300-0000-0000-000000000001/1/400.webp',      now() - interval '40 days'),   -- a row's `400`
+  ('assets',           '83838383-8300-0000-0000-000000000001/1/800.webp',      now() - interval '39 days'),   -- in a counted folder, and named by nothing
+  ('assets',           '83838383-8300-0000-0000-000000000001/2/original.webp', now() - interval '2 hours'),   -- abandoned, and too new
+  ('suggestion-images','83838383-8300-0000-0000-000000000001/3/original.webp', now() - interval '40 days');   -- another bucket's
+set role service_role;
+do $$
+declare found text[];
+begin
+  select coalesce(array_agg(n), '{}') into found from public.uncounted_asset_objects(now() - interval '1 day', 1000) n where n like '83838383-8300-%';
+  if found <> array['83838383-8300-0000-0000-000000000001/1/800.webp'] then
+    raise exception 'FAIL (8.3): the pass would remove % — it may name the old object no row holds, and nothing else', found; end if;
+  select coalesce(array_agg(n), '{}') into found from public.uncounted_asset_objects(now(), 1000) n where n like '83838383-8300-%';
+  if found <> array['83838383-8300-0000-0000-000000000001/1/800.webp','83838383-8300-0000-0000-000000000001/2/original.webp'] then
+    raise exception 'FAIL (8.3): asked as of now, the pass names % — both unnamed objects, oldest first', found; end if;
+  if (select count(*) from public.uncounted_asset_objects(now(), 1)) <> 1 then raise exception 'FAIL (8.3): the pass takes more than its batch'; end if;
+  raise notice 'PASS (8.3): an old object no row names is found; a new one, a named one and another bucket''s are not';
+end $$;
+reset role;
+
+-- (10) the shapes: who may execute what, the lock before the sum, and a bucket no policy opens
+do $$
+declare bad text;
+begin
+  if has_function_privilege('anon', 'public.assets_used()', 'EXECUTE')
+     or not has_function_privilege('authenticated', 'public.assets_used()', 'EXECUTE') then
+    raise exception 'FAIL (8.3): assets_used''s EXECUTE is not a signed-in customer''s'; end if;
+  if has_function_privilege('anon', 'public.add_asset(jsonb, bigint)', 'EXECUTE')
+     or not has_function_privilege('service_role', 'public.add_asset(jsonb, bigint)', 'EXECUTE')
+     or has_function_privilege('anon', 'public.uncounted_asset_objects(timestamptz, int)', 'EXECUTE')
+     or not has_function_privilege('service_role', 'public.uncounted_asset_objects(timestamptz, int)', 'EXECUTE') then
+    raise exception 'FAIL (8.3): add_asset''s and uncounted_asset_objects'' EXECUTE is not the service role''s alone'; end if;
+  if exists (select 1 from pg_proc where oid = 'public.assets_used()'::regprocedure and prosecdef)
+     or exists (select 1 from pg_proc where oid = 'public.add_asset(jsonb, bigint)'::regprocedure and prosecdef)
+     or not exists (select 1 from pg_proc where oid = 'public.uncounted_asset_objects(timestamptz, int)'::regprocedure and prosecdef
+                      and proconfig::text like '%search_path=%') then
+    raise exception 'FAIL (8.3): only uncounted_asset_objects is a definer, and with a pinned search_path'; end if;
+  if (select position('pg_advisory_xact_lock' in prosrc) from pg_proc where proname = 'add_asset') not between 1 and
+     (select position('sum(' in prosrc) from pg_proc where proname = 'add_asset') then
+    raise exception 'FAIL (8.3): add_asset no longer takes the account''s lock before it adds up — two uploads at once could both take the last of the room'; end if;
+  select string_agg(policyname, ', ') into bad from pg_policies
+   where schemaname = 'storage' and tablename = 'objects'
+     and (coalesce(qual, '') || coalesce(with_check, '') like '%''assets''%'
+       or coalesce(qual, '') || coalesce(with_check, '') not like '%bucket_id%');
+  if bad is not null then raise exception 'FAIL (8.3): a Storage policy opens the assets bucket to a customer''s own token: %', bad; end if;
+  raise notice 'PASS (8.3): each function is its caller''s alone, add_asset locks before it adds up, and no policy opens the assets bucket';
+end $$;
+set storage.allow_delete_query = 'true';
+delete from storage.objects where name like '83838383-8300-0000-0000-00000000000%';
+reset storage.allow_delete_query;
+delete from auth.users where id in ('83838383-8300-0000-0000-000000000001','83838383-8300-0000-0000-000000000002');

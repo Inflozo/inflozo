@@ -1737,11 +1737,13 @@ end $$;
 -- MUST BE RE-CHECKED AFTER ANY SUPABASE STORAGE UPGRADE: migration 0046 re-runs and
 -- re-grants. `RLS-TEST.sql` asserts the OUTCOME so a regression is caught, not assumed.
 
--- assets/{userId}/… — the one bucket the client writes directly, because FR-K2's optimization
--- happens in the browser and a server round-trip would double the egress P5 exists to avoid.
-create policy assets_owner on storage.objects for all to authenticated
-  using      (bucket_id = 'assets' and (storage.foldername(name))[1] = (select auth.uid())::text)
-  with check (bucket_id = 'assets' and (storage.foldername(name))[1] = (select auth.uid())::text);
+-- assets/{userId}/… — the one bucket the BROWSER's bytes reach directly, because FR-K2's optimization happens in the
+-- browser and a server round-trip would double the egress P5 exists to avoid. It writes on a link the server signs, for one
+-- object, and NO POLICY admits a customer's own token (Story 8.3, 2026-12-09, DW-437): `assets_owner` stood here, and let
+-- its owner write, overwrite, list, read and delete their own folder beside the app, past the meter. Signing, listing,
+-- reading and removing are the service role's (`apps/web/server/asset-io.ts`). Dropped by
+-- `supabase/migrations/20261209120100_assets_server_only.sql`; the gate's diff does not read `storage`, so
+-- `RLS-TEST.sql` asserts it.
 
 -- deploy-artifacts/{projectId}/… and site-snapshots/{userId}/{siteId}/… are SERVER-ONLY: no policy.
 -- An artifact the client could write is a theme the client could substitute before it uploads to
@@ -1980,9 +1982,9 @@ grant  execute on function public.sync_project_doc(uuid, jsonb, bigint, text, js
 --     alter role authenticator reset pgrst.db_pre_request; notify pgrst, 'reload config';
 --
 -- WHAT IT DOES NOT COVER: Storage and Realtime, which are not PostgREST. This app has no Realtime at all
--- (R-191), and reached Storage only through the service role until Story 7.29; since then, and Story 8.1,
--- an owner's images are signed, listed and removed on their own session, so an ended session's token may
--- reach its own `assets` folder until it expires (read, not executed; DW-437). And the wiring is a ROLE setting, not an
+-- (R-191). Storage answers by its own policies: since Story 8.3 (2026-12-09) the app reaches every bucket on the service
+-- role and `assets` has no policy, so an ended session's token reaches no image (DW-437); what is left to it, until it
+-- expires, is §12's two on `suggestion-images`, its own folder, which Epic 13 will use. And the wiring is a ROLE setting, not an
 -- object in `public`, so the RLS gate's schema diff cannot see it: RLS-TEST.sql asserts it from
 -- `pg_db_role_setting`, and `run-verify-sign-out-everywhere.py`'s `rest-refused` re-executes it on
 -- production on every run (VERIFY-AT-BUILD.md — a platform reset of `authenticator` would reopen DW-40
@@ -2051,3 +2053,62 @@ end $$;
 
 revoke execute on function public.delete_custom_setting(uuid, uuid) from public, anon;
 grant  execute on function public.delete_custom_setting(uuid, uuid) to authenticated;
+
+-- ============================================================================
+-- 16. Story 8.3 — FR-K3's image space: what is used, the one insert, and what no image accounts for
+-- ============================================================================
+--
+-- `assets_used()`: the CALLER's own total of `assets.stored_bytes`, because PostgREST answers no sum and a thousand rows at
+-- most. `add_asset(p_row, p_cap)`: the upload's one insert, in `pin_version`'s shape — the route reads the plan's limit
+-- through `plan.ts` (AD-28) and hands it in; the database adds up and inserts in ONE serialized step (an advisory lock per
+-- account) and answers {"added", "used"}, so two uploads at once cannot both take the last of the room. Exactly the cap
+-- fits. `uncounted_asset_objects(p_before, p_limit)`: names in the `assets` bucket made before then that no row's
+-- `renditions` holds, oldest first, for `prune-artifacts` to hand to the Storage API — by name and never by folder, and a
+-- definer because §12 allows no invoker function in `public` that touches `storage`.
+--
+-- Mirrors `supabase/migrations/20261209120000_asset_quota.sql`.
+create or replace function public.assets_used()
+returns bigint
+language sql stable security invoker set search_path = public as $$
+  select coalesce(sum(stored_bytes), 0)::bigint from public.assets where user_id = (select auth.uid())
+$$;
+
+create or replace function public.add_asset(p_row jsonb, p_cap bigint)
+returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_row public.assets = jsonb_populate_record(null::public.assets, p_row);
+  v_used bigint;
+begin
+  perform pg_advisory_xact_lock(hashtextextended('add_asset:' || v_row.user_id::text, 0));
+
+  select coalesce(sum(stored_bytes), 0) into v_used from public.assets where user_id = v_row.user_id;
+  if (v_used + v_row.stored_bytes <= p_cap) is not true then
+    return jsonb_build_object('added', false, 'used', v_used);
+  end if;
+
+  insert into public.assets(id, user_id, path, display_name, bytes, stored_bytes, mime, w, h, hash, renditions)
+    values (v_row.id, v_row.user_id, v_row.path, v_row.display_name, v_row.bytes, v_row.stored_bytes, v_row.mime,
+            v_row.w, v_row.h, v_row.hash, v_row.renditions);
+  return jsonb_build_object('added', true, 'used', v_used + v_row.stored_bytes);
+end $$;
+
+create or replace function public.uncounted_asset_objects(p_before timestamptz, p_limit int)
+returns setof text
+language sql stable security definer set search_path = '' as $$
+  select o.name from storage.objects o
+   where o.bucket_id = 'assets' and o.created_at < p_before
+     and not exists (
+       select 1 from public.assets a cross join lateral jsonb_each_text(a.renditions) r where r.value = o.name)
+   order by o.created_at, o.name
+   limit p_limit
+$$;
+
+revoke execute on function public.assets_used() from public, anon;
+grant  execute on function public.assets_used() to authenticated;
+
+revoke execute on function public.add_asset(jsonb, bigint) from public, anon, authenticated;
+grant  execute on function public.add_asset(jsonb, bigint) to service_role;
+
+revoke execute on function public.uncounted_asset_objects(timestamptz, int) from public, anon, authenticated;
+grant  execute on function public.uncounted_asset_objects(timestamptz, int) to service_role;

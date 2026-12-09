@@ -2,9 +2,10 @@
 title: 'Story 8.3 — The quota meter'
 type: 'feature'
 created: '2026-12-09'
-status: 'ready-for-dev'
+status: 'in-progress'
 owner_test: pending
 review_loop_iteration: 0
+baseline_commit: '3ea7fcd738a729d2d59e04a7fad531ffb04ae996'
 context: ['{project-root}/_bmad-output/implementation-artifacts/epic-8-context.md']
 ---
 
@@ -96,11 +97,11 @@ bucket becomes the server's alone, and a nightly pass clears what no image accou
 ## Tasks & Acceptance
 
 **Execution — the Schema phase, pushed first and alone (R-99):**
-- [ ] `supabase/migrations/20261209120000_asset_quota.sql` — three functions. `assets_used()`: the caller's own total, for `authenticated`. `add_asset(p_row jsonb, p_cap bigint)`: locks the account, inserts only if its
+- [x] `supabase/migrations/20261209120000_asset_quota.sql` — three functions. `assets_used()`: the caller's own total, for `authenticated`. `add_asset(p_row jsonb, p_cap bigint)`: locks the account, inserts only if its
   total with this row is within `p_cap`, answers whether it did; the service role's. `uncounted_asset_objects(p_before, p_limit)`: names in the `assets` bucket made before then that no row's `renditions` holds,
   oldest first; a definer, the service role's.
-- [ ] `supabase/migrations/20261209120100_assets_server_only.sql` — drops `assets_owner`. **Pushed with the first and applied later** (Design Notes); its header says so.
-- [ ] `SCHEMA.sql`, `RLS-TEST.sql` and their copies — at the cap and one byte over it; another account's total; `authenticated` refused both service-role functions; an old unnamed object found, and a new one, a
+- [x] `supabase/migrations/20261209120100_assets_server_only.sql` — drops `assets_owner`. **Pushed with the first and applied later** (Design Notes); its header says so.
+- [x] `SCHEMA.sql`, `RLS-TEST.sql` and their copies — at the cap and one byte over it; another account's total; `authenticated` refused both service-role functions; an old unnamed object found, and a new one, a
   named one and another bucket's not; A refused in A's own folder, its control A's own write to `suggestion-images`.
 
 **Execution — Dev:**
@@ -176,6 +177,15 @@ is READY, and the code works either way. That a link signed by the service role 
 
 **Real infrastructure (R-82):** Supabase's Auth, database and Storage (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`; `SUPABASE_DB_POOLER_URL` for the migrations). Vercel serves it from the Dev push and runs the
 nightly job. Resend, Dodo and T1 are not touched.
+
+### Schema — what ran (2026-12-09)
+
+- `bash supabase/tests/run-rls-gate.sh`: exit 0. Red with either migration withheld: exit 1 (schema drift) without `20261209120000`, exit 3 ("A wrote into its own asset folder") without `20261209120100`.
+- **Two last calls at once, on a database built from every migration:** two sessions of `add_asset`, 60 bytes each against a cap of 100: one row. With the lock taken out: two rows, 120 bytes.
+- **Supabase, production, through `SUPABASE_DB_POOLER_URL`, on the owner's go in the session:** `20261209120000_asset_quota.sql` applied. Read back, the three bodies are the file's, `add_asset` and `uncounted_asset_objects` are
+  the service role's alone, and `assets_used` is `authenticated`'s. `add_asset` answers `{"added", "used"}`, so the upload's last answer carries the total with no second read.
+- `20261209120100_assets_server_only.sql` ran there inside a transaction that was **rolled back**: the policy can be dropped, and was not. It is applied at the Review.
+- Production then held 6 images, 21 files, and one file a day old that no image names: the nightly pass's first.
 
 ## Owner's manual test
 
