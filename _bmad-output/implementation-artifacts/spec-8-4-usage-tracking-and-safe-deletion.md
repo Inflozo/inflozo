@@ -2,8 +2,8 @@
 title: 'Story 8.4 — Usage tracking and safe deletion'
 type: 'feature'
 created: '2026-12-09'
-status: 'in-review'
-owner_test: pending
+status: 'done'
+owner_test: passed
 review_loop_iteration: 0
 baseline_commit: '5ad68f37cbd29a3dd0fe66fdc626b541e12d6f41'
 context: ['{project-root}/_bmad-output/implementation-artifacts/epic-8-context.md']
@@ -437,3 +437,14 @@ limit. `garden.jpg` is in `~/Downloads/inflozo-images/` on this computer. The st
 6. **URL:** `https://app.inflozo.com/assets`. **Do:** press **Upload** and pick `garden.jpg`. **See:** it uploads, because there is room again. The street still says "Used in 1 project".
 
 ## Owner's test findings
+
+**Owner's test (owner, 2026-12-09): passed.** The owner replied *"passed"* on the deployed site, `https://app.inflozo.com` (`dpl_8NHRxrMiMmgdaKuHxFHUAEzfdgFo`). No findings.
+
+**What production showed before the record, on his in-session go ("Yes, read it (RECOMMENDED)")** (`SUPABASE_URL`, `SUPABASE_SECRET_KEY` through `--env-file`, read only; times UTC, 2026-12-09; the plant at 11:36):
+- **Step 1:** `umngkmr+used84@gmail.com` signed in at 11:39:33.
+- **Steps 4 and 5:** neither the portrait's row nor the planted harbour's row (raised to 312 MB) is left, and the usage index holds one row: `street.jpg` in Field Notes. The library now counts about 2 MB.
+- **Step 6:** `garden.jpg` landed at 11:42:39, so Upload worked again. A `harbour.jpg` uploaded at 11:43:10 is a new image (its own id, its real 1.2 MB) that no project uses; the walk did not ask for it.
+- Steps 2 and 3 (the chips, the window and its Escape) leave no row, so they are recorded on the owner's word.
+
+**Clean-up, on his in-session go ("Delete it (RECOMMENDED)"):** the account's folder emptied first (12 files, 0 left), then the account deleted through the Auth Admin API; no `assets`,
+`asset_usages` or `projects` row left; users 30 → 29, his own account untouched.
