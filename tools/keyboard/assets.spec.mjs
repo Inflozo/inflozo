@@ -9,10 +9,15 @@
 //
 // Story 8.2 adds the library's search, filter and sort, and the editor's Image Picker, in the real editor (`harness/editor`, whose
 // fixture section holds a picture). No section of a real project does before Story 9.1, so this is the only place the two meet.
+//
+// Story 8.3 adds the image space: the meter, the refusals and the full library, every row of its matrix a browser can show. `serve`
+// keeps the space as the server would (`room`), and each file that lands weighs `weighs`; the two checks it makes are the server's,
+// stood in for, so what is held here is what the page does with their answers. The real checks are `asset-upload.test.ts`' and the walk's.
 
 import { expect, test } from '@playwright/test'
 
-const { ASSET_WORDS: W, noneFound, objectNames } = await import(new URL('../../apps/web/lib/assets.ts', import.meta.url).href)
+const { ASSET_WORDS: W, noneFound, objectNames, spaceLabel } = await import(new URL('../../apps/web/lib/assets.ts', import.meta.url).href)
+const { roomLeft, storageBytes, storageSentence } = await import(new URL('../../apps/web/lib/plan.ts', import.meta.url).href)
 const { CLEAR_SEARCH } = await import(new URL('../../apps/web/lib/projects.ts', import.meta.url).href)
 const HARNESS = '/app/harness/assets'
 const EDITOR = '/app/harness/editor'
@@ -21,10 +26,11 @@ const EDITOR = '/app/harness/editor'
  *  is told — null for yes, a status, or 0 for no connection at all — after `held`, where there is one. `library` is what the list route
  *  answers, newest first, `lists` what it was asked for and `owners` by whom, and `already` the image every file turns out to be */
 async function serve(page) {
-  const world = { sent: [], calls: [], library: [], lists: [], owners: new Set(), answer: () => null }
+  const world = { sent: [], calls: [], library: [], lists: [], owners: new Set(), answer: () => null, room: null, weighs: MB }
   const told = (at, route) => {
     const status = world.answer(at)
     if (status === null) return null
+    if (status === 413) return route.fulfill({ status, json: { room: world.room } })
     return status === 0 ? route.abort('internetdisconnected') : route.fulfill({ status, body: '' })
   }
   await page.route(/\/canvas\?image=[0-9a-f]{8}-/, (route) => route.fulfill({ status: 404, body: '' }))
@@ -40,10 +46,13 @@ async function serve(page) {
     if (world.already && call.intent === 'sign') return route.fulfill({ json: { already: world.already } })
     const refused = told(call.intent, route)
     if (refused) return refused
+    // the server's first check, and its second, which a file passes by what it weighs here
+    if (world.room !== null && (call.intent === 'sign' ? call.bytes : world.weighs) > roomLeft(world.room)) return route.fulfill({ status: 413, json: { room: world.room } })
     if (call.intent === 'done') world.library.unshift({ ...image(id, call.name), mime: call.mime, w: call.w })
+    if (call.intent === 'done' && world.room !== null) world.room = { ...world.room, used: world.room.used + world.weighs }
     return route.fulfill({
       json: call.intent === 'done'
-        ? { asset: { id, display_name: call.name, bytes: 1000, mime: call.mime } }
+        ? { asset: { id, display_name: call.name, bytes: 1000, mime: call.mime }, ...(world.room && { room: world.room }) }
         : { id, uploads: Object.keys(objectNames(call.mime, call.w)).map((key) => ({ key, url: `${new URL(page.url()).origin}/stand-in/${key}` })) },
     })
   })
@@ -61,6 +70,8 @@ async function serve(page) {
   })
   return world
 }
+
+const MB = 1024 * 1024
 
 /** an image of the library, as the list route answers one */
 const image = (id, display_name) => ({ id, display_name, bytes: 1000, mime: display_name.endsWith('.svg') ? 'image/svg+xml' : 'image/webp', w: 900, renditions: ['original'] })
@@ -777,4 +788,204 @@ test('another tab takes the editor over part-way through an upload: the picker c
   expect(world.library.map((i) => i.display_name), 'the control: it landed').toEqual(['late.jpg'])
   expect(await drawn(page)).toBe('feature-03')
   expect((await rowSays(page))[0]).toBe(W.sample)
+})
+
+/* ───────── STORY 8.3 — the image space. */
+
+/** `x-inflozo-harness-room`, as `lib/harness.ts` reads it */
+const room = (plan, used) => ({ plan, used })
+const withRoom = (page, { plan, used }, more = {}) => page.setExtraHTTPHeaders({ 'x-inflozo-harness-room': `${plan} ${used}`, ...more })
+const meter = (page) => page.locator('[role="meter"]:visible')
+const card = (page) => page.locator('main').getByText(storageSentence('free'))
+const upload = (page) => page.locator('button:visible', { hasText: W.upload })
+/** files dragged over the page and not let go: whether the page took them from the browser */
+const dragOver = (page, bytes) => page.locator('main').evaluate((el, bytes) => {
+  const data = new DataTransfer()
+  data.items.add(new File([new Uint8Array(bytes)], 'dragged.jpg', { type: 'image/jpeg' }))
+  const event = new DragEvent('dragover', { dataTransfer: data, bubbles: true, cancelable: true })
+  el.dispatchEvent(event)
+  return event.defaultPrevented
+}, bytes)
+
+test('the meter: under Assets in the side menu, in its landmark, with the server’s number — gold from 90%, and none where it was not read', async ({ page }) => {
+  await serve(page)
+  for (const [plan, used, words, gold] of [['free', 48 * MB, '48 MB of 100 MB', false], ['pro', 312 * MB, '312 MB of 5 GB', false], ['free', 0, '0 MB of 100 MB', false], ['free', storageBytes('free') - 1, '99.9 MB of 100 MB', true]]) {
+    await withRoom(page, room(plan, used))
+    await open(page)
+    await expect(meter(page)).toHaveCount(1)
+    await expect(page.locator('nav[aria-label="Sections"] [role="meter"]:visible'), 'inside the nav’s landmark').toHaveCount(1)
+    await expect(meter(page)).toHaveAccessibleName(W.meter)
+    await expect(meter(page)).toHaveAttribute('aria-valuetext', words)
+    await expect(meter(page)).toHaveText(words)
+    const [width, colour] = await meter(page).locator('[style]').evaluate((el) => [parseFloat(el.style.width), getComputedStyle(el).backgroundColor])
+    expect(Math.abs(width - (used / storageBytes(plan)) * 100), words).toBeLessThan(0.01)
+    expect(colour, words).toBe(gold ? 'rgb(184, 122, 0)' : 'rgb(28, 27, 26)')
+  }
+  // after Assets, in its own list
+  expect(await page.locator('nav[aria-label="Sections"] > *:visible').evaluateAll((all) => all.map((el) => el.getAttribute('role') ?? el.textContent))).toEqual(['Projects', 'Sites', 'Assets', 'meter'])
+  await page.setExtraHTTPHeaders({})
+  await open(page)
+  await expect(page.locator('[role="meter"]'), 'the number unread: no meter, never a zero').toHaveCount(0)
+})
+
+test('390: the meter in ☰, as S3 draws it, and at the top of the page', async ({ page }) => {
+  await serve(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await withRoom(page, room('free', 48 * MB))
+  await open(page)
+  await expect(meter(page)).toHaveCount(1)
+  expect(await meter(page).evaluate((el) => el.closest('main') !== null && el.getBoundingClientRect().top < 120)).toBe(true)
+  await page.getByRole('button', { name: 'Menu' }).press('Enter')
+  const drawer = page.locator('dialog[open]')
+  await expect(drawer.locator('nav [role="meter"]')).toHaveAttribute('aria-valuetext', '48 MB of 100 MB')
+  expect(await drawer.locator('[role="meter"] span').first().evaluate((el) => getComputedStyle(el).fontSize)).toBe('12px')
+})
+
+test('a file lands: the meter moves at once, with the number its answer gave', async ({ page }) => {
+  const world = await serve(page)
+  world.room = room('free', 48 * MB)
+  await withRoom(page, world.room)
+  await open(page)
+  await choose(page, ['one.jpg', await picture(page, { w: 300, h: 200 })])
+  await expect(tiles(page)).toHaveCount(1)
+  await expect(meter(page)).toHaveAttribute('aria-valuetext', '49 MB of 100 MB')
+  await expect(page.locator('[role="meter"]:visible')).toHaveCount(1)
+})
+
+test('it does not fit: nothing sent, its line says both, the card under the lines — once — and the files behind go on', async ({ page }) => {
+  const world = await serve(page)
+  world.room = room('free', storageBytes('free') - 100)
+  await withRoom(page, world.room)
+  await open(page)
+  await choose(page, ['one.jpg', await picture(page, { w: 300, h: 200 })], ['two.jpg', await picture(page, { w: 300, h: 200, seed: 2 })])
+  await expect(lines(page)).toHaveCount(2)
+  await expect(lines(page).nth(1)).toContainText(/^two\.jpg needs \d+ KB, and you have 0 KB left\.$/)
+  await expect(lines(page).first()).toContainText(/^one\.jpg needs \d+ KB, and you have 0 KB left\.$/)
+  expect(world.calls.map((c) => c.intent), 'each asked, and neither sent').toEqual(['sign', 'sign'])
+  expect(world.sent).toEqual([])
+  await expect(card(page)).toHaveCount(1)
+  await expect(page.locator('main').getByText(W.kept)).toBeVisible()
+  await expect(page.locator('main').getByRole('link', { name: /Go Pro/ })).toHaveAttribute('href', '/billing')
+  expect(await page.evaluate(() => {
+    const [ul, card] = [document.querySelector('ul[aria-label="Uploads"]'), document.querySelector('#assets-no-room')]
+    return Boolean(ul.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING)
+  }), 'under the lines').toBe(true)
+  await expect(page.locator('[role="log"]')).toContainText('one.jpg needs')
+  await expect(page.locator('[role="log"]')).toContainText('two.jpg needs')
+  await expect(lines(page).getByRole('button', { name: W.tryAgain }), 'nothing has changed until there is room').toHaveCount(0)
+  // the control for the full library's: with room, files dragged over draw S10b
+  expect(await dragOver(page, [1, 2, 3])).toBe(true)
+  await expect(page.locator('[data-drop]')).toHaveCount(1)
+  expect(await page.locator('main').evaluate(dropOn, null), 'words let go are no file').toEqual([false, false])
+  await expect(page.locator('[data-drop]')).toHaveCount(0)
+  // the card goes with the last such line
+  for (const name of ['one.jpg', 'two.jpg']) await lines(page).getByRole('button', { name: W.dismiss(name) }).press('Enter')
+  await expect(card(page)).toHaveCount(0)
+  await expect(upload(page)).not.toHaveAttribute('aria-disabled', 'true')
+})
+
+test('it fills part-way: the file that takes the last of it lands, and every one behind is refused at once, unsent', async ({ page }) => {
+  const world = await serve(page)
+  world.room = room('free', storageBytes('free') - MB)
+  await withRoom(page, world.room)
+  await open(page)
+  const files = await Promise.all([1, 2, 3, 4].map((seed) => picture(page, { w: 300, h: 200, seed })))
+  await choose(page, ...files.map((b, i) => [`f${i + 1}.jpg`, b]))
+  await expect(tiles(page)).toHaveCount(1)
+  await expect(lines(page)).toHaveText(['f2.jpg', 'f3.jpg', 'f4.jpg'].map((n) => new RegExp(`^${W.full(n).replace('.', '\\.')}`)))
+  expect(world.calls.map((c) => c.intent), 'the first alone was asked about').toEqual(['sign', 'done'])
+  await expect(meter(page)).toHaveAttribute('aria-valuetext', '100 MB of 100 MB')
+  await expect(page.locator('main').getByText(W.uploadsOff)).toBeVisible()
+})
+
+test('full, or over: the card, Upload greyed and still reached by Tab with its reason, no drop zone, and a file let go says why — nothing optimized or sent', async ({ page }) => {
+  const world = await serve(page)
+  world.room = room('free', 312 * MB)
+  await withRoom(page, world.room, { 'x-inflozo-harness-images': 'on' })
+  await open(page)
+  await expect(meter(page)).toHaveAttribute('aria-valuetext', '312 MB of 100 MB')
+  await expect(card(page)).toHaveCount(1)
+  await expect(page.locator('main').getByText(W.uploadsOff)).toBeVisible()
+  await expect(tiles(page), 'every image stays').toHaveCount(6)
+  const button = upload(page)
+  await expect(button).toHaveAttribute('aria-disabled', 'true')
+  await expect(button).toHaveAccessibleDescription(W.uploadsOff)
+  await page.locator('#q').focus()
+  await page.keyboard.press('Tab')
+  await expect(button, 'still in the Tab order').toBeFocused()
+  let windows = 0
+  page.on('filechooser', () => (windows += 1))
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(500)
+  expect(windows, 'Enter opens nothing').toBe(0)
+  // dragged over: nothing drawn, and the browser is still kept from opening the file; let go: its line says why
+  const file = [...(await picture(page, { w: 300, h: 200 }))]
+  expect(await dragOver(page, file), 'taken from the browser').toBe(true)
+  await page.waitForTimeout(300)
+  await expect(page.locator('[data-drop]')).toHaveCount(0)
+  expect(await page.locator('main').evaluate(dropOn, file)).toEqual([true, true])
+  await expect(lines(page)).toHaveText([new RegExp(`^${W.full('dropped.jpg').replace('.', '\\.')}`)])
+  await expect(page.locator('[role="log"]')).toContainText(W.full('dropped.jpg'))
+  expect(world.calls).toEqual([])
+  expect(await page.locator('main').evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
+})
+
+test('Pro, full: Pro’s own sentence and no Go Pro to press', async ({ page }) => {
+  await serve(page)
+  await withRoom(page, room('pro', storageBytes('pro') + 1))
+  await open(page)
+  await expect(page.locator('main').getByText(storageSentence('pro'))).toBeVisible()
+  await expect(page.getByRole('link', { name: /Go Pro/ })).toHaveCount(0)
+})
+
+test('filled meanwhile, at the last call: its line says both figures, and the meter is as the answer left it', async ({ page }) => {
+  const world = await serve(page)
+  world.room = room('free', 10 * MB)
+  await withRoom(page, world.room)
+  await open(page)
+  world.answer = (at) => {
+    if (at !== 'done') return null
+    world.room = room('free', storageBytes('free') - 300 * 1024)
+    return 413
+  }
+  await choose(page, ['late.jpg', await picture(page, { w: 300, h: 200 })])
+  await expect(lines(page)).toHaveText([/^late\.jpg needs \d+ KB, and you have 300 KB left\.$/])
+  await expect(meter(page)).toHaveAttribute('aria-valuetext', spaceLabel(world.room))
+  await expect(card(page)).toHaveCount(1)
+  await expect(tiles(page)).toHaveCount(0)
+})
+
+test('the picker, full: its images as ever, the card where the drop box was — and a file let go on it says why', async ({ page }) => {
+  const world = await serve(page)
+  world.library = library()
+  world.room = room('free', 312 * MB)
+  await withRoom(page, world.room)
+  await openEditor(page)
+  await openPicker(page)
+  await expect.poll(() => names(page)).toEqual(['harbour.jpg', 'hero.jpg', 'mark.svg'])
+  await expect(dialog(page).getByText(storageSentence('free'))).toBeVisible()
+  await expect(dialog(page).getByText(W.uploadsOff)).toBeVisible()
+  await expect(dialog(page).getByRole('button', { name: W.dropOne })).toHaveCount(0)
+  expect(await letGo(page, `[role="dialog"][aria-label="${W.images}"]:popover-open *`, { file: await picture(page, { w: 300, h: 200 }) })).toEqual([true, true])
+  await expect(dialog(page).locator('ul[aria-label="Uploads"] li')).toContainText(W.full('dropped.jpg'))
+  expect(world.calls).toEqual([])
+  // and an image is still chosen
+  await page.keyboard.press('Escape')
+  await openPicker(page)
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => drawn(page)).toBe(ID(1))
+})
+
+test('the picker, with room: one that does not fit keeps the picker open, its line and the card in it, the drop box still there', async ({ page }) => {
+  const world = await serve(page)
+  world.room = room('free', storageBytes('free') - 100)
+  await withRoom(page, world.room)
+  await openEditor(page)
+  await openPicker(page)
+  await given(page, ['big.jpg', await picture(page, { w: 300, h: 200 })])
+  await expect(dialog(page).locator('ul[aria-label="Uploads"] li')).toContainText(/big\.jpg needs \d+ KB, and you have 0 KB left\./)
+  await expect(dialog(page).getByText(storageSentence('free'))).toHaveCount(1)
+  await expect(dialog(page).getByRole('button', { name: W.dropOne })).toBeVisible()
+  expect(await drawn(page)).toBe('feature-03')
 })

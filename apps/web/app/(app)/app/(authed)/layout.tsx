@@ -1,11 +1,15 @@
 import type { ReactNode } from 'react'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
+import { RoomProvider } from '@/components/assets/room'
 import { Shell } from '@/components/shell/shell'
 import { resolveEntitlement } from '@/lib/entitlement'
+import { readEntitlement } from '@/lib/plan'
 import { packFacesCss } from '@/lib/style-pack'
 import { currentUser, supabaseServer } from '@/lib/supabase/server'
 import { canvasRouteOn } from '@/routing'
+import { readRoom } from '@/server/asset-upload'
+import { strictPlan } from '@/server/retention'
 import { RESTORE_PATH } from './account/deletion-rule'
 
 /**
@@ -31,13 +35,16 @@ export default async function AuthedLayout({ children }: { children: ReactNode }
   if (!user) redirect('/sign-in')
 
   const supabase = await supabaseServer()
-  const [{ data: profile, error: profileError }, { plan }] = await Promise.all([
+  const [{ data: profile, error: profileError }, { plan }, room] = await Promise.all([
     // `profiles.display_name` is the chip's bold line. Nothing sets it until Epic 2, and until
     // then there is no bold line and the email sits on the small one (`lib/shell-user.ts`) —
     // the row itself exists from signup (the `auth.users` trigger), so this is a null column,
     // not a missing row.
     supabase.from('profiles').select('display_name, deleted_at').eq('user_id', user.id).maybeSingle(),
     resolveEntitlement(user.id),
+    // STORY 8.3 — the meter's number, for every page: this layout is not run again as they change. The plan is read AGAIN, strictly:
+    // `resolveEntitlement` answers Free for one it could not read, and a Pro customer told their library is full is told a lie.
+    readRoom({ db: supabase, plan: () => strictPlan((log) => readEntitlement(supabase, user.id, log)) }),
   ])
   // Logged without the id: logs carry no user content (spine, Security floor). Silently, the
   // email would have stood in the name slot for ever with nothing saying why (review, 2026-09-05).
@@ -62,9 +69,11 @@ export default async function AuthedLayout({ children }: { children: ReactNode }
   // localhost (`routing.ts`'s `canvasRouteOn`, which `routing.test.ts` holds — DW-325).
   const fonts = canvasRouteOn((await headers()).get('host'))
   return (
-    <Shell user={{ id: user.id, email: user.email ?? '', displayName: profile?.display_name ?? null }} plan={plan}>
-      <style data-pack-faces>{packFacesCss(fonts)}</style>
-      {children}
-    </Shell>
+    <RoomProvider owner={user.id} room={room}>
+      <Shell user={{ id: user.id, email: user.email ?? '', displayName: profile?.display_name ?? null }} plan={plan}>
+        <style data-pack-faces>{packFacesCss(fonts)}</style>
+        {children}
+      </Shell>
+    </RoomProvider>
   )
 }

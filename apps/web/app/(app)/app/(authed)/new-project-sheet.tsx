@@ -1,15 +1,15 @@
 'use client'
 
-import Link from 'next/link'
 import { useActionState, useEffect, useRef, useState } from 'react'
 import { Banner } from '@/components/kit/banner'
-import { Button, IconButton, variants } from '@/components/kit/button'
+import { Button, IconButton } from '@/components/kit/button'
 import { ring } from '@/components/kit/greyed'
 import { AlertCircle, X } from '@/components/kit/icons'
 import { PackCell } from '@/components/kit/pack-cell'
+import { UpgradeCard } from '@/components/kit/upgrade-card'
 import { STARTER_DOOR, type Door } from '@/lib/first-run'
 import { DEFAULT_PRESET, PACK_WORDS, type PackCellData } from '@/lib/pack-switch'
-import { capSentence, goProLabel, includesProjects, type PlanId } from '@/lib/plan'
+import { capSentence, includesProjects, type PlanId } from '@/lib/plan'
 import { NEW_PROJECT_DIALOG } from '@/lib/projects'
 import { createProject, type ActionResult } from './projects/actions'
 
@@ -107,30 +107,6 @@ function GreyedDoor({ door, pill }: { door: Door; pill?: string }) {
     </li>
   )
 }
-
-/**
- * D4b's call to action, as D4b draws it: a SOLID GOLD BUTTON — 38px, radius 12, 13.5px/600,
- * white on gold — on the warm tinted card below. It was built as S3c's quieter marigold-tint
- * pill so that one call to action had one look, and the owner read the result as the card not
- * being prominent enough (his finding 3, 2026-09-06). The frame is what he is owed, and S3c's
- * tile in the grid keeps its own pill because that is what S3 draws there.
- *
- * The fill is `marigold-solid`, which is the frame's HOVER gold rather than its resting one:
- * white on the resting gold is 3.61:1 and fails WCAG AA at this size, so the shade is the
- * frame's own next one down (4.74:1) and the hover goes one further to `marigold-text`
- * (5.54:1). Both values are the frame's, and globals.css carries them by name — no hex reaches
- * a .tsx, which is the token gate's whole point. THE OWNER RULED FOR THIS SHADE on 2026-09-06
- * (spec question 4, option 1), so it is settled and not a placeholder. Since Story 7.3 the fill is
- * the Kit's `marigold` variant, which D5f's Delete section wears too — one spelling of the gold.
- */
-const GoPro = () => (
-  <Link
-    href="/billing"
-    className={`inline-flex h-[38px] shrink-0 items-center rounded px-[18px] text-[13.5px] font-semibold transition-colors ${variants.marigold} ${ring}`}
-  >
-    {goProLabel()}
-  </Link>
-)
 
 /**
  * `atCap` is the page's count against the plan's cap. `plan` names the sentences: on Pro the
@@ -232,18 +208,9 @@ export function NewProjectSheet({ atCap, plan, packs }: { atCap: boolean; plan: 
         className="contents"
       >
       {capped ? (
-        // D4b :160 — the warm tinted card, hairline and fill both the frame's.
-        <div className="flex items-center gap-[13px] rounded border border-marigold-line bg-marigold-tint-soft p-[14px_16px]">
-          <div className="flex flex-1 flex-col gap-[3px]">
-            <span id="new-project-cap" className="text-[13.5px] font-semibold text-ink">
-              {capSentence(plan)}
-            </span>
-            <span className="text-control-label leading-[1.5] text-ink-soft-aa">
-              Your project stays exactly as it is either way.
-            </span>
-          </div>
-          {plan === 'free' ? <GoPro /> : null}
-        </div>
+        <UpgradeCard id="new-project-cap" plan={plan} sentence={capSentence(plan)}>
+          Your project stays exactly as it is either way.
+        </UpgradeCard>
       ) : (
         // the group is named by its row's own words (a legend would have to stand first, alone, outside the row D4a draws)
         <fieldset data-new-project-packs aria-labelledby="new-project-packs" className="flex min-w-0 flex-col gap-[9px] border-t border-line pt-[18px]">

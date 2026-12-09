@@ -11675,6 +11675,16 @@ added: Story 8.1's Review (2026-12-08), three more ways round the upload route t
   `file_size_limit` and no `allowed_mime_types` (read off production), so the 10 MB and the types are the browser's word; the 300 an hour are counted by rows, which
   their owner may delete; and a token whose session was ended (R-223) may still reach that folder until it expires, at most an hour (read, not executed).
 location: `supabase/migrations/20260904120000_complete_schema.sql:1559` (`assets_owner`) · Story 8.1's upload route
+resolution: Story 8.3's Dev (2026-12-09), its five ways by name (the spec's Design Notes). (1) An upload abandoned part-way: CLOSED by
+  `prune-artifacts`' last pass, which removes a file a day old that no row's `renditions` names (`uncounted_asset_objects`), one batch a night.
+  No row can come to name one while it goes: the upload's last call refuses files older than half a day (`STALE_UPLOAD_MS`).
+  (2) Written straight to Storage by its owner: CLOSED when `20261209120100_assets_server_only.sql` drops `assets_owner` at the Review, after
+  which only a link the server signs can write — which also ends overwriting a counted file with a larger one. (3) A file's size and type,
+  by a hand-made call: ACCEPTED — what is stored is what is counted (`stored_bytes`, from Storage's own listing), the type is checked before
+  the row, and it reaches only its sender's own theme. (4) The 300 an hour, counted by rows their owner may delete: ACCEPTED — the space is
+  the limit that matters now, decided where the row is written (`add_asset`). (5) A token whose session was ended: CLOSED with (2) — it
+  reaches nothing in Storage, and the app's routes ask Supabase (`currentUser()`). Open until the Review applies the drop and the walk
+  proves (2) and (5) on production.
 reason: nobody but the owner has an account before launch, deleting an account empties its folder, and what counts as room used is 8.3's to decide.
 
 ## Deferred from: spec-8-1-upload-optimise-and-sanitise's owner test (2026-12-08)

@@ -2,24 +2,31 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { UPLOADS_PER_HOUR } from './lib/assets.ts'
-import { answerAsset, AssetCall, type AssetAnswer, type AssetRow } from './server/asset-upload.ts'
+import { storageBytes, type PlanId } from './lib/plan.ts'
+import { answerAsset, AssetCall, readRoom, type Added, type AssetAnswer, type AssetRow, type AssetWorld } from './server/asset-upload.ts'
 import { readPictures } from './server/deploy/project-input.ts'
 
 /* STORY 8.1 — the upload's two calls, over a fake Supabase: the spec's matrix from "Already there" to "Too many". The fake holds
    EVERY account's rows and objects and hides none of them, so a call that forgot whose it is would reach another's. What no fake
-   can show — that Storage signs, takes and lists as this reads it to — is the walk's (`run-verify-assets.mjs`, R-82). */
+   can show — that Storage signs, takes and lists as this reads it to — is the walk's (`run-verify-assets.mjs`, R-82).
+
+   STORY 8.3 — and the plan's image space, checked twice: `add` is `add_asset` as the migration writes it (the total with this row
+   within the limit, or no row; a duplicate refused on the key after that), atomic as its lock makes it. That the lock holds two calls
+   at once to one row is the RLS gate's, on a real Postgres. */
 
 const OWNER = '00000000-0000-4000-8000-0000000000aa'
 const OTHER = '00000000-0000-4000-8000-0000000000bb'
 const HASH = 'a1'.repeat(32)
-const photo = { hash: HASH, mime: 'image/webp', w: 2400 } as const
 const PHOTO = { 'original.webp': 380, '1600.webp': 200, '800.webp': 80, '400.webp': 30 }
-const logo = { hash: 'b2'.repeat(32), mime: 'image/svg+xml', w: 120 } as const
+/** `bytes` is the sign call's, what its files will weigh; the last call's schema drops it */
+const photo = { hash: HASH, mime: 'image/webp', w: 2400, bytes: 690 } as const
+const logo = { hash: 'b2'.repeat(32), mime: 'image/svg+xml', w: 120, bytes: 12 } as const
+const FREE = storageBytes('free')
 
 type Row = AssetRow & { created_at: string; renditions_version: number }
-type Object_ = { type: string; size: number }
+type Object_ = { type: string; size: number; created_at?: string }
 
-function world({ down = null }: { down?: 'count' | 'all' | null } = {}) {
+function world({ down = null, plan = 'free' }: { down?: 'count' | 'all' | 'total' | null; plan?: PlanId | 'unread' } = {}) {
   const rows: Row[] = []
   const objects = new Map<string, Object_>()
   const signed: string[] = []
@@ -41,28 +48,39 @@ function world({ down = null }: { down?: 'count' | 'all' | null } = {}) {
   const bucket = {
     createSignedUploadUrl: async (path: string) => (signed.push(path), { data: { signedUrl: `https://storage.example/${path}?token=t` }, error: null }),
     list: async (folder: string) => ({
-      data: [...objects].filter(([path]) => path.startsWith(`${folder}/`)).map(([path, o]) => ({ name: path.slice(folder.length + 1), metadata: { mimetype: o.type, size: o.size } })),
+      data: [...objects].filter(([path]) => path.startsWith(`${folder}/`)).map(([path, o]) => ({ name: path.slice(folder.length + 1), created_at: o.created_at, metadata: { mimetype: o.type, size: o.size } })),
       error: null,
     }),
     remove: async (paths: string[]) => (paths.forEach((p) => objects.delete(p)), { error: null }),
     download: async (path: string) => ({ data: objects.has(path) ? new Blob([path]) : null, error: null }),
   }
-  const db = {
+  const used = (userId: string) => rows.filter((r) => r.user_id === userId).reduce((n, r) => n + r.stored_bytes, 0)
+  /** the caller's own session: `assets_used()` is the caller's total, and nobody else's */
+  const session = (userId: string) => ({
     from: (name: string) => (assert.equal(name, 'assets'), table()),
+    rpc: async (name: string) => (assert.equal(name, 'assets_used'), down === 'all' || down === 'total' ? { data: null, error: code } : { data: used(userId), error: null }),
     storage: { from: (name: string) => (assert.equal(name, 'assets'), bucket) },
-  } as unknown as SupabaseClient
-  /** Postgres' two keys: the id, and one image once an account */
-  const insert = async (row: AssetRow): Promise<string | null> => {
-    if (rows.some((r) => r.id === row.id || (r.user_id === row.user_id && r.hash === row.hash))) return '23505'
+  }) as unknown as SupabaseClient
+  const db = session(OWNER)
+  /** `add_asset`: within the limit or no row, then Postgres' two keys — the id, and one image once an account */
+  const add = async (row: AssetRow, limit: number): Promise<Added> => {
+    if (used(row.user_id) + row.stored_bytes > limit) return { added: false, used: used(row.user_id) }
+    if (rows.some((r) => r.id === row.id || (r.user_id === row.user_id && r.hash === row.hash))) return { code: '23505' }
     rows.push({ ...row, created_at: new Date().toISOString(), renditions_version: 1 })
-    return null
+    return { added: true, used: used(row.user_id) }
+  }
+  const planOf = async (): Promise<PlanId> => {
+    if (plan === 'unread') throw Object.assign(new Error('the plan could not be read'), { code: 'plan_unread' })
+    return plan
   }
   return {
-    rows, objects, signed, insert, db,
-    ask: (call: unknown, userId = OWNER, with_ = insert) => answerAsset({ db, userId, insert: with_ }, AssetCall.parse({ owner: userId, ...(call as object) })),
+    rows, objects, signed, add, db,
+    ask: (call: unknown, userId = OWNER, with_ = add) => answerAsset({ db: session(userId), userId, plan: planOf, bucket: bucket as unknown as AssetWorld['bucket'], add: with_ }, AssetCall.parse({ owner: userId, ...(call as object) })),
+    /** a row of this size, with no files, as the walk plants one */
+    plant: (userId: string, stored_bytes: number) => rows.push({ id: crypto.randomUUID(), user_id: userId, hash: crypto.randomUUID(), stored_bytes, created_at: '2026-01-01T00:00:00.000Z' } as Row),
     /** what the browser's PUTs leave behind */
-    store: (userId: string, id: string, files: Record<string, number>, type = 'image/webp') => {
-      for (const [name, size] of Object.entries(files)) objects.set(`${userId}/${id}/${name}`, { type, size })
+    store: (userId: string, id: string, files: Record<string, number>, type = 'image/webp', created_at = new Date().toISOString()) => {
+      for (const [name, size] of Object.entries(files)) objects.set(`${userId}/${id}/${name}`, { type, size, created_at })
     },
   }
 }
@@ -104,7 +122,7 @@ test('done: the row says what Storage holds, in the shape Story 7.29’s compile
   const w = world()
   const id = await sent(w)
   const answer = await w.ask(done(id))
-  assert.deepEqual(answer, { status: 200, body: { asset: { id, display_name: 'photo.jpg', bytes: 380, mime: 'image/webp' } } })
+  assert.deepEqual(answer, { status: 200, body: { asset: { id, display_name: 'photo.jpg', bytes: 380, mime: 'image/webp' }, room: { plan: 'free', used: 690 } } })
   const [{ created_at: _, renditions_version: __, ...row }] = w.rows as [Row]
   assert.deepEqual(row, {
     id, user_id: OWNER, path: `${OWNER}/${id}/original.webp`, display_name: 'photo.jpg', bytes: 380, stored_bytes: 690, mime: 'image/webp', w: 2400, h: 1800, hash: HASH,
@@ -148,12 +166,23 @@ test('not what was promised: no row, and the folder emptied', async () => {
   assert.equal(w.objects.size, 0)
 })
 
+test('files older than an upload ever takes: no row, and the folder emptied, so the nightly pass never takes a counted file', async () => {
+  for (const [hours, status] of [[13, 409], [11, 200]] as const) {
+    const w = world()
+    const id = idOf(await w.ask({ intent: 'sign', ...photo }))
+    w.store(OWNER, id, PHOTO, 'image/webp', new Date(Date.now() - hours * 3_600_000).toISOString())
+    assert.equal((await w.ask(done(id))).status, status, `${hours} hours old`)
+    assert.equal(w.rows.length, status === 200 ? 1 : 0, `${hours} hours old`)
+    assert.equal(w.objects.size, status === 200 ? Object.keys(PHOTO).length : 0, `${hours} hours old`)
+  }
+})
+
 test('already there: the second asks, is told, and nothing is signed for', async () => {
   const w = world()
   const id = await sent(w)
   await w.ask(done(id))
   const links = w.signed.length
-  assert.deepEqual((await w.ask({ intent: 'sign', ...photo })).body, { already: w.rows[0] })
+  assert.deepEqual((await w.ask({ intent: 'sign', ...photo })).body, { already: w.rows[0], room: { plan: 'free', used: 690 } })
   assert.equal(w.signed.length, links)
   // the control: another account's copy is not this one's
   assert.equal(idOf(await w.ask({ intent: 'sign', ...photo }, OTHER)).length, 36)
@@ -208,7 +237,7 @@ test('somebody else’s id: read under the caller’s own, the folder is empty, 
 test('too many: the limit is an hour’s, and the caller’s own', async () => {
   const w = world()
   const at = (user_id: string, minutes: number, n: number) => {
-    for (let i = 0; i < n; i += 1) w.rows.push({ id: crypto.randomUUID(), user_id, hash: crypto.randomUUID(), created_at: new Date(Date.now() - minutes * 60_000).toISOString() } as Row)
+    for (let i = 0; i < n; i += 1) w.rows.push({ id: crypto.randomUUID(), user_id, hash: crypto.randomUUID(), stored_bytes: 1, created_at: new Date(Date.now() - minutes * 60_000).toISOString() } as Row)
   }
   at(OTHER, 1, UPLOADS_PER_HOUR)
   at(OWNER, 61, UPLOADS_PER_HOUR)
@@ -223,7 +252,7 @@ test('too many: the limit is an hour’s, and the caller’s own', async () => {
 test('too many, though every one was signed for before the first was counted: the row is refused too, and its folder emptied', async () => {
   const w = world()
   const id = await sent(w)
-  for (let i = 0; i < UPLOADS_PER_HOUR - 1; i += 1) w.rows.push({ id: crypto.randomUUID(), user_id: OWNER, hash: crypto.randomUUID(), created_at: new Date().toISOString() } as Row)
+  for (let i = 0; i < UPLOADS_PER_HOUR - 1; i += 1) w.rows.push({ id: crypto.randomUUID(), user_id: OWNER, hash: crypto.randomUUID(), stored_bytes: 1, created_at: new Date().toISOString() } as Row)
   const last = idOf(await w.ask({ intent: 'sign', ...photo, hash: 'd4'.repeat(32) }))
   w.store(OWNER, last, PHOTO)
   assert.equal((await w.ask(done(id))).status, 200, 'the hour’s last')
@@ -248,10 +277,19 @@ test('a database that cannot answer is a 502, and never "you have none"', async 
     assert.equal((await w.ask({ intent: 'sign', ...photo })).status, 502)
     assert.equal((await w.ask(done(crypto.randomUUID()))).status, 502)
     assert.equal((await world({ down: 'count' }).ask({ intent: 'sign', ...photo })).status, 502, 'an hour that cannot be counted is not an empty one')
+    // Story 8.3 — a total, or a plan, that cannot be read is not a room to fill, and never Free's
+    for (const unread of [world({ down: 'total' }), world({ plan: 'unread' })]) {
+      assert.equal((await unread.ask({ intent: 'sign', ...photo })).status, 502)
+      assert.equal(unread.signed.length, 0, 'nothing is signed for')
+    }
+    const lost = world({ plan: 'unread' })
+    lost.store(OWNER, 'f0000000-0000-4000-8000-000000000000', PHOTO)
+    assert.equal((await lost.ask(done('f0000000-0000-4000-8000-000000000000'))).status, 502, 'and at the last call')
+    assert.deepEqual([lost.rows.length, lost.objects.size], [0, 4], 'no row, and the objects stay: Try again starts afresh')
     // a row refused for any other reason leaves the objects where they are: Try again starts afresh
     const up = world()
     const id = await sent(up)
-    assert.equal((await up.ask(done(id), OWNER, async () => '23514')).status, 502)
+    assert.equal((await up.ask(done(id), OWNER, async () => ({ code: '23514' }))).status, 502)
     assert.equal(up.objects.size, 4)
   })
 })
@@ -276,4 +314,85 @@ test('the one schema: what the browser says is held to its shape', () => {
     ['no name', done(id, { name: '  ' })],
     ['a name too long', done(id, { name: 'x'.repeat(256) })],
   ] as const) assert.ok(!takes(call), what)
+})
+
+/* ───────── STORY 8.3 — the plan's image space, decided twice. */
+
+const MB = 1024 * 1024
+
+test('it just fits: exactly what is left is signed for, and lands, and the library is full', async () => {
+  const w = world()
+  w.plant(OWNER, FREE - 690)
+  const id = await sent(w)
+  assert.deepEqual(await w.ask(done(id)), { status: 200, body: { asset: { id, display_name: 'photo.jpg', bytes: 380, mime: 'image/webp' }, room: { plan: 'free', used: FREE } } })
+})
+
+test('it does not fit: 413 with the space as it stands, and nothing signed for — though somebody else’s full library is no matter', async () => {
+  const w = world()
+  w.plant(OWNER, FREE - 200 * 1024)
+  w.plant(OTHER, FREE)
+  assert.deepEqual(await w.ask({ intent: 'sign', ...photo, bytes: 610 * 1024 }), { status: 413, body: { room: { plan: 'free', used: FREE - 200 * 1024 } } })
+  assert.equal(w.signed.length, 0)
+  assert.equal((await w.ask({ intent: 'sign', ...photo, bytes: 200 * 1024 })).status, 200, 'the control: a smaller one, which just fits')
+  // over, on Free; and the same total on Pro, whose plan is the one handed in
+  const over = world()
+  over.plant(OWNER, 312 * MB)
+  assert.equal((await over.ask({ intent: 'sign', ...photo })).status, 413)
+  const pro = world({ plan: 'pro' })
+  pro.plant(OWNER, 312 * MB)
+  const signed = await pro.ask({ intent: 'sign', ...photo })
+  assert.equal(signed.status, 200, 'Pro: 312 MB of 5 GB')
+})
+
+test('the same image again, though it would not fit: already in the library', async () => {
+  const w = world()
+  const id = await sent(w)
+  await w.ask(done(id))
+  w.plant(OWNER, FREE)
+  const again = await w.ask({ intent: 'sign', ...photo })
+  assert.equal(again.status, 200)
+  assert.equal((again.body as { already: Row }).already.id, id)
+})
+
+test('filled meanwhile, before the last call: no row, its folder emptied, and the space as it now is', async () => {
+  const w = world()
+  const id = await sent(w)
+  w.plant(OWNER, FREE - 100)
+  assert.deepEqual(await w.ask(done(id)), { status: 413, body: { room: { plan: 'free', used: FREE - 100 } } })
+  assert.equal(w.rows.filter((r) => r.id === id).length, 0)
+  assert.equal(w.objects.size, 0)
+})
+
+test('two last calls at once with room for one: one row, the other refused and only its own files removed', async () => {
+  const w = world()
+  w.plant(OWNER, FREE - 1000)
+  const one = await sent(w)
+  const two = idOf(await w.ask({ intent: 'sign', ...photo, hash: 'e5'.repeat(32) }))
+  w.store(OWNER, two, PHOTO)
+  const answers = await Promise.all([w.ask(done(one)), w.ask(done(two, { hash: 'e5'.repeat(32) }))])
+  assert.deepEqual(answers.map((a) => a.status).sort(), [200, 413])
+  assert.equal(w.rows.filter((r) => r.id === one || r.id === two).length, 1)
+  const kept = answers[0].status === 200 ? one : two
+  assert.deepEqual([...w.objects.keys()].sort(), Object.keys(PHOTO).map((n) => `${OWNER}/${kept}/${n}`).sort())
+})
+
+test('the same last call twice at once, which leaves no room: both answered with its row, and its files kept', async () => {
+  // the second finds no room BECAUSE of the first's row: were the refusal believed first, the folder emptied would be the row's own
+  const w = world()
+  w.plant(OWNER, FREE - 690)
+  const id = await sent(w)
+  const answers = await Promise.all([w.ask(done(id)), w.ask(done(id))])
+  assert.deepEqual(answers.map((a) => [a.status, (a.body as { asset: Row }).asset.id]), [[200, id], [200, id]])
+  assert.equal(w.objects.size, 4)
+})
+
+test('readRoom: the plan and the total, or nothing at all', async () => {
+  const w = world()
+  w.plant(OWNER, 48 * MB)
+  w.plant(OTHER, 5)
+  assert.deepEqual(await readRoom({ db: w.db, plan: async () => 'free' }), { plan: 'free', used: 48 * MB })
+  await quietly(async () => {
+    assert.equal(await readRoom({ db: w.db, plan: async () => Promise.reject(new Error('unread')) }), null, 'never Free for a plan unread')
+    assert.equal(await readRoom({ db: world({ down: 'total' }).db, plan: async () => 'pro' }), null, 'never a zero')
+  })
 })

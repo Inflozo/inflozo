@@ -3,6 +3,7 @@
 // drift check's live copies) untouched. The route's door, schedule and queries are read from its source below; the real run is walk
 // step 120's (production, on the owner's go).
 import { test } from 'node:test'
+import { STALE_UPLOAD_MS } from './lib/assets.ts'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { BATCH, BUDGET_MS, CRON_PATH, DEAD_AFTER_MS, overTheLeast, runSweep, type Dead, type Held, type Nudge, type Resting, type Stalled, type SweepDeps, type Unopened, type UnopenedFacts } from './lib/artifact-sweep.ts'
@@ -21,6 +22,8 @@ function deps(over: Partial<{
   unopened: Unopened[] | Error; facts: Record<string, UnopenedFacts | Error>; lostClaims: string[]; notifyFails: string[]
   /** Story 7.31 — pass 0: the jobs left moving, the ones another hand settled first, and settles that fail */
   stalled: Stalled[] | Error; settledFirst: string[]; settleFails: string[]
+  /** Story 8.3 — pass 5: the image files no row names, and a removal that fails */
+  uncounted: string[] | Error; clearFails: boolean
 }> = {}) {
   const calls: string[] = []
   const nudges: Nudge[] = []
@@ -90,6 +93,16 @@ function deps(over: Partial<{
       if (over.notifyFails?.includes(nudge.data.deploy_id)) throw Object.assign(new Error('x'), { code: '57014' })
       nudges.push(nudge)
     },
+    async uncounted(before, limit) {
+      calls.push(`uncounted:${limit}:${before.toISOString()}`)
+      if (over.uncounted instanceof Error) throw over.uncounted
+      return over.uncounted ?? []
+    },
+    async clear(names) {
+      calls.push(`clear:${names.join(',')}`)
+      if (over.clearFails) throw Object.assign(new Error('x'), { code: 'storage_503' })
+      return names.length
+    },
   }
   return { d, calls, nudges }
 }
@@ -100,7 +113,7 @@ test('pass 0 (Story 7.31): every deploy left moving is settled, FIRST — a zip 
   const { d, calls } = deps({ stalled: [dead('a'), dead('polled'), dead('b')], settledFirst: ['polled'], resting: [job('moved', { linkedSiteId: 'b' })] })
   const t = await runSweep(d, quiet)
   assert.deepEqual(calls.slice(0, 5), [`stalled:${BATCH}`, 'settle:a', 'settle:polled', 'settle:b', `resting:${BATCH}`], 'one batch, before every other pass')
-  assert.deepEqual(t, { settled: 2, abandoned: 1, dropped: 0, pruned: 0, nudged: 0, failed: 0 })
+  assert.deepEqual(t, { settled: 2, abandoned: 1, dropped: 0, pruned: 0, nudged: 0, cleared: 0, failed: 0 })
 })
 
 test('pass 0: one job\'s failure is counted and the rest go on; a read that fails counts and the next pass runs — the run answers 500 for either', async () => {
@@ -108,7 +121,7 @@ test('pass 0: one job\'s failure is counted and the rest go on; a read that fail
   const { d, calls } = deps({ stalled: [dead('a'), dead('b')], settleFails: ['a'], resting: [job('moved', { linkedSiteId: 'b' })] })
   const t = await runSweep(d, { log: () => {}, error: (...a: unknown[]) => errors.push(a) })
   assert.ok(calls.includes('settle:b'))
-  assert.deepEqual(t, { settled: 1, abandoned: 1, dropped: 0, pruned: 0, nudged: 0, failed: 1 })
+  assert.deepEqual(t, { settled: 1, abandoned: 1, dropped: 0, pruned: 0, nudged: 0, cleared: 0, failed: 1 })
   assert.deepEqual(errors, [['prune-artifacts: failed', { step: 'settle', job: 'a', code: '57014' }]], 'ids, a step and a code')
   const unread = deps({ stalled: new Error('db'), resting: [job('moved', { linkedSiteId: 'b' })] })
   const u = await runSweep(unread.d, quiet)
@@ -140,7 +153,7 @@ test('pass 1 (DW-380): a check resting on a site its project no longer links —
 test('pass 1: a stranded check a Ship it claimed since the read is left alone and not counted (the claim-first abandon, the review)', async () => {
   const { d } = deps({ resting: [job('shipped', { linkedSiteId: 'b' }), job('moved', { linkedSiteId: 'b' })], claimedFirst: ['shipped'] })
   const t = await runSweep(d, quiet)
-  assert.deepEqual(t, { settled: 0, abandoned: 1, dropped: 0, pruned: 0, nudged: 0, failed: 0 })
+  assert.deepEqual(t, { settled: 0, abandoned: 1, dropped: 0, pruned: 0, nudged: 0, cleared: 0, failed: 0 })
 })
 
 test('pass 2 (DW-374): the dead zips older than a day are dropped (the pointer-first `drop`); one another hand changed first is not counted', async () => {
@@ -173,7 +186,7 @@ test('the passes run in order — stranded checks first, so a zip they freed is 
   const t = await runSweep(d, quiet)
   const order = calls.map((c) => c.split(':')[0])
   assert.ok(order.lastIndexOf('abandon') < order.indexOf('dead') && order.lastIndexOf('drop') < order.indexOf('held'), calls.join(' '))
-  assert.deepEqual(t, { settled: 0, abandoned: 1, dropped: 1, pruned: 1, nudged: 0, failed: 1 + 1 + 2 }, 'one abandon, one drop and two of the prune\'s rows failed')
+  assert.deepEqual(t, { settled: 0, abandoned: 1, dropped: 1, pruned: 1, nudged: 0, cleared: 0, failed: 1 + 1 + 2 }, 'one abandon, one drop and two of the prune\'s rows failed')
 })
 
 test('a pass whose read fails counts and the next pass still runs; a prune whose plan read failed counts (nothing pruned there)', async () => {
@@ -260,6 +273,9 @@ test('the route: the door before any read, `force-dynamic`, the ceiling stated p
   assert.match(flat, /from\('deploys'\)\.select\('accepted_at'\)\.eq\('site_id', siteId\)\.eq\('user_id', userId\)\.gte\('accepted_at', since\)/)
   // …and told through the one telling
   assert.match(flat, /tell: tellIo\(\(\) => admin\)/)
+  // Story 8.3 — pass 5: the definer's own answer, a day old and one batch, out of the bucket through its one door, and nothing listed
+  assert.match(flat, /admin\.rpc\('uncounted_asset_objects', \{ p_before: before\.toISOString\(\), p_limit: limit \}\)/)
+  assert.match(flat, /await assetBucket\(\)\.remove\(names\)/)
 })
 
 // ── Story 7.30 — pass 4, FR-I6's one nudge ──
@@ -305,14 +321,14 @@ test('pass 4: not due — every row ticked, no longer the site\'s newest live de
   const t = await runSweep(d, quiet, () => NOW)
   assert.equal(nudges.length, 0)
   assert.ok(!calls.some((c) => c.startsWith('claim:')), calls.join(' '))
-  assert.deepEqual(t, { settled: 0, abandoned: 0, dropped: 0, pruned: 0, nudged: 0, failed: 0 })
+  assert.deepEqual(t, { settled: 0, abandoned: 0, dropped: 0, pruned: 0, nudged: 0, cleared: 0, failed: 0 })
 })
 
 test('pass 4: a claim lost to a parallel run means no insert; an insert that fails after the claim is logged, counted and never retried — the next run writes nothing', async () => {
   const lost = deps({ unopened: [candidate()], facts: { [D1]: due() }, lostClaims: [D1] })
   const l = await runSweep(lost.d, quiet, () => NOW)
   assert.ok(lost.calls.includes(`claim:${D1}`) && !lost.calls.includes(`notify:${D1}`))
-  assert.deepEqual(l, { settled: 0, abandoned: 0, dropped: 0, pruned: 0, nudged: 0, failed: 0 })
+  assert.deepEqual(l, { settled: 0, abandoned: 0, dropped: 0, pruned: 0, nudged: 0, cleared: 0, failed: 0 })
   const errors: unknown[] = []
   const broken = deps({ unopened: [candidate()], facts: { [D1]: due() }, notifyFails: [D1] })
   const b = await runSweep(broken.d, { log: () => {}, error: (...a: unknown[]) => errors.push(a) }, () => NOW)
@@ -336,7 +352,7 @@ test('pass 4: a payload AD-25 refuses is refused BEFORE the claim — counted re
   assert.ok(good.calls.includes(`claim:${D1}`))
 })
 
-test('pass 4 runs last and a read that fails counts without stopping the others; a re-read that throws counts and claims nothing', async () => {
+test('pass 4 runs after pass 3, and a read that fails counts without stopping the others; a re-read that throws counts and claims nothing', async () => {
   const { d, calls } = deps({ held: new Error('db'), unopened: [candidate()], facts: { [D1]: new Error('db') } })
   const t = await runSweep(d, quiet, () => NOW)
   assert.ok(calls.indexOf('held') < calls.findIndex((c) => c.startsWith('unopened:')))
@@ -344,4 +360,46 @@ test('pass 4 runs last and a read that fails counts without stopping the others;
   assert.equal(t.failed, 2)
   const gone = deps({ unopened: new Error('db') })
   assert.equal((await runSweep(gone.d, quiet, () => NOW)).failed, 1)
+})
+
+// ── Story 8.3 — pass 5, the image files no row names (DW-437) ──
+
+test('pass 5 (DW-437): the image files no row names, a whole day old, one batch — removed by those names alone, LAST, and the batch logged by its count', async () => {
+  const lines: unknown[] = []
+  const names = ['u/a/original.webp', 'u/a/400.webp']
+  const { d, calls } = deps({ uncounted: names, unopened: [candidate()], facts: { [D1]: due() } })
+  const t = await runSweep(d, { log: (...a: unknown[]) => lines.push(a), error: () => {} }, () => NOW)
+  assert.ok(calls.includes(`uncounted:${BATCH}:${new Date(NOW - DEAD_AFTER_MS).toISOString()}`), 'a day old, one batch')
+  assert.deepEqual(calls.slice(-2), [`uncounted:${BATCH}:${new Date(NOW - DEAD_AFTER_MS).toISOString()}`, `clear:${names.join(',')}`], 'after every other pass, and exactly the names it was told')
+  assert.equal(t.cleared, 2)
+  assert.deepEqual(lines.at(-1), ['prune-artifacts: uncounted image files removed', { files: 2 }], 'a count, and never a name: names carry a user id')
+  // and no upload's last call can make a row of a file this old (`asset-upload.ts`), so the pass never takes a counted one
+  assert.ok(STALE_UPLOAD_MS < DEAD_AFTER_MS, 'the upload refuses files well before the pass takes them')
+  // none: nothing removed, nothing said
+  const none = deps()
+  assert.equal((await runSweep(none.d, quiet, () => NOW)).cleared, 0)
+  assert.ok(!none.calls.some((c) => c.startsWith('clear:')))
+})
+
+test('pass 5: a read that fails removes nothing; a removal that fails counts — and either answers 500', async () => {
+  const unread = deps({ uncounted: new Error('db') })
+  const u = await runSweep(unread.d, quiet, () => NOW)
+  assert.deepEqual([u.cleared, u.failed], [0, 1])
+  assert.ok(!unread.calls.some((c) => c.startsWith('clear:')))
+  const errors: unknown[] = []
+  const refused = deps({ uncounted: ['u/a/original.webp'], clearFails: true })
+  const r = await runSweep(refused.d, { log: () => {}, error: (...a: unknown[]) => errors.push(a) }, () => NOW)
+  assert.deepEqual([r.cleared, r.failed], [0, 1])
+  assert.deepEqual(errors, [['prune-artifacts: failed', { step: 'clear', code: 'storage_503' }]])
+  // and a spent budget starts no pass 5
+  let clock = NOW
+  const late = deps({ uncounted: ['u/a/original.webp'] })
+  const unopened = late.d.unopened.bind(late.d)
+  late.d.unopened = async (before, limit) => {
+    clock += BUDGET_MS
+    return unopened(before, limit)
+  }
+  await runSweep(late.d, quiet, () => clock)
+  assert.ok(late.calls.some((c) => c.startsWith('unopened:')), 'the control: pass 4 ran')
+  assert.ok(!late.calls.some((c) => c.startsWith('uncounted:')))
 })

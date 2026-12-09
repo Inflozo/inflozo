@@ -1,8 +1,9 @@
 import { headers } from 'next/headers'
 import { notFound } from 'next/navigation'
 import { Library } from '@/app/(app)/app/(authed)/assets/uploader'
+import { RoomProvider } from '@/components/assets/room'
 import { Shell } from '@/components/shell/shell'
-import { HARNESS } from '@/lib/harness'
+import { HARNESS, harnessRoom } from '@/lib/harness'
 import { PLANS } from '@/lib/plan'
 
 /** STORY 8.1's Review — the image library, mounted for the keyboard gate alone, so every push makes real WebPs in a real browser
@@ -13,7 +14,9 @@ import { PLANS } from '@/lib/plan'
  *
  *  STORY 8.2 — inside the real `Shell`, whose bar holds the search, and with six images under `x-inflozo-harness-images: on`: a
  *  header, since the search rewrites the page's own query. `x-inflozo-harness-path: /sites` is that bar as Sites has it, whose search
- *  is a navigation (the review). */
+ *  is a navigation (the review).
+ *
+ *  STORY 8.3 — and the image space, as the layout hands it to every page: `x-inflozo-harness-room` (`lib/harness.ts`). */
 
 const OWNER = '00000000-0000-4000-8000-0000000000aa'
 const KB = 1024
@@ -31,8 +34,10 @@ export default async function HarnessAssets({ searchParams }: { searchParams: Pr
   const asked = await headers()
   const images = asked.get('x-inflozo-harness-images') === 'on' ? IMAGES : []
   return (
-    <Shell user={{ id: OWNER, email: 'harness@example.com', displayName: null }} plan="free" path={asked.get('x-inflozo-harness-path') ?? '/assets'}>
-      <Library owner={OWNER} images={(await searchParams).read === 'failed' ? null : images} pictures="/app/canvas" capMb={PLANS.free.uploadMb} />
-    </Shell>
+    <RoomProvider owner={OWNER} room={harnessRoom(asked.get('x-inflozo-harness-room'))}>
+      <Shell user={{ id: OWNER, email: 'harness@example.com', displayName: null }} plan="free" path={asked.get('x-inflozo-harness-path') ?? '/assets'}>
+        <Library owner={OWNER} images={(await searchParams).read === 'failed' ? null : images} pictures="/app/canvas" capMb={PLANS.free.uploadMb} />
+      </Shell>
+    </RoomProvider>
   )
 }

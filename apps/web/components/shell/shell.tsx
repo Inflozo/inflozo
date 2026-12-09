@@ -4,15 +4,17 @@ import Form from 'next/form'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { createContext, useContext, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { Meter, NO_ROOM } from '@/components/assets/room'
 import { Button, buttonClasses } from '@/components/kit/button'
 import { openOnCancel } from '@/components/kit/dialog'
-import { ring } from '@/components/kit/greyed'
+import { greyedProps, ring } from '@/components/kit/greyed'
 import { Globe, Image, MenuLines, Plus, Projects, Search, Upload, X } from '@/components/kit/icons'
 import { Lockup } from '@/components/kit/logo'
 import { ASSET_FILES, ASSET_WORDS } from '@/lib/assets'
 import { CONNECT_SITE_DIALOG } from '@/lib/connect-rule'
 import { NEW_PROJECT_DIALOG } from '@/lib/projects'
-import type { PlanId } from '@/lib/plan'
+import { isFull, type PlanId } from '@/lib/plan'
+import { useRoom } from '@/lib/room'
 import { isEditorPath } from '@/lib/editor'
 import { storedTabSession } from '@/lib/lock-client'
 import { stripApp } from '@/routing'
@@ -26,9 +28,9 @@ import type { ShellUser } from '@/lib/shell-user'
    320×36 search field, the 44px touch targets. `tablet:` is the seam — the frame draws 1440
    and 390, and the sidebar holds from `tablet` (834) up.
 
-   ABSENT, deliberately, and each is another epic's: the storage meter under the nav (E8), the
-   notifications bell (E13) and the what's-new sparkle (the epic's cut line). Absent, not
-   greyed — there is nothing behind any of them to reach yet (UX-DR3).
+   ABSENT, deliberately, and each is another epic's: the notifications bell (E13) and the
+   what's-new sparkle (the epic's cut line). Absent, not greyed — there is nothing behind either
+   of them to reach yet (UX-DR3). The storage meter under the nav is Story 8.3's (2026-12-09).
 
    AND ABSENT ON THE OWNER'S RULING: the 32px avatar the 390 frame draws at the right of the top
    bar. It and the account row inside ☰ read as one control duplicated, so the menu moved into
@@ -131,16 +133,23 @@ export function ConnectSiteButton({ look }: { look: 'bar' | 'empty' | 'mobile' }
   )
 }
 
-/** S10a's Upload, in the bar's 36 and 390's full-width 48: it opens the page's own file input (Story 8.1). */
+/** S10a's Upload, in the bar's 36 and 390's full-width 48: it opens the page's own file input (Story 8.1). STORY 8.3 — a full library
+ *  greys it as D4b greys Create project: still reached by Tab, and its reason, the page's own card, read out. */
 export function UploadButton({ look }: { look: 'bar' | 'mobile' }) {
+  const full = isFull(useRoom())
+  const mobile = 'inline-flex h-12 w-full items-center justify-center gap-[7px] rounded text-[15px] font-semibold'
+  const bar = 'inline-flex h-9 items-center justify-center gap-[7px] rounded px-4 text-ui-dense font-semibold'
   return (
     <button
       type="button"
-      onClick={() => document.getElementById(ASSET_FILES)?.click()}
+      onClick={full ? undefined : () => document.getElementById(ASSET_FILES)?.click()}
+      {...greyedProps(NO_ROOM, full ? { reason: ASSET_WORDS.uploadsOff } : undefined)}
       className={
-        look === 'mobile'
-          ? `inline-flex h-12 w-full items-center justify-center gap-[7px] rounded bg-coral-text text-[15px] font-semibold text-surface transition-colors hover:bg-coral-text-hover ${ring}`
-          : buttonClasses('coral', 36)
+        full
+          ? `${look === 'mobile' ? mobile : bar} cursor-not-allowed bg-grey-field text-ink-faint ${ring}`
+          : look === 'mobile'
+            ? `${mobile} bg-coral-text text-surface transition-colors hover:bg-coral-text-hover ${ring}`
+            : buttonClasses('coral', 36)
       }
     >
       <Upload size={look === 'bar' ? 14 : 15} strokeWidth={1.8} />
@@ -424,6 +433,8 @@ export function Shell({
           onNavigate={onNavigate}
         />
       ))}
+      {/* under Assets, and in the landmark with it */}
+      <Meter at={big ? 'drawer' : 'menu'} />
     </nav>
   )
 

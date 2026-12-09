@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { RoomCard } from '@/components/assets/room'
 import { Uploads, UploadsSaid } from '@/components/assets/upload-line'
 import { Banner } from '@/components/kit/banner'
 import { ring, slimScrollbar } from '@/components/kit/greyed'
@@ -8,8 +9,10 @@ import { AssetRow, DropZone } from '@/components/kit/image-control'
 import { SearchInput } from '@/components/kit/input'
 import { openPopover } from '@/components/kit/select'
 import { ACCEPT, ASSET_WORDS as W, findImages, imageMeta, noneFound } from '@/lib/assets'
+import { isFull } from '@/lib/plan'
 import { CLEAR_SEARCH } from '@/lib/projects'
-import { add, Answered, HEADING, holdsFiles, listImages, tileId, useUploads } from '@/lib/upload-queue'
+import { useRoom } from '@/lib/room'
+import { add, Answered, DROP, HEADING, holdsFiles, listImages, tileId, useUploads } from '@/lib/upload-queue'
 import type { LibraryImage } from '@/server/asset-list'
 import type { Tile } from '@/server/asset-upload'
 import { gridKeys } from './icon-picker'
@@ -21,7 +24,9 @@ import { gridKeys } from './icon-picker'
 
    The picker is EXTRAPOLATED from P0-2's (`P0-2 Icon Slot and Picker.dc.html:56`, R-74), since no frame draws it: its popover, its
    search, its grid the arrows walk, its no-match line, and Remove at its foot. The Kit's drop zone stands under the images, and
-   uploads through the Assets page's own queue (`lib/upload-queue.ts`). It is drawn, and the library read, only while it is open. */
+   uploads through the Assets page's own queue (`lib/upload-queue.ts`). It is drawn, and the library read, only while it is open.
+   STORY 8.3 — a full library keeps its images and loses the drop box: D4b's card stands there instead, as it stands under the lines
+   while one says its file did not fit. */
 
 export type ImageSource = {
   /** whose library */
@@ -116,6 +121,7 @@ function Images({ id, value, filled, source, close, onChange }: { id: string; va
   const [query, setQuery] = useState('')
   const files = useRef<HTMLInputElement>(null)
   const grid = useRef<HTMLDivElement>(null)
+  const full = isFull(useRoom())
 
   useEffect(() => {
     let alive = true
@@ -197,6 +203,7 @@ function Images({ id, value, filled, source, close, onChange }: { id: string; va
       <div className={`-m-1 flex max-h-[300px] flex-col gap-[10px] overflow-y-auto p-1 ${slimScrollbar}`}>
         {read === 'failed' || read === 'signed out' ? <Banner kind="error">{read === 'failed' ? W.unread : W.unseen}</Banner> : null}
         <Uploads lines={lines} />
+        {full ? null : <RoomCard lines={lines} />}
         {list === null && read === 'reading' ? (
           <>
             <p className="sr-only">{W.loading}</p>
@@ -258,10 +265,14 @@ function Images({ id, value, filled, source, close, onChange }: { id: string; va
           event.target.value = ''
         }}
       />
-      <div className="flex flex-col gap-[6px]">
-        <DropZone formats={W.types(capMb)} onClick={() => files.current?.click()} />
-        <p className="text-center text-helper-caption text-ink-soft">{W.tradeOff}</p>
-      </div>
+      {full ? (
+        <RoomCard lines={lines} />
+      ) : (
+        <div className="flex flex-col gap-[6px]">
+          <DropZone id={DROP} formats={W.types(capMb)} onClick={() => files.current?.click()} />
+          <p className="text-center text-helper-caption text-ink-soft">{W.tradeOff}</p>
+        </div>
+      )}
       {filled ? (
         <div className="flex justify-end border-t border-line px-[2px] pt-2">
           <button

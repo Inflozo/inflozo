@@ -25,6 +25,13 @@ safe direction — but a restore that needs its grants re-applied by hand is not
 
 ## The procedure
 
+**Before anything else, stop the nightly `prune-artifacts` job** (Story 8.3, 2026-12-09). Its last pass removes every file in the
+`assets` bucket that no `assets` row names (DW-437, AD-29), and a database restored from an older backup names none of the images
+uploaded since — so the first night after the restore would delete them, and Storage has no undo. Stop it by taking its entry out
+of `apps/web/vercel.json`'s `crons` and deploying, or by unsetting `CRON_SECRET` and redeploying (the route answers an unset secret
+with 401 before it reads anything, `apps/web/lib/cron-auth.ts`), and start it again only once Storage and the restored rows agree —
+or once whatever the restore left unnamed is meant to go.
+
 ```bash
 # 1. the target must know the platform roles before anything is restored into it
 psql "$TARGET" -c "do \$\$ begin
@@ -48,8 +55,8 @@ pg_restore --no-owner -d "$TARGET" backup.dump
 #     step 5's Story 5.24b block refuses the restore — which is that block doing its job.
 psql "$TARGET" -c "alter role authenticator set pgrst.db_pre_request = 'public.session_guard'; notify pgrst, 'reload config';"
 
-# 4. Storage is NOT in the dump. Re-create the four buckets and their three policies
-#    (SCHEMA.sql §12), then re-upload objects from whatever holds them — see register item 38,
+# 4. Storage is NOT in the dump. Re-create the four buckets and their policies
+#    (SCHEMA.sql §12 — `assets` has none since Story 8.3), then re-upload objects from whatever holds them — see register item 38,
 #    which is the open question of whether anything does.
 
 # 5. ACCEPTANCE TEST — this step is the point of the runbook.

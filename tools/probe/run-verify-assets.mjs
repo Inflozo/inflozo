@@ -1,8 +1,16 @@
 #!/usr/bin/env node
-// Story 8.1's I/O matrix, and Story 8.2's, executed in a browser against the app and the live Supabase (R-82).
+// Story 8.1's I/O matrix, and Story 8.2's and Story 8.3's, executed in a browser against the app and the live Supabase (R-82).
 //
 //   env $(grep -E '^SUPABASE_(URL|SECRET_KEY|PUBLISHABLE_KEY)=' tools/probe/.env | xargs) OUT_DIR=/tmp/x node tools/probe/run-verify-assets.mjs
 //   APP_ORIGIN=http://localhost:3100 APP_PREFIX=/app …            # Dev: a local production build
+//   AFTER_DROP=1 …                                                # Story 8.3's Review, once `assets_owner` is dropped
+//
+// STORY 8.3 — the image space: the meter against `assets_used()`, Free and then Pro by the `entitlements` row; a file that does not
+// fit, and one that does after it; a library over its limit (one planted row's `stored_bytes`, large); the last call made by hand
+// over the limit, and two at once with room for one; and `uncounted_asset_objects` naming an abandoned file of the walk's own, which it
+// then removes, and nobody else's. With AFTER_DROP=1, a customer's own token is refused everything in its own folder, the app's own
+// upload is the control, and the account signed out everywhere finds its old token refused at the routes. It changes the walk's own
+// account's `entitlements` row and puts it back.
 //
 // Node 24. Keys reach it through process.env only and it prints none. IT WRITES TO PRODUCTION'S DATABASE AND STORAGE: two throwaway
 // accounts, their images, and nothing of anybody else's — so it needs the owner's go in that session. Both are deleted at the end
@@ -22,7 +30,8 @@ const web = createRequire(new URL('../../apps/web/package.json', import.meta.url
 const { chromium } = here('@playwright/test')
 const { createClient } = web('@supabase/supabase-js')
 const AXE = here.resolve('axe-core/axe.min.js')
-const { ASSET_WORDS: W, isLogo, noneFound, UPLOADS_PER_HOUR } = await import('../../apps/web/lib/assets.ts')
+const { ASSET_WORDS: W, isLogo, noneFound, spaceLabel, UPLOADS_PER_HOUR } = await import('../../apps/web/lib/assets.ts')
+const { storageBytes, storageSentence } = await import('../../apps/web/lib/plan.ts')
 const { seed } = await import('./seed-editor-project.mjs')
 
 const { SUPABASE_URL, SUPABASE_SECRET_KEY, SUPABASE_PUBLISHABLE_KEY } = process.env
@@ -96,6 +105,8 @@ async function account(email) {
   const parts = value.length <= 3180 ? [[key, value]] : Array.from({ length: Math.ceil(value.length / 3180) }, (_, i) => [`${key}.${i}`, value.slice(i * 3180, (i + 1) * 3180)])
   return {
     id: made.data.user.id,
+    // Story 8.3 — the session's own token, for what a customer could ask Supabase for without the app
+    token: signedIn.data.session.access_token,
     header: parts.map(([n, v]) => `${n}=${v}`).join('; '),
     cookies: parts.map(([name, v]) => ({ name, value: v, url: APP, httpOnly: true, secure: APP.startsWith('https:'), sameSite: 'Lax' })),
   }
@@ -622,7 +633,7 @@ try {
   const swapped = await call(B, { ...promise, owner: A.id })
   check('another account signed in meanwhile, under an open page: 401, and nothing of either changed', swapped.status === 401 && (await rows(B)).length === 0 && (await rows()).length === count, `HTTP ${swapped.status}`)
   // a link is for its own object, in its owner's folder, once
-  const asked = await call(B, { intent: 'sign', hash: sha('never sent'), mime: 'image/webp', w: 900 })
+  const asked = await call(B, { intent: 'sign', hash: sha('never sent'), mime: 'image/webp', w: 900, bytes: 4 })
   const link = asked.body.uploads.find((u) => u.key === '400').url
   const write = (url) => fetch(url, { method: 'PUT', headers: { 'content-type': 'image/webp' }, body: Buffer.from('RIFF') }).then((r) => r.status)
   check('a signed link takes its file', (await write(link)) === 200)
@@ -635,7 +646,7 @@ try {
 
   // ── two tabs at once: both signed for, both sent, and Postgres itself refuses the second
   const both = { hash: sha('two tabs'), mime: 'image/webp', w: 100 }
-  const tabs = [await call(B, { intent: 'sign', ...both }), await call(B, { intent: 'sign', ...both })]
+  const tabs = [await call(B, { intent: 'sign', ...both, bytes: 4 }), await call(B, { intent: 'sign', ...both, bytes: 4 })]
   for (const t of tabs) await write(t.body.uploads[0].url)
   const ends = []
   for (const t of tabs) ends.push(await call(B, { intent: 'done', ...both, id: t.body.id, h: 100, name: 'twice.jpg' }))
@@ -669,7 +680,7 @@ try {
   // ── too many: an hour's worth of rows, planted on the throwaway account and taken away again
   const plant = Array.from({ length: UPLOADS_PER_HOUR }, (_, i) => ({ user_id: B.id, path: `${B.id}/planted`, display_name: `planted-${i}`, bytes: 1, stored_bytes: 1, mime: 'image/webp', w: 1, h: 1, hash: sha(`planted-${i}`), renditions: { original: `${B.id}/planted` } }))
   const planted = await admin.from('assets').insert(plant.slice(1))
-  check('one short of the hour’s limit: one more is signed for', planted.error === null && (await call(B, { intent: 'sign', hash: sha('x'), mime: 'image/webp', w: 100 })).status === 200)
+  check('one short of the hour’s limit: one more is signed for', planted.error === null && (await call(B, { intent: 'sign', hash: sha('x'), mime: 'image/webp', w: 100, bytes: 1 })).status === 200)
   const last = await admin.from('assets').insert(plant[0])
   if (last.error) throw new Error(`the last planted row was refused: ${last.error.code}`)
   const busy = await context(B)
@@ -774,6 +785,146 @@ try {
   check('the editor of a project whose doc names an image opens, its name read with it, and asks for none', opened.status() === 200 && painted && html.includes(first.id) && html.includes(first.display_name) && editorLists.length === 0 && editor.log.errors.length === 0, `HTTP ${opened.status()} ${editorLists.join(' ')} ${editor.log.errors.join(' ')}`)
   await editor.c.close()
 
+  // ── Story 8.3: the image space
+  const KB = 1024
+  const MB = 1024 * KB
+  const FREE = storageBytes('free')
+  /** a client on the account's own live token: what a customer could ask Supabase for without the app */
+  const asUser = (who) => createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, { ...options, global: { headers: { Authorization: `Bearer ${who.token}` } } })
+  /** the database's own total, as the meter's read asks it: `assets_used()`, on the account's own token */
+  const total = async (who = A) => {
+    const { data, error } = await asUser(who).rpc('assets_used')
+    if (error) throw new Error(`assets_used could not be read: ${error.code}`)
+    return data
+  }
+  const meterSays = (p) => p.locator('[role="meter"]:visible').getAttribute('aria-valuetext', { timeout: 30_000 })
+  const entitled = async (state) => {
+    const { error } = await admin.from('entitlements').update({ state }).eq('user_id', A.id)
+    if (error) throw new Error(`the entitlements row could not be set: ${error.code}`)
+  }
+  /** one row of this size, with no files, as Story 8.1's plants are */
+  const plantRoom = async (who, stored_bytes) => {
+    const { data, error } = await admin.from('assets').insert({ user_id: who.id, path: `${who.id}/planted`, display_name: 'planted.jpg', bytes: 1, stored_bytes, mime: 'image/webp', w: 1, h: 1, hash: sha(`room-${stamp}-${stored_bytes}`), renditions: { original: `${who.id}/planted` } }).select('id').single()
+    if (error) throw new Error(`the space could not be planted: ${error.code}`)
+    return data.id
+  }
+  const emptyB = async () => {
+    await admin.from('assets').delete().eq('user_id', B.id)
+    const left = await objectsOf(B.id)
+    if (left.length > 0) await bucket.remove(left.map((o) => o.path))
+  }
+
+  // the meter, against the database's own total: before an upload and after it, on every page with the side menu, and on Pro
+  const space = await context(A)
+  await open(space.page)
+  const usedBefore = await total()
+  check('the meter: under Assets, the database’s own total, on Free', (await meterSays(space.page)) === spaceLabel({ plan: 'free', used: usedBefore }) && usedBefore === (await rows()).reduce((n, r) => n + r.stored_bytes, 0), `${await meterSays(space.page)}; assets_used ${usedBefore}`)
+  check('… in the side menu’s landmark, by its name', (await space.page.locator('nav[aria-label="Sections"] [role="meter"]:visible').getAttribute('aria-label')) === W.meter)
+  await choose(space.page, file('meter.jpg', await picture(lab, { w: 900, h: 600, type: 'image/jpeg', quality: 0.9, seed: 101 })))
+  await toasted(space.page)
+  const usedAfter = await total()
+  check('… and after an upload, the answer’s own number, at once, the page never read again', usedAfter > usedBefore && (await meterSays(space.page)) === spaceLabel({ plan: 'free', used: usedAfter }) && (await space.page.evaluate(() => Array.isArray(window.__said))), `${await meterSays(space.page)}; assets_used ${usedAfter}`)
+  for (const path of ['/sites', '/']) {
+    await space.page.goto(at(path), { waitUntil: 'load' })
+    check(`the meter on ${path} too`, (await meterSays(space.page)) === spaceLabel({ plan: 'free', used: usedAfter }), await meterSays(space.page))
+  }
+  await entitled('pro_active')
+  await open(space.page)
+  check('Pro, by the entitlements row: the same total, of 5 GB', (await meterSays(space.page)) === spaceLabel({ plan: 'pro', used: usedAfter }), await meterSays(space.page))
+  await entitled('free')
+  await space.c.close()
+
+  // a file that does not fit, on the second account with one row planted large: 20 KB left
+  await emptyB()
+  const roomRow = await plantRoom(B, FREE - 20 * KB)
+  const tight = await context(B)
+  await open(tight.page)
+  check('nearly full: the bar is gold', (await tight.page.locator('[role="meter"]:visible [style]').evaluate((el) => getComputedStyle(el).backgroundColor)) === 'rgb(184, 122, 0)')
+  await choose(tight.page, file('wide.jpg', others[2]))
+  const noFit = await line(tight.page, 'wide.jpg needs')
+  check('a file that does not fit: its line says what it needs and what is left, and no file is sent, nor any row', /^wide\.jpg needs [\d.]+ [KM]B, and you have 20 KB left\.$/.test(noFit) && tight.log.puts === 0 && tight.log.posts === 1 && (await rows(B)).length === 1, `${noFit} (${tight.log.puts} files, ${tight.log.posts} calls)`)
+  const goPro = tight.page.locator('main a', { hasText: 'Go Pro' })
+  check('… and the card under the lines: Free’s sentence, and Go Pro to Billing', (await tight.page.locator('main').getByText(storageSentence('free')).count()) === 1 && (await goPro.getAttribute('href')) === '/billing' && (await tight.page.locator('main').getByText(W.kept).count()) === 1)
+  await tight.page.screenshot({ path: join(OUT, 'no-room-card-1440.png') })
+  await axe(tight.page, 'a file that does not fit')
+  await choose(tight.page, file('tiny.png', small, 'image/png'))
+  await toasted(tight.page)
+  const tinyUsed = await total(B)
+  check('… a smaller one after it lands, and the meter moves with it', (await rows(B)).some((r) => r.display_name === 'tiny.png') && (await meterSays(tight.page)) === spaceLabel({ plan: 'free', used: tinyUsed }), await meterSays(tight.page))
+
+  // over: the planted row made 312 MB
+  const grown = await admin.from('assets').update({ stored_bytes: 312 * MB }).eq('id', roomRow)
+  if (grown.error) throw new Error(`the planted row could not be grown: ${grown.error.code}`)
+  await open(tight.page)
+  check('over: the meter says by how much', (await meterSays(tight.page)) === spaceLabel({ plan: 'free', used: await total(B) }), await meterSays(tight.page))
+  const greyed = tight.page.locator('button:visible', { hasText: W.upload })
+  check('over: Upload greyed, its reason the card’s, and every image still there', (await greyed.getAttribute('aria-disabled')) === 'true' && (await tight.page.locator(`#${await greyed.getAttribute('aria-describedby')}`).innerText()) === W.uploadsOff && (await tiles(tight.page).count()) === (await rows(B)).length)
+  const [overPosts, overPuts] = [tight.log.posts, tight.log.puts]
+  const zoneDrawn = await tight.page.evaluate(async (b64) => {
+    const data = new DataTransfer()
+    data.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], 'late.png', { type: 'image/png' }))
+    const main = document.querySelector('main')
+    for (const kind of ['dragenter', 'dragover']) main.dispatchEvent(new DragEvent(kind, { dataTransfer: data, bubbles: true, cancelable: true }))
+    await new Promise((r) => setTimeout(r, 300))
+    const zone = document.querySelector('[data-drop]') !== null
+    main.dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }))
+    return zone
+  }, small.toString('base64'))
+  check('over: no drop zone while a file is dragged over; one let go says why, and nothing is optimized or sent', !zoneDrawn && (await line(tight.page, "late.png wasn't")) === W.full('late.png') && tight.log.posts === overPosts && tight.log.puts === overPuts)
+  await tight.page.screenshot({ path: join(OUT, 'full-1440.png') })
+  await axe(tight.page, 'a full library')
+  await tight.page.setViewportSize({ width: 390, height: 844 })
+  check('390: the meter at the top of the page', (await tight.page.locator('main [role="meter"]:visible').count()) === 1)
+  await tight.page.getByRole('button', { name: 'Menu' }).click()
+  check('390: and in ☰, as S3 draws it', (await tight.page.locator('dialog[open] [role="meter"]').getAttribute('aria-valuetext')) === spaceLabel({ plan: 'free', used: await total(B) }))
+  await tight.page.screenshot({ path: join(OUT, 'drawer-390.png') })
+  await tight.page.keyboard.press('Escape')
+  await tight.c.close()
+
+  // the picker of a full library, on the Controls review page
+  const full = await context(B)
+  await full.page.goto(at('/controls'), { waitUntil: 'load' })
+  const fullPicker = full.page.locator(`[role="dialog"][aria-label="${W.images}"]`)
+  for (let i = 0; i < 20 && !(await fullPicker.getByText(storageSentence('free')).isVisible()); i += 1) {
+    // pressed again until the page has woken to it
+    const group = full.page.locator('aside#section-controls button[id$="-group-content"]')
+    const trigger = full.page.locator('button[id$="-prop-picture"]')
+    if (!(await trigger.isVisible())) await group.click()
+    else if (!(await fullPicker.isVisible())) await trigger.click()
+    await full.page.waitForTimeout(500)
+  }
+  // the card is drawn as the picker opens, from the page's own number; its images arrive with the library's read
+  await fullPicker.locator('[data-cell]').first().waitFor({ timeout: 30_000 }).catch(() => {})
+  const fullSaid = { card: await fullPicker.getByText(W.uploadsOff).count(), drop: await fullPicker.getByRole('button', { name: W.dropOne }).count(), cells: await fullPicker.locator('[data-cell]').count(), rows: (await rows(B)).length }
+  check('the picker, full: its images, and the card where the drop box was', fullSaid.card === 1 && fullSaid.drop === 0 && fullSaid.cells === fullSaid.rows, fullSaid)
+  await fullPicker.screenshot({ path: join(OUT, 'picker-full.png') })
+  await full.c.close()
+
+  // the last call made by hand: signed for by a size that fits, then sent more than there is room for
+  await emptyB()
+  await plantRoom(B, FREE - 150 * KB)
+  const signFor = (seed) => call(B, { intent: 'sign', hash: sha(`over-${seed}`), mime: 'image/webp', w: 300, bytes: 1 })
+  const sendTo = (signed, size) => fetch(signed.body.uploads[0].url, { method: 'PUT', headers: { 'content-type': 'image/webp' }, body: Buffer.alloc(size, 7) })
+  const liar = await signFor('liar')
+  await sendTo(liar, 200 * KB)
+  const lied = await call(B, { intent: 'done', id: liar.body.id, hash: sha('over-liar'), mime: 'image/webp', w: 300, h: 200, name: 'liar.webp' })
+  check('the last call by hand, over the limit: 413 with the space as it stands, no row, and its folder emptied', lied.status === 413 && lied.body?.room?.used === (await total(B)) && (await rows(B)).length === 1 && (await objectsOf(B.id)).length === 0, `HTTP ${lied.status} ${JSON.stringify(lied.body)}`)
+  const racers = [await signFor('one'), await signFor('two')]
+  for (const r of racers) await sendTo(r, 100 * KB)
+  const raced = await Promise.all(racers.map((r, i) => call(B, { intent: 'done', id: r.body.id, hash: sha(`over-${['one', 'two'][i]}`), mime: 'image/webp', w: 300, h: 200, name: `race-${i}.webp` })))
+  check('two last calls at once with room for one: one row, and the other refused with its folder emptied', same(raced.map((r) => r.status).sort(), [200, 413]) && (await rows(B)).length === 2 && (await objectsOf(B.id)).length === 1, raced.map((r) => `HTTP ${r.status}`).join(' · '))
+  await emptyB()
+
+  // the nightly pass's question, asked as of now, and its removal, of the walk's own abandoned file alone
+  const abandoned = `${A.id}/${crypto.randomUUID()}/original.webp`
+  const left = await bucket.upload(abandoned, Buffer.from('RIFF'), { contentType: 'image/webp' })
+  if (left.error) throw new Error(`the abandoned file could not be planted: ${left.error.message}`)
+  const { data: uncounted, error: uncountedError } = await admin.rpc('uncounted_asset_objects', { p_before: new Date(Date.now() + 60_000).toISOString(), p_limit: 1000 })
+  const counted = (await rows())[0]
+  check('uncounted_asset_objects, as of now: an abandoned file of its own is named, a counted one is not', uncountedError === null && uncounted.includes(abandoned) && !Object.values(counted.renditions).some((o) => uncounted.includes(o)), uncountedError?.code ?? `${uncounted.length} named`)
+  const { data: removed, error: removeError } = await bucket.remove([abandoned])
+  check('… and Storage takes it away', removeError === null && removed.length === 1 && !(await objectsOf(A.id)).some((o) => o.path === abandoned))
+
   // ── signed out, under an open page
   await main.c.clearCookies()
   await choose(page, file('late.jpg', await picture(lab, { w: 500, h: 500, type: 'image/jpeg', quality: 0.8, seed: 41 })))
@@ -801,6 +952,35 @@ try {
   const phone = await cards(390)
   check('390: two across, under S3’s full-width button', phone.across === 2 && phone.upload.h === 48 && phone.upload.w === 350, phone)
   check('nothing threw, and the policy refused nothing', log.errors.length === 0 && log.policy.length === 0, [...log.errors, ...log.policy].join(' · '))
+
+  // ── Story 8.3's Review, once `assets_owner` is dropped: what a customer's own token reaches in its own folder, then the control, then an
+  // ended session. LAST: signed out everywhere, this account's browser is signed out too
+  if (process.env.AFTER_DROP === '1') {
+    const own = asUser(A).storage.from('assets')
+    const [counted] = await rows()
+    const mine = `${A.id}/${crypto.randomUUID()}/original.webp`
+    const wrote = await own.upload(mine, Buffer.from('RIFF'), { contentType: 'image/webp' })
+    const over = await own.upload(counted.path, Buffer.alloc(4 * MB, 1), { contentType: 'image/webp', upsert: true })
+    const listed = await own.list(A.id)
+    const read = await own.download(counted.path)
+    const signedRead = await own.createSignedUrl(counted.path, 60)
+    const deleted = await own.remove([counted.path])
+    const after = await objectsOf(A.id)
+    const said = { write: wrote.error?.message, overwrite: over.error?.message, listed: listed.data?.length, read: read.error?.message, sign: signedRead.error?.message, removed: deleted.data?.length }
+    check('its own live token, in its own folder: a write, an overwrite, a list, a read and a delete, all refused', wrote.error !== null && over.error !== null && (listed.data ?? []).length === 0 && read.error !== null && signedRead.error !== null && (deleted.data ?? []).length === 0 && after.some((o) => o.path === counted.path && o.size === counted.bytes) && !after.some((o) => o.path === mine), said)
+    check('the control: the service role lists that folder', after.length > 0)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await open(page)
+    await choose(page, file('after.jpg', await picture(lab, { w: 640, h: 480, type: 'image/jpeg', quality: 0.9, seed: 111 })))
+    await toasted(page)
+    const opens = await tiles(page).first().locator('img').evaluate((img) => ((img.loading = 'eager'), img.decode().then(() => img.naturalWidth > 0, () => false)))
+    check('the control: the app’s own upload lands, and its tile opens', (await rows())[0].display_name === 'after.jpg' && opens)
+    const ended = await admin.auth.admin.signOut(A.token, 'global')
+    const upload = await call(A, { intent: 'sign', hash: sha('ended'), mime: 'image/webp', w: 100, bytes: 1 })
+    const tile = await fetch(at(`/canvas?image=${(await rows())[0].id}&w=400`), { headers: { cookie: A.header }, redirect: 'manual' })
+    const store = await own.list(A.id)
+    check('signed out everywhere: its old token is refused at /assets/upload and /canvas, and reaches nothing in Storage', ended.error === null && upload.status === 401 && tile.status >= 300 && tile.status < 400 && (tile.headers.get('location') ?? '').includes('/sign-in') && (store.data ?? []).length === 0, `upload ${upload.status}, canvas ${tile.status} ${tile.headers.get('location')}`)
+  } else console.log('note  a customer’s own token in Storage, and an ended session, wait for `assets_owner` to be dropped: AFTER_DROP=1, at the Review')
 } catch (error) {
   check('the walk ran to its end', false, String(error?.stack ?? error))
 } finally {

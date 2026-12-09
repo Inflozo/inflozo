@@ -13,8 +13,8 @@ import { Library } from './uploader'
    the sort run over them in the browser. A tile's picture is the canvas's own-image route (Story 7.29), a 302 to a signed URL: no
    bucket is public.
 
-   ABSENT, each another story's and absent rather than greyed: the meter and the quota (8.3), the used-in chip and delete (8.4),
-   details, rename, replace and the card's ⋯ (8.5). */
+   ABSENT, each another story's and absent rather than greyed: the used-in chip and delete (8.4), details, rename, replace and the
+   card's ⋯ (8.5). The meter and the quota are Story 8.3's, the layout's for every page (`components/assets/room.tsx`). */
 
 export const metadata: Metadata = {
   title: 'Assets · Inflozo',

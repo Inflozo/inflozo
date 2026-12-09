@@ -1,4 +1,5 @@
 import { PICTURE_EXT, RENDITION_KEYS } from '@inflozo/section-runtime/picture'
+import { storageLabel, type Room } from './plan.ts'
 
 /**
  * STORY 8.1 — THE IMAGE LIBRARY'S PURE HALF: what an upload may be, the sizes it is made in, the names its objects take, and
@@ -15,6 +16,10 @@ export const QUALITY = 0.82
 
 /** NFR-3's upload limit: images an account may add in an hour */
 export const UPLOADS_PER_HOUR = 300
+
+/** STORY 8.3 — files older than this are no upload's: `done` refuses them, so no row can come to name a file the nightly pass is about
+ *  to take (`artifact-sweep.ts`' `DEAD_AFTER_MS`, a day, which `artifact-sweep.test.ts` holds this under). A signed link lives 2 hours. */
+export const STALE_UPLOAD_MS = 12 * 60 * 60 * 1000
 
 /** Images asked for by their ids in one call (Story 8.2): an address is only so long */
 export const IDS_AT_ONCE = 100
@@ -88,11 +93,21 @@ export function noneFound(q: string, type: AssetType): string {
 
 const MB = 1024 * 1024
 
-/** "380 KB", "4.2 MB" — and "0 KB" for nothing at all, never for a little */
-export function bytesLabel(bytes: number): string {
-  const kb = bytes === 0 ? 0 : Math.max(1, Math.round(bytes / 1024))
-  return kb < 1024 ? `${kb} KB` : `${Math.round((bytes / MB) * 10) / 10} MB`
+/** A size, rounded the way the sentence it is in needs (Story 8.3) */
+function sized(bytes: number, round: (n: number) => number): string {
+  const kb = round(bytes / 1024)
+  if (kb < 1024) return `${kb} KB`
+  const tenths = (unit: number) => round((bytes / unit) * 10) / 10
+  return tenths(MB) < 1024 ? `${tenths(MB)} MB` : `${tenths(MB * 1024)} GB`
 }
+
+/** "380 KB", "4.2 MB" — and "0 KB" for nothing at all, never for a little */
+export const bytesLabel = (bytes: number): string => sized(bytes, bytes < 1024 ? Math.ceil : Math.round)
+
+/** STORY 8.3 — the meter's number, "48 MB". Rounded DOWN, so it never reads as the limit while there is room. */
+export const usedLabel = ({ used }: Room): string => (used < 1024 ? '0 MB' : sized(used, Math.floor))
+/** "48 MB of 100 MB" */
+export const spaceLabel = (room: Room): string => `${usedLabel(room)} of ${storageLabel(room.plan)}`
 
 /** "380 KB · WebP": an image of the customer's own, or a sample, which is an SVG */
 export const imageMeta = ({ bytes, mime }: { bytes: number; mime: string }) => `${bytesLabel(bytes)} · ${mime === 'image/svg+xml' ? 'SVG' : 'WebP'}`
@@ -126,6 +141,13 @@ export const ASSET_WORDS = {
   lost: (name: string) => `${name} is uploaded. We removed parts that could run as code, so check it looks right.`,
   signedOut: "You're signed out. Sign in again to upload.",
   tooMany: "That's a lot of images at once. Try again in an hour.",
+  // Story 8.3 — the space: the meter's name, a file that has none, and what the upgrade card says under the plan's own sentence
+  meter: 'Asset storage',
+  // what it needs rounded UP and what is left DOWN, so the two never read as if it fitted
+  noRoom: (name: string, needs: number, left: number) => `${name} needs ${sized(needs, Math.ceil)}, and you have ${sized(left, Math.floor)} left.`,
+  full: (name: string) => `${name} wasn't uploaded. Your library is full.`,
+  kept: 'Your images stay exactly as they are.',
+  uploadsOff: 'Your library is full, so uploads are off. Your images stay exactly as they are.',
   // the list that could not be read
   unread: "We couldn't load your images just now. Try again in a moment.",
   // Story 8.2 — finding one

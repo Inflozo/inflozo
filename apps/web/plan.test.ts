@@ -13,12 +13,17 @@ import {
   goProLabel,
   includesProjects,
   includesSites,
+  isFull,
   PLANS,
   PRICE,
   planFor,
   planName,
   readEntitlement,
+  roomLeft,
   siteCapSentence,
+  storageBytes,
+  storageLabel,
+  storageSentence,
 } from './lib/plan.ts'
 
 // Appendix F.1 is the sole definition of Free/Pro gating, and the resolver's third column —
@@ -165,4 +170,29 @@ test('S11c’s sentence pluralises from the number, never from a typed string', 
   assert.equal(siteCapSentence('pro'), `Pro includes ${PLANS.pro.sites} sites.`)
   assert.match(includesSites('free'), / 1 site$/)
   assert.match(includesSites('pro'), /s$/)
+})
+
+// Story 8.3 — FR-K3's image space, one row down again: the same shapes, and the storage column read, never typed.
+test('the image space: exactly what is left fits, nothing is left at the limit or over it, and a space unread is never full', () => {
+  for (const plan of ['free', 'pro'] as const) {
+    const cap = storageBytes(plan)
+    assert.equal(cap, PLANS[plan].storageMb * 1024 * 1024)
+    assert.equal(roomLeft({ plan, used: 0 }), cap)
+    assert.equal(roomLeft({ plan, used: cap - 1 }), 1)
+    assert.equal(isFull({ plan, used: cap - 1 }), false, `${plan}: one byte left is room`)
+    assert.equal(isFull({ plan, used: cap }), true, `${plan}: the limit itself is full`)
+    assert.equal(roomLeft({ plan, used: cap + 5 }), 0, `${plan}: over is nothing left, never less`)
+  }
+  // the two plans differ, so a shared number could not pass both
+  assert.equal(isFull({ plan: 'free', used: storageBytes('free') }), true)
+  assert.equal(isFull({ plan: 'pro', used: storageBytes('free') }), false)
+  assert.equal(isFull(null), false, 'a space unread is the server’s to decide')
+})
+
+test('the image space’s sentences, from the table', () => {
+  assert.equal(storageLabel('free'), `${PLANS.free.storageMb} MB`)
+  assert.equal(storageLabel('pro'), `${PLANS.pro.storageMb / 1024} GB`)
+  // the spec's words, at F.1's numbers
+  assert.equal(storageSentence('free'), 'Free includes 100 MB of images. Pro gives you 5 GB.')
+  assert.equal(storageSentence('pro'), 'Pro includes 5 GB of images.')
 })

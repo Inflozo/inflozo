@@ -6,6 +6,7 @@ import { supabaseAdmin } from '@/lib/supabase/server'
 import { bindingRows } from '@/lib/template-binding'
 import { abandon, DEPLOY_COLUMNS, JOB_COLUMNS, settleStalled, STALLED_MS, type AbandonIo, type DeployRow, type JobRow, type SettleIo } from '@/server/deploy/run'
 import { tellIo } from '@/server/deploy/tell-io'
+import { assetBucket } from '@/server/asset-io'
 import { pruneProject } from '@/server/retention'
 import { RETENTION_IO } from '@/server/retention-io'
 
@@ -23,7 +24,9 @@ import { RETENTION_IO } from '@/server/retention-io'
  *      an upload's prune that failed;
  *   4. STORY 7.30 — FR-I6's one nudge: a live deploy whose template checklist nobody opened and nobody finished a day after it went
  *      live, re-read (the site's newest live deploy, its rows, a connected site), claimed on `binding_nudged_at` and then written as
- *      one `deploy` notification (`notifications` is server-written, AD-25).
+ *      one `deploy` notification (`notifications` is server-written, AD-25);
+ *   5. STORY 8.3 (DW-437) — files in the `assets` bucket a day old that no image's `renditions` names (`uncounted_asset_objects`, a
+ *      definer only the service role may run), one batch, removed through `server/asset-io.ts`, the bucket's one door.
  * One of AD-29's deletion paths in `deploy-artifacts`, beside `pruneProject`, `run.ts`' `clear()` and its stale re-make (the row's own
  * superseded zip), and FR-A5's account purge (`purge-accounts`, which drains the whole `{projectId}/` prefix of a deleted account).
  *
@@ -312,6 +315,16 @@ export async function GET(request: Request) {
     async notify(nudge) {
       const { error } = await admin.from('notifications').insert(nudge)
       if (error) throw failure('notify', error)
+    },
+    async uncounted(before, limit) {
+      const { data, error } = await admin.rpc('uncounted_asset_objects', { p_before: before.toISOString(), p_limit: limit })
+      if (error) throw failure('uncounted', error)
+      return data as string[]
+    },
+    async clear(names) {
+      const { data, error } = await assetBucket().remove(names)
+      if (error) throw failure('uncounted remove', error)
+      return (data ?? []).length
     },
   }
 

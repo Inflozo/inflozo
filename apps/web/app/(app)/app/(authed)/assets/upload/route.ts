@@ -1,11 +1,13 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { readEntitlement } from '@/lib/plan'
 import { currentUser, supabaseServer } from '@/lib/supabase/server'
-import { insertAsset } from '@/server/asset-io'
+import { addAsset, assetBucket } from '@/server/asset-io'
 import { answerAsset, AssetCall } from '@/server/asset-upload'
+import { strictPlan } from '@/server/retention'
 
 /**
  * STORY 8.1 — AN UPLOAD'S ONE DOOR, in two intents: `sign` (an id, and a signed link for each object) and `done` (Storage's own
- * listing, then the row). What each decides is `server/asset-upload.ts`'s. A signed-out call is a 401 and never a redirect: the
+ * listing, then the row). What each decides is `server/asset-upload.ts`'s: 413 is the plan's image space (Story 8.3). A signed-out call is a 401 and never a redirect: the
  * page says so on the file's line and stays where it is.
  */
 
@@ -18,6 +20,8 @@ export async function POST(request: NextRequest) {
   if (!user) return no(401, 'Not signed in')
   const call = AssetCall.safeParse(await request.json().catch(() => null))
   if (!call.success) return no(400, 'Not an upload')
-  const { status, body } = await answerAsset({ db: await supabaseServer(), userId: user.id, insert: insertAsset }, call.data)
+  const db = await supabaseServer()
+  const world = { db, userId: user.id, plan: () => strictPlan((log) => readEntitlement(db, user.id, log)), bucket: assetBucket(), add: addAsset }
+  const { status, body } = await answerAsset(world, call.data)
   return NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
 }

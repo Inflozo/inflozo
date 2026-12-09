@@ -229,8 +229,10 @@ test('the service-role client is imported by the flag reader and by nothing else
   //   row — is read on the caller's own session (RLS), and it signs only that project's key.
   // The TWENTY-FIRST, added by Story 8.1 with its reason: an uploaded image's row (`server/asset-io.ts`). The client may read, rename
   //   and delete its own `assets` rows and may not insert one (`…complete_schema.sql:1063-1083` — a row it could write is a size it
-  //   could understate), so the service role writes what the upload route read off Storage's own listing. ONE CALL, AN INSERT (held
-  //   below): the listing, the signed links and any clearing up are the caller's own session's, under `assets_owner`.
+  //   could understate), so the service role writes what the upload route read off Storage's own listing. SINCE STORY 8.3 (DW-437) IT
+  //   IS ALSO THE BUCKET'S ONE DOOR: `assets` has no Storage policy, so the upload's links, listing and clearing up, the canvas's
+  //   signed reads and the nightly pass's removals are the service role's too. Whose a file is stays the caller's: the session's own
+  //   id names the folder (`asset-upload.ts`), or a row RLS let it read (`canvas/route.ts`). TWO CALLS, held below.
   const allowed = [
     join('lib', 'flags.ts'),
     SNAPSHOT_ROUTE,
@@ -929,11 +931,18 @@ test('Story 7.22: the one prune decides and is handed its world — `server/rete
   assert.doesNotMatch(readFileSync(RETENTION_IO, 'utf8'), /from\('entitlements'\)/, 'the plan is read through readEntitlement, never queried here')
 })
 
-test('Story 8.1: an image\'s row is the service role\'s one call, an insert — everything else an upload does is the caller\'s own session\'s', () => {
+test('Story 8.1, Story 8.3: the service role\'s two calls in an upload are the bucket and `add_asset` — and the bucket is reached through them alone', () => {
   const bare = (file: string) => readFileSync(file, 'utf8').replace(/\/\/[^\n]*|\/\*[^]*?\*\//g, ' ')
   const io = bare(ASSET_IO)
-  assert.deepEqual([...io.matchAll(/supabaseAdmin\(\)([^\n]*)/g)].map((m) => m[1]), [".from('assets').insert(row)"], `${ASSET_IO} does more than insert`)
-  assert.doesNotMatch(io, /\.(select|update|upsert|delete|rpc|storage)\b/)
+  assert.deepEqual([...io.matchAll(/supabaseAdmin\(\)([^\n]*)/g)].map((m) => m[1]), [".storage.from('assets')", ".rpc('add_asset', { p_row: row, p_cap: limit })"], `${ASSET_IO} does more`)
+  assert.doesNotMatch(io, /\.(select|update|upsert|delete|insert)\b/, 'a row is written by add_asset alone, which counts it first')
   // and the rule it writes for never reaches for a client of its own
   assert.doesNotMatch(bare(join('server', 'asset-upload.ts')), /supabase\/server/)
+  // NO CODE REACHES THE BUCKET ON A SESSION (DW-437: there is no policy to answer it): every `storage.from('assets')` is this file's.
+  // Two more name it by a constant, both on the service role: the deploy's download (`project-input.ts`' `ASSET_BUCKET`, handed the
+  // service role's client) and the account purge (`purge-rule.ts`)
+  const storageReaders = sources().filter((p) => /storage\.from\((['"])assets\1\)/.test(bare(p)))
+  assert.deepEqual(storageReaders.map((p) => p.replace(/^\.\//, '')), [ASSET_IO])
+  // the planted control: the canvas route as Story 7.29 wrote it is caught
+  assert.match(".storage.from('assets').createSignedUrl(object, OWN_IMAGE_TTL_S)", /storage\.from\((['"])assets\1\)/)
 })

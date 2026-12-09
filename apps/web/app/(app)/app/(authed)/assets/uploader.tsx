@@ -2,6 +2,7 @@
 
 import { useSearchParams } from 'next/navigation'
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Meter, RoomCard } from '@/components/assets/room'
 import { Uploads, UploadsSaid } from '@/components/assets/upload-line'
 import { Banner } from '@/components/kit/banner'
 import { Button } from '@/components/kit/button'
@@ -12,8 +13,10 @@ import { Toast } from '@/components/kit/toast'
 import { searchAssets, UploadButton } from '@/components/shell/shell'
 import { ACCEPT, ASSET_FILES, ASSET_SORTS, ASSET_TYPES, ASSET_WORDS as W, bytesLabel, findImages, noneFound, type AssetSort, type AssetType } from '@/lib/assets'
 import { arrowKeys } from '@/lib/menu'
+import { isFull } from '@/lib/plan'
 import { CLEAR_SEARCH } from '@/lib/projects'
 import { useSaid } from '@/lib/renders'
+import { useRoom } from '@/lib/room'
 import { add, CHOOSE, dropToast, HEADING, holdsFiles, tileId, useUploads } from '@/lib/upload-queue'
 import type { Tile } from '@/server/asset-upload'
 
@@ -21,7 +24,11 @@ import type { Tile } from '@/server/asset-upload'
    S10a's search, filter and sort, over the images already here: none of them asks the server for anything.
 
    Undrawn, so extrapolated (R-74): the progress lines, the Kit's `Progress` in a Kit card above the tiles; and 390, two tiles
-   across under S3's full-width button, the pills wrapping. */
+   across under S3's full-width button, the pills wrapping.
+
+   STORY 8.3 — THE SPACE. Undrawn too: at 390 the side menu's meter at the top of the page, as ☰ draws it; and D4b's card under the
+   lines, while the library is full or a line says its file did not fit. A full library takes no file: Upload is greyed, nothing
+   dragged over draws S10b, and a file let go says why on its line, with nothing optimized or sent. */
 
 export function Library({ owner, images, pictures, capMb }: { owner: string; images: readonly Tile[] | null; pictures: string; capMb: number }) {
   const { lines, added, toast, said } = useUploads(owner)
@@ -30,6 +37,7 @@ export function Library({ owner, images, pictures, capMb }: { owner: string; ima
   const q = useSearchParams().get('q')?.trim() ?? ''
   const [type, setType] = useState<AssetType>('all')
   const [sort, setSort] = useState<AssetSort>('newest')
+  const full = isFull(useRoom())
 
   // a toast is for who is looking: coming back to the page is not a second upload, nor is one the editor's picker sent meanwhile
   useLayoutEffect(() => {
@@ -66,7 +74,8 @@ export function Library({ owner, images, pictures, capMb }: { owner: string; ima
   }, [owner, capMb])
 
   const tiles = useMemo(() => [...added.filter((t) => !images?.some((m) => m.id === t.id)), ...(images ?? [])], [added, images])
-  const empty = tiles.length === 0 && images !== null
+  // a full library offers no Choose files
+  const empty = tiles.length === 0 && images !== null && !full
   // a library that could not be read is never searched: what is not found in part of one may be in the rest
   const shown = useMemo(() => (images === null ? tiles : findImages(tiles, { q, type, sort })), [images, tiles, q, type, sort])
 
@@ -121,7 +130,10 @@ export function Library({ owner, images, pictures, capMb }: { owner: string; ima
       </p>
       {/* D8d's zone stands 14 in from its edges; under the tiles, room for the toast to clear the last row */}
       <div className={`flex flex-1 flex-col gap-[18px] ${empty ? 'p-[14px]' : 'p-[16px_20px_96px] tablet:p-[20px_24px_96px]'}`}>
-        {/* 390 puts the action first, full width, as S3 does: the bar that holds it is not drawn there. */}
+        {/* 390: the meter, as ☰ draws it, and the action, full width, as S3 does: the bar that holds it is not drawn there. */}
+        <div className="tablet:hidden">
+          <Meter at="page" />
+        </div>
         {empty ? null : (
           <div className="tablet:hidden">
             <UploadButton look="mobile" />
@@ -129,6 +141,7 @@ export function Library({ owner, images, pictures, capMb }: { owner: string; ima
         )}
         {empty || images === null ? null : <Finder type={type} onType={setType} sort={sort} onSort={setSort} all={tiles.length} />}
         <Uploads lines={lines} />
+        <RoomCard lines={lines} />
         {images === null ? <Banner kind="error">{W.unread}</Banner> : null}
         {empty ? (
           <DropZone capMb={capMb}>
@@ -167,7 +180,7 @@ export function Library({ owner, images, pictures, capMb }: { owner: string; ima
         )}
       </div>
       {/* S10b: everything but the side menu. Nothing in it takes the pointer, so the window above hears the drop. */}
-      {over ? (
+      {over && !full ? (
         <div data-drop aria-hidden className="pointer-events-none fixed inset-0 z-20 flex bg-paper p-[14px] tablet:left-[220px]">
           <DropZone capMb={capMb} />
         </div>

@@ -10,6 +10,7 @@ import { DEFAULT_TAXONOMIES, listsOf, pathsUsing, type RoutesConfig } from '@inf
 import { requiredTemplates } from '@inflozo/theme-compiler'
 import { Editor } from '@/app/(app)/app/(authed)/projects/[id]/(editor)/editor'
 import { designateAll, type EditorData } from '@/app/(app)/app/(authed)/projects/[id]/(editor)/read'
+import { RoomProvider } from '@/components/assets/room'
 import { ShellUserContext } from '@/components/shell/shell'
 import { harnessCanvasSrc } from '@/lib/canvas'
 import { hexOf, type PackRecord } from '@/lib/pack-edit'
@@ -18,7 +19,7 @@ import { imagePool, linkResources, paywallSamples, samples } from '@/lib/control
 import { storedCards } from '@/lib/cards'
 import { CANVASES, canvasesOf, routeCanvasOf, SITE, templateKeyOf, type RouteCanvas } from '@/lib/editor'
 import { themeNameOf, type ShipState } from '@/lib/deploy'
-import { HARNESS, HARNESS_FIX_LOG } from '@/lib/harness'
+import { HARNESS, HARNESS_FIX_LOG, harnessRoom } from '@/lib/harness'
 import { carriesMemberVisibility, pilot, pilotIds, resolveDoc } from '@/lib/pilots'
 import { compatOn, updatesFor } from '@/server/library-updates'
 import { harnessAct, harnessAddToken, harnessCheck, harnessConfirm, harnessDecline, harnessHistory, harnessMark, harnessPin, harnessReread, harnessRestore, harnessRoutes, harnessSaw, harnessSwitch, harnessTheme } from './actions'
@@ -230,6 +231,9 @@ import { bindingOf, type Binding } from '@/lib/template-binding'
  * STORY 8.2 — `x-inflozo-harness-image: read | unread` saves an uploaded image into the fixture section's picture: the project as it is
  * reopened, with the image's row read by the server (`images`, as `read.ts` hands it), or with that read failed (no `images` at all).
  *
+ * STORY 8.3 — `x-inflozo-harness-room: <free|pro> <bytes used>` is the image space the signed-in layout would hand the editor's
+ * picker (`lib/harness.ts`); none, a space unread.
+ *
  * STORY 5.24d — THE MAIN FEED IS THE RULE'S, NOT THE HARNESS'S (DW-257): every doc leaves through `read.ts`'s
  * `designateAll`, the server door the editor's real read uses, and no instance is flagged here — so the post grid becomes
  * Home's main feed because the rule picks it, and a no-op door turns the main-feed journeys red. And THE SIGNED-IN USER
@@ -433,9 +437,11 @@ export default async function EditorHarness({ children }: { children: ReactNode 
     <>
       {/* Story 6.2 — the pack cells' faces, as the signed-in layout declares them, from the harness's own canvas route */}
       <style data-pack-faces>{packFacesCss('/app/harness/canvas')}</style>
+      <RoomProvider owner={HARNESS_USER.id} room={harnessRoom(asked.get('x-inflozo-harness-room'))}>
       <ShellUserContext value={HARNESS_USER}>
         <Editor project={HARNESS_PROJECT} canvasSrc={harnessCanvasSrc()} canvasBase={HARNESS_BASE} reread={harnessReread} switchTo={harnessSwitch} addToken={harnessAddToken} decline={harnessDecline} backupConfirm={harnessConfirm} themeDownload={harnessTheme} routesDownload={harnessRoutes} historyRead={harnessHistory} historyPin={harnessPin} historyAct={harnessAct} historyCheck={harnessCheck} historyRestore={harnessRestore} bindingMark={harnessMark} bindingSaw={harnessSaw} {...data} />
       </ShellUserContext>
+      </RoomProvider>
       {children}
     </>
   )

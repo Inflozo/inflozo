@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { ACCEPT, ASSET_WORDS as W, bytesLabel, findImages, fit, imageMeta, isLogo, kindOf, noneFound, objectNames, refusal, renditionWidths, toastOf } from './lib/assets.ts'
-import { PLANS } from './lib/plan.ts'
+import { ACCEPT, ASSET_WORDS as W, bytesLabel, findImages, fit, imageMeta, isLogo, kindOf, noneFound, objectNames, refusal, renditionWidths, spaceLabel, toastOf, usedLabel } from './lib/assets.ts'
+import { PLANS, storageBytes } from './lib/plan.ts'
 
 /* STORY 8.1 — the image library's pure half, at each edge of the spec's matrix. */
 
@@ -135,4 +135,29 @@ test('the panel’s row: a size and a type', () => {
 
 test('every page of the app loads this file through its shell, so it names the runtime’s two lists and never its index, which holds both emitters', () => {
   assert.doesNotMatch(readFileSync('lib/assets.ts', 'utf8'), /from '@inflozo\/section-runtime'/)
+})
+
+/* ───────── STORY 8.3 — the space, in words. */
+
+test('the meter: what is used rounds DOWN, so it never reads as the limit while there is room; nothing is "0 MB"', () => {
+  assert.equal(spaceLabel({ plan: 'free', used: 48 * MB }), '48 MB of 100 MB')
+  assert.equal(spaceLabel({ plan: 'pro', used: 312 * MB }), '312 MB of 5 GB')
+  assert.equal(spaceLabel({ plan: 'free', used: 0 }), '0 MB of 100 MB')
+  assert.equal(usedLabel({ plan: 'free', used: 500 }), '0 MB', 'less than a kilobyte is not one')
+  assert.equal(usedLabel({ plan: 'free', used: 3.25 * MB }), '3.2 MB')
+  assert.equal(usedLabel({ plan: 'free', used: 380 * KB + 900 }), '380 KB')
+  assert.equal(usedLabel({ plan: 'free', used: storageBytes('free') - 1 }), '99.9 MB', 'never "100 MB of 100 MB" with a byte to spare')
+  assert.equal(usedLabel({ plan: 'free', used: storageBytes('free') }), '100 MB')
+  assert.equal(usedLabel({ plan: 'pro', used: storageBytes('pro') - 1 }), '4.9 GB')
+  assert.equal(usedLabel({ plan: 'pro', used: 1.25 * 1024 * MB }), '1.2 GB')
+})
+
+test('a file that does not fit: what it needs rounds UP and what is left DOWN, so the two never read as if it fitted', () => {
+  assert.equal(W.noRoom('photo.jpg', 610 * KB, 200 * KB), 'photo.jpg needs 610 KB, and you have 200 KB left.')
+  assert.equal(W.noRoom('a.jpg', 610 * KB + 1, 610 * KB - 1), 'a.jpg needs 611 KB, and you have 609 KB left.')
+  assert.equal(W.noRoom('a.jpg', MB + 1, MB - 1), 'a.jpg needs 1.1 MB, and you have 1023 KB left.')
+  assert.equal(W.noRoom('a.jpg', 300, 0), 'a.jpg needs 1 KB, and you have 0 KB left.')
+  assert.equal(W.full('a.jpg'), "a.jpg wasn't uploaded. Your library is full.")
+  // and the sizes it has always shown, unchanged
+  assert.deepEqual([bytesLabel(1), bytesLabel(1023), bytesLabel(1.25 * MB), bytesLabel(2 * 1024 * MB)], ['1 KB', '1 KB', '1.3 MB', '2 GB'])
 })

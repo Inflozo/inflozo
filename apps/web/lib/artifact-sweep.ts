@@ -6,7 +6,7 @@ import { BINDING_WORDS, bindingNudgeData, nudgeDue, NUDGE_AFTER_MS, type Binding
  * (`app/api/cron/prune-artifacts/route.ts`) drives, over deps it builds — no Next import and no Supabase import, so `node --test`
  * reaches every branch (`artifact-sweep.test.ts`). `lib/orphan-rule.ts`' shape.
  *
- * FIVE PASSES, IN ORDER, each its own `try` per item — a failure logs ids, a step and a code (never a name, a host or a key),
+ * SIX PASSES, IN ORDER, each its own `try` per item — a failure logs ids, a step and a code (never a name, a host or a key),
  * counts, and never stops the rest; the item is due again tomorrow. A pass whose read fails ends that pass red and the next runs.
  *   0. STORY 7.31 — A DEPLOY THAT DIED UNSEEN: a site's job still in a moving stage past `run.ts`' `STALLED_MS`, whose invocation was
  *      killed and whose wizard nobody has open, is settled and told by the wizard's own rule (`settleStalled`, a compare-and-set, so
@@ -24,8 +24,14 @@ import { BINDING_WORDS, bindingNudgeData, nudgeDue, NUDGE_AFTER_MS, type Binding
  *      newest live deploy, its rows, `nudgeDue`), then CLAIMED by a compare-and-set on `binding_nudged_at` BEFORE the insert
  *      (`orphan-rule.ts`' pattern), so two runs never write two. An insert that fails after the claim is logged loudly and never
  *      retried: a missed nudge is better than two.
+ *   5. STORY 8.3 (DW-437) — AN UPLOAD ABANDONED PART-WAY: files in the `assets` bucket a day old that no image's `renditions` names
+ *      (`uncounted_asset_objects`), removed. LAST, and ONE BATCH a night, logged by its count: nobody can bring these back (AD-29), so
+ *      it goes by the names the rows hold and never by a folder — Story 8.5's replace keeps a row and changes its files. A database
+ *      restored from a backup makes every newer image uncounted, so the job is stopped before one (`RESTORE-RUNBOOK.md`).
+ *      A row cannot come to name one of them meanwhile: the upload's last call refuses files older than `STALE_UPLOAD_MS`, half a day.
  * THE CONTROLS ARE NEVER TOUCHED: a check resting on the project's linked site, the drift check's live copies (`live/`, which no
- * row names) and `site-snapshots` (another bucket). The sweep touches only objects a `deploys` row names.
+ * row names) and `site-snapshots` (another bucket). Passes 0–4 touch only objects a `deploys` row names, and pass 5 only `assets`
+ * files no row names.
  */
 
 /** THE PATH, WRITTEN ONCE — `vercel.json`'s `crons` entry and this are the same string or the job invokes a 404 once a day for
@@ -85,9 +91,13 @@ export interface SweepDeps {
   claim(row: Unopened, at: string): Promise<boolean>
   /** the one `notifications` insert */
   notify(nudge: Nudge): Promise<void>
+  /** STORY 8.3 — `assets` files made before `before` that no row names, oldest first */
+  uncounted(before: Date, limit: number): Promise<string[]>
+  /** those files out of the bucket; answers how many Storage removed */
+  clear(names: string[]): Promise<number>
 }
 
-export type SweepTotals = { settled: number; abandoned: number; dropped: number; pruned: number; nudged: number; failed: number }
+export type SweepTotals = { settled: number; abandoned: number; dropped: number; pruned: number; nudged: number; cleared: number; failed: number }
 
 /** The projects worth pruning: those holding more stored versions than the fewest any plan keeps — a project at or under that can
  *  hold nothing any rule prunes (every plan keeps at least that many) */
@@ -106,7 +116,7 @@ const codeOf = (e: unknown): string | number | undefined => {
   return err.code ?? err.status
 }
 
-/** THE LOOP: the five passes in order, under `BUDGET_MS`. Any failure counts, and the route answers 500 for any (DW-46: Vercel
+/** THE LOOP: the six passes in order, under `BUDGET_MS`. Any failure counts, and the route answers 500 for any (DW-46: Vercel
  *  neither retries nor alerts a cron, so the red line is the alarm). */
 export async function runSweep(
   deps: SweepDeps,
@@ -115,7 +125,7 @@ export async function runSweep(
 ): Promise<SweepTotals> {
   const started = now()
   const spent = () => now() - started >= BUDGET_MS
-  const t: SweepTotals = { settled: 0, abandoned: 0, dropped: 0, pruned: 0, nudged: 0, failed: 0 }
+  const t: SweepTotals = { settled: 0, abandoned: 0, dropped: 0, pruned: 0, nudged: 0, cleared: 0, failed: 0 }
   const failed = (step: string, ids: Record<string, string | null>, e: unknown) => {
     t.failed += 1
     log.error('prune-artifacts: failed', { step, ...ids, code: codeOf(e) })
@@ -229,6 +239,25 @@ export async function runSweep(
       }
     } catch (e) {
       failed('unopened', {}, e)
+    }
+  }
+
+  // 5 · Story 8.3 (DW-437) — image files no row names, a day old: one batch, by name, and the batch logged
+  if (!spent()) {
+    let names: string[] = []
+    try {
+      names = await deps.uncounted(new Date(now() - DEAD_AFTER_MS), BATCH)
+    } catch (e) {
+      failed('uncounted', {}, e)
+    }
+    if (names.length > 0) {
+      try {
+        const cleared = await deps.clear(names)
+        t.cleared += cleared
+        log.log('prune-artifacts: uncounted image files removed', { files: cleared })
+      } catch (e) {
+        failed('clear', {}, e)
+      }
     }
   }
   return t

@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from 'react'
 import { ASSET_WORDS as W, QUIET_MS, refusal, toastOf } from '@/lib/assets'
+import { isFull, roomLeft, type Room } from '@/lib/plan'
 import { prepareImage } from '@/lib/prepare-image'
+import { roomNow, tellRoom } from '@/lib/room'
 import { isApp } from '@/routing'
 import type { LibraryImage } from '@/server/asset-list'
 import type { Tile } from '@/server/asset-upload'
@@ -21,6 +23,8 @@ export type Line = {
   words: string
   /** Try again was pressed: its button says so until the file lands (R-98) */
   again: boolean
+  /** STORY 8.3 — it did not fit: the upgrade card stands under the lines while one says so */
+  noRoom: boolean
 }
 export type State = {
   /** whose queue this is: another account signed in to the same tab starts with none of it */
@@ -67,7 +71,7 @@ export function add(files: readonly File[], owner: string, capMb: number): numbe
   if (state.owner !== owner) set({ ...NOTHING, owner })
   const lines = files.map((file): Line => {
     const words = refusal(file, capMb)
-    return { key: (keys += 1), file, step: words === null ? 'waiting' : 'said', sent: 0, total: 0, words: words ?? '', again: false }
+    return { key: (keys += 1), file, step: words === null ? 'waiting' : 'said', sent: 0, total: 0, words: words ?? '', again: false, noRoom: false }
   })
   const refused = lines.filter((l) => l.step === 'said').map((l) => l.words)
   set({ lines: [...state.lines, ...lines] })
@@ -117,10 +121,10 @@ async function upload({ key, file }: Line): Promise<Tile | null> {
   const { owner } = state
   // another account has taken this tab's queue meanwhile: nothing of this one's is put in it, and nothing more of this one's is sent
   const left = () => state.owner !== owner
-  const ends = (step: 'failed' | 'said', words: string) => {
+  const ends = (step: 'failed' | 'said', words: string, noRoom = false) => {
     if (left()) return null
     refocus(lineId(key), `#${lineId(key)} button`)
-    setLine(key, { step, words, again: false })
+    setLine(key, { step, words, again: false, noRoom })
     say(words)
     return null
   }
@@ -128,21 +132,26 @@ async function upload({ key, file }: Line): Promise<Tile | null> {
     refocus(CHOOSE, `#${tileId(tile.id)}`)
     set({ added: [tile, ...state.added.filter((t) => t.id !== tile.id)], landed: { key, tile } })
   }
+  // STORY 8.3 — A FULL LIBRARY REFUSES A FILE BEFORE IT IS OPTIMIZED, by the number the server last gave: one dropped, one tried again,
+  // and every one behind the file that took the last of the room. Nothing here adds it up, and the server decides again.
+  if (isFull(roomNow(owner))) return ends('said', W.full(name), true)
+  let needs = 0
   try {
     setLine(key, { step: 'optimizing' })
     say(W.isOptimizing(name))
     const image = await prepareImage(file)
     if (typeof image === 'string') return ends('said', W[image](name))
     const { mime, w, h, hash, objects } = image
+    needs = [...objects.values()].reduce((n, b) => n + b.size, 0)
 
     if (left()) return null
-    const signed = await post({ intent: 'sign', owner, hash, mime, w })
+    const signed = await post({ intent: 'sign', owner, hash, mime, w, bytes: needs })
     if (left()) return null
     if ('already' in signed) {
       show(signed.already)
       return ends('said', W.already(name))
     }
-    setLine(key, { step: 'sending', total: [...objects.values()].reduce((n, b) => n + b.size, 0) })
+    setLine(key, { step: 'sending', total: needs })
     say(W.isUploading(name))
     let before = 0
     for (const { key: rendition, url } of signed.uploads) {
@@ -164,6 +173,9 @@ async function upload({ key, file }: Line): Promise<Tile | null> {
     }
     return tile
   } catch (error) {
+    // it did not fit: its line says how much it needs and how much is left, and the files behind it go on, for a smaller one may fit
+    const room = roomNow(owner)
+    if (error instanceof Answered && error.status === 413 && room !== null) return ends('said', W.noRoom(name, needs, roomLeft(room)), true)
     const words = error instanceof Answered ? (error.status === 401 ? W.signedOut : error.status === 429 ? W.tooMany : null) : null
     if (words === null || left()) return ends('failed', W.failed(name))
     // the same answer awaits every file behind it, so none is worked on to hear it
@@ -191,17 +203,25 @@ export async function listImages(owner: string, ids?: readonly string[]): Promis
 
 type Reply = { id: string; uploads: { key: string; url: string }[] } | { already: Tile }
 type Row = { asset: Tile } | { already: Tile }
-async function post(call: { intent: 'sign' } & Record<string, unknown>): Promise<Reply>
-async function post(call: { intent: 'done' } & Record<string, unknown>): Promise<Row>
-async function post(call: Record<string, unknown>): Promise<Reply | Row> {
+type Call = { owner: string } & Record<string, unknown>
+async function post(call: { intent: 'sign' } & Call): Promise<Reply>
+async function post(call: { intent: 'done' } & Call): Promise<Row>
+async function post(call: Call): Promise<Reply | Row> {
   const answer = await fetch(at('upload'), {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(call),
     signal: AbortSignal.timeout(QUIET_MS),
   })
-  if (!answer.ok) throw new Answered(answer.status)
-  return answer.json()
+  // STORY 8.3 — the space as the answer leaves it, which the meter shows at once: a file that landed, and one there was no room for (413)
+  const reply = answer.ok || answer.status === 413 ? ((await answer.json()) as (Reply | Row) & { room?: Room }) : null
+  if (reply?.room) {
+    // the picker's drop box goes as the library fills, and the keyboard's place with it is kept on the picker
+    if (isFull(reply.room)) refocus(DROP, `#${HEADING}`)
+    tellRoom(call.owner, reply.room)
+  }
+  if (!answer.ok || reply === null) throw new Answered(answer.status)
+  return reply
 }
 
 /** To Storage on its signed link. `XMLHttpRequest`, because `fetch` counts no bytes on the way up — and let go when they have not
@@ -230,10 +250,12 @@ function put(url: string, blob: Blob, sent: (bytes: number) => void): Promise<vo
   })
 }
 
-/** The ids both surfaces draw, so the keyboard's place can be kept on them: what a page or a picker is headed by, Choose files, an
- *  image, and a line */
+/** The ids both surfaces draw, so the keyboard's place can be kept on them: what a page or a picker is headed by, Choose files, the
+ *  picker's drop box, an image, and a line */
 export const HEADING = 'assets-heading'
 export const CHOOSE = 'choose-files'
+/** the Image Picker's drop box */
+export const DROP = 'picker-drop'
 export const tileId = (id: string) => `asset-${id}`
 export const lineId = (key: number) => `upload-${key}`
 

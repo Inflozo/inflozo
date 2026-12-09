@@ -129,3 +129,28 @@ export const siteCapSentence = (plan: PlanId): string =>
   plan === 'free'
     ? `${includesSites('free')}. Pro connects up to ${PLANS.pro.sites}.`
     : `${includesSites('pro')}.`
+
+/* ───────── STORY 8.3 — FR-K3: AN ACCOUNT'S IMAGE SPACE. The limit's one home, as `atCap` and `atSiteCap` are theirs: the server's two
+   checks, the meter and every sentence about it read it from here. */
+
+/** An account's image space as the server gave it: the plan, READ AND NEVER GUESSED (a read that failed is no `Room` at all), and the
+ *  total of `assets.stored_bytes` (AD-32) */
+export type Room = { plan: PlanId; used: number }
+
+export const storageBytes = (plan: PlanId): number => PLANS[plan].storageMb * 1024 * 1024
+
+/** What is left, and never less than nothing: a library may be over its limit (a plan that ended). Exactly what is left fits. */
+export const roomLeft = ({ plan, used }: Room): number => Math.max(0, storageBytes(plan) - used)
+
+/** Uploads are off. A space that could not be read is never a full one: the server decides. */
+export const isFull = (room: Room | null): boolean => room !== null && roomLeft(room) === 0
+
+/** "100 MB", "5 GB" */
+export const storageLabel = (plan: PlanId): string => {
+  const mb = PLANS[plan].storageMb
+  return mb < 1024 ? `${mb} MB` : `${mb / 1024} GB`
+}
+
+/** The upgrade card's first sentence: `siteCapSentence`'s own shape, for the image space */
+export const storageSentence = (plan: PlanId): string =>
+  `${planName(plan)} includes ${storageLabel(plan)} of images.${plan === 'free' ? ` Pro gives you ${storageLabel('pro')}.` : ''}`

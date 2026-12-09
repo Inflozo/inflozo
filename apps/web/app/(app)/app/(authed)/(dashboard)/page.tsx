@@ -31,8 +31,8 @@ import { DuplicateScope } from '../project-menu'
    in the layout and the cards are here and the URL is the one piece of state both share.
 
    Absent from this surface, each another epic's and each absent rather than greyed: the
-   connected-sites strip (E3), the deploy chips (E7), the storage meter (E8), the what's-new
-   popover and the notifications bell (E13).
+   connected-sites strip (E3), the deploy chips (E7), the what's-new popover and the notifications
+   bell (E13). The storage meter is the shell's, under Assets in the side menu (Story 8.3).
 
    STORY 7.27a — B14a on each card whose linked site has library updates pending, read exactly as
    the editor reads it (`server/library-updates.ts`): the user's CONNECTED sites beside the other

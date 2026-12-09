@@ -14,7 +14,8 @@ import { NextRequest } from 'next/server.js'
 let user: { id: string } | null = null
 export const currentUser = async () => user
 /** STORY 7.29 — the user's own session as the canvas route reads an owner's image through it: `assets` rows answered as RLS does
- *  (the signed-in user's alone), and Storage signing an object (each sign recorded with its life) */
+ *  (the signed-in user's alone), and Storage signing an object (each sign recorded with its life). STORY 8.3 — the signing is the
+ *  service role's (`server/asset-io.ts`, DW-437): the session here has no Storage at all, so a route that signed on it would throw */
 const ASSETS: Record<string, { user_id: string; renditions: Record<string, string> }> = {}
 const signed: { object: string; ttl: number }[] = []
 /** (the Review) the failures the route answers: the row's read failing, and the signing failing with Storage's code (`NoSuchKey` is
@@ -35,6 +36,8 @@ export const supabaseServer = async () => ({
     }
     return q
   },
+})
+export const supabaseAdmin = () => ({
   storage: {
     from: (bucket: string) => ({
       createSignedUrl: async (object: string, ttl: number) => {
@@ -185,6 +188,12 @@ test('the canvas route answers an owner\'s image with a 302 to a signed URL of i
   const before = signed.length
   await as({ id: 'stranger' }, async () => assert.equal((await get(`/app/canvas?image=${ID}&w=800`)).status, 404))
   await as({ id: 'owner' }, async () => assert.equal((await get('/app/canvas?image=6f1c2b0a-0000-4000-8000-00000000dead')).status, 404))
+  assert.equal(signed.length, before)
+  // STORY 8.3 — a row of the reader's own that names a file outside their folder is signed for nobody: the service role signs, and the
+  // folder is what the bucket's policy held before it was dropped
+  const ELSEWHERE = '6f1c2b0a-0000-4000-8000-00000000e15e'
+  ASSETS[ELSEWHERE] = { user_id: 'owner', renditions: { original: 'stranger/h.webp' } }
+  await as({ id: 'owner' }, async () => assert.equal((await get(`/app/canvas?image=${ELSEWHERE}`)).status, 404))
   assert.equal(signed.length, before)
   // signed out, the guard first, as every branch
   assert.equal((await get(`/app/canvas?image=${ID}&w=800`)).status, 303)

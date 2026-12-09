@@ -105,14 +105,14 @@ bucket becomes the server's alone, and a nightly pass clears what no image accou
   named one and another bucket's not; A refused in A's own folder, its control A's own write to `suggestion-images`.
 
 **Execution — Dev:**
-- [ ] `apps/web/lib/plan.ts`, `lib/assets.ts` and their tests — the plan's sentence, the sizes' labels (GB; used rounds down, needed rounds up), the new words.
-- [ ] `server/asset-upload.ts`, `asset-io.ts`, the two routes, `asset-upload.test.ts`, `server-wiring.test.ts` — the two checks, `413`, the total in the answer, the bucket from the server.
-- [ ] `components/kit/upgrade-card.tsx` (new), `new-project-sheet.tsx` — D4b's card, one copy.
-- [ ] `components/assets/room.tsx` (new), `shell.tsx`, `{A}/layout.tsx` — the meter (`role="meter"`, inside the nav's landmark) and who else is told of it.
-- [ ] `upload-queue.ts`, `upload-line.tsx`, `uploader.tsx`, `{A}/assets/loading.tsx`, `image-picker.tsx` — the refusals and the full library; at 390 the skeleton gains the meter's outline.
-- [ ] `lib/artifact-sweep.ts`, its route and `artifact-sweep.test.ts` — the pass, its failure, and what it must never touch.
-- [ ] `tools/keyboard/assets.spec.mjs`, the two harness pages — in CI: each matrix row a browser can show. `tools/probe/run-verify-assets.mjs` — the walk, under Verification.
-- [ ] Propagate, dated: AD-29, AD-32 and AD-33; `SCHEMA.sql`'s note on Storage and an ended session; `RESTORE-RUNBOOK.md` (a restored database makes newer images uncounted, so the pass is stopped first); EXPERIENCE's Assets and
+- [x] `apps/web/lib/plan.ts`, `lib/assets.ts` and their tests — the plan's sentence, the sizes' labels (GB; used rounds down, needed rounds up), the new words.
+- [x] `server/asset-upload.ts`, `asset-io.ts`, the two routes, `asset-upload.test.ts`, `server-wiring.test.ts` — the two checks, `413`, the total in the answer, the bucket from the server.
+- [x] `components/kit/upgrade-card.tsx` (new), `new-project-sheet.tsx` — D4b's card, one copy.
+- [x] `components/assets/room.tsx` (new), `shell.tsx`, `{A}/layout.tsx` — the meter (`role="meter"`, inside the nav's landmark) and who else is told of it.
+- [x] `upload-queue.ts`, `upload-line.tsx`, `uploader.tsx`, `{A}/assets/loading.tsx`, `image-picker.tsx` — the refusals and the full library; at 390 the skeleton gains the meter's outline.
+- [x] `lib/artifact-sweep.ts`, its route and `artifact-sweep.test.ts` — the pass, its failure, and what it must never touch.
+- [x] `tools/keyboard/assets.spec.mjs`, the two harness pages — in CI: each matrix row a browser can show. `tools/probe/run-verify-assets.mjs` — the walk, under Verification.
+- [x] Propagate, dated: AD-29, AD-32 and AD-33; `SCHEMA.sql`'s note on Storage and an ended session; `RESTORE-RUNBOOK.md` (a restored database makes newer images uncounted, so the pass is stopped first); EXPERIENCE's Assets and
   Dashboard rows; the comments at `shell.tsx:29`, `assets/page.tsx:16` and in `canvas/route.ts`; DW-437, each of its five ways closed or accepted by name.
 
 **Acceptance Criteria:**
@@ -186,6 +186,43 @@ nightly job. Resend, Dodo and T1 are not touched.
   the service role's alone, and `assets_used` is `authenticated`'s. `add_asset` answers `{"added", "used"}`, so the upload's last answer carries the total with no second read.
 - `20261209120100_assets_server_only.sql` ran there inside a transaction that was **rolled back**: the policy can be dropped, and was not. It is applied at the Review.
 - Production then held 6 images, 21 files, and one file a day old that no image names: the nightly pass's first.
+
+### Dev — what ran (2026-12-09)
+
+- **The link, executed first, on the hosted Storage:** a link the service role signed (`SUPABASE_SECRET_KEY`) took a file from a caller with no token at all, 200; the same link again, 400 (no overwrite); the service role listed
+  it and signed a read, 200; the control, `SUPABASE_PUBLISHABLE_KEY` with no session, was refused a link. A file that is not there signs as `NoSuchKey`, as before. The one test file was removed.
+- **The code, on this computer (Node 24), no hosted service called:** `pnpm check` exit 0; `pnpm build` exit 0. `pnpm keyboard`'s `assets.spec.mjs` alone: 32 passed on the second
+  run; the first run failed once on Story 8.2's 390 search journey (`:260`, a reload's first press) and passed alone three times running and in the whole run after it, so it is
+  recorded as a cold start, not a defect. **The new journeys seen red:** with the full library's check in the queue, its drop zone and the side menu's meter each planted back out,
+  the meter, fills-part-way, full-or-over and the picker-full journeys failed, four of four; the files restored, the run above is green.
+- **One call the spec did not make, closed here:** the nightly pass and a late last call could meet — a row written in the second between the pass's read and its removal would
+  name files Storage no longer holds. `done` now refuses files older than half a day (`STALE_UPLOAD_MS`, 409, the folder emptied), so no row can come to name one the pass takes;
+  `asset-upload.test.ts` holds 13 hours refused and 11 accepted (red with the guard taken out), and `artifact-sweep.test.ts` holds it under the pass's day.
+- **After that, on this computer:** `pnpm check` exit 0 and `pnpm build` exit 0 (Node 24); `bash supabase/tests/run-rls-gate.sh` exit 0, the twelve 8.3 lines among it.
+- **The walk, on the owner's go in the session:** `run-verify-assets.mjs` against a local production build (`next start`, port 3100) on the hosted Supabase project — Auth, the
+  database and Storage, through `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_SECRET_KEY`. **0 FAIL, 209 PASS**; users 29 before and after, every row and file of
+  its two accounts gone. The first run was 208 to 1, the walk's own: it counted the picker's images before the library's read had drawn them (the card is drawn at once,
+  from the page's number); it now waits for them. What the new steps returned:
+  - the meter against `assets_used()`, before an upload and after it, on `/assets`, `/sites` and `/`: "1.3 MB of 100 MB" on Free, then "1.3 MB of 5 GB" with the
+    `entitlements` row set to `pro_active` and put back;
+  - 20 KB left: "wide.jpg needs 80 KB, and you have 20 KB left.", no file sent and no row, the card under it with Go Pro to `/billing`, the bar gold; then `tiny.png` landed and
+    the meter read "99.9 MB of 100 MB";
+  - the planted row grown to 312 MB: "312 MB of 100 MB", Upload `aria-disabled` with the card's sentence as its reason, no drop zone under a drag, a dropped file's line
+    "late.png wasn't uploaded. Your library is full.", nothing sent; at 390 the meter at the top of the page and in ☰; on `/controls` the picker's two images and the card where the
+    drop box was;
+  - the last call by hand over the limit: `413 {"room":{"plan":"free","used":104704000}}`, no row, its folder empty; two last calls at once with room for one: 200 and 413, one row;
+  - `uncounted_asset_objects` as of now named the walk's own abandoned file and none of a row's, and Storage removed it;
+  - axe at 1440, 834 and 390, with a file that did not fit and with a full library: nothing, and nothing hangs off the side.
+  - Held for the Review, by the spec's own order (`AFTER_DROP=1`, after `20261209120100` is applied): a customer's own token in its own folder, and the ended session.
+- **The photographs** (`no-room-card-1440.png`, `drawer-390.png`, `full-1440.png`, `picker-full.png`) beside S10a, S3's drawer and D4b: the meter is S10a's 4px bar with "312 MB" in
+  mono and " of 100 MB" at 11px, ☰'s at 12px, and the card is D4b's, two sentences and the gold Go Pro. The broken tile in them is the walk's planted row, which has no file.
+- **`pnpm keyboard`, the whole gate:** 478 passed, 0 failed (39.6 min), the ten new Assets journeys among them.
+- **The matrix, row by row:** the meter, Pro, none yet and nearly full — `assets.test.ts`, `plan.test.ts`, the meter journey and the walk; a phone — the 390 journey and the walk;
+  a file lands — its journey and the walk; it just fits — `asset-upload.test.ts` and the fills-part-way journey; it does not fit, full or over, Pro full, the picker full, filled
+  meanwhile — a journey each and, but for Pro full and filled meanwhile, the walk; the same image again, the plan or the total unread — `asset-upload.test.ts`; two last calls at once —
+  `asset-upload.test.ts`, the walk, and the two-session race at Schema; abandoned — `artifact-sweep.test.ts`, the RLS gate and the walk; straight to Storage — the RLS gate here, the walk at
+  the Review; an ended session — the walk at the Review.
+- `doc-audit.py --check`, twice: PASS.
 
 ## Owner's manual test
 
