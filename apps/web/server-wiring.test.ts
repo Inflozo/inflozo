@@ -946,3 +946,15 @@ test('Story 8.1, Story 8.3: the service role\'s two calls in an upload are the b
   // the planted control: the canvas route as Story 7.29 wrote it is caught
   assert.match(".storage.from('assets').createSignedUrl(object, OWN_IMAGE_TTL_S)", /storage\.from\((['"])assets\1\)/)
 })
+
+test('Story 8.3: the two places that give an account its image space read its plan STRICTLY — one unread is never Free (the Review)', () => {
+  // `resolveEntitlement` answers Free for a plan it could not read; here that would tell a Pro customer their library is full, and
+  // refuse their upload with 413. The layout (every page's meter) and the upload route hand `readRoom`/`answerAsset` the strict read
+  const bare = (file: string) => readFileSync(file, 'utf8').replace(/\/\/[^\n]*|\/\*[^]*?\*\//g, ' ')
+  const strict = /plan: \(\) => strictPlan\(\(log\) => readEntitlement\((supabase|db), user\.id, log\)\)/
+  for (const file of [join('app', '(app)', 'app', '(authed)', 'layout.tsx'), join('app', '(app)', 'app', '(authed)', 'assets', 'upload', 'route.ts')]) {
+    assert.match(bare(file), strict, `${file} reads the plan for the image space some other way`)
+  }
+  // the planted control: the layout's own lenient plan, handed in, is caught
+  assert.doesNotMatch('readRoom({ db: supabase, plan: async () => plan })', strict)
+})

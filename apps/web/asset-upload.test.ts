@@ -11,8 +11,9 @@ import { readPictures } from './server/deploy/project-input.ts'
    can show — that Storage signs, takes and lists as this reads it to — is the walk's (`run-verify-assets.mjs`, R-82).
 
    STORY 8.3 — and the plan's image space, checked twice: `add` is `add_asset` as the migration writes it (the total with this row
-   within the limit, or no row; a duplicate refused on the key after that), atomic as its lock makes it. That the lock holds two calls
-   at once to one row is the RLS gate's, on a real Postgres. */
+   within the limit, or no row; a duplicate refused on the key after that), atomic as its lock makes it. That the lock is taken,
+   exclusive and on the account's own key, is the RLS gate's, executed on a real Postgres (RLS-TEST.sql's 8.3 block, (3b)); that two
+   sessions really wait on it was run by hand at the Schema phase (the spec's Verification). */
 
 const OWNER = '00000000-0000-4000-8000-0000000000aa'
 const OTHER = '00000000-0000-4000-8000-0000000000bb'
@@ -175,6 +176,11 @@ test('files older than an upload ever takes: no row, and the folder emptied, so 
     assert.equal(w.rows.length, status === 200 ? 1 : 0, `${hours} hours old`)
     assert.equal(w.objects.size, status === 200 ? Object.keys(PHOTO).length : 0, `${hours} hours old`)
   }
+  // a file whose date Storage did not give is old: the guard fails closed (Story 8.3's Review)
+  const w = world()
+  const id = idOf(await w.ask({ intent: 'sign', ...photo }))
+  w.store(OWNER, id, PHOTO, 'image/webp', 'not a date')
+  assert.deepEqual([(await w.ask(done(id))).status, w.rows.length, w.objects.size], [409, 0, 0], 'no date')
 })
 
 test('already there: the second asks, is told, and nothing is signed for', async () => {
@@ -206,6 +212,8 @@ test('the answer was lost: the last call sent twice is one row and the same answ
   const again = await w.ask(done(id))
   assert.equal(again.status, first.status)
   assert.equal((again.body as { asset: Row }).asset.id, id)
+  // Story 8.3's Review: with the space, as the lost first answer had it, so the meter still moves
+  assert.deepEqual((again.body as { room?: unknown }).room, { plan: 'free', used: 690 })
   assert.equal((await w.ask(done(id, { w: 800, name: 'other.jpg' }))).status, 200, 'a call that would have emptied the folder finds its row first')
   assert.equal(w.rows.length, 1)
   assert.equal(w.objects.size, 4, 'and the row keeps its objects')
@@ -342,6 +350,12 @@ test('it does not fit: 413 with the space as it stands, and nothing signed for �
   pro.plant(OWNER, 312 * MB)
   const signed = await pro.ask({ intent: 'sign', ...photo })
   assert.equal(signed.status, 200, 'Pro: 312 MB of 5 GB')
+  // and at the last call, where the row is written within the plan's own limit (Story 8.3's Review)
+  pro.store(OWNER, idOf(signed), PHOTO)
+  assert.deepEqual(await pro.ask(done(idOf(signed))), {
+    status: 200,
+    body: { asset: { id: idOf(signed), display_name: 'photo.jpg', bytes: 380, mime: 'image/webp' }, room: { plan: 'pro', used: 312 * MB + 690 } },
+  })
 })
 
 test('the same image again, though it would not fit: already in the library', async () => {

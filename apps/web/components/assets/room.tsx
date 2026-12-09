@@ -45,7 +45,7 @@ export function Meter({ at }: { at: 'menu' | 'drawer' | 'page' }) {
   )
 }
 
-/** What a greyed Upload is described by: the card's second sentence (`greyedProps`) */
+/** The card's id, and `{id}-reason` its second sentence's. A greyed Upload says the same sentence, as its own (`shell.tsx`) */
 export const NO_ROOM = 'assets-no-room'
 
 /** The card, once on a surface however many files were refused: while the library is full, and while a line says its file did not fit */

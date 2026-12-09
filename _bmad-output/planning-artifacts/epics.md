@@ -5501,7 +5501,9 @@ column holds, so a migration and one line in 8.1's upload; the toast's View beco
 every bucket is private (AD-32). And from Story 8.2's, the same day: the editor's image row also says Replace, as the Sidebar Kit draws it, for choosing another
 image in one section, while this one swaps the file everywhere: one word for two things (R-170). And from 8.2's Review, 2026-12-09: an open editor keeps each image's name, size and
 sizes until it is closed (`knownImages`, `editor.tsx`), so it must be told of one renamed or replaced. And from Story 8.3's Create, the same day: a replace needs room too, and the meter
-moves with it; and a file no row's `renditions` names is removed by the nightly pass, so the row names the new files before the day is out and the old ones are let go.)*
+moves with it; and a file no row's `renditions` names is removed by the nightly pass, so the row names the new files before the day is out and the old ones are let go. And from
+8.3's Review, the same day: that pass reads `renditions` alone and never `path`, so this story's migration makes `path` protect its file too, or holds `renditions ->> 'original' = path`
+(DW-439).)*
 
 **FRs:** FR-K6. · **Frame:** `S10 Assets.dc.html` S10d. · **Owner test:** yes.
 
@@ -10578,6 +10580,7 @@ on test domains — a **costed line item, not a pre-launch expense that ends at 
 Live**
 **And** legal pages, including the Refund & Cancellation page, are live.
 **And** Live's key-store connection is born narrow: `SUPABASE_DB_POOLER_URL` connects as a login role holding only the `vault` and `private` grants DW-49 lists, with a migration, a SCHEMA.sql block and an RLS-TEST assertion that it holds nothing else (DW-49).
+**And** *(DW-440, from Story 8.3's Review, 2026-12-09)* an account cannot hold image files the meter does not count for more than a night, however many uploads it starts and leaves: the `assets` bucket holds each file to what an upload can be, and what is signed for is counted or swept within the day.
 
 **Owner test:** yes. · **Verification:** the real cutover (R-82).
 

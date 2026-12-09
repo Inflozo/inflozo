@@ -3726,6 +3726,14 @@ begin
       and renditions ->> '400' = a || '/1/400.webp' and renditions_version = 1 and created_at is not null) then
     raise exception 'FAIL (8.3): add_asset did not write the row it was handed'; end if;
   raise notice 'PASS (8.3): exactly the cap fits, and the row is written whole';
+  -- (3b) EXECUTED, not read off the body (Story 8.3's Review): the call just made holds, until this transaction ends, an
+  -- EXCLUSIVE advisory lock on A's own key — so a second call for A waits for this one, and a lock on the row's id, or a
+  -- shared one, which a text check would pass, fails here. That two sessions really serialize was run at Schema.
+  if not exists (select 1 from pg_locks l, lateral (select hashtextextended('add_asset:' || a::text, 0) k) key
+                  where l.locktype = 'advisory' and l.pid = pg_backend_pid() and l.mode = 'ExclusiveLock' and l.granted
+                    and l.objsubid = 1 and l.classid = ((key.k >> 32) & 4294967295)::oid and l.objid = (key.k & 4294967295)::oid) then
+    raise exception 'FAIL (8.3): add_asset holds no exclusive lock on the account — two uploads at once could both take the last of the room'; end if;
+  raise notice 'PASS (8.3): add_asset holds the account''s own exclusive lock until its transaction ends';
   -- (4) B's room is B's own: A's hundred are not in it, and B's are not in A's
   r = public.add_asset(one || jsonb_build_object('id', '83838383-8301-0000-0000-000000000002', 'user_id', b, 'path', b || '/1/original.webp',
         'renditions', jsonb_build_object('original', b || '/1/original.webp'), 'stored_bytes', 40), 100);
@@ -3788,6 +3796,28 @@ begin
   raise notice 'PASS (8.3): an old object no row names is found; a new one, a named one and another bucket''s are not';
 end $$;
 reset role;
+
+-- (9b) EXECUTED, not read off a policy's text (Story 8.3's Review): with objects in A's own folder, A's own token sees none of
+-- them and changes none — a policy worded any way at all that let it in would show here. The control: they are there, unrenamed.
+set role authenticated;
+set request.jwt.claim.sub = '83838383-8300-0000-0000-000000000001';
+do $$
+declare n int;
+begin
+  if (select count(*) from storage.objects where bucket_id = 'assets') <> 0 then
+    raise exception 'FAIL (8.3): A''s own token reads its own asset folder'; end if;
+  update storage.objects set name = name || '.x' where bucket_id = 'assets';
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FAIL (8.3): A''s own token renamed % of its own asset files', n; end if;
+  raise notice 'PASS (8.3): A''s own token reads and changes nothing in its own asset folder';
+end $$;
+reset role;
+set request.jwt.claim.sub = '';
+do $$ begin
+  if (select count(*) from storage.objects where bucket_id = 'assets' and name like '83838383-8300-0000-0000-000000000001/%') <> 4 then
+    raise exception 'FAIL (8.3, the control): A''s four asset files are not there, so the refusal above proves nothing'; end if;
+  raise notice 'PASS (8.3, the control): A''s four asset files are there, unrenamed';
+end $$;
 
 -- (10) the shapes: who may execute what, the lock before the sum, and a bucket no policy opens
 do $$

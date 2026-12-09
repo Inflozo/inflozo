@@ -3,8 +3,8 @@
 import Form from 'next/form'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { createContext, useContext, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
-import { Meter, NO_ROOM } from '@/components/assets/room'
+import { createContext, useContext, useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { Meter } from '@/components/assets/room'
 import { Button, buttonClasses } from '@/components/kit/button'
 import { openOnCancel } from '@/components/kit/dialog'
 import { greyedProps, ring } from '@/components/kit/greyed'
@@ -134,27 +134,37 @@ export function ConnectSiteButton({ look }: { look: 'bar' | 'empty' | 'mobile' }
 }
 
 /** S10a's Upload, in the bar's 36 and 390's full-width 48: it opens the page's own file input (Story 8.1). STORY 8.3 — a full library
- *  greys it as D4b greys Create project: still reached by Tab, and its reason, the page's own card, read out. */
+ *  greys it as D4b greys Create project (sunk paper, faint ink): still reached by Tab, and its reason, the card's second sentence, read
+ *  out. The reason is its own, hidden beside it, because the bar is the layout's and stands while the page's card is still loading
+ *  (Story 8.3's Review). */
 export function UploadButton({ look }: { look: 'bar' | 'mobile' }) {
   const full = isFull(useRoom())
+  const why = useId()
   const mobile = 'inline-flex h-12 w-full items-center justify-center gap-[7px] rounded text-[15px] font-semibold'
   const bar = 'inline-flex h-9 items-center justify-center gap-[7px] rounded px-4 text-ui-dense font-semibold'
   return (
-    <button
-      type="button"
-      onClick={full ? undefined : () => document.getElementById(ASSET_FILES)?.click()}
-      {...greyedProps(NO_ROOM, full ? { reason: ASSET_WORDS.uploadsOff } : undefined)}
-      className={
-        full
-          ? `${look === 'mobile' ? mobile : bar} cursor-not-allowed bg-grey-field text-ink-faint ${ring}`
-          : look === 'mobile'
-            ? `${mobile} bg-coral-text text-surface transition-colors hover:bg-coral-text-hover ${ring}`
-            : buttonClasses('coral', 36)
-      }
-    >
-      <Upload size={look === 'bar' ? 14 : 15} strokeWidth={1.8} />
-      {ASSET_WORDS.upload}
-    </button>
+    <>
+      <button
+        type="button"
+        onClick={full ? undefined : () => document.getElementById(ASSET_FILES)?.click()}
+        {...greyedProps(why, full ? { reason: ASSET_WORDS.uploadsOff } : undefined)}
+        className={
+          full
+            ? `${look === 'mobile' ? mobile : bar} cursor-not-allowed bg-paper-sunk text-ink-faint ${ring}`
+            : look === 'mobile'
+              ? `${mobile} bg-coral-text text-surface transition-colors hover:bg-coral-text-hover ${ring}`
+              : buttonClasses('coral', 36)
+        }
+      >
+        <Upload size={look === 'bar' ? 14 : 15} strokeWidth={1.8} />
+        {ASSET_WORDS.upload}
+      </button>
+      {full ? (
+        <span id={`${why}-reason`} hidden>
+          {ASSET_WORDS.uploadsOff}
+        </span>
+      ) : null}
+    </>
   )
 }
 

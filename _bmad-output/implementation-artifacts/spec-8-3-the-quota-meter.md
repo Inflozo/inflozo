@@ -2,7 +2,7 @@
 title: 'Story 8.3 — The quota meter'
 type: 'feature'
 created: '2026-12-09'
-status: 'in-progress'
+status: 'in-review'
 owner_test: pending
 review_loop_iteration: 0
 baseline_commit: '3ea7fcd738a729d2d59e04a7fad531ffb04ae996'
@@ -123,6 +123,44 @@ bucket becomes the server's alone, and a nightly pass clears what no image accou
 - Given 390, 834 or 1440, when `/assets` is drawn in any of these states, then nothing scrolls sideways and axe finds nothing.
 - Given the New project sheet at the Free cap, when it is opened, then it looks as it did.
 
+### Review Findings
+
+Five layers: four read the code, and the fifth ran on the real services (Verification). No decision for the owner. Dev's one call beyond the spec — `done`
+refusing files older than half a day (`STALE_UPLOAD_MS`), so no row can come to name a file the nightly pass is taking — stands, accepted here.
+
+- [x] [Review][Patch] High: the Dev push never went live. CI's keyboard gate failed on Story 8.2's 390 search journey (`:260`), the line Dev's own first run failed
+  on and recorded as a cold start, so `deploy` was skipped and production kept 8.2's code (with 8.3's functions). The journey pressed before Next had taken over
+  the address bar, an effect that runs after the page wakes: the address cleared and the list did not. It waits for the page to settle now [`assets.spec.mjs`]
+- [x] [Review][Patch] Medium: a file whose date Storage did not give was taken as new, so the guard against the nightly pass let it through. A date that cannot be
+  read is old now: the guard is against a loss, so it fails closed [`asset-upload.ts` `done`]
+- [x] [Review][Patch] Medium: nothing anywhere checked an upload's last call on Pro, so a Pro customer over 100 MB could have been refused at the end with every
+  check green. A test does now, and goes red with Free's limit planted [`asset-upload.test.ts`]
+- [x] [Review][Patch] Medium: that the meter and the upload read the plan strictly — one unread is never Free — was tested in the function and not where the
+  page and the route call it. A wiring test holds both, red with the layout's lenient plan planted [`server-wiring.test.ts`]
+- [x] [Review][Patch] Medium: the database's lock on an account was checked by reading the function's text, which a lock on the wrong key passes. The RLS gate
+  now executes it: the call holds an exclusive lock on the account's own key until it ends, red with the lock on the row's id. And the bucket's having no
+  policy was a text match too; A's own token now reads and renames nothing in its own folder, red under a negatively worded policy [`RLS-TEST.sql`]
+- [x] [Review][Patch] Medium: while `/assets` was still loading, a full library's greyed Upload had no reason to read out: it pointed at the page's card, which
+  was not there yet. It carries its own now. And its grey was not D4b's: sunk paper and faint ink, as Create project is greyed [`shell.tsx`]
+- [x] [Review][Patch] Low: a keyboard user filling the library from the picker's drop box was dropped to the page as the drop box went. The code kept the place;
+  nothing tested it. A journey does, red with that line taken out [`assets.spec.mjs`]
+- [x] [Review][Patch] Low: a last call sent twice (its first answer lost) answered without the space, so the meter did not move for that image
+  [`asset-upload.ts` `done`]
+- [x] [Review][Patch] Low: the nightly pass logs what it asked, and whether its one batch was full, so a backlog shows [`artifact-sweep.ts`]
+- [x] [Review][Patch] Low: the restore runbook's two ways to stop the job stop more than the image pass — every pass of it, or every scheduled job — and now say so
+  [`RESTORE-RUNBOOK.md`]
+- [x] [Review][Patch] Low: two places still described the dropped policy (the spine's Story 7.29 note, `project-input.ts`); "a signed link lives 2 hours" was asserted,
+  and is executed now: `exp − iat` is 7200 s on production [`ARCHITECTURE-SPINE.md`, `project-input.ts`, `lib/assets.ts`]
+- [x] [Review][Defer] The nightly pass keeps a file while a row's `renditions` names it and never reads `path` — DW-439, Story 8.5's card. Every row on production
+  has `original` = `path` (read through the pooler).
+- [x] [Review][Defer] Starting an upload is not counted until it ends, so an account can leave files outside its limit until the nightly pass, 200 a night — DW-440,
+  Story 15.8's card. Nobody but the owner has an account before launch, and the fixes are a Storage change or a migration (Ask First).
+
+Dismissed, each read in the code: a `..` in a rendition (the column is not a customer's to write: `grant update (display_name)` alone); a null answer, cap or
+size from `add_asset` (its one caller cannot send one); a full library refusing an image already in it as "full" (the Full row says nothing is optimized, and the
+hash is made by optimizing; "would not fit" is the row with room); Upload staying greyed after room is made in another tab (the matrix: at the next page load);
+the layout reading the plan twice (by design, its comment says why); and test-only niceties in the walk and the journeys.
+
 ## Design Notes
 
 **DW-437's five ways, and what becomes of each:**
@@ -223,6 +261,28 @@ nightly job. Resend, Dodo and T1 are not touched.
   `asset-upload.test.ts`, the walk, and the two-session race at Schema; abandoned — `artifact-sweep.test.ts`, the RLS gate and the walk; straight to Storage — the RLS gate here, the walk at
   the Review; an ended session — the walk at the Review.
 - `doc-audit.py --check`, twice: PASS.
+
+### Review — what ran (2026-12-09)
+
+- **CI on the Dev head (`267391bd`), read with `GITHUB_TOKEN`:** run 48233458837, `rls` green, `check` red at `pnpm keyboard` (477 passed, 1 failed: `assets.spec.mjs:260`),
+  `deploy` skipped. Vercel's production list (`VERCEL_TOKEN`) has no deployment of `267391bd`; the newest READY is the Schema push's, `44936a86`. So nothing was
+  applied to production that the Dev code needs, and `20261209120100` was **not** applied: dropping the policy under 8.2's code would stop every upload.
+- **That failure, here:** the journey alone, ten times, passed ten times (warm). Forced with Chromium's CPU throttled 30×, one in six failed the same way, and the
+  page's address had already lost `?q=` when the list had not: the press landed before Next's router took over `history.pushState`. With the journey waiting for
+  the page to settle, twelve of twelve passed; the control without it passed twelve of twelve that time too, so the force is weak evidence and CI is the proof.
+- **Supabase, production, read-only through `SUPABASE_DB_POOLER_URL` on the owner's go in the session:** the three functions are there with Schema's grants
+  (`add_asset` and `uncounted_asset_objects` the service role's, `assets_used` `authenticated`'s; only `uncounted_asset_objects` a definer); `assets_owner` is still
+  there (all, `authenticated`), with `suggestion-images`' two; the bucket is private; 6 rows, 21 files, 1 file a day old no row names. All 6 rows have
+  `renditions ->> 'original' = path` (DW-439).
+- **Supabase Storage, production:** a link the service role signed for an upload carries a token whose `exp − iat` is 7200 s, two hours, as `STALE_UPLOAD_MS`'s
+  comment says; signing wrote nothing (the folder lists empty, the control).
+- **On this computer (Node 24):** `bash supabase/tests/run-rls-gate.sh` exit 0, the two new executed checks among it, and each red under a plant: the lock on the
+  row's id (`FAIL (8.3): add_asset holds no exclusive lock on the account`), and a select policy worded `bucket_id <> 'suggestion-images'` (`FAIL (8.3): A's own
+  token reads its own asset folder`). `asset-upload.test.ts`'s two new lines red against the Dev code, and the Pro line red with Free's limit planted; the
+  wiring test red with the layout's lenient plan planted; the new picker journey red with its refocus taken out. `pnpm check` exit 0, `pnpm build` exit 0,
+  `assets.spec.mjs` whole 33 passed; `doc-audit.py --check` twice, PASS.
+- **Held for the Review's own deployment, on the owner's go in the session:** `20261209120100` applied through the pooler and read back, then `run-verify-assets.mjs`
+  with `AFTER_DROP=1` on `app.inflozo.com` — results in the next Review commit.
 
 ## Owner's manual test
 

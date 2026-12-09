@@ -18,7 +18,8 @@ export const QUALITY = 0.82
 export const UPLOADS_PER_HOUR = 300
 
 /** STORY 8.3 — files older than this are no upload's: `done` refuses them, so no row can come to name a file the nightly pass is about
- *  to take (`artifact-sweep.ts`' `DEAD_AFTER_MS`, a day, which `artifact-sweep.test.ts` holds this under). A signed link lives 2 hours. */
+ *  to take (`artifact-sweep.ts`' `DEAD_AFTER_MS`, a day, which `artifact-sweep.test.ts` holds this under). A signed upload link lives 2 hours
+ *  (executed at Story 8.3's Review: a link the service role signed on production carries a token whose `exp − iat` is 7200 s). */
 export const STALE_UPLOAD_MS = 12 * 60 * 60 * 1000
 
 /** Images asked for by their ids in one call (Story 8.2): an address is only so long */

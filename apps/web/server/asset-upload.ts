@@ -130,7 +130,11 @@ async function done({ db, userId, plan, bucket, add }: AssetWorld, call: Extract
   // own, and nothing below may empty them
   const made = await tileWhere(db, userId, 'id', id)
   if ('error' in made) return unread('the library could not be read', made.error)
-  if (made.tile !== null) return { status: 200, body: { asset: made.tile } }
+  // with the space as it stands, for the first answer, which carried it, was the one lost (Story 8.3's Review)
+  if (made.tile !== null) {
+    const room = await readRoom({ db, plan })
+    return { status: 200, body: { asset: made.tile, ...(room && { room }) } }
+  }
 
   const folder = `${userId}/${id}`
   const { data: stored, error } = await bucket.list(folder)
@@ -145,8 +149,9 @@ async function done({ db, userId, plan, bucket, add }: AssetWorld, call: Extract
   const promised = objectNames(mime, w)
   const sizes = new Map(stored.filter((o) => o.metadata?.mimetype === mime && Number(o.metadata.size) > 0).map((o) => [o.name, Number(o.metadata?.size)]))
   const names = Object.values(promised)
-  // and none of them old enough for the nightly pass to be taking it now, which would leave a row naming nothing (Story 8.3)
-  const stale = stored.some((o) => Date.parse(o.created_at ?? '') < Date.now() - STALE_UPLOAD_MS)
+  // and none of them old enough for the nightly pass to be taking it now, which would leave a row naming nothing (Story 8.3). A date
+  // that cannot be read is old: the guard is against a loss, so it fails closed (Story 8.3's Review)
+  const stale = stored.some((o) => !(Date.parse(o.created_at ?? '') >= Date.now() - STALE_UPLOAD_MS))
   if (stale || stored.length !== names.length || !names.every((n) => sizes.has(n))) {
     await empty()
     return { status: 409, body: null }

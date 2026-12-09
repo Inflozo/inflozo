@@ -30,7 +30,10 @@ safe direction — but a restore that needs its grants re-applied by hand is not
 uploaded since — so the first night after the restore would delete them, and Storage has no undo. Stop it by taking its entry out
 of `apps/web/vercel.json`'s `crons` and deploying, or by unsetting `CRON_SECRET` and redeploying (the route answers an unset secret
 with 401 before it reads anything, `apps/web/lib/cron-auth.ts`), and start it again only once Storage and the restored rows agree —
-or once whatever the restore left unnamed is meant to go.
+or once whatever the restore left unnamed is meant to go. **Either way stops more than that pass** (Story 8.3's Review): taking the
+entry out stops all of `prune-artifacts` — settling stalled deploys, deploy retention and the template nudge too — and unsetting
+`CRON_SECRET` stops **every** scheduled job in `vercel.json`'s `crons` — the account purge (FR-A5), daily site health and the
+snapshot orphan purge among them, and any added later. Prefer the first, keep the gap short, and put back exactly what was taken out; nothing switches off the last pass alone.
 
 ```bash
 # 1. the target must know the platform roles before anything is restored into it

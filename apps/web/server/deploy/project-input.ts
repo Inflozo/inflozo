@@ -110,7 +110,7 @@ export function pictureIdsIn(docs: readonly { key: string; doc: ProjectDoc }[], 
   return out
 }
 
-/** The bucket an owner's pictures live in, `{ownerId}/…` (AD-29; the `assets_owner` Storage policy) */
+/** The bucket an owner's pictures live in, `{ownerId}/…` (AD-29). It has no Storage policy since Story 8.3: the server alone reaches it (AD-32) */
 export const ASSET_BUCKET = 'assets'
 
 type AssetRow = { id: string; display_name: string; mime: string; w: number | null; hash: string; renditions: unknown; renditions_version: number; bytes: number | string }

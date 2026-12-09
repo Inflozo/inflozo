@@ -11699,3 +11699,34 @@ origin: Story 8.1's owner test (2026-12-08): step 7, the only look at Safari, wa
 owner: Story 15.1 (the E2E suite), whose card carries it with its id (R-195).
 location: `apps/web/lib/prepare-image.ts` · `apps/web/lib/webp.worker.ts`
 reason: there is no Safari on the owner's machine; CI and the walk run the same encoder in Chromium with `toBlob` answering a PNG, as Safari's does.
+
+## Deferred from: code review of spec-8-3-the-quota-meter (2026-12-09)
+
+### DW-439: the nightly pass keeps an image's files only while its sizes list names them
+
+plain: Every night Inflozo clears out leftover image files that no image in anyone's library uses. It decides "in use" from each image's list of
+  sizes. Today every image lists its main file there, so nothing in use is touched; but a later change that wrote an image without that list
+  would see its files cleared the next night.
+status: open
+severity: medium
+origin: Story 8.3's Review (2026-12-09). `uncounted_asset_objects` treats a file as named when some row's `renditions` holds it, and never reads
+  `assets.path`. Read on production through the pooler the same day: 6 rows, all 6 with `renditions ->> 'original' = path`, none without
+  `original`. The upload writes both from one map (`server/asset-upload.ts`), and the deploy refuses a row without `original` (DW-345).
+owner: Story 8.5 (Replace), the next code to rewrite a row's files, whose card carries it with its id (R-195): its migration adds `or a.path = o.name`
+  to the function's `not exists`, or a check that `renditions ->> 'original' = path`, so a row can never lose the file it points at.
+location: `supabase/migrations/20261209120000_asset_quota.sql` (`uncounted_asset_objects`) · `SCHEMA.sql` §16
+reason: a database change beyond the story's two migrations is "Ask First" in 8.3's spec, and no row today can trip it.
+
+### DW-440: an account can start uploads without limit and leave their files for the nightly pass
+
+plain: Starting an upload is not counted until it finishes. Someone technical could start many uploads, send the files, and never finish them;
+  those files sit in our storage, outside their limit, until the nightly clean-up removes them — and it removes 200 a night.
+status: open
+severity: low
+origin: Story 8.3's Review (2026-12-09), the blind and edge-case reviewers. `sign` checks the hour's 300 by rows and the space by the size the browser
+  says, and writes nothing; a link lives 2 hours (executed); the `assets` bucket sets no `file_size_limit` and no `allowed_mime_types` (DW-437);
+  pass 5 takes one batch (`BATCH`, 200) a night and since this Review logs `more: true` when the batch was full.
+owner: Story 15.8 (the Test → Live cutover), where accounts that are not the owner's first exist, whose card carries it with its id (R-195).
+location: `apps/web/server/asset-upload.ts` (`sign`) · `apps/web/lib/artifact-sweep.ts` (pass 5) · the `assets` bucket's settings
+reason: nobody but the owner has an account before launch; the fixes (a per-object size limit on the bucket, counting what is signed, more than one
+  batch a night) are a Storage change or a migration, which 8.3's spec puts under "Ask First".

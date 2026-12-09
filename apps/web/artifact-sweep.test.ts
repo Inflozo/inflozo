@@ -372,7 +372,12 @@ test('pass 5 (DW-437): the image files no row names, a whole day old, one batch 
   assert.ok(calls.includes(`uncounted:${BATCH}:${new Date(NOW - DEAD_AFTER_MS).toISOString()}`), 'a day old, one batch')
   assert.deepEqual(calls.slice(-2), [`uncounted:${BATCH}:${new Date(NOW - DEAD_AFTER_MS).toISOString()}`, `clear:${names.join(',')}`], 'after every other pass, and exactly the names it was told')
   assert.equal(t.cleared, 2)
-  assert.deepEqual(lines.at(-1), ['prune-artifacts: uncounted image files removed', { files: 2 }], 'a count, and never a name: names carry a user id')
+  assert.deepEqual(lines.at(-1), ['prune-artifacts: uncounted image files removed', { files: 2, asked: 2, more: false }], 'counts, and never a name: names carry a user id')
+  // a full batch says so: more may be waiting than one batch a night clears (Story 8.3's Review)
+  const lots = Array.from({ length: BATCH }, (_, i) => `u/a${i}/original.webp`)
+  const full: unknown[] = []
+  await runSweep(deps({ uncounted: lots }).d, { log: (...a: unknown[]) => full.push(a), error: () => {} }, () => NOW)
+  assert.deepEqual(full.at(-1), ['prune-artifacts: uncounted image files removed', { files: BATCH, asked: BATCH, more: true }])
   // and no upload's last call can make a row of a file this old (`asset-upload.ts`), so the pass never takes a counted one
   assert.ok(STALE_UPLOAD_MS < DEAD_AFTER_MS, 'the upload refuses files well before the pass takes them')
   // none: nothing removed, nothing said

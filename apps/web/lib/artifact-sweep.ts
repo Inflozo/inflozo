@@ -254,7 +254,9 @@ export async function runSweep(
       try {
         const cleared = await deps.clear(names)
         t.cleared += cleared
-        log.log('prune-artifacts: uncounted image files removed', { files: cleared })
+        // what was asked too, and whether the batch was full, so a backlog the one batch a night cannot keep up with shows in the log
+        // (Story 8.3's Review). ponytail: one batch; loop while budget remains if `more` keeps reading true
+        log.log('prune-artifacts: uncounted image files removed', { files: cleared, asked: names.length, more: names.length === BATCH })
       } catch (e) {
         failed('clear', {}, e)
       }

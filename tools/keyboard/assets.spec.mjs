@@ -255,6 +255,10 @@ test('the search: on Enter, in the address, in any case, gone Back to and reload
   const phone = page.locator('#q-mobile')
   await expect(phone).toHaveValue('HERO')
   await page.waitForFunction(() => Object.keys(document.querySelector('#asset-files') ?? {}).some((k) => k.startsWith('__react')))
+  // and the page settled: Next takes over `history.pushState` in an effect AFTER hydration, and a press before it moves the address
+  // and not the list. Red on CI's cold start at 8.3's Dev and once on this computer (the field closed, the list unchanged; forced under a
+  // throttled CPU, the address had cleared): a script on a cold `next dev` presses inside that gap (Story 8.3's Review)
+  await page.evaluate(() => new Promise((settled) => requestIdleCallback(() => settled(), { timeout: 20_000 })))
   await page.getByRole('button', { name: W.search }).press('Enter')
   await expect(phone).toHaveCount(0)
   await expect.poll(() => shown(page)).toEqual(ALL)
@@ -895,7 +899,7 @@ test('it fills part-way: the file that takes the last of it lands, and every one
   await expect(lines(page)).toHaveText(['f2.jpg', 'f3.jpg', 'f4.jpg'].map((n) => new RegExp(`^${W.full(n).replace('.', '\\.')}`)))
   expect(world.calls.map((c) => c.intent), 'the first alone was asked about').toEqual(['sign', 'done'])
   await expect(meter(page)).toHaveAttribute('aria-valuetext', '100 MB of 100 MB')
-  await expect(page.locator('main').getByText(W.uploadsOff)).toBeVisible()
+  await expect(page.locator('main').getByText(W.uploadsOff).filter({ visible: true })).toBeVisible()
 })
 
 test('full, or over: the card, Upload greyed and still reached by Tab with its reason, no drop zone, and a file let go says why — nothing optimized or sent', async ({ page }) => {
@@ -905,7 +909,7 @@ test('full, or over: the card, Upload greyed and still reached by Tab with its r
   await open(page)
   await expect(meter(page)).toHaveAttribute('aria-valuetext', '312 MB of 100 MB')
   await expect(card(page)).toHaveCount(1)
-  await expect(page.locator('main').getByText(W.uploadsOff)).toBeVisible()
+  await expect(page.locator('main').getByText(W.uploadsOff).filter({ visible: true })).toBeVisible()
   await expect(tiles(page), 'every image stays').toHaveCount(6)
   const button = upload(page)
   await expect(button).toHaveAttribute('aria-disabled', 'true')
@@ -988,4 +992,24 @@ test('the picker, with room: one that does not fit keeps the picker open, its li
   await expect(dialog(page).getByText(storageSentence('free'))).toHaveCount(1)
   await expect(dialog(page).getByRole('button', { name: W.dropOne })).toBeVisible()
   expect(await drawn(page)).toBe('feature-03')
+})
+
+test('the picker fills as it takes them: the drop box goes, the card stands where it was, the one behind is refused unsent — and the keyboard’s place is kept on the picker', async ({ page }) => {
+  // Story 8.3's Review: the drop box a keyboard user started from unmounts as the library fills, and focus must not fall to the page
+  const world = await serve(page)
+  world.room = room('free', storageBytes('free') - MB)
+  await withRoom(page, world.room)
+  await openEditor(page)
+  await openPicker(page)
+  const drop = dialog(page).getByRole('button', { name: W.dropOne })
+  await drop.focus()
+  await given(page, ['first.jpg', await picture(page, { w: 300, h: 200 })], ['second.jpg', await picture(page, { w: 300, h: 200, seed: 2 })])
+  await expect(dialog(page).locator('ul[aria-label="Uploads"] li', { hasText: 'second.jpg' })).toContainText(W.full('second.jpg'))
+  expect(world.library.map((i) => i.display_name), 'the first landed').toEqual(['first.jpg'])
+  await expect(drop, 'the drop box is gone').toHaveCount(0)
+  await expect(dialog(page).getByText(W.uploadsOff)).toBeVisible()
+  await expect(dialog(page).getByText(storageSentence('free')), 'the card once').toHaveCount(1)
+  await expect(page.locator('#assets-heading'), 'focus on the picker’s heading, never the page').toBeFocused()
+  await expect(dialog(page)).toHaveCount(1)
+  expect(world.calls.filter((c) => c.intent === 'sign').map((c) => c.bytes > 0), 'one sent, the one behind it never').toEqual([true])
 })
