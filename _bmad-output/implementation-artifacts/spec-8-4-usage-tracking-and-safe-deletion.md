@@ -337,6 +337,34 @@ What the new steps returned (run 2):
   42 passed, the two new journeys among them. Each new check red under its planted reversion: the failed-delete journey with the Cancel and backdrop guard taken
   out; the toast journey with `forget`'s `set` taken out; `asset-usage.test.ts` with the old "not found" match put back; `deploy-input.test.ts` with the
   first-page-only read put back (2 red); the wiring pin by its own flipped-guard control. `doc-audit.py --check` twice, PASS.
+- **The Review's own deployment** (`1872d169`, `dpl_Bt9hQTukEpKLUWFGGgthc7mgWqeB`): CI run 48275631232 green (`rls`, `check` with the whole keyboard gate, `deploy`),
+  READY on production (Vercel's own record, `VERCEL_TOKEN`). The Dev head's run 48271775155 had gone green too (`dpl_6VebFEkaMuZ16SMb7gVjner3rG5E`).
+- **The new routes on `app.inflozo.com`, signed out, by `curl`:** `GET /assets/usage` 401, `POST /assets/delete` 401, `GET /assets/delete` 405; the control, a path
+  that is no route, 307 to sign-in.
+- **`run-verify-assets.mjs` on `app.inflozo.com` and the hosted Supabase** (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, read inside the
+  launcher's process), from a detached worktree at `1872d169`, on the owner's go in the session for at most three runs:
+  - **Run 1: 101 PASS, 1 FAIL, before any 8.4 step.** 8.1's dropped image's toast did not come in 90 s. **Run 2: 152 PASS, 1 FAIL**, past run 1's line, stopped
+    by an `/assets` load that took over 30 s in 8.2's big-library step, again before 8.4's. Two lines, each once: holds of the kind DW-204 records, not a defect.
+    Both cleaned up after themselves: users 29 → 29.
+  - **Run 3, the cut: 32 PASS, 0 FAIL.** To spend the last run on this story, it ran the walk's setup, two images uploaded through the app, the project 8.2's step
+    seeds, 8.3's helpers, and then the whole 8.4 block unchanged (a scratch copy in the worktree, never committed). What it returned:
+    - two projects saved through the app's own `/projects/<id>/sync`, each naming the image: `asset_usages` has both rows; a doc naming the other account's image
+      writes none (the control: its own image beside it did); a save that drops it removes its row;
+    - `/assets` says "Used in 2 projects" on it, through the embed under RLS;
+    - S10c lists "Assets walk" and "Assets walk two", each with "Hero — Latest Post", Cancel focused; axe nothing and nothing off the side at 1440, 834 and 390,
+      in use and unused;
+    - Delete image: 0 files of the row left in Storage (the service role's listing), the row and its `asset_usages` gone, the meter down by its `stored_bytes`
+      (161076 → 80578), matching `assets_used()`;
+    - the unused image's sentence with no list; Escape closes it, nothing deleted, focus on its ⋯;
+    - full (a planted row at three times Free), then that row deleted: **its file was never stored, and Storage answered no error, so the delete finished** —
+      the one answer `removeFiles` now takes as done, executed on production; Upload pressable again, and an upload landed;
+    - `POST /assets/delete` signed out 401; the other account's id 200 with A's own space, and B's row and files untouched; the control, B's own session, deleted it;
+    - `readPictures` on production with the fixture library: the deleted id is `missing` with `home.hbs`, the existing one read as ever;
+    - users 29 → 29, every row and file of its accounts gone.
+  - The walk's own steps after 8.2's big library (8.2's picker and editor, 8.3's meter, the closing signed-out and S10a checks) were not reached by this Review's
+    runs; they are Stories 8.1 to 8.3's, Dev's run 2 passed them on this story's Dev code, and the Review's patches touch none of their paths.
+- **The photographs** (run 3): `S10c-in-use.png` is the frame's window — the danger disc and trash, "Delete two.jpg?", the sentence, the hairline list with the
+  pack-coloured squares and their sections at the right, Cancel beside the danger Delete image; `S10a-tile-hovered.png` the chip in the tile's foot.
 
 ## Questions for the owner
 
