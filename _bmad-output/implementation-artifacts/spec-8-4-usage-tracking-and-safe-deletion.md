@@ -133,7 +133,7 @@ its tab is looked at. Pre-flight and the export refuse a theme whose pages still
   - AD-8: who writes `asset_usages`, and when. AD-27: E8's scan is `imagesNamed`, after parsing. AD-32: a delete's order.
   - EXPERIENCE: the Assets rows (chip, ⋯ and S10c built) and the editor's deleted image.
   - The comments at `assets/page.tsx:16` and in `project-input.ts`'s header; the epic context.
-  - **If Question 1 is ruled option 1:** the moved hand test goes into Story 9.1's card and the Epic 9 preamble's list, word for word (R-195, R-309's shape).
+  - Done at this story's Create (R-328): the moved hand test is in Story 9.1's card and on Epic 9's list, word for word (R-195).
 
 **Acceptance Criteria:**
 - **Matches the frame.** Given `S10 Assets.dc.html` at 1440:
@@ -190,7 +190,7 @@ accent, as its card does. The window checks first and offers Delete only after t
 
 ## Verification
 
-**Dev gate:** Question 1 is ruled first. Option 1 is planned here; option 2 adds a task. No migration, so no Schema phase.
+**Dev gate:** none — Question 1 is ruled (R-328), and nothing in it changes Dev's work. No migration, so no Schema phase.
 
 **Commands** (Node 24):
 - `pnpm check` and `pnpm build` -- expected: exit 0
@@ -229,9 +229,9 @@ stops on "An image your site uses was deleted from your library." You choose ano
 2. **Keep it here, and build a test-only section that takes an image, for planted projects only.** You test it all now, but it is extra work on a section no customer ever sees.
 3. **Don't hand-test it at all.** The automatic tests are enough.
 
-**Ruled:** _(awaiting the owner)_
+**Ruled: option 1 (owner, 2026-12-09).** R-328: the hand test below is in Story 9.1's card word for word, and on Epic 9's list.
 
-## The hand test that moves to Story 9.1 (if Question 1 is ruled option 1)
+## The hand test that moved to Story 9.1 (Question 1, R-328)
 
 It runs on a header from Story 9.1 that shows its own logo, on the real site after that story's Deploy, on a laptop at full width:
 

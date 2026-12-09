@@ -7002,6 +7002,23 @@ words *"1"*): All · Photos · Logos, sorted by themselves, the recommended opti
   - ✅ `epics.md`: Story 8.2's card; `prd.md` FR-K1, a dated note; `epic-8-context.md`;
   - ✅ `apps/web/lib/assets.ts` (`isLogo`, `findImages`) — Story 8.2's Dev, 2026-12-08.
 
+**R-328 — What a deleted image leaves behind in a project is hand-tested at Story 9.1.** Story 8.4's Create, Question 1, ruled **option 1** (owner,
+2026-12-09, in his words *"1"*): *"Move that hand test to Story 9.1, word for word, next to the logo tests already moved there (R-309). This story's own test
+covers the "Used in" label, the warning window and the delete itself, on test projects we plant for you. (RECOMMENDED)"*
+
+- **Why it was a question.** FR-K4's deleted image is drawn as a placeholder in canvases and blocks the compile until resolved. No library design declares an
+  `image` prop until Story 9.1 (A1's authored logo, DW-150), so no real project can place one, and the owner cannot see the spot, its fix or the block on the
+  live site at 8.4. Moving a hand test is the owner's call (R-195), as R-80 makes the test his.
+- **The rule.** Story 8.4 proves the spot, Remove image and the block by machine (the fixture library in its tests and the keyboard harness, `readPictures` on
+  the real database) and keeps its own hand test of the chip, the window and the delete on planted projects. The five-step hand test is in Story 9.1's card word
+  for word, with 7.10's clause: if none of 9.1's headers prints the authored logo, it travels with it.
+- **Declined.** Option 2, a test-only section that takes an image, on planted projects (work on a section no customer sees). Option 3, no hand test.
+- Targets:
+  - ✅ this entry;
+  - ✅ Story 8.4's spec (Question 1's Ruled line, the Dev gate, the moved table);
+  - ✅ `epics.md`: Story 8.4's card, Story 9.1's card (the hand test word for word), Epic 9's preamble list;
+  - ✅ `epic-8-context.md`.
+
 ## B · Approved decisions superseded by this session
 
 Standing rule: D1–D39 were settled on 2026-08-24 and are not reopened — **except** where step 4a

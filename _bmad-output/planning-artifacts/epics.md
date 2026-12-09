@@ -5482,7 +5482,8 @@ once, so the meter moves with no reload and a full library takes uploads again; 
 `server/asset-io.ts`; and 8.3's card says nothing of deleting to make room, which from this story it can.)*
 *(This story's Create, 2026-12-09: no migration, since `asset_usages` exists; it is rewritten by the server after every save of a project's pages, and counts hidden sections too. The tile's ⋯
 holds Delete until 8.5 adds the rest; every delete confirms, an unused image's too, and Delete is offered only once this browser's own copies are read as well. An open editor learns of a
-deleted image the next time its tab is looked at. No real project can place an image before Story 9.1, so the hand test of the empty spot and the blocked Pre-flight waits on its Question 1.)*
+deleted image the next time its tab is looked at. No real project can place an image before Story 9.1, so the hand test of the empty spot and the blocked Pre-flight moved there, word for
+word, by its Question 1 (owner, 2026-12-09, R-328).)*
 
 **FRs:** FR-K4. · **Frame:** `S10 Assets.dc.html` S10c. · **Owner test:** yes.
 
@@ -5597,6 +5598,11 @@ button, link column, social row, inline newsletter form.
 > machine, but no section takes an image of the customer's until A1's authored logo: **Story 9.1** carries the owner's hand test of
 > both — his logo served from inside the theme, and the planted **Too big** project stopped in Pre-flight naming its image.
 >
+> **Moved in from Story 8.4 by its Question 1 (owner, 2026-12-09, R-328), word for word, so none is missed (R-195).** Story 8.4
+> deletes an image a project uses, draws that spot unset and blocks Pre-flight and the export on it, proven by machine, but no
+> section takes an image of the customer's until A1's authored logo: **Story 9.1** carries the owner's hand test of the empty
+> spot, the editor's way to fix it and the blocked Pre-flight.
+>
 > **Each category's Layers picture — DW-281 (Story 5.24e's Dev, 2026-10-02).** A category's first story adds its Layers picture,
 > extrapolated from S4 and D8's five (R-74); A1, A3, A4, A17 and A22 have theirs (Story 5.24e), and A2's nearest is
 > B7's announcement glyph. Until a category's first story lands, its rows and rail tiles draw Hero's.
@@ -5682,6 +5688,22 @@ story's Deploy, on a laptop at full width; the walk plants **Too big**, a projec
 | 2 | the same page | Deploy | Press **Deploy**, choose the test site `ghost6.inflozo.com`, press **Run checks**, then **Ship it**. Open the live site, right-click the logo and choose **Open image in new tab**. | — | Pre-flight passes, and **Theme compiled** shows a size under 45.0 MB. The new tab's address is on `ghost6.inflozo.com` and contains `/assets/images/`: the image travels inside your theme, not from Inflozo. |
 | 3 | `https://app.inflozo.com/projects/<Too big's id>` | Deploy | Open the planted project **Too big**, press **Deploy**, choose `ghost6.inflozo.com`, press **Run checks**. | — | Pre-flight stops on a red row: "Your theme is 46.0 MB, and a theme can be at most 45.0 MB." Under it: "These take the most room: Huge logo — 46.0 MB. Use smaller or fewer images, then run the checks again." **Fix in editor** sits on the row, and **Ship it** is greyed. |
 | 4 | the same | Editor | Press **Fix in editor**, remove the header's logo, then **Deploy** → **Run checks** again. | — | The editor opens on the page with that header. After the logo is gone, Pre-flight passes. |
+
+**And** *(moved from Story 8.4 by its Question 1, ruled option 1, owner, 2026-12-09, word for word — R-328, R-195)* the owner's
+test includes the hand test of **what a deleted image leaves behind in a project** — Story 8.4 draws the spot unset, offers Remove
+image in its slot and blocks Pre-flight and the export until it is resolved, and proves them by machine, but no design on a real
+project takes an image the customer chooses until A1's authored logo (DW-150), so it cannot run on the live site before this
+story. It runs on a header from this story that shows its own logo (if none of this story's four prints the authored `logo`, the
+hand test travels with it to the story that does, word for word), on the real site after this story's Deploy, on a laptop at full
+width:
+
+| # | URL | Screen | What to do | Dummy data | What you should see |
+|---|-----|--------|------------|------------|---------------------|
+| 1 | `https://app.inflozo.com/projects/<your project's id>` | Editor | Click a header from Story 9.1 that shows its own logo, and choose an image you uploaded as its **Logo**. | any image you uploaded | The canvas shows your image. |
+| 2 | `https://app.inflozo.com/assets` | Assets | In a second tab, move the mouse over that image. Press its **⋯**, then **Delete**, then **Delete image**. | — | The window lists this project before you delete. The image then leaves the page. |
+| 3 | the editor's tab | Editor | Click back into the first tab. | — | The logo spot is empty. In the right-hand panel, **Logo** says "No image". |
+| 4 | the same page | Deploy | Press **Deploy**, choose `ghost6.inflozo.com`, and press **Run checks**. | — | Pre-flight stops on a red row: "An image your site uses was deleted from your library." **Fix in editor** sits on the row, and **Ship it** is greyed. |
+| 5 | the same page | Editor | Press **Fix in editor**. At **Logo** press **Choose** and pick another image, then press **Run checks** again. | another image you uploaded | The red row is gone. |
 
 **And** *(given an owner by Story 7.29's Review, 2026-12-01 — DW-422, word for word)* a `compileInputOf` test places Story 9.1's
 logo header with an owner's asset id over a fake `assets` table and bucket. It asserts that `reads.pictures` carries the row and
