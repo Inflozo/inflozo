@@ -29,17 +29,20 @@ export const currentUser = async () => user
 export const supabaseServer = async () => ({
   from: (table: string) => {
     assert.equal(table, 'assets')
-    // RLS: the signed-in user's rows and nobody else's
-    let found = rows.filter((r) => r.user_id === user?.id).sort((a, b) => (a.id < b.id ? -1 : 1))
+    // RLS: the signed-in user's rows and nobody else's — in the order they were added until one is asked for, as a table's are
+    let found = rows.filter((r) => r.user_id === user?.id)
+    let columns: string[] = []
     const q = {
-      select: (_columns: string, o?: { count: string }) => (assert.deepEqual(o, { count: 'exact' }), q),
-      order: (column: string) => (assert.equal(column, 'id'), q),
+      select: (names: string, o?: { count: string }) => (assert.deepEqual(o, { count: 'exact' }), (columns = names.split(', ')), q),
+      order: (column: string) => (assert.equal(column, 'id'), (found = found.sort((a, b) => (a.id < b.id ? -1 : 1))), q),
       in: (_c: string, ids: string[]) => ((found = found.filter((r) => ids.includes(r.id))), q),
       gt: (_c: string, id: string) => ((found = found.filter((r) => r.id > id)), q),
       returns: async () => {
         reads += 1
         const failed = between(reads)
-        return failed ? { data: null, count: null, error: failed } : { data: found.slice(0, most), count: found.length, error: null }
+        // the columns asked for and no other
+        const data = found.slice(0, most).map((r) => Object.fromEntries(Object.entries(r).filter(([name]) => columns.includes(name))))
+        return failed ? { data: null, count: null, error: failed } : { data, count: found.length, error: null }
       },
     }
     return q

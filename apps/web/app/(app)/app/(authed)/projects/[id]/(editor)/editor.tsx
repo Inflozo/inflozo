@@ -1691,11 +1691,15 @@ function EditorShell({
   /** Story 8.2 — the owner's images in hand, by id: the paint and the handlers read the ref, the panel's row the state */
   const [knownImages, setKnownImages] = useState<ReadonlyMap<string, LibraryImage>>(() => new Map(images?.map((i) => [i.id, i])))
   const imagesNow = useRef(knownImages)
-  const learnImages = useCallback((found: readonly LibraryImage[]) => {
-    if (found.length === 0) return
+  /** …and some more: one this page names already is drawn now. Never under a field being typed in on the canvas, which a paint ends,
+   *  caret and all: that field's own end paints (the review). */
+  const learnImages = (found: readonly LibraryImage[]) => {
+    if (found.length === 0 || gone.current) return
     imagesNow.current = new Map([...imagesNow.current, ...found.map((i) => [i.id, i] as const)])
     setKnownImages(imagesNow.current)
-  }, [])
+    const named = latest.current.stack.flatMap((i) => imagesIn(i.content))
+    if (editing.current === null && found.some((i) => named.includes(i.id))) paint()
+  }
   /** …and the ids asked for already: the stored docs', which the server's own read answered for — unless it failed (`images` absent) */
   const [imagesAsked] = useState(() => new Set(images === undefined ? [] : imagesNamed(stored)))
   /** Story 5.16 — R-180: the site-wide sections that have asked on THIS visit to page 2, by instance id. Emptied on
@@ -4485,6 +4489,8 @@ function EditorShell({
     doc.addEventListener('keydown', onEscape)
     doc.addEventListener('keydown', onShortcut)
     doc.addEventListener('pointerdown', () => closeMenus(), true)
+    // Story 8.2 (the review): and a file let go on it, which the window's own refusal never hears
+    refuseFiles(doc)
   }
 
   // a change of canvas is a soft navigation: the iframe keeps its document and is repainted, and nothing stays chosen
@@ -4726,20 +4732,12 @@ function EditorShell({
     for (let n = 0; n < ids.length; n += IDS_AT_ONCE) {
       const ask = ids.slice(n, n + IDS_AT_ONCE)
       for (const id of ask) imagesAsked.add(id)
-      listImages(userId, ask).then(
-        (found) => {
-          if (gone.current) return
-          learnImages(found)
-          const shown = latest.current.stack.flatMap((i) => imagesIn(i.content))
-          if (found.some((i) => shown.includes(i.id))) paint()
-        },
-        () => {
-          for (const id of ask) imagesAsked.delete(id)
-        },
-      )
+      listImages(userId, ask).then(learnImages, () => {
+        for (const id of ask) imagesAsked.delete(id)
+      })
     }
   }, [docs])
-  // the canvas refuses a dropped file itself (`wire`); this is the editor's own page
+  // the two canvases refuse a dropped file themselves (`wire`, `wireCards`); this is the editor's own page
   useEffect(() => refuseFiles(), [])
 
   /* ─── Story 5.8 — the three flush callers ─────────────────────────────────────────────────────────────────────
@@ -5944,10 +5942,10 @@ function EditorShell({
   const viewedHere = useMemo(() => seen(viewed[own] ?? NOT_VIEWED_YET, viewAs), [viewed, own, viewAs])
   /** THE DICE'S COUNT IS THIS CANVAS'S OWN DOC (R-161), derived from the rings, never written down (standing rule 4) */
   const remixCount = useMemo(() => remixable(editedDoc(docs, own, library)?.instances ?? [], ringOf), [docs, own, library])
-  /** Story 8.2 — the Image Picker's library. `learn` first, so the edit that chooses an image is the paint that draws it */
+  /** Story 8.2 — the Image Picker's library. It is told of an image before the edit that chooses it, so that edit's paint draws it */
   const imageSource = useMemo<ImageSource>(
     () => ({ owner: userId, capMb: PLANS[plan].uploadMb, pictures: src.split('?')[0] as string, samples: pool, known: [...knownImages.values()], learn: (image) => learnImages([image]) }),
-    [userId, plan, src, pool, knownImages, learnImages],
+    [userId, plan, src, pool, knownImages],
   )
   /** Story 5.16 — D5d's row, on the main feed of a page that has a page 2 (R-176): a plain callback, never an edit */
   const pageRow = useMemo(

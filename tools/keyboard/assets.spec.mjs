@@ -19,24 +19,29 @@ const EDITOR = '/app/harness/editor'
 
 /** What stands in for the server: `sent` is every file that reached "Storage", `calls` every call of the route, and `answer` what each
  *  is told — null for yes, a status, or 0 for no connection at all — after `held`, where there is one. `library` is what the list route
- *  answers, newest first, `lists` what it was asked for, and `already` the image every file turns out to be */
+ *  answers, newest first, `lists` what it was asked for and `owners` by whom, and `already` the image every file turns out to be */
 async function serve(page) {
-  const world = { sent: [], calls: [], library: [], lists: [], answer: () => null }
+  const world = { sent: [], calls: [], library: [], lists: [], owners: new Set(), answer: () => null }
   const told = (at, route) => {
     const status = world.answer(at)
     if (status === null) return null
     return status === 0 ? route.abort('internetdisconnected') : route.fulfill({ status, body: '' })
   }
   await page.route(/\/canvas\?image=[0-9a-f]{8}-/, (route) => route.fulfill({ status: 404, body: '' }))
-  await page.route((url) => url.pathname === HARNESS, (route) => told('page', route) ?? route.fallback())
+  await page.route((url) => url.pathname === HARNESS, async (route) => {
+    await world.held?.('page')
+    return told('page', route) ?? route.fallback()
+  })
   await page.route('**/app/assets/upload', async (route) => {
     const call = route.request().postDataJSON()
     world.calls.push(call)
     const id = call.id ?? `00000000-0000-4000-8000-${String(world.calls.length).padStart(12, '0')}`
     await world.held?.(call.intent)
     if (world.already && call.intent === 'sign') return route.fulfill({ json: { already: world.already } })
+    const refused = told(call.intent, route)
+    if (refused) return refused
     if (call.intent === 'done') world.library.unshift({ ...image(id, call.name), mime: call.mime, w: call.w })
-    return told(call.intent, route) ?? route.fulfill({
+    return route.fulfill({
       json: call.intent === 'done'
         ? { asset: { id, display_name: call.name, bytes: 1000, mime: call.mime } }
         : { id, uploads: Object.keys(objectNames(call.mime, call.w)).map((key) => ({ key, url: `${new URL(page.url()).origin}/stand-in/${key}` })) },
@@ -45,6 +50,7 @@ async function serve(page) {
   await page.route('**/app/assets/list**', async (route) => {
     const asked = new URL(route.request().url()).searchParams
     world.lists.push(asked.get('ids') ?? 'all')
+    world.owners.add(asked.get('owner'))
     await world.held?.('list')
     const ids = asked.get('ids')?.split(',')
     return told('list', route) ?? route.fulfill({ json: { images: world.library.filter((i) => ids?.includes(i.id) ?? true) } })
@@ -336,6 +342,44 @@ test('nothing uploaded, or nothing read: no filter and no sort', async ({ page }
   await open(page, '?q=hero')
   await expect(page.getByText(W.drop)).toBeVisible()
   await expect(page.locator('#assets-sort, main [role="group"]')).toHaveCount(0)
+  // …and a filter that finds nothing, with no search to clear
+  await open(page)
+  await choose(page, ['one.jpg', await picture(page, { w: 300, h: 200 })])
+  await expect(tiles(page)).toHaveCount(1)
+  await pill(page, 'Logos').press('Enter')
+  await expect(page.locator('main')).toContainText(noneFound('', 'logos'))
+  await expect(page.getByRole('button', { name: CLEAR_SEARCH })).toHaveCount(0)
+})
+
+test('Sites’ search, on a phone, which is a navigation: its button closes it at once, before the server has answered, and the search gone back to opens it', async ({ page }) => {
+  const world = await serve(page)
+  await page.setExtraHTTPHeaders({ 'x-inflozo-harness-images': 'on', 'x-inflozo-harness-path': '/sites' })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, '?q=hero')
+  const phone = page.locator('#q-mobile')
+  const button = page.getByRole('button', { name: 'Search sites' })
+  await expect(phone).toHaveValue('hero')
+  let let_go = null
+  world.held = (at) => (at === 'page' ? new Promise((go) => (let_go = go)) : null)
+  await button.press('Enter')
+  await expect(phone).toHaveCount(0)
+  await expect.poll(() => let_go, 'the control: the server is being asked').not.toBeNull()
+  await expect(page, 'and has not answered').toHaveURL(/q=hero/)
+  world.held = null
+  let_go()
+  await expect(page).toHaveURL(new RegExp(`${HARNESS}$`))
+  await expect(phone).toHaveCount(0)
+  await button.press('Enter')
+  await expect(phone).toBeFocused()
+  await page.keyboard.type('img')
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/q=img$/)
+  await page.goBack()
+  await expect(phone).toHaveValue('')
+  await button.press('Enter')
+  await expect(phone).toHaveCount(0)
+  await page.goForward()
+  await expect(phone).toHaveValue('img')
 })
 
 /* ───────── STORY 8.2 — the editor's Image Picker. */
@@ -349,6 +393,8 @@ const trigger = (page) => page.locator('#editor-controls button[id$="-prop-pictu
 const rowSays = async (page) => (await trigger(page).locator('..').innerText()).split('\n').map((t) => t.trim()).filter(Boolean)
 const dialog = (page) => page.locator(`[role="dialog"][aria-label="${W.images}"]:popover-open`)
 const cells = (page) => dialog(page).locator('[data-cell]')
+/** the canvas route's own address, as a tile and the row ask it for a picture */
+const thumb = (id) => `/app/harness/canvas?image=${id}&w=400`
 const names = (page) => cells(page).evaluateAll((all) => all.map((b) => b.title))
 
 /** The editor, on the fixture section that holds a picture, its Content open */
@@ -383,6 +429,8 @@ test('the picker: the customer’s own images, searched and walked by the keyboa
 
   await openPicker(page)
   await expect.poll(() => names(page)).toEqual(['harbour.jpg', 'hero.jpg', 'mark.svg'])
+  expect([...world.owners], 'the page says whose library it wants').toEqual(['harness'])
+  expect(await cells(page).first().locator('img').getAttribute('src')).toBe(thumb(ID(1)))
   await page.keyboard.type('H')
   await expect.poll(() => names(page)).toEqual(['harbour.jpg', 'hero.jpg'])
   await page.keyboard.type('zz')
@@ -404,6 +452,7 @@ test('the picker: the customer’s own images, searched and walked by the keyboa
   await expect(dialog(page)).toHaveCount(0)
   await expect.poll(() => drawn(page)).toBe(ID(2))
   expect(await rowSays(page)).toEqual(['hero.jpg', '1 KB · WebP', W.replace])
+  expect(await trigger(page).locator('..').locator('img').getAttribute('src')).toBe(thumb(ID(2)))
   await expect(trigger(page)).toBeFocused()
   expect(world.lists.every((l) => l === 'all'), 'one the picker told of is not asked for').toBe(true)
   await page.keyboard.press('ControlOrMeta+z')
@@ -440,9 +489,44 @@ test('the picker while its images are read, and where they cannot be', async ({ 
     await openPicker(page)
     await expect(dialog(page).getByRole('alert')).toHaveText(words)
   }
+  // what it read last is shown meanwhile, and where it cannot be read again
+  world.answer = () => null
+  world.library = library()
+  const reopen = async () => {
+    await page.keyboard.press('Escape')
+    await openPicker(page)
+  }
+  await reopen()
+  await expect(cells(page)).toHaveCount(3)
+  world.held = (at) => (at === 'list' ? new Promise((go) => (let_go = go)) : null)
+  world.answer = (at) => (at === 'list' ? 502 : null)
+  await reopen()
+  await expect(cells(page)).toHaveCount(3)
+  await expect(dialog(page).locator('[data-outline]')).toHaveCount(0)
+  await expect(dialog(page).getByRole('alert'), 'the control: it is still being read').toHaveCount(0)
+  world.held = null
+  let_go()
+  await expect(dialog(page).getByRole('alert')).toHaveText(W.unread)
+  await expect(cells(page)).toHaveCount(3)
 })
 
-const given = (page, ...files) => dialog(page).locator('input[type="file"]').setInputFiles(files.map(([name, buffer]) => ({ name, buffer, mimeType: 'image/jpeg' })))
+test('a library that could not be read is never searched: what this tab uploaded is there, and no more is said of the rest', async ({ page }) => {
+  const world = await serve(page)
+  world.answer = (at) => (at === 'list' ? 502 : null)
+  await openEditor(page)
+  await openPicker(page)
+  await given(page, ['one.jpg', await picture(page, { w: 300, h: 200 })])
+  await expect(dialog(page), 'the control: it landed, and was chosen').toHaveCount(0)
+  await openPicker(page)
+  await expect(dialog(page).getByRole('alert')).toHaveText(W.unread)
+  await page.keyboard.type('one')
+  await expect.poll(() => names(page), 'the control: it is searched').toEqual(['one.jpg'])
+  await page.keyboard.type('zz')
+  await expect(cells(page)).toHaveCount(0)
+  await expect(dialog(page)).not.toContainText(noneFound('onezz', 'all'))
+})
+
+const given = (page, ...files) => dialog(page).locator('input[type="file"]').setInputFiles(files.map(([name, buffer, mimeType = 'image/jpeg']) => ({ name, buffer, mimeType })))
 
 test('one file given to the picker is uploaded and chosen, and what was edited meanwhile is kept; closed first, it is in the library alone; several, and none is chosen', async ({ page }) => {
   const world = await serve(page)
@@ -500,7 +584,15 @@ test('a file the picker refuses says why on its line; one that fails may be trie
   await expect(dialog(page)).toContainText(W.failed('pier.jpg'))
   expect(await drawn(page)).toBe('feature-03')
   world.answer = () => null
+  // …and one refused meanwhile takes nothing from it
+  let let_go = null
+  world.held = (at) => (at === 'done' ? new Promise((go) => (let_go = go)) : null)
   await dialog(page).getByRole('button', { name: W.tryAgain }).press('Enter')
+  await expect.poll(() => let_go).not.toBeNull()
+  await given(page, ['notes.pdf', Buffer.from('%PDF'), 'application/pdf'])
+  await expect(dialog(page)).toContainText(W.wrongType('notes.pdf'))
+  world.held = null
+  let_go()
   await expect(dialog(page)).toHaveCount(0)
   await expect.poll(() => drawn(page)).toBe(world.calls.at(-1).id)
   // one the library has already is chosen all the same, and the picker stays for its line to be read
@@ -513,17 +605,17 @@ test('a file the picker refuses says why on its line; one that fails may be trie
 })
 
 /** A file, or words, let go on `target`: what the browser is told is whether the page took it */
-const letGo = (page, target, { file = null } = {}) =>
-  page.locator(target).first().evaluate((el, bytes) => {
-    const data = new DataTransfer()
-    if (bytes) data.items.add(new File([new Uint8Array(bytes)], 'dropped.jpg', { type: 'image/jpeg' }))
-    else data.setData('text/plain', 'words')
-    return ['dragover', 'drop'].map((kind) => {
-      const event = new DragEvent(kind, { dataTransfer: data, bubbles: true, cancelable: true })
-      el.dispatchEvent(event)
-      return event.defaultPrevented
-    })
-  }, file && [...file])
+const letGo = (page, target, { file = null } = {}) => page.locator(target).first().evaluate(dropOn, file && [...file])
+function dropOn(el, bytes) {
+  const data = new DataTransfer()
+  if (bytes) data.items.add(new File([new Uint8Array(bytes)], 'dropped.jpg', { type: 'image/jpeg' }))
+  else data.setData('text/plain', 'words')
+  return ['dragover', 'drop'].map((kind) => {
+    const event = new DragEvent(kind, { dataTransfer: data, bubbles: true, cancelable: true })
+    el.dispatchEvent(event)
+    return event.defaultPrevented
+  })
+}
 
 test('a file dropped on the picker is taken; one let go elsewhere in the editor is nothing, and the browser never opens it', async ({ page }) => {
   const world = await serve(page)
@@ -538,6 +630,12 @@ test('a file dropped on the picker is taken; one let go elsewhere in the editor 
   expect(await letGo(page, `[role="dialog"][aria-label="${W.images}"]:popover-open *`, { file })).toEqual([true, true])
   await expect.poll(() => drawn(page)).toBe('00000000-0000-4000-8000-000000000001')
   expect(world.calls.map((c) => c.intent)).toEqual(['sign', 'done'])
+  // Editor cards is a document of its own, which the editor's window hears nothing from
+  await page.goto(`${EDITOR}/cards`)
+  const card = page.frameLocator('iframe[data-cards-frame]').locator('.kg-card').first()
+  await expect(card).toBeVisible({ timeout: 30_000 })
+  await expect.poll(() => card.evaluate(dropOn, [...file])).toEqual([true, true])
+  expect(await card.evaluate(dropOn, null), 'words are not a file').toEqual([false, false])
 })
 
 test('chosen and reloaded unsaved, this device’s copy alone names it: it is asked for once and drawn; one nobody has is asked for once and stays unset', async ({ page }) => {
@@ -575,6 +673,72 @@ test('chosen and reloaded unsaved, this device’s copy alone names it: it is as
   await page.locator('#editor-controls').getByRole('textbox', { name: 'Eyebrow' }).fill('Edited')
   await expect(canvas(page).locator('.cx__eyebrow')).toHaveText('Edited')
   expect(world.lists, 'and never again').toEqual([ID(1)])
+})
+
+const SAVED = image(ID(9), 'saved.jpg')
+
+test('a saved project that names an image: it is drawn as the editor opens, and asked for by nothing', async ({ page }) => {
+  const world = await serve(page)
+  await page.setExtraHTTPHeaders({ 'x-inflozo-harness-image': 'read' })
+  await openEditor(page)
+  expect(await drawn(page)).toBe(SAVED.id)
+  expect(await rowSays(page)).toEqual(['saved.jpg', '1 KB · WebP', W.replace])
+  expect(world.lists).toEqual([])
+})
+
+test('a saved project whose image the server could not read: the editor asks, and again at the next edit where it is not answered; opening the picker tells it too', async ({ page }) => {
+  const world = await serve(page)
+  world.library = [SAVED]
+  world.answer = (at) => (at === 'list' ? 502 : null)
+  await page.setExtraHTTPHeaders({ 'x-inflozo-harness-image': 'unread' })
+  await openEditor(page)
+  await expect.poll(() => world.lists).toEqual([SAVED.id])
+  expect(await drawn(page)).toBe(null)
+  expect(await rowSays(page)).toEqual([W.noImage, '—', W.chooseOne])
+  world.answer = () => null
+  await page.locator('#editor-controls').getByRole('textbox', { name: 'Eyebrow' }).fill('Edited')
+  await expect.poll(() => drawn(page)).toBe(SAVED.id)
+  expect(world.lists).toEqual([SAVED.id, SAVED.id])
+  expect(await rowSays(page)).toEqual(['saved.jpg', '1 KB · WebP', W.replace])
+
+  // …and by the picker's own read, with nothing pressed in it
+  world.answer = (at) => (at === 'list' ? 502 : null)
+  await openEditor(page)
+  expect(await drawn(page)).toBe(null)
+  world.answer = () => null
+  await openPicker(page)
+  await expect.poll(() => drawn(page)).toBe(SAVED.id)
+  await expect(dialog(page).getByRole('button', { name: W.remove })).toBeVisible()
+  expect((await rowSays(page))[0]).toBe('saved.jpg')
+})
+
+test('an image that arrives while a heading is typed on the canvas is drawn when the typing ends, and the caret is kept', async ({ page }) => {
+  const world = await serve(page)
+  world.library = [SAVED]
+  let let_go = null
+  world.held = (at) => (at === 'list' ? new Promise((go) => (let_go = go)) : null)
+  await page.setExtraHTTPHeaders({ 'x-inflozo-harness-image': 'unread' })
+  await openEditor(page)
+  await expect.poll(() => let_go).not.toBeNull()
+  // the press the canvas starts a session on, which no key does (FR-D1): `journey.spec.mjs`'s `startHeading`
+  const typing = canvas(page).locator('[data-inflozo-editing]')
+  await canvas(page).locator('.cx__title').evaluate((el) => {
+    el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' }))
+    for (const kind of ['mousedown', 'mouseup']) el.dispatchEvent(new MouseEvent(kind, { bubbles: true, button: 0 }))
+    el.focus()
+  })
+  await page.keyboard.type('Q')
+  await expect(typing).toContainText('Q')
+  world.held = null
+  const answered = page.waitForResponse((r) => r.url().includes('/assets/list'))
+  let_go()
+  await answered
+  await page.waitForTimeout(500)
+  await page.keyboard.type('Z')
+  await expect(typing, 'still typed in').toContainText('QZ')
+  await typing.evaluate((el) => el.blur())
+  await expect(typing).toHaveCount(0)
+  await expect.poll(() => drawn(page)).toBe(SAVED.id)
 })
 
 test('reading along, Replace is greyed', async ({ page }) => {

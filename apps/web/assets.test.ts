@@ -85,8 +85,8 @@ const LIBRARY = [tile('img10.jpg', 300 * KB), tile('old-logo.png', 20 * KB), til
 const names = (o: Parameters<typeof findImages>[1]) => findImages(LIBRARY, o).map((i) => i.display_name)
 
 test('R-327: Logos is every SVG and any image with the word in its name; Photos is the rest', () => {
-  for (const name of ['old-logo.png', 'Logo2.webp', 'Logos.png', 'LOGO.png', 'logo.jpg', 'my_logo_final.png', 'the logo (1).png', 'AcmeLogo.png', 'logoDark.png']) assert.ok(isLogo(tile(name)), name)
-  for (const name of ['catalogo.jpg', 'logout.png', 'prologo.webp', 'logotipo.png', 'hero.jpg', 'lógos.png']) assert.ok(!isLogo(tile(name)), name)
+  for (const name of ['old-logo.png', 'Logo2.webp', 'Logos.png', 'LOGO.png', 'logo.jpg', 'my_logo_final.png', 'the logo (1).png', 'AcmeLogo.png', 'NASALogo.png', 'logoDark.png']) assert.ok(isLogo(tile(name)), name)
+  for (const name of ['catalogo.jpg', 'logout.png', 'prologo.webp', 'logotipo.png', 'Logotipo.png', 'hero.jpg', 'lógos.png']) assert.ok(!isLogo(tile(name)), name)
   assert.ok(isLogo(tile('drawing.svg', KB, 'image/svg+xml')), 'an SVG, whatever it is called')
   assert.ok(!isLogo(tile('drawing.svg', KB)), 'by what is stored, never by the name’s ending')
   // each in exactly one

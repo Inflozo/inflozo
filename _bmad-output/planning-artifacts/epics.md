@@ -5472,6 +5472,9 @@ image
 **And** deleting a used asset **warns and lists the affected projects**, replaces it with a placeholder in
 canvases, and **compile blocks until resolved**
 **And** the delete-in-use confirm is S10c's, serious, and **opens with focus on the cancelling action** (UX-DR14).
+*(For this story's Create, from Story 8.2's Review, 2026-12-09: an open editor keeps each image it has drawn until it is closed (`knownImages`, `editor.tsx`), so it must be told
+of one that is deleted; and the Assets page and the Image Picker both draw what this tab uploaded from the queue's `added`, so a deleted image comes out of that too. A slot whose
+image is gone says "No image" and has no **Remove image**, which "until resolved" above will need.)*
 
 **FRs:** FR-K4. · **Frame:** `S10 Assets.dc.html` S10c. · **Owner test:** yes.
 
@@ -5491,7 +5494,8 @@ So that every project using it updates at once.
 *(For this story's Create, from Story 8.1's, 2026-12-08: S10d draws "optimized from JPG" and the size before, which the upload does not keep and no
 column holds, so a migration and one line in 8.1's upload; the toast's View becomes the way in here; and no image has a lasting address to copy, since
 every bucket is private (AD-32). And from Story 8.2's, the same day: the editor's image row also says Replace, as the Sidebar Kit draws it, for choosing another
-image in one section, while this one swaps the file everywhere: one word for two things (R-170).)*
+image in one section, while this one swaps the file everywhere: one word for two things (R-170). And from 8.2's Review, 2026-12-09: an open editor keeps each image's name, size and
+sizes until it is closed (`knownImages`, `editor.tsx`), so it must be told of one renamed or replaced.)*
 
 **FRs:** FR-K6. · **Frame:** `S10 Assets.dc.html` S10d. · **Owner test:** yes.
 
@@ -5672,6 +5676,10 @@ story's Deploy, on a laptop at full width; the walk plants **Too big**, a projec
 logo header with an owner's asset id over a fake `assets` table and bucket. It asserts that `reads.pictures` carries the row and
 moves `inputsHash`, that `tooBig` is the guard's verdict over the budget, and that after `loadPictures` the compile ships the
 `assets/images/…` files. Each assertion is red under its planted reversion.
+
+*(For this story's Create, from Story 8.2's Review, 2026-12-09: `/pilots` hands its panel no image library, so a design's image field is not drawn there; hand it one, as
+`/controls` does. And in a list, the panel knows an item by its place: an image uploaded into one while an undo moves the items would land in another, so the first design with an image
+in a list keys the item.)*
 
 **FRs:** FR-G1, FR-G4, FR-G5, FR-G6 (for A1); FR-C5 (the compatibility watch), FR-P2's compatibility carve-out (the one email that watch may send), FR-B7 (the `ghost_compat` rows); FR-F1 (button icons and the Icon Picker's canvas entry, R-121). · **Frame:** `A1-<n> <Name>.dc.html` · `A1-0 Category Proof.dc.html` · `P0-2 Icon Slot and Picker.dc.html` (the icon slot and button icons, as R-104 reshapes the picker). The compatibility notice is a transactional send and an in-app row, not a drawn surface; `S3 Dashboard.dc.html` S3e + `B Missing Surfaces.dc.html` B21 are Story 13.4's reader over it. · **Owner test:** yes. · **Verification:** deployed and rendered on T1 and T3 (R-82), plus a real Resend send for the broadcast.
 

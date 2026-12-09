@@ -328,9 +328,14 @@ export function Shell({
   // the state still started `false`, so a refresh, a bookmark, a restored tab or a shared link
   // at 390 arrived at the filtered grid — or "No projects match …" — with no field on screen and
   // nothing to clear it, which is the same trap by the other door (review, 2026-09-06).
-  const [opened, setSearchOpen] = useState(Boolean(q))
-  // …and for one it is taken Back to (Story 8.2).
-  const searchOpen = opened || q !== ''
+  const [searchOpen, setSearchOpen] = useState(Boolean(q))
+  // …and for one it is taken Back to (Story 8.2): opened as the search arrives, and never held open by it, so a
+  // press closes it at once and not when the server has answered (the review).
+  const [last, setLast] = useState(q)
+  if (last !== q) {
+    setLast(q)
+    if (q !== '') setSearchOpen(true)
+  }
   const router = useRouter()
   const { what, search } = bar ?? {}
   // The effect below depends on WHETHER there is a search, not on which one: a boolean, so moving

@@ -563,7 +563,7 @@ try {
   requests.length = 0
   await page.getByRole('button', { name: 'Clear search' }).click()
   await settle()
-  check('Logos: each SVG, and nothing else of these; All still counts the whole library', same((await names()).sort(), where(isLogo).sort()) && (await page.locator('main [role="group"] button').first().innerText()) === W.type('all', library.length), (await names()).join(' · '))
+  check('Logos: each SVG, and nothing else of these; All still counts the whole library', same((await names()).sort(), ['logo.svg', 'parts.svg']) && same(where(isLogo).sort(), ['logo.svg', 'parts.svg']) && (await page.locator('main [role="group"] button').first().innerText()) === W.type('all', library.length), (await names()).join(' · '))
   await show('All')
   await sortBy('Name')
   check('Name: A to Z', same(await names(), where(() => true).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))), (await names()).join(' · '))
@@ -576,10 +576,14 @@ try {
   await slow(-1, true)
   await choose(page, file('offline.jpg', await picture(lab, { w: 640, h: 480, type: 'image/jpeg', quality: 0.9, seed: 81 })))
   await line(page, "offline.jpg didn't upload.")
+  check('the control: what is asked of the server is heard', requests.some((r) => r.startsWith('POST') && r.endsWith('/assets/upload')), requests.join(' '))
   requests.length = 0
   await find('pair')
+  await show('Photos')
+  await sortBy('Name')
   await page.waitForTimeout(1500)
-  check('with no connection the search works, and the page and its failed line stay', (await still()) && same(await names(), where((r) => r.display_name.startsWith('pair'))) && (await lines(page).count()) === 1 && requests.length === 0, `${(await names()).join(' · ')} ${requests.join(' ')}`)
+  check('with no connection the search, the filter and the sort work, and the page and its failed line stay', (await still()) && same(await names(), where((r) => r.display_name.startsWith('pair')).sort()) && (await lines(page).count()) === 1 && requests.length === 0, `${(await names()).join(' · ')} ${requests.join(' ')}`)
+  await sortBy('Newest')
   page.off('request', hear)
   await slow(-1)
   // …whose image, tried again under that search, has no tile until View takes the search off

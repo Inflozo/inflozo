@@ -2,7 +2,7 @@
 title: 'Story 8.2 — The library grid'
 type: 'feature'
 created: '2026-12-08'
-status: 'in-progress'
+status: 'in-review'
 baseline_commit: '89f99c1088014c2492773d5ce7840e6554b37e84'
 owner_test: pending
 review_loop_iteration: 0
@@ -127,6 +127,27 @@ customer's site.
 - Given 390, 834 or 1440, when `/assets` is drawn in any state, then nothing scrolls sideways and axe finds nothing.
 - Given an editor whose docs name no image and whose picker is never opened, when it is used, then it reads no library.
 
+### Review Findings
+
+Five layers: four read the code, and the fifth ran on the real services (Verification). No decision for the owner, and Dev's five calls all stand.
+
+- [x] [Review][Patch] Medium: an image the editor had asked for, landing while the customer typed on the canvas, ended their typing: the caret went, and the next letters were taken as shortcuts. It
+  is drawn when the typing ends [`editor.tsx` `learnImages`]
+- [x] [Review][Patch] Medium: in the picker, a second file refused on the spot (a PDF by mistake) took the first one's place, so the photo landed and was not chosen, with nothing said
+  [`image-picker.tsx`, `upload-queue.ts`]
+- [x] [Review][Patch] Medium: a file let go on the Editor cards page was still the browser's to open; that page is a document of its own [`editor.tsx` `wireCards`]
+- [x] [Review][Patch] Medium: on a phone, closing the search on Projects or Sites waited for the server, so the button looked dead [`shell.tsx`]
+- [x] [Review][Patch] Medium: nothing in CI opened a saved project that names an image, the ordinary case: with the server's images thrown away every check stayed green. Also unseen: whose library is
+  asked for, the picker's own pictures, an ask that fails, what was read last shown meanwhile, and Sites' search. All are in the gate now [`assets.spec.mjs`, the two harness pages]
+- [x] [Review][Patch] Low: an image the editor could not read stayed blank, its row "No image", even when pressed in the picker; opening the picker now draws and names it [`image-picker.tsx`]
+- [x] [Review][Patch] Low: the picker: a file you have already made the canvas forget that image's smaller sizes; a library it could not read was searched all the same; an older answer replaced
+  a newer one; and an upload's note waited for the next visit to Assets [`image-picker.tsx`, `uploader.tsx`]
+- [x] [Review][Patch] Low: `NASALogo.png` was a photo [`lib/assets.ts`]
+- [x] [Review][Patch] Low: the unit test's database answered in order and in full whatever was asked of it; the stand-in kept a file it had refused; the walk's Logos line could pass on nothing, and it never
+  pressed the filter or the sort with no connection [`asset-list.test.ts`, `assets.spec.mjs`, `run-verify-assets.mjs`]
+- [x] [Review][Patch] Low: three things this story leaves others were in no card: an open editor must be told of an image deleted (8.4), renamed or replaced (8.5), and `/pilots` has no image field (9.1)
+  [`epics.md`]
+
 ## Design Notes
 
 **Why one story.** It finds an image of yours, wherever you need one. The editor's half is the card's own line and DW-345's fourth point.
@@ -190,6 +211,18 @@ opening, with what is known shown meanwhile.
 - an image uploaded in the picker is drawn from its original, not its smaller sizes, until the editor is next opened;
 - Projects' and Sites' search field, which is the same one, keeps the keyboard's place after Enter, and on a phone opens when Back returns to a search;
 - an image the editor could not ask for (no connection) is asked for again at each edit until it is answered.
+
+**The Review's results (2026-12-09):**
+- **The walks on `app.inflozo.com`, on the owner's go in the session**, over the Dev deployment (`c849b83f`, `dpl_3tr8VhJss5KNs4MZ1p9oCjybaMxG`, READY, CI's jobs green):
+  - `run-verify-controls.cjs`: 0 FAIL, 116 PASS.
+  - `run-verify-assets.mjs`: 1 FAIL, 177 PASS. The one was an image chosen on `/controls` not open within the walk's 16 seconds. Vercel's own rows have its only request arriving as that wait ended, answered
+    in 0.8 s, and the next image opened: held between this computer and Vercel (DW-204's kind), as on 8.1's. Users 29 before and after.
+- **Read apart, signed out:** `GET /assets/list` is 401, `no-store` and no redirect, whatever it is asked; POST, PUT and DELETE are 405; both harness pages 404. The control, a path that is not there, redirects.
+- **The schema (R-99): nothing owed.** No migration, no package, no policy changed.
+- **Each fix was seen red under a planted reversion** but one: the sizes the canvas forgot, which no section of the harness draws. Dev's last test was seen red too: three guards hold it, not two.
+- **Locally:** `pnpm check` and `pnpm build` exit 0; `pnpm keyboard` 468 passed, 0 failed; the doc gate PASS twice.
+
+**A known limit, left:** after the page is reloaded on a search, going Back past that reload reads the page again, so with no connection it is lost, and its failed lines with it.
 
 **Real infrastructure (R-82):** Supabase's Auth, database and Storage (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`). Vercel serves it from the Dev push. Resend, Dodo and T1 are not touched.
 

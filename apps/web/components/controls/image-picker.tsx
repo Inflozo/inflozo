@@ -9,7 +9,7 @@ import { SearchInput } from '@/components/kit/input'
 import { openPopover } from '@/components/kit/select'
 import { ACCEPT, ASSET_WORDS as W, findImages, imageMeta, noneFound } from '@/lib/assets'
 import { CLEAR_SEARCH } from '@/lib/projects'
-import { add, Answered, dropToast, HEADING, holdsFiles, listImages, tileId, useUploads } from '@/lib/upload-queue'
+import { add, Answered, HEADING, holdsFiles, listImages, tileId, useUploads } from '@/lib/upload-queue'
 import type { LibraryImage } from '@/server/asset-list'
 import type { Tile } from '@/server/asset-upload'
 import { gridKeys } from './icon-picker'
@@ -60,11 +60,7 @@ export function ImagePicker({
   // which opening this is, and 0 while it is closed: a picker opened again before the browser has said it closed is another opening
   const [open, setOpen] = useState(0)
   const openings = useRef(0)
-  const { added, toast } = useUploads(source.owner)
-  // the toast is the Assets page's, where View has somewhere to go: an upload given here is not announced there, whenever that is
-  useEffect(() => {
-    if (toast !== null) dropToast()
-  }, [toast])
+  const { added } = useUploads(source.owner)
   const mine = [...source.known, ...added, ...(held?.owner === source.owner ? held.images : [])].find((i) => i.id === value)
   const sample = source.samples.find((a) => a.id === value)
   const shown = mine ?? sample
@@ -125,8 +121,13 @@ function Images({ id, value, filled, source, close, onChange }: { id: string; va
     let alive = true
     listImages(owner).then(
       (images) => {
+        // an opening's own answer and no other's: an earlier one's, late, is older than what is held
+        if (!alive) return
         held = { owner, images }
-        if (alive) setRead('read')
+        setRead('read')
+        // the slot's own image, where the page could not read it: told of now, so it is drawn and named
+        const own = source.known.some((i) => i.id === value) ? undefined : images.find((i) => i.id === value)
+        if (own) source.learn?.(own)
       },
       (error) => alive && setRead(error instanceof Answered && error.status === 401 ? 'signed out' : 'failed'),
     )
@@ -136,8 +137,10 @@ function Images({ id, value, filled, source, close, onChange }: { id: string; va
   }, [owner])
 
   const choose = (image: Tile | LibraryImage) => {
-    // an upload's answer names no sizes: it is drawn at its own until the editor is next opened
-    source.learn?.('renditions' in image ? image : { ...image, w: null, renditions: ['original'] })
+    // an upload's answer names no sizes: one the library had already is told of as it was read, and a new one is drawn at its own
+    // until the editor is next opened
+    const whole = [image, ...(list ?? []), ...source.known].find((i): i is LibraryImage => i.id === image.id && 'renditions' in i)
+    source.learn?.(whole ?? { ...image, w: null, renditions: ['original'] })
     if (image.id !== value) onChange(image.id)
   }
 
@@ -146,8 +149,9 @@ function Images({ id, value, filled, source, close, onChange }: { id: string; va
      would undo what has been edited since. A file with something left to say leaves the picker open, so it can be read. */
   const wanted = useRef<number | null>(null)
   const take = (dropped: readonly File[]) => {
-    const keys = add(dropped, owner, capMb)
-    wanted.current = keys.length === 1 ? (keys[0] as number) : null
+    const [key] = add(dropped, owner, capMb)
+    // a file refused on the spot is no choice, and takes nothing from one on its way
+    if (key !== undefined) wanted.current = dropped.length === 1 ? key : null
   }
   useEffect(() => {
     if (landed === null || landed.key !== wanted.current) return
@@ -186,7 +190,7 @@ function Images({ id, value, filled, source, close, onChange }: { id: string; va
         }}
       />
       <p aria-live="polite" className="sr-only">
-        {query.trim() === '' || read === 'reading' ? '' : W.found(found.length)}
+        {query.trim() === '' || list === null ? '' : W.found(found.length)}
       </p>
       <UploadsSaid said={said} />
       {/* the 4px let a focused image's ring out of the box that scrolls it */}
@@ -224,7 +228,7 @@ function Images({ id, value, filled, source, close, onChange }: { id: string; va
               </button>
             ))}
           </div>
-        ) : all.length > 0 ? (
+        ) : all.length > 0 && list !== null ? (
           <p className="text-[11.5px] leading-[1.5] text-ink-soft [overflow-wrap:anywhere]">
             {noneFound(query, 'all')}{' '}
             <button

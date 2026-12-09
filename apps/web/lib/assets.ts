@@ -64,9 +64,9 @@ export const ASSET_SORTS = ['newest', 'name', 'size'] as const
 export type AssetSort = (typeof ASSET_SORTS)[number]
 
 /** R-327: Logos is every SVG, and any image with the word "logo" in its name; Photos is the rest, so an image is in exactly one. A
- *  word starts at a capital too (`AcmeLogo.png`), and never inside another (`catalogo.jpg`). */
+ *  word starts at a capital too (`AcmeLogo.png`, `NASALogo.png`), and never inside another (`catalogo.jpg`). */
 export const isLogo = ({ mime, display_name }: Pick<Findable, 'mime' | 'display_name'>): boolean =>
-  mime === 'image/svg+xml' || /(?<!\p{L})logos?(?!\p{L})/iu.test(display_name.replace(/(\p{Ll})(?=\p{Lu})/gu, '$1 '))
+  mime === 'image/svg+xml' || /Logos?(?!\p{Ll})/u.test(display_name) || /(?<!\p{L})logos?(?!\p{L})/iu.test(display_name.replace(/(\p{Ll})(?=\p{Lu})/gu, '$1 '))
 
 /** The images to draw, of those in hand, which come newest first. `q` is what was searched for: in the name, in any case. */
 export function findImages<T extends Findable>(images: readonly T[], { q = '', type = 'all', sort = 'newest' }: { q?: string; type?: AssetType; sort?: AssetSort }): T[] {

@@ -12,7 +12,8 @@ import { PLANS } from '@/lib/plan'
  *  answers 404 (`app-routes.test.ts`'s HARNESS_ONLY).
  *
  *  STORY 8.2 — inside the real `Shell`, whose bar holds the search, and with six images under `x-inflozo-harness-images: on`: a
- *  header, since the search rewrites the page's own query. */
+ *  header, since the search rewrites the page's own query. `x-inflozo-harness-path: /sites` is that bar as Sites has it, whose search
+ *  is a navigation (the review). */
 
 const OWNER = '00000000-0000-4000-8000-0000000000aa'
 const KB = 1024
@@ -27,9 +28,10 @@ const IMAGES = [
 
 export default async function HarnessAssets({ searchParams }: { searchParams: Promise<{ read?: string }> }) {
   if (!HARNESS) notFound()
-  const images = (await headers()).get('x-inflozo-harness-images') === 'on' ? IMAGES : []
+  const asked = await headers()
+  const images = asked.get('x-inflozo-harness-images') === 'on' ? IMAGES : []
   return (
-    <Shell user={{ id: OWNER, email: 'harness@example.com', displayName: null }} plan="free" path="/assets">
+    <Shell user={{ id: OWNER, email: 'harness@example.com', displayName: null }} plan="free" path={asked.get('x-inflozo-harness-path') ?? '/assets'}>
       <Library owner={OWNER} images={(await searchParams).read === 'failed' ? null : images} pictures="/app/canvas" capMb={PLANS.free.uploadMb} />
     </Shell>
   )

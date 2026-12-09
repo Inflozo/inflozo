@@ -1,7 +1,7 @@
 'use client'
 
 import { useSearchParams } from 'next/navigation'
-import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Uploads, UploadsSaid } from '@/components/assets/upload-line'
 import { Banner } from '@/components/kit/banner'
 import { Button } from '@/components/kit/button'
@@ -31,8 +31,11 @@ export function Library({ owner, images, pictures, capMb }: { owner: string; ima
   const [type, setType] = useState<AssetType>('all')
   const [sort, setSort] = useState<AssetSort>('newest')
 
-  // a toast is for who is looking: coming back to the page is not a second upload
-  useEffect(() => dropToast, [])
+  // a toast is for who is looking: coming back to the page is not a second upload, nor is one the editor's picker sent meanwhile
+  useLayoutEffect(() => {
+    dropToast()
+    return dropToast
+  }, [])
 
   /* FILES, DRAGGED OVER THE WINDOW AND NOT OVER A BOX: a file let go anywhere the page does not take it makes the browser open it
      in the app's place. Only files are taken; dragged text, or a link, passes as if this were not here. */

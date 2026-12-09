@@ -227,6 +227,9 @@ import { bindingOf, type Binding } from '@/lib/template-binding'
  * (`x-inflozo-harness-ship`), whose address the card's "Open Ghost pages" names. Without it, none: no row. B19's two writes are
  * `actions.ts`' `harnessMark` and `harnessSaw`, through the editor's seams.
  *
+ * STORY 8.2 — `x-inflozo-harness-image: read | unread` saves an uploaded image into the fixture section's picture: the project as it is
+ * reopened, with the image's row read by the server (`images`, as `read.ts` hands it), or with that read failed (no `images` at all).
+ *
  * STORY 5.24d — THE MAIN FEED IS THE RULE'S, NOT THE HARNESS'S (DW-257): every doc leaves through `read.ts`'s
  * `designateAll`, the server door the editor's real read uses, and no instance is flagged here — so the post grid becomes
  * Home's main feed because the rule picks it, and a no-op door turns the main-feed journeys red. And THE SIGNED-IN USER
@@ -257,6 +260,9 @@ const docOf = (key: string, entries: SectionRegistryEntry[], override = false): 
   // Contrast in Dark already STORED, so the keyboard gate reads the hook off the paint itself, before any control is
   // touched — and, under `x-inflozo-harness-dark: off` as well, reads that a Light-only project paints none (AD-30)
   parseDoc({ schemaVersion: 1, instances: entries.map((e, n) => ({ ...instanceOf(e), ...(override && n === 0 ? { darkOverrides: { bg: 'contrast' } } : {}) })) }, key)
+
+/** Story 8.2 — what `server/asset-list.ts` answers for it */
+const HARNESS_IMAGE = { id: '00000000-0000-4000-8000-00000000e009', display_name: 'saved.jpg', bytes: 1000, mime: 'image/webp', w: 900, renditions: ['400', '800', 'original'] }
 
 /** Story 5.20 — another tab's lock, just beaten: the reader's side of B5a, for R-192's walk */
 const READER_LOCK: EditorData['lock'] = {
@@ -337,6 +343,9 @@ export default async function EditorHarness({ children }: { children: ReactNode 
   // Story 7.10 — the fixture ring's section on Home, and the settings promoted from it under the header (the accent at
   // Paper's own light accent, read from the pack — the harness writes no colour)
   const ringOnHome = docs[templateKeyOf('home')]?.instances.find((i) => i.designId === ring[0]?.id)
+  // Story 8.2 — the uploaded image, by header (above)
+  const imageAsked = asked.get('x-inflozo-harness-image')
+  if (imageAsked !== null && ringOnHome !== undefined) ringOnHome.content.picture = HARNESS_IMAGE.id
   // Story 7.10's review — and the site header's Sign in, so the site-wide confirm and a placement that replaces the header
   // meet a promoted setting too
   const header = docs[SITE.key]?.instances.find((i) => i.designId === 'a1/1')
@@ -353,6 +362,7 @@ export default async function EditorHarness({ children }: { children: ReactNode 
     postsPerPage: orbitWeekly.postsPerPage(),
     memberVisibility: Object.fromEntries(placed.map((e) => [e.id, carriesMemberVisibility(e.id)])),
     pool: imagePool(),
+    ...(imageAsked === 'read' ? { images: [HARNESS_IMAGE] } : {}),
     // both halves of the map are walked: the sun is drawn, so `.` has something to press (R-135's other arm is the
     // deployed walk's, on a real Light-only project). Story 5.22: a FOURTH header (`x-inflozo-harness-dark: off`) opens a
     // Light-only project, so the journey proves ⋯ carries no dark row where the bar carries no sun (UX-DR3)

@@ -61,7 +61,7 @@ export function useUploads(owner: string): State {
 }
 export const dropToast = () => set({ toast: null })
 
-/** Answers each file's line */
+/** Answers the line of each file that will be sent: one refused on the spot is said, and no more */
 export function add(files: readonly File[], owner: string, capMb: number): number[] {
   if (files.length === 0) return []
   if (state.owner !== owner) set({ ...NOTHING, owner })
@@ -73,7 +73,7 @@ export function add(files: readonly File[], owner: string, capMb: number): numbe
   set({ lines: [...state.lines, ...lines] })
   if (refused.length > 0) say(refused.join(' '))
   void run()
-  return lines.map((l) => l.key)
+  return lines.filter((l) => l.step === 'waiting').map((l) => l.key)
 }
 
 export function tryAgain(key: number) {
@@ -243,8 +243,8 @@ export const lineId = (key: number) => `upload-${key}`
 export const holdsFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files') ?? false
 
 /** STORY 8.2 — a file let go where nothing takes it makes the browser open it in the app's place: here it does nothing */
-export function refuseFiles(on: Window = window) {
-  const refuse = (event: DragEvent) => holdsFiles(event) && event.preventDefault()
+export function refuseFiles(on: Window | Document = window) {
+  const refuse = (event: Event) => holdsFiles(event as DragEvent) && event.preventDefault()
   on.addEventListener('dragover', refuse)
   on.addEventListener('drop', refuse)
   return () => {

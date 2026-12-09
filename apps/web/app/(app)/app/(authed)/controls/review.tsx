@@ -234,7 +234,7 @@ export function Review({
     // Story 8.2: a file let go beside the picker is opened in the place of neither the page nor the sample
     const refused = refuseFiles()
     const ready = () => {
-      if (el?.contentWindow) refuseFiles(el.contentWindow)
+      if (el?.contentDocument) refuseFiles(el.contentDocument)
       paint(current.current)
     }
     void loadIcons().then(
