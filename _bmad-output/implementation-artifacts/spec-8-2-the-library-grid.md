@@ -217,6 +217,9 @@ opening, with what is known shown meanwhile.
   - `run-verify-controls.cjs`: 0 FAIL, 116 PASS.
   - `run-verify-assets.mjs`: 1 FAIL, 177 PASS. The one was an image chosen on `/controls` not open within the walk's 16 seconds. Vercel's own rows have its only request arriving as that wait ended, answered
     in 0.8 s, and the next image opened: held between this computer and Vercel (DW-204's kind), as on 8.1's. Users 29 before and after.
+- **And on the Review's own version** (`c5c1e9ee`, `dpl_8bBjMJPVHFPpHZTFEKv8XWN5FLc4`, READY on `app.inflozo.com` and `inflozo.com`, CI's jobs green, the new browser checks among them):
+  **`run-verify-assets.mjs` 0 FAIL, 179 PASS; `run-verify-controls.cjs` 0 FAIL, 116 PASS.** Users 29 before and after each. The second needed two runs: the first never opened its sign-in page, held like
+  the one above. The photographs were read again beside S10a and the Kit's image control, and match.
 - **Read apart, signed out:** `GET /assets/list` is 401, `no-store` and no redirect, whatever it is asked; POST, PUT and DELETE are 405; both harness pages 404. The control, a path that is not there, redirects.
 - **The schema (R-99): nothing owed.** No migration, no package, no policy changed.
 - **Each fix was seen red under a planted reversion** but one: the sizes the canvas forgot, which no section of the harness draws. Dev's last test was seen red too: three guards hold it, not two.
