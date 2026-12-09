@@ -718,6 +718,8 @@ test('a file dropped on the picker is taken; one let go elsewhere in the editor 
   expect(await letGo(page, `[role="dialog"][aria-label="${W.images}"]:popover-open *`, { file })).toEqual([true, true])
   await expect.poll(() => drawn(page)).toBe('00000000-0000-4000-8000-000000000001')
   expect(world.calls.map((c) => c.intent)).toEqual(['sign', 'done'])
+  // (Story 8.5's Review) and the last call says what the customer's own file was, which S10d's "optimized from JPG" and the struck size read
+  expect(world.calls[1].from, 'the dropped file, as the customer chose it').toEqual({ mime: 'image/jpeg', bytes: file.length })
   // Editor cards is a document of its own, which the editor's window hears nothing from
   await page.goto(`${EDITOR}/cards`)
   const card = page.frameLocator('iframe[data-cards-frame]').locator('.kg-card').first()
@@ -1315,6 +1317,11 @@ test('deleted: Deleting… — busy, never disabled — then closed, the tile go
   expect(await window_(page).getByRole('button', { name: W.deleting }).evaluate((b) => b.disabled), 'never `disabled`').toBe(false)
   await expect(window_(page).getByRole('button', { name: W.deleting })).toBeFocused()
   await page.keyboard.press('Enter')
+  // (Story 8.5's Review) Escape twice: a page cannot refuse the second without a press between (a close watcher), so the window opens again
+  // and still says how the delete ended
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await expect(window_(page)).toHaveCount(1)
   world.held = null
   held.go()
   await expect(window_(page)).toHaveCount(0)
@@ -1748,6 +1755,7 @@ test('8.5 Replace file: Replacing… with Optimizing… and then the bytes under
   const world = await serve(page)
   world.room = room('free', 48 * MB)
   world.weighs = 300 * KB
+  world.using[F(2)] = [{ ...ORBIT, sections: ['Hero'] }]
   await withRoom(page, world.room, { 'x-inflozo-harness-images': 'on' })
   await open(page)
   await lookAt(page, world, 2)
@@ -1768,10 +1776,30 @@ test('8.5 Replace file: Replacing… with Optimizing… and then the bytes under
   await expect.poll(() => typeof held.go, 'the last call reached the server and is held').toBe('function')
   await expect(details(page).locator('[id$="-progress"]')).toHaveText(/^[\d.]+ [KM]B of [\d.]+ [KM]B$/)
   await expect(action(page, 'replace')).toHaveAccessibleName(W.replacing)
-  // a replace on its way is waited for: Escape, × and the backdrop
+  // a replace on its way is waited for: Escape, × and the backdrop. (Story 8.5's Review) And Escape again, which a page cannot refuse a
+  // second time without a press between (a close watcher): the window opens again. And its project's link and the rename are held too, so
+  // the replace still ends here, and says how
+  const at = page.url()
   await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await expect(details(page)).toHaveCount(1)
+  await button(page, W.close).press('Enter')
   await page.mouse.click(4, 4)
   await expect(details(page)).toHaveCount(1)
+  await expect(button(page, W.rename('Hero-shot.jpg'))).toHaveAttribute('aria-disabled', 'true')
+  await button(page, W.rename('Hero-shot.jpg')).press('Enter')
+  await expect(details(page).getByRole('textbox'), 'no rename while it replaces').toHaveCount(0)
+  await expect(details(page).getByRole('link', { name: /Orbit Weekly/ })).toHaveAttribute('aria-disabled', 'true')
+  // a navigation asks for the editor's route at once (`next dev` prefetches nothing), long before its page is drawn: so it is the request
+  const went = []
+  const going = (r) => r.url().includes(ORBIT.id) && went.push(r.url())
+  page.on('request', going)
+  await details(page).getByRole('link', { name: /Orbit Weekly/ }).press('Enter')
+  await page.waitForTimeout(500)
+  page.off('request', going)
+  expect(went, 'the page stays: the editor is never asked for').toEqual([])
+  await expect(details(page)).toHaveCount(1)
+  expect(page.url(), 'the page stays').toBe(at)
   world.held = null
   held.go()
   await expect(inDetails(page)).toHaveText(W.replaced('Hero-shot.jpg'))
@@ -1891,6 +1919,44 @@ test('8.5 Delete from S10d: 8.4\'s window over it, focus on Cancel; Cancel gives
   await expect(pic(page, 2)).toBeFocused()
 })
 
+test('8.5 (Review) S10d, read again on open, finds the image renamed and replaced in another tab: drawn new there, and on its tile once closed; renamed out of the search, closing it gives the keyboard to the heading', async ({ page }) => {
+  const world = await serve(page)
+  await withImages(page)
+  await open(page)
+  world.library = LIBRARY().map((i) => (i.id === F(2) ? { ...i, display_name: 'ships.jpg', hash: 'c3'.repeat(32) } : i))
+  await pic(page, 2).focus()
+  await page.keyboard.press('Enter')
+  await expect(details(page)).toHaveAccessibleName(W.details('ships.jpg'))
+  await page.keyboard.press('Escape')
+  await expect(details(page)).toHaveCount(0)
+  await expect(pic(page, 2), 'one name for one thing: the tile says it too').toHaveAccessibleName(W.details('ships.jpg'))
+  await expect(pic(page, 2).locator('img')).toHaveAttribute('src', new RegExp(`hash=${'c3'.repeat(8)}$`))
+  // searched, then renamed out of the search: its tile is not drawn, so the keyboard goes to the heading, never lost to the page
+  await open(page, '?q=hero')
+  world.library = LIBRARY()
+  await lookAt(page, world, 2)
+  await renameIn(page, 'Hero-shot.jpg', 'boats.jpg')
+  await expect(pic(page, 2)).toHaveCount(0)
+  await expect(page.locator('#assets-heading')).toBeFocused()
+})
+
+test('8.5 (Review) a replace whose facts cannot be read again: the new file is drawn and said, the old file\'s facts are not drawn beside it, and that they could not be read is said', async ({ page }) => {
+  const world = await serve(page)
+  await withImages(page)
+  await open(page)
+  await lookAt(page, world, 2)
+  await expect(factOf(page, W.dimensions)).toHaveText('2400 × 1600')
+  await expect(details(page).locator('s')).toHaveCount(1)
+  world.answer = (at) => (at === 'list' ? 502 : null)
+  await replaceWith(page, 'lighthouse.jpg', await picture(page, { w: 900, h: 600, seed: 12 }))
+  await expect(inDetails(page)).toHaveText(W.replaced('Hero-shot.jpg'))
+  await expect(details(page).locator('[id$="-read"]')).toHaveText(W.unreadDetails)
+  await expect(factOf(page, W.dimensions), 'the old file\'s size in pixels').toHaveCount(0)
+  await expect(details(page).locator('s'), 'the old source\'s size, struck beside the new').toHaveCount(0)
+  const hash = world.calls.find((c) => c.intent === 'done' && c.replaces === F(2)).hash.slice(0, 16)
+  await expect(details(page).locator('img')).toHaveAttribute('src', new RegExp(`hash=${hash}$`))
+})
+
 test('8.5 an open editor: an image replaced or renamed elsewhere is learned when the tab is next looked at — the canvas draws the new file, the slot\'s row the new name; one unchanged repaints nothing; a read that fails changes nothing', async ({ page }) => {
   const world = await serve(page)
   await page.setExtraHTTPHeaders({ 'x-inflozo-harness-image': 'read' })
@@ -1980,6 +2046,27 @@ test('8.5 a rename reaches the picker in the same tab: its row says the new name
   world.held = null
   held.go()
   await closeHarnessPicker(page)
+  // (Story 8.5's Review) renamed again in another tab: a read begun after this tab's rename is newer, and wins in the row and the picker
+  world.library = world.library.map((i) => (i.id === F(2) ? { ...i, display_name: 'ships.jpg' } : i))
+  await openHarnessPicker(page)
+  await expect.poll(() => names(page)).toContain('ships.jpg')
+  await closeHarnessPicker(page)
+  await expect.poll(() => pickedRow(page), 'never this tab\'s older name').toEqual(['ships.jpg', '2.1 MB · WebP', W.replace])
+  // …and one renamed here, chosen, then deleted here: the slot lets it go, never drawing the name it had (`forget` takes it out of `revised`)
+  await openHarnessPicker(page)
+  await dialog(page).locator('[data-cell][title="pier.jpg"]').press('Enter')
+  await expect.poll(() => pickedRow(page)).toEqual(['pier.jpg', '1 KB · WebP', W.replace])
+  // chosen, it closes: its cells carry the tiles' ids, which the harness alone draws twice
+  await expect(page.locator('[data-cell]')).toHaveCount(0)
+  await page.locator(`#asset-${quay}`).focus()
+  await page.keyboard.press('Enter')
+  await expect(details(page)).toHaveCount(1)
+  await button(page, W.delete).press('Enter')
+  // Delete image is offered once the window has checked where it is used
+  await expect(window_(page)).toContainText(W.unused)
+  await deleteButton(page).press('Enter')
+  await expect(details(page)).toHaveCount(0)
+  await expect.poll(async () => (await pickedRow(page))[0], 'the deleted image\'s name is not drawn').toBe(W.noImage)
 })
 
 test('8.5 a replace reaches the picker in the same tab: its row\'s thumbnail and its last read\'s carry the new hash, before any read again', async ({ page }) => {

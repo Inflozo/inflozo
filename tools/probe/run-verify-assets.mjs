@@ -1193,6 +1193,13 @@ try {
   const placing = (key) => idsIn85([{ key: 'home', doc: { schemaVersion: 1, instances: [{ instanceId: `w85-${key}-x9q`, layerName: 'W', designId: 'controls/1', content: { picture: harbour.id }, controls: {}, data: {}, darkOverrides: {}, hidden: false }] } }], (id) => fixtures85.get(id))
   const reads85 = await Promise.all([project.id, third.id].map((key) => read85(admin, { userId: A.id, ids: placing(key) })))
   check('… readPictures, with the fixture library, reads the new hash for both projects', reads85.every((r) => r.pictures[harbour.id]?.hash === now85.hash && r.missing.length === 0))
+  // (Story 8.5's Review) and each project's own editor, as production serves it: the image its canvas is drawn from carries the new hash, never
+  // the old — the acceptance criterion's "each project's canvas address", read per project rather than built by hand
+  const editors85 = await Promise.all([project.id, third.id].map(async (id) => (await fetch(at(`/projects/${id}`), { headers: { cookie: A.header } })).text()))
+  check('… each project’s editor reads the image with its new hash, and never the old', editors85.every((html) => html.includes(now85.hash) && !html.includes(harbour.hash)), editors85.map((h) => `${h.length}:${h.includes(now85.hash)}/${h.includes(harbour.hash)}`))
+  // (Story 8.5's Review) R-329: the link copied before the replace names the old file, which the nightly pass takes within a day — not at once
+  const oldLink = await fetch(copied)
+  check('… the link copied before the replace still opens the old file until the nightly pass (R-329: "within a day")', oldLink.status === 200 && sha(Buffer.from(await oldLink.arrayBuffer())) === sha(originalBytes), `HTTP ${oldLink.status}`)
 
   // the same file again, and another image's
   const folders = async () => new Set((await objectsOf(A.id)).map((o) => o.path.split('/')[1])).size
@@ -1236,6 +1243,32 @@ try {
   await axe(p85, 'S10a after a replace')
   check('nothing threw there, and the policy refused nothing', looks.log.errors.length === 0 && looks.log.policy.length === 0, [...looks.log.errors, ...looks.log.policy].join(' · '))
   await looks.c.close()
+
+  // (Story 8.5's Review) a name that is not plain ASCII comes down named as it is, through the real Storage — `signFile` builds `download` by
+  // hand because storage-js encodes such a name twice — then is named boats.jpg again
+  const accent85 = 'café; boats 2.jpg'
+  const renamed85 = await routed('/assets/rename', A, { method: 'POST', body: JSON.stringify({ owner: A.id, id: harbour.id, name: accent85 }) })
+  const dlAccent = await routed(`/assets/download?${new URLSearchParams({ owner: A.id, id: harbour.id })}`, A)
+  const accentUrl = (await dlAccent.json().catch(() => ({}))).url
+  const disposition = accentUrl ? ((await fetch(accentUrl)).headers.get('content-disposition') ?? '') : ''
+  const named85 = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1]
+  await routed('/assets/rename', A, { method: 'POST', body: JSON.stringify({ owner: A.id, id: harbour.id, name: 'boats.jpg' }) })
+  check('Download of a name not plain ASCII: Content-Disposition names "café; boats 2.webp", encoded once', renamed85.status === 200 && dlAccent.status === 200 && named85 !== undefined && decodeURIComponent(named85) === 'café; boats 2.webp', disposition)
+  // (Story 8.5's Review) R-329: a delete ends a copied link at once — Copy URL for street.jpg, opened, the image deleted, opened again
+  const street85 = (await rows()).find((r) => r.display_name === 'street.jpg')
+  const streetLink = (await (await routed('/assets/link', A, { method: 'POST', body: JSON.stringify({ owner: A.id, id: street85.id }) })).json()).url
+  const beforeDelete = (await fetch(streetLink)).status
+  const deleted85 = await routed('/assets/delete', A, { method: 'POST', body: JSON.stringify({ owner: A.id, id: street85.id }) })
+  const afterDelete = await fetch(streetLink)
+  check('Copy URL after a delete: the link ends at once (R-329)', beforeDelete === 200 && deleted85.status === 200 && afterDelete.status >= 400, `${beforeDelete} → delete ${deleted85.status} → ${afterDelete.status}`)
+  // (Story 8.5's Review) what the real Storage sends with a 7-day link to an SVG: recorded, for an SVG's code runs where it is served inline
+  const svg85 = (await rows()).find((r) => r.mime === 'image/svg+xml')
+  if (svg85 === undefined) console.log('note  no SVG of the walk\'s is left to read a link\'s headers from')
+  else {
+    const svgLink = (await (await routed('/assets/link', A, { method: 'POST', body: JSON.stringify({ owner: A.id, id: svg85.id }) })).json()).url
+    const served = await fetch(svgLink)
+    console.log(`note  an SVG's 7-day link answers HTTP ${served.status}: ${['content-type', 'content-disposition', 'content-security-policy', 'x-content-type-options', 'cache-control'].map((h) => `${h}: ${served.headers.get(h) ?? '—'}`).join(' · ')}`)
+  }
 
   // another account's id: 404 on all three and on a replace, the row untouched; and signed out, 401
   const asB = await Promise.all([

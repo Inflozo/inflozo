@@ -2,9 +2,9 @@
 title: 'Story 8.5 — Replace, copy URL, download'
 type: 'feature'
 created: '2026-12-09'
-status: 'in-progress'
+status: 'in-review'
 owner_test: pending
-review_loop_iteration: 0
+review_loop_iteration: 1
 baseline_commit: 'd3f03fa20c5f8b2711362b4773cf7b856b486488'
 context: ['{project-root}/_bmad-output/implementation-artifacts/epic-8-context.md']
 ---
@@ -182,6 +182,76 @@ From there you can rename it, download it, copy a link to it, or replace its fil
 - Given 390, 834 or 1440 with S10d open, then nothing scrolls sideways, and axe finds nothing.
 - Given the walk on the real services, then a replace reaches both projects that use the image. Each project's canvas address for it carries the new hash and redirects to a file in the new folder. `readPictures` reads the new hash for both. `asset_usages` still holds both rows (the Epic's exit).
 
+### Review Findings
+
+Five layers: four read the code and the spec, and the fifth ran on the real services (Verification, "Review — what ran"). One decision for the owner
+(Question 4). Every patch below has a check that went red with the fix taken out, except the "leave?" warning, which a headless browser cannot show.
+
+- [x] [Review][Decision] Medium: a library already OVER its space (after a downgrade) can upload a smaller replacement, and is then refused with "needs
+  -50 KB more". `sign` lets a file no bigger than the old one through, while `replace_asset` still refuses any total over the plan. The spec's own two rules
+  disagree here ("room for what it adds, and no more" against "the total … within the plan") → Question 4. A library at exactly its space is unaffected.
+- [x] [Review][Patch] Medium: pressing Escape twice closed S10d in the middle of a replace, and 8.4's delete window in the middle of a delete. A page may
+  refuse only one Escape per real press (Chromium's close watcher), so the second closed the window, and how it ended was never said. A window doing work
+  now reopens itself. Two journeys press Escape twice while the work is held [`image-details.tsx`, `delete-image.tsx`, `assets.spec.mjs`]
+- [x] [Review][Patch] Medium: during a replace, the name could still be renamed and a project's link still followed. A late rename answer would bring the
+  old file back, and the link left the page before the replace said how it ended. Both are held now, like Escape, × and the backdrop. The journey checks
+  that no rename field opens and the editor is never requested [`image-details.tsx`, `assets.spec.mjs`]
+- [x] [Review][Patch] Medium: this tab's own rename or replace (`revised`) was drawn over every later read for the life of the tab. A later rename made in
+  another tab never showed in the picker or the slot's row. A read that starts after this tab's last change is newer, so it now wins
+  (`listImages`, `revisions`). The journey renames the image "elsewhere" and sees the picker and the row follow [`upload-queue.ts`, `assets.spec.mjs`]
+- [x] [Review][Patch] Medium: an image renamed in this tab, chosen in a slot and then deleted came back in that slot under its old name. `forget` cleared it
+  from the queue but not from `revised`. It now clears it there too, and the slot says "No image" [`upload-queue.ts`, `assets.spec.mjs`]
+- [x] [Review][Patch] Low: two identical last calls sent at the same moment, with the first one landing between the second's two reads, got 409 for the
+  second (a regression from 8.5's folder guard). A folder that this call's own image already uses now gets the normal answer: 200 with the image. The test
+  fake now answers each read as it stands when asked, with a hook at the folder read. Red on the Dev commit's server code, green on the fix
+  [`asset-upload.ts`, `asset-upload.test.ts`]
+- [x] [Review][Patch] Low: S10d's read on open picked up a rename or replace made in another tab, but the tile and the picker behind it kept the old name
+  and picture. That read now updates them too (R-170) [`image-details.tsx`, `assets.spec.mjs`]
+- [x] [Review][Patch] Low: when the read after a replace failed, S10d showed the old file's dimensions and its struck size next to the new file. Those facts
+  now disappear, with "We couldn't load this image's details just now." [`image-details.tsx`, `assets.spec.mjs`]
+- [x] [Review][Patch] Low: if a rename or replace took the tile out of the current search or filter, closing S10d sent the keyboard nowhere, and a delete
+  landed on the first image. Both now go to the heading [`image-details.tsx`, `uploader.tsx`, `assets.spec.mjs`]
+- [x] [Review][Patch] Low: closing the tab during a replace gave no "leave?" warning, unlike an upload. The replace now registers its own warning, so an
+  upload that finishes first cannot remove it [`upload-queue.ts`]
+- [x] [Review][Patch] Low: nothing checked that a normal upload sends the customer's own file type and size (`from`), and no test pressed × during a replace.
+  Both are now checked; the first goes red with `from` removed [`assets.spec.mjs`]
+- [x] [Review][Patch] Low: the server calls `replace_asset` by its parameter names, but the RLS gate only called it by position, so renaming either side
+  stayed green. Its exactly-at-the-cap case now calls it by name. The gate also refuses a session changing `replaced_at`, which the hourly count reads.
+  The SQL list of source types is now tied to `SOURCE_MIMES` in `assets.test.ts` [`RLS-TEST.sql` and its copy, `assets.test.ts`]
+- [x] [Review][Patch] Low: two documents claimed more than is true.
+  - DW-439: the check passes a row whose `renditions` has no `original` at all. No such row is ever written. Tightening the check is a migration, so it
+    waits for the next one that changes `assets`.
+  - Copy URL's lifetime: a delete ends the link immediately; a replace ends it when the nightly pass removes the old file (R-329's own words).
+  Now worded exactly in SCHEMA.sql, AD-32, FR-K6 and deferred-work, and both link lifetimes are tested on production by the walk (Verification)
+- [x] [Review][Patch] Low:
+  - the plant's catalogue row still said street.jpg (it uploads garden.jpg);
+  - DW-440's note stated the hourly count as a number instead of naming `UPLOADS_PER_HOUR`;
+  - a test comment contradicted its own assertion;
+  - the plant could fail with a TypeError after creating the account;
+  - S10d's × sat 3px lower than in the frame.
+
+  All five fixed [`doc-audit.py`, `deferred-work.md`, `asset-upload.test.ts`, `plant-assets-85.mjs`, `image-details.tsx`]
+- [x] [Review][Patch] Low: the walk built "each project's canvas address" by hand and read `readPictures` twice on one made-up document. It now also opens
+  each project's editor as production serves it and checks that the image it reads carries the new hash and never the old one. It also tests a name that
+  is not plain ASCII through the real Storage, and records the headers an SVG's 7-day link is served with [`run-verify-assets.mjs`]
+- [x] [Review][Defer] On Safari, Copy URL may always fall back to the field with the URL selected, because it writes to the clipboard only after the link's
+  request has answered. This is untested: no WebKit browser is available here. Added to DW-438 (a real Safari, Story 15.1).
+
+Dismissed, each checked in the code or on production:
+- A replace's last call replayed after a later replace swaps the older file back. Only a forged call from the account's own session can do this, it affects
+  only that account's own image, and the 12-hour staleness guard means the files it names can never be the ones the nightly pass removes.
+- A row whose file has gone is announced as "was deleted". The spec's routes say "a missing row or object is a 404", and that state is a delete that
+  stopped half-way; 8.4's Delete finishes it.
+- `ownImages` dropping a row with no hash: every caller reads through `readImages`, which selects it.
+- S10d's open read racing a rename: nobody can type a new name in the ~200 ms the read takes, and a rename can no longer start during a replace.
+- Download's success and an open editor learning a change are not announced: 7.23b's and 8.4's own precedent, with nothing to say.
+- The Controls review page has no hash: disclosed in the Spec Change Log, and it is a review page.
+- `app-routes.test.ts`: it lists pages, not routes.
+- The Dev evidence was not green on the pushed tree: CI's `check`, which runs the whole keyboard gate, was green on `ecc8b715`, and the walk ran
+  278 PASS 0 FAIL against it on production (below).
+- The 300 ms settle waits before a negative check: each waits for something that arrives within one task.
+- Two "Uploaded" fact styles: the frame draws it at 12.5px, not in mono, as built.
+
 ## Spec Change Log
 
 Dev (2026-12-09) — routine calls beyond the Code Map, each made and said here:
@@ -332,6 +402,71 @@ What run 3's 8.5 lines returned:
 - Resend, Dodo and T1 are not touched: no real project can place an image before Story 9.1 (Question 3), so the theme's half is proven by `readPictures` on the real database and by `deploy-input.test.ts`.
 - **At Dev, what was hit:** production Supabase through `SUPABASE_DB_POOLER_URL` (the Schema read and apply), PostgREST with `SUPABASE_PUBLISHABLE_KEY` (anon's `replace_asset` call refused 42501), and Auth, the database and Storage through the walk. GitHub's API with `GITHUB_TOKEN` read the Schema commit's CI: `check`, `rls` and `deploy` succeeded, and so did the render matrix. Vercel served that deploy; it was not read further at Dev. Resend, Dodo and T1 were not touched.
 
+### Review — what ran (2026-12-09)
+
+- **CI on the Dev head (`ecc8b715`), read with `GITHUB_TOKEN`:** `check` (which runs the whole keyboard gate), `rls` and `deploy` all passed; so did the
+  render matrix. Vercel's production list (`VERCEL_TOKEN`) shows `ecc8b715` READY. The Dev code was live before the walk started.
+- **R-99, production's schema, read-only through `SUPABASE_DB_POOLER_URL`** (on the owner's go in the session, in a `read only` transaction, with the key read
+  inside the process):
+  - `assets` has `source_mime` (text), `source_bytes` (bigint) and `replaced_at` (timestamptz), all nullable, plus `hash`, `h` and `renditions_version`;
+  - the checks `assets_path_is_original`, `assets_source_mime_check` (the four types) and `assets_source_bytes_check` (`> 0`) are in place;
+  - `add_asset` and `replace_asset`: each body equals the migration file's, neither runs as definer, and EXECUTE belongs to `postgres` and `service_role`
+    alone;
+  - `authenticated` may UPDATE only `display_name`;
+  - 7 rows, all 7 with `renditions ->> 'original' = path`.
+
+  Nothing the code writes is missing.
+- **`run-verify-assets.mjs` on `app.inflozo.com` and the hosted Supabase, run 1** (Auth, the database and Storage through `SUPABASE_URL`,
+  `SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_SECRET_KEY`, read inside the launcher's process). It ran from a detached worktree at `ecc8b715`, on the owner's go
+  in the session for at most three runs. Result: **278 PASS, 0 FAIL**, users 29 → 29, and the accounts' rows and files gone. The 8.5 lines:
+  - **The upload keeps the source:** `image/jpeg`, 582068 of 582068. Two projects saved through `/sync` gave both index rows.
+  - **S10d:**
+    - "WebP" with "optimized from JPG", "190 KB" with "was 568 KB" struck, 2400 × 1600 and "Dec 9, 2026";
+    - both projects listed, and its first control focused;
+    - axe found nothing, and nothing hangs off the side, at 1440, 834 and 390.
+  - **Download:** `harbour.webp`, and the page stays. `Content-Disposition: attachment; filename=harbour.webp; filename*=UTF-8''harbour.webp`, and the
+    bytes are the original's.
+  - **Copy URL:** "Copied…7 days", then 200 with no session and the original's bytes. The token's `exp − iat` is 604800 s.
+  - **Replace:**
+    - said; the row keeps its id, name and `created_at`;
+    - a new folder holding exactly its renditions, the new hash, `replaced_at` set, `renditions_version` 1, and the new source;
+    - both index rows stay, and the meter moved by the difference to match `assets_used()` (1737686 → 1553010);
+    - the old files are 4 of 4 still in Storage and named by no row;
+    - `canvas?…&hash=<new>` answers 302 into the new folder, and S10d draws the new file with "replaced";
+    - `readPictures` reads the new hash.
+  - **Refusals:**
+    - the same file: "nothing changed", and nothing sent;
+    - another image's file: "street-again.jpg is already in your library, as street.jpg.";
+    - a growth past the limit: 413 at the sign with `more` 61440, then 413 at the last call, with its folder emptied and the row as it was.
+  - **Rename:** `boats.jpg` in the window, on the tile and in `/assets/list`. A session's update of `hash` gets 42501; its update of `display_name` succeeds.
+  - **Other accounts:** another account's id gets 404 on Copy URL, Rename, Download and a replace, and its row is untouched. Signed out, the three routes
+    answer 401.
+- **On this computer (Node 24), on the Review's tree:**
+  - `bash supabase/tests/run-rls-gate.sh`: exit 0, every `PASS (8.5` line. That includes the call by name and "a customer's own session gets 42501 on its
+    image's `replaced_at`".
+  - `pnpm check`: exit 0.
+  - `tools/keyboard/assets.spec.mjs` whole: 57 passed, twice. Between those two runs, the first draft of the new deleted-slot step failed on its own race: it
+    pressed Delete image before the window had finished its usage check, and focused a tile while the picker's cells, which carry the same ids, were still
+    open. It now waits for both, passed 6 of 6 repeated, and still went red with its fix taken out.
+  - Each new check went red with its fix taken out (three planted runs, grouped so that no reversion hid another in the same journey):
+    - the dropped file's `from`;
+    - Escape twice during a delete and during a replace;
+    - the rename held during a replace;
+    - the project link held. Its first form read the URL before the navigation began and stayed green when planted, so it now watches for the request
+      for the editor's route, and went red;
+    - the open read updating the tile;
+    - the facts after a failed read;
+    - a newer read winning;
+    - a deleted image leaving the slot;
+    - the heading after a search hid the tile.
+
+    `asset-upload.test.ts`' new race went red on the Dev commit's `asset-upload.ts`. Its first form passed there, because the fake never paused that
+    read, so the fake's folder read now waits on the hook down both of its paths.
+- **The Review's own deployment and the walk's new lines** (each project's editor reading the new hash, Copy URL's lifetime after a replace and after a
+  delete, a name that is not plain ASCII through the real Storage, and an SVG link's headers): run after this commit deploys, and recorded in the second
+  Review commit, below.
+- **Not touched:** Resend, Dodo and T1. No real project can place an image before Story 9.1 (Question 3, R-331).
+
 ## Questions for the owner
 
 ### Question 1 — What should Copy URL copy?
@@ -370,6 +505,23 @@ No section you can add to a real project takes one of your own images until the 
 3. **Don't hand-test it.** The automatic tests are enough.
 
 **Ruled: option 1 (owner, 2026-12-09).** R-331: the hand test below is in Story 9.1's card word for word, and on Epic 9's list.
+
+### Question 4 — When a library is over its space, can an image's file be swapped for a smaller one?
+
+A library can end up holding more than its plan allows, for example when a Pro account goes back to Free: Inflozo never deletes your images for you, so it
+stays over. In that state, **Replace file** with a smaller file today sends the file and is then refused with a broken sentence ("needs -50 KB more").
+The story's own two rules disagree here, so it is your call. One says a replace needs room only for what it adds, and a smaller file adds nothing. The
+other says the library must be within its plan after the swap. A library that is exactly full is not affected: a smaller file goes through.
+
+**Example:** after a downgrade your Free library holds 130 MB (the plan allows 100 MB). You replace your 2 MB logo with a 1 MB version. With option 1 the
+logo changes and the library goes down to 129 MB. With option 2 nothing is sent, and the window says "Your library is over its space. Delete images to
+replace one."
+
+1. **A file no bigger than the one it replaces always goes through, even over the space. (RECOMMENDED)** It can only free space, never take it. It needs a
+   small database change, pushed and applied first (R-99), and then the code. A bigger file is still refused while over.
+2. **Over its space, nothing is replaced until images are deleted.** The refusal comes before anything is sent, with the sentence above. Code only.
+
+**Ruled:** _(awaiting the owner)_
 
 ## The hand test that moved to Story 9.1 (Question 3, R-331)
 

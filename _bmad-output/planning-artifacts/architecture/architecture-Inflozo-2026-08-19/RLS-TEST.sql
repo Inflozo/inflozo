@@ -3954,8 +3954,9 @@ begin
     perform public.replace_asset(one, next || '{"hash": "h852"}'::jsonb, 1000);
     raise exception 'FAIL (8.5): a replace took a hash another image holds';
   exception when unique_violation then raise notice 'PASS (8.5): a hash another image holds is 23505'; end;
-  -- (7) exactly the cap: the files move, and the image stays the image
-  r = public.replace_asset(one, next, 201);
+  -- (7) exactly the cap: the files move, and the image stays the image. Called BY NAME, as the server calls it (`replaceAsset`,
+  -- `server/asset-io.ts`, through PostgREST, which matches a function by its parameters' names): a rename on either side is red here
+  r = public.replace_asset(p_id => one, p_row => next, p_cap => 201);
   if r is distinct from '{"replaced": true, "used": 201}'::jsonb then raise exception 'FAIL (8.5): a replace at exactly the cap answered %', r; end if;
   if not exists (select 1 from public.assets where id = one and user_id = a and display_name = 'harbour.jpg' and created_at = made
       and path = a || '/9/original.webp' and renditions = jsonb_build_object('800', a || '/9/800.webp', 'original', a || '/9/original.webp')
@@ -3986,6 +3987,10 @@ begin
     update public.assets set hash = 'mine' where id = '85858585-8501-0000-0000-000000000001';
     raise exception 'FAIL (8.5): a customer''s own session changed its image''s hash';
   exception when insufficient_privilege then raise notice 'PASS (8.5): a customer''s own session gets % on its image''s hash', sqlstate; end;
+  begin
+    update public.assets set replaced_at = null where id = '85858585-8501-0000-0000-000000000001';
+    raise exception 'FAIL (8.5): a customer''s own session changed its image''s replaced_at — the hour''s count could be dodged';
+  exception when insufficient_privilege then raise notice 'PASS (8.5): a customer''s own session gets % on its image''s replaced_at, which the hour counts', sqlstate; end;
   update public.assets set display_name = 'taken' where id = '85858585-8501-0000-0000-000000000003';
   get diagnostics n = row_count;
   if n <> 0 then raise exception 'FAIL (8.5): A renamed another account''s image'; end if;

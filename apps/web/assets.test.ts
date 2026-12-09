@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { ACCEPT, ASSET_WORDS as W, bytesLabel, dayLabel, downloadName, findImages, fit, hashParam, imageMeta, imagesIn, imagesNamed, inFolder, isImageId, isLogo, kindOf, noneFound, objectNames, pictureAt, refusal, renditionWidths, sectionsNaming, SHARE_LINK_DAYS, shrunkFrom, SOURCE_MIMES, sourceLabel, sourceMime, spaceLabel, toastOf, usedLabel } from './lib/assets.ts'
 import { PLANS, storageBytes } from './lib/plan.ts'
 
@@ -210,6 +211,11 @@ test('the chip and the window say how many projects, in the singular for one', (
 
 test('8.5 the customer\'s own file: one of the four an upload accepts, by its type or its name — the same four the migration checks', () => {
   assert.deepEqual([...SOURCE_MIMES], ACCEPT.split(','), 'one list: what may be chosen is what a source may be')
+  // (Story 8.5's Review) and the database's check, as the architecture's SCHEMA.sql holds it (the RLS gate holds the migrations to that file):
+  // a type added to the upload alone would have every upload of it refused 23514 at `add_asset`, over a column only S10d reads
+  const schema = readFileSync(join(import.meta.dirname, '..', '..', '_bmad-output', 'planning-artifacts', 'architecture', 'architecture-Inflozo-2026-08-19', 'SCHEMA.sql'), 'utf8')
+  const checked = /source_mime\s+text check \(source_mime in \(([^)]*)\)\)/.exec(schema)?.[1]
+  assert.deepEqual(checked?.split(',').map((t) => t.trim().replace(/'/g, '')), [...SOURCE_MIMES], 'the migration checks the same four')
   assert.equal(sourceMime({ name: 'harbour.jpg', type: 'image/jpeg' }), 'image/jpeg')
   assert.equal(sourceMime({ name: 'harbour.JPEG', type: '' }), 'image/jpeg')
   assert.equal(sourceMime({ name: 'mark.svg', type: '' }), 'image/svg+xml')

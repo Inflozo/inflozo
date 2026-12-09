@@ -11702,6 +11702,11 @@ origin: Story 8.1's owner test (2026-12-08): step 7, the only look at Safari, wa
 owner: Story 15.1 (the E2E suite), whose card carries it with its id (R-195).
 location: `apps/web/lib/prepare-image.ts` · `apps/web/lib/webp.worker.ts`
 reason: there is no Safari on the owner's machine; CI and the walk run the same encoder in Chromium with `toBlob` answering a PNG, as Safari's does.
+  *(Story 8.5's Review, 2026-12-09, the blind and acceptance reviewers: **and Copy URL's clipboard.** S10d writes the link to the clipboard only after
+  `assets/link` answers (`components/assets/image-details.tsx`' `copy`), and WebKit is believed to refuse a clipboard write once the press's
+  activation has passed an awaited fetch, so Safari may always show the honest fallback, the URL selected in a field with "Copy the URL from here."
+  A hypothesis: no WebKit here (Playwright holds Chromium alone). The usual remedy is `navigator.clipboard.write([new ClipboardItem({ 'text/plain':
+  linkPromise })])` inside the press itself; walk it in a real Safari with the rest of this entry, at Story 15.1.)*
 
 ## Deferred from: code review of spec-8-3-the-quota-meter (2026-12-09)
 
@@ -11712,8 +11717,10 @@ plain: Every night Inflozo clears out leftover image files that no image in anyo
   would see its files cleared the next night.
 status: done 2026-12-09 (Story 8.5)
 resolution: Story 8.5's Schema (2026-12-09), the check's form: `20261209120200_asset_replace.sql` adds `assets_path_is_original check
-  (renditions ->> 'original' = path)`, read on production first (7 rows of 7 held it) and applied through the pooler on the owner's go, so `path` can
-  never name a file the nightly pass may take; the pass itself is unchanged. The RLS gate's 8.5 block refuses a row whose `path` is not its original
+  (renditions ->> 'original' = path)`, read on production first (7 rows of 7 held it) and applied through the pooler on the owner's go, so a row that
+  names an original names it as `path`, and `path` never names a file the nightly pass may take; the pass itself is unchanged. *(Story 8.5's Review: a
+  row naming no original at all passes, as a CHECK lets NULL through; none is written — only the service role inserts, from one map that always
+  names it — and the deploy refuses one (DW-345). Tightening it to `is not distinct from` is a migration, left for the next that touches `assets`.)* The RLS gate's 8.5 block refuses a row whose `path` is not its original
   (23514), and Story 8.5's Dev writes both from one map in the upload and in a replace (`server/asset-upload.ts`).
 severity: medium
 origin: Story 8.3's Review (2026-12-09). `uncounted_asset_objects` treats a file as named when some row's `renditions` holds it, and never reads
@@ -11737,7 +11744,7 @@ owner: Story 15.8 (the Test → Live cutover), where accounts that are not the o
 location: `apps/web/server/asset-upload.ts` (`sign`) · `apps/web/lib/artifact-sweep.ts` (pass 5) · the `assets` bucket's settings
 reason: nobody but the owner has an account before launch; the fixes (a per-object size limit on the bucket, counting what is signed, more than one
   batch a night) are a Storage change or a migration, which 8.3's spec puts under "Ask First".
-  *(Story 8.5's Dev, 2026-12-09: **and a replace counts once per image in the hour.** The hour's 300 now counts the rows made in the hour and the rows
+  *(Story 8.5's Dev, 2026-12-09: **and a replace counts once per image in the hour.** The hour's limit (`UPLOADS_PER_HOUR`) now counts the rows made in the hour and the rows
   replaced in it (`replaced_at`, `tooMany` in `server/asset-upload.ts`), but `replaced_at` holds only an image's last replace, so one image replaced
   again and again counts once — each replace signs a fresh folder, and the old files wait a day for the pass. The same bound, the same owner: count
   what is signed, or keep a replace log, at Story 15.8.)*

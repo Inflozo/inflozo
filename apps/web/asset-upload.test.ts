@@ -32,22 +32,34 @@ function world({ down = null, plan = 'free' }: { down?: 'count' | 'all' | 'total
   const objects = new Map<string, Object_>()
   const signed: string[] = []
   const code = { code: 'XX000' }
+  /** Story 8.5's Review — run just before `done`'s folder read is answered: a test lands another call there */
+  const hooks = { beforeFolder: async () => {} }
   const table = () => {
-    let found: Row[] = rows
+    // read as it stands when the query is answered, as Postgres does
+    const filters: ((r: Row) => boolean)[] = []
+    const found = () => rows.filter((r) => filters.every((f) => f(r)))
+    let folder = false
     // the columns asked for, as PostgREST answers them (a count's `id` is never read back)
     let columns: string[] | null = null
     const pick = (r: Row) => (columns === null ? r : Object.fromEntries(columns.map((c) => [c, r[c as keyof Row]])))
     const query = {
       select: (asked?: string) => ((columns = asked === undefined ? null : asked.split(',').map((c) => c.trim())), query),
-      eq: (column: keyof Row, value: unknown) => ((found = found.filter((r) => r[column] === value)), query),
-      in: (column: keyof Row, values: unknown[]) => ((found = found.filter((r) => values.includes(r[column]))), query),
-      gte: (column: 'created_at' | 'replaced_at', value: string) => ((found = found.filter((r) => (r[column] ?? '') >= value)), query),
+      eq: (column: keyof Row, value: unknown) => (filters.push((r) => r[column] === value), query),
+      in: (column: keyof Row, values: unknown[]) => (filters.push((r) => values.includes(r[column])), query),
+      gte: (column: 'created_at' | 'replaced_at', value: string) => (filters.push((r) => (r[column] ?? '') >= value), query),
       // only the trailing `%` PostgREST is asked for here (`done`'s folder guard)
-      like: (column: 'path', pattern: string) => ((found = found.filter((r) => typeof r[column] === 'string' && r[column].startsWith(pattern.slice(0, -1)))), query),
+      like: (column: 'path', pattern: string) => ((folder = true), filters.push((r) => typeof r[column] === 'string' && r[column].startsWith(pattern.slice(0, -1))), query),
       order: () => query,
       limit: () => query,
-      maybeSingle: async () => (down === 'all' ? { data: null, error: code } : { data: found[0] === undefined ? null : pick(found[0]), error: null }),
-      then: (answer: (a: unknown) => unknown) => Promise.resolve(down === null ? { data: found.map(pick), count: found.length, error: null } : { data: null, count: null, error: code }).then(answer),
+      maybeSingle: async () => {
+        if (folder) await hooks.beforeFolder()
+        const [first] = found()
+        return down === 'all' ? { data: null, error: code } : { data: first === undefined ? null : pick(first), error: null }
+      },
+      then: (answer: (a: unknown) => unknown) =>
+        (folder ? hooks.beforeFolder() : Promise.resolve())
+          .then(() => (down === null ? { data: found().map(pick), count: found().length, error: null } : { data: null, count: null, error: code }))
+          .then(answer),
     }
     return query
   }
@@ -92,7 +104,7 @@ function world({ down = null, plan = 'free' }: { down?: 'count' | 'all' | 'total
     return plan
   }
   return {
-    rows, objects, signed, add, replace, db,
+    rows, objects, signed, add, replace, db, hooks,
     ask: (call: unknown, userId = OWNER, with_ = add, swap = replace) =>
       answerAsset({ db: session(userId), userId, plan: planOf, bucket: bucket as unknown as AssetWorld['bucket'], add: with_, replace: swap }, AssetCall.parse({ owner: userId, ...(call as object) })),
     /** a row of this size, with no files, as the walk plants one */
@@ -496,7 +508,7 @@ test('8.5 replace: its own file again is `same` and nothing is signed for; anoth
   assert.deepEqual(await w.ask({ intent: 'sign', hash: H2, mime: 'image/webp', w: 1600, bytes: 320, replaces: street }), { status: 404, body: null })
   assert.deepEqual(await w.ask(last(id, street)), { status: 404, body: null })
   assert.equal(stranger.hash, D4, 'theirs untouched')
-  // one deleted meanwhile, after its sign: 404, and its folder emptied, for no row names it
+  // one deleted meanwhile, after its sign: 404 before the swap, and its folder left for the nightly pass, for no row names it
   w.rows.splice(w.rows.findIndex((r) => r.id === image), 1)
   assert.deepEqual(await w.ask(last(id, image)), { status: 404, body: null })
   assert.equal([...w.objects.keys()].filter((p) => p.startsWith(`${OWNER}/${id}/`)).length, 3, 'a 404 before the swap empties nothing: no call has looked at the folder')
@@ -582,6 +594,25 @@ test('8.5 a folder another row already names is no upload\'s: a last call naming
   assert.deepEqual(await w.ask(last(home, second, { hash: 'e5'.repeat(32) })), { status: 409, body: null }, 'as another image\'s replace')
   assert.equal([...w.objects.keys()].filter((p) => p.startsWith(`${OWNER}/${home}/`)).length, 3, 'the image\'s files are all there')
   assert.equal(w.rows.find((r) => r.id === second)?.hash, 'd4'.repeat(32))
+})
+
+test('8.5 the same last call twice at once, the first landing whole between the second\'s two reads: the second is answered with the row, never 409 — an upload\'s and a replace\'s', async () => {
+  // (Story 8.5's Review) the second asks "was this answered?" before the first has written, and reads the folder after it has: that row
+  // is this call's own, so the folder guard must answer it, as a call sent twice is
+  const w = world()
+  const id = await sent(w)
+  w.hooks.beforeFolder = async () => ((w.hooks.beforeFolder = async () => {}), void (await w.ask(done(id))))
+  const answer = await w.ask(done(id))
+  assert.deepEqual([answer.status, (answer.body as { asset: Row }).asset.id], [200, id])
+  assert.equal(w.rows.filter((r) => r.id === id).length, 1)
+  assert.equal(w.objects.size, 4, 'its files kept')
+  const r = world()
+  const image = await uploaded(r)
+  const folder = await replacing(r, image)
+  r.hooks.beforeFolder = async () => ((r.hooks.beforeFolder = async () => {}), void (await r.ask(last(folder, image))))
+  const swapped = await r.ask(last(folder, image))
+  assert.deepEqual([swapped.status, (swapped.body as { asset: Row }).asset.id, (swapped.body as { asset: Row }).asset.hash], [200, image, H2])
+  assert.equal([...r.objects.keys()].filter((p) => p.startsWith(`${OWNER}/${folder}/`)).length, 3, 'the image\'s new files kept')
 })
 
 test('8.5 too many: an image replaced in the hour counts as one uploaded does — at the sign, and at the last call where the folder is emptied', async () => {

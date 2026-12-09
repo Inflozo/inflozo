@@ -120,6 +120,8 @@ try {
   const rowOf = (name) => landed.find((r) => r.display_name === name)
   check('each row keeps the customer’s own file: a JPG, of the size on disk', PHOTOS.every((f) => rowOf(f)?.source_mime === 'image/jpeg' && rowOf(f)?.source_bytes === sizes[f]), landed.map((r) => `${r.display_name} ${r.source_mime} ${r.source_bytes}`))
   const harbour = rowOf('harbour.jpg')
+  // (Story 8.5's Review) nothing below can be planted without it: say so, rather than fail on a missing id part-way
+  if (harbour === undefined) throw new Error('harbour.jpg did not land, so no project was planted: delete the account and run this again')
 
   const orbit = await seed({ email: EMAIL, name: 'Orbit Weekly' })
   const field = await seed({ email: EMAIL, name: 'Field Notes' })

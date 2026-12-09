@@ -138,7 +138,8 @@ export function Library({ owner, images, pictures, capMb }: { owner: string; ima
   // Story 8.5 — and one found deleted elsewhere (any of S10d's calls answering 404) goes the same way, said as what happened
   const deleted = (tile: Tile, words = W.deleted(tile.display_name)) => {
     const at = shown.findIndex((t) => t.id === tile.id)
-    const next = shown[at + 1] ?? shown[at - 1]
+    // (Story 8.5's Review) an image a rename or a replace took out of the search or the filter is not shown: the heading, never the first
+    const next = at === -1 ? undefined : (shown[at + 1] ?? shown[at - 1])
     landing.current = next === undefined ? HEADING : tileId(next.id)
     setGone((was) => new Set([...was, tile.id]))
     forget(tile.id)

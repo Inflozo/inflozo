@@ -171,9 +171,15 @@ async function done({ db, userId, plan, bucket, add, replace }: AssetWorld, call
   // STORY 8.5 — AND A FOLDER ANOTHER ROW ALREADY NAMES IS NO UPLOAD'S. Since a replace, a row's files need not be in its own id's folder,
   // so a call naming such a folder would put a second row on the first's files, and one's delete would take the other's. Nothing is
   // emptied: they are that row's.
-  const taken = await db.from('assets').select('id').eq('user_id', userId).like('path', `${folder}/%`).limit(1)
+  // (Story 8.5's Review) Unless that row is this call's own image: the same last call sent twice at once, the first's write landing between
+  // this one's two reads, is answered as a call sent twice is.
+  const taken = await db.from('assets').select(`${TILE}, path, stored_bytes`).eq('user_id', userId).like('path', `${folder}/%`).limit(1).maybeSingle<Held>()
   if (taken.error) return unread('the library could not be read', taken.error)
-  if (taken.data.length > 0) return { status: 409, body: null }
+  if (taken.data !== null && taken.data.id !== (replaces ?? id)) return { status: 409, body: null }
+  if (taken.data !== null) {
+    const room = await readRoom({ db, plan })
+    return { status: 200, body: { asset: tileOf(taken.data), ...(room && { room }) } }
+  }
 
   const { data: stored, error } = await bucket.list(folder)
   if (error || stored === null) return unread('a folder could not be listed', error)

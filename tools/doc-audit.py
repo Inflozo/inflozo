@@ -795,7 +795,7 @@ DOCS = [
   "chips. --check only says whether the address exists. WRITES TO PRODUCTION and deletes nothing, so it needs the owner's go "
   'in that session; keys through --env-file, none printed.'),
  ('tools/probe/plant-assets-85.mjs', 'tool', 'Story 8.5 owner-test plant',
-  "Story 8.5's Deploy: makes the account the owner's manual test signs in as — harbour.jpg and street.jpg uploaded through the "
+  "Story 8.5's Deploy: makes the account the owner's manual test signs in as — harbour.jpg and garden.jpg uploaded through the "
   "app's own Upload, each row keeping the customer's own file (source type and size), and two projects (Orbit Weekly, Field "
   "Notes) whose Home pages are saved through the app's own save naming harbour.jpg, so the usage index is written by the code "
   "under test — and checks the sources, the index's rows, the chip and S10d opened on the harbour, and that lighthouse.jpg and "

@@ -75,13 +75,18 @@ export const isForgotten = (id: string) => forgotten.has(id)
 /** …and the toast's View, which has nowhere left to go */
 export function forget(id: string) {
   forgotten.add(id)
-  set({ added: state.added.filter((t) => t.id !== id), ...(state.toast?.tile === id ? { toast: null } : {}) })
+  // (Story 8.5's Review) and out of `revised`, which a slot naming it would otherwise still draw
+  set({ added: state.added.filter((t) => t.id !== id), revised: new Map([...state.revised].filter(([k]) => k !== id)), ...(state.toast?.tile === id ? { toast: null } : {}) })
 }
 
+/** Story 8.5's Review — how many times this tab has revised an image: a read begun before the last of them is older than it */
+let revisions = 0
 /** STORY 8.5 — an image this tab renamed or replaced, as the server answered it: over its tile in `added`, and in `revised`, which the page
- *  and the picker's last read are drawn through (`revisedOver`). Never read again for it, as an upload is not (8.1's Review). */
+ *  and the picker's last read are drawn through (`revisedOver`). Never read again for it, as an upload is not (8.1's Review); a read begun
+ *  after it, which is newer, takes its place (`listImages`, Story 8.5's Review). */
 export function revise(owner: string, tile: Tile) {
   if (state.owner !== owner) set({ ...NOTHING, owner })
+  revisions += 1
   set({ revised: new Map([...state.revised, [tile.id, { ...state.revised.get(tile.id), ...tile }]]), added: state.added.map((t) => (t.id === tile.id ? { ...t, ...tile } : t)) })
 }
 /** …an image as it now is: what was read, with what this tab has since made of it */
@@ -242,9 +247,15 @@ async function send<T>(route: 'delete' | 'rename' | 'link', body: object): Promi
 
 /** STORY 8.2 — the account's library as it is now, newest first: every image, or those of `ids` */
 export async function listImages(owner: string, ids?: readonly string[]): Promise<LibraryImage[]> {
+  const since = revisions
   const answer = await fetch(`${at('list')}?${new URLSearchParams({ owner, ...(ids && { ids: ids.join() }) })}`, { signal: AbortSignal.timeout(QUIET_MS) })
   if (!answer.ok) throw new Answered(answer.status)
-  return (await answer.json()).images
+  const images: LibraryImage[] = (await answer.json()).images
+  // (Story 8.5's Review) A READ BEGUN AFTER THIS TAB'S LAST REVISION IS NEWER THAN IT, so it wins in `revised`: a rename or a replace made
+  // elsewhere since is drawn by the page and the picker too, never covered by what this tab made earlier
+  const newer = since === revisions && state.owner === owner ? images.filter((i) => state.revised.has(i.id)) : []
+  if (newer.length > 0) set({ revised: new Map([...state.revised, ...newer.map((i) => [i.id, i] as const)]) })
+  return images
 }
 
 /** STORY 8.4 — where one image is used: the index's projects and `also`'s (the ones this browser's own copy names it in), with their
@@ -294,6 +305,10 @@ export async function replaceImage(owner: string, image: Tile, file: File, capMb
   const said = (words: string): Replacement => ({ tile: null, words })
   const refused = refusal(file, capMb)
   if (refused !== null) return said(refused)
+  // (Story 8.5's Review) the browser's own "leave?", as an upload's: closing the tab now drops the replace part-way. Its own listener, so an
+  // upload's run ending meanwhile does not take it away
+  const hold = (event: BeforeUnloadEvent) => event.preventDefault()
+  window.addEventListener('beforeunload', hold)
   try {
     told({ step: 'optimizing' })
     const prepared = await prepareImage(file)
@@ -322,6 +337,8 @@ export async function replaceImage(owner: string, image: Tile, file: File, capMb
     const room = roomNow(owner)
     if (error.status === 413 && typeof more === 'number' && room !== null) return said(W.noRoomMore(name, more, roomLeft(room)))
     return said(error.status === 401 ? W.signedOutReplace : error.status === 429 ? W.tooMany : W.notReplaced(image.display_name))
+  } finally {
+    window.removeEventListener('beforeunload', hold)
   }
 }
 

@@ -13,7 +13,7 @@ import { initialOf } from '@/lib/data-group'
 import { canvasPath } from '@/lib/editor'
 import { localUses } from '@/lib/local-store'
 import { followSigned, followsHere, SIGNED_WORDS } from '@/lib/signed-download'
-import { Answered, downloadOf, linkOf, listImages, renameImage, replaceImage, revise, usageOf } from '@/lib/upload-queue'
+import { Answered, downloadOf, HEADING, linkOf, listImages, renameImage, replaceImage, revise, usageOf } from '@/lib/upload-queue'
 import type { LibraryImage } from '@/server/asset-list'
 import type { Tile } from '@/server/asset-upload'
 import type { Using } from '@/server/asset-usage'
@@ -92,6 +92,8 @@ export function ImageDetails({ owner, tile, pictures, capMb, back, onClose, onDe
         if (!alive) return
         if (found === undefined) return gone()
         setImage((was) => ({ ...was, ...found }))
+        // (Story 8.5's Review) changed in another tab since the page was drawn: the tile and the picker are told too, as one name for one thing
+        if (found.hash !== tile.hash || found.display_name !== tile.display_name) revise(owner, found)
         setRead('read')
       },
       () => alive && setRead('failed'),
@@ -212,7 +214,11 @@ export function ImageDetails({ owner, tile, pictures, capMb, back, onClose, onDe
         setImage((was) => ({ ...was, ...found }))
         revise(owner, found)
       },
-      () => {},
+      // (Story 8.5's Review) and where they cannot be read, the old file's facts are not drawn beside the new file: they go, and it says so
+      () => {
+        setImage(({ id, display_name, bytes, mime, hash }) => ({ id, display_name, bytes, mime, hash }))
+        setRead('failed')
+      },
     )
   }
 
@@ -235,10 +241,14 @@ export function ImageDetails({ owner, tile, pictures, capMb, back, onClose, onDe
           if (naming !== null && !saving) stopNaming()
         }}
         onClose={() => {
+          // (Story 8.5's Review) a second Escape is not refused: a close watcher lets a page refuse one cancel per user activation, and
+          // Escape is none. A replace on its way opens the window again, so it still says how the replace ended
+          if (busy === 'replace') return dialog.current?.showModal()
           // the browser gives the keyboard's place back to what had it as the window opened, at once; where it could not (a menu's row,
-          // the toast's View, gone since), it goes to `back`. Never taken from where it has moved since: this event arrives a task later
+          // the toast's View, gone since), it goes to `back` — or, where a rename or a replace has taken that tile out of a search or a
+          // filter, to the heading. Never taken from where it has moved since: this event arrives a task later
           const at = document.activeElement
-          if (at === null || at === document.body || dialog.current?.contains(at)) document.getElementById(back)?.focus()
+          if (at === null || at === document.body || dialog.current?.contains(at)) (document.getElementById(back) ?? document.getElementById(HEADING))?.focus()
           onClose()
         }}
         aria-label={W.details(image.display_name)}
@@ -261,7 +271,9 @@ export function ImageDetails({ owner, tile, pictures, capMb, back, onClose, onDe
                   type="button"
                   id={`${id}-name`}
                   aria-label={W.rename(image.display_name)}
-                  onClick={() => setNaming(image.display_name)}
+                  // (Story 8.5's Review) not while the others are at work: a rename answered after a replace would draw the old file back
+                  aria-disabled={working || undefined}
+                  onClick={() => working || setNaming(image.display_name)}
                   className={`flex min-w-0 max-w-full cursor-text items-center gap-[6px] self-start rounded-sm text-left ${ring}`}
                 >
                   <span className="truncate border-b border-dashed border-line-strong text-[15px] font-semibold text-ink">{image.display_name}</span>
@@ -298,7 +310,7 @@ export function ImageDetails({ owner, tile, pictures, capMb, back, onClose, onDe
                 {saving ? W.saving : named}
               </span>
             </div>
-            <button type="button" aria-label={W.close} onClick={close} aria-disabled={busy === 'replace' || undefined} className={`-m-1 mt-px shrink-0 rounded-sm p-1 text-ink-soft hover:text-ink coarse:min-h-11 coarse:min-w-11 ${ring}`}>
+            <button type="button" aria-label={W.close} onClick={close} aria-disabled={busy === 'replace' || undefined} className={`-m-1 -mt-0.5 shrink-0 rounded-sm p-1 text-ink-soft hover:text-ink coarse:min-h-11 coarse:min-w-11 ${ring}`}>
               <X size={16} />
             </button>
           </div>
@@ -351,7 +363,13 @@ export function ImageDetails({ owner, tile, pictures, capMb, back, onClose, onDe
               <ul className="-mx-[11px] flex flex-col">
                 {check.projects.map((p) => (
                   <li key={p.id}>
-                    <Link href={canvasPath(p.id)} className={`flex items-center gap-[9px] rounded-sm p-[8px_11px] transition-colors duration-160 hover:bg-paper coarse:min-h-11 ${ring}`}>
+                    <Link
+                      href={canvasPath(p.id)}
+                      // (Story 8.5's Review) a replace on its way keeps the page, as Escape and × wait for it: it ends here, and says how
+                      aria-disabled={busy === 'replace' || undefined}
+                      onClick={(event) => busy === 'replace' && event.preventDefault()}
+                      className={`flex items-center gap-[9px] rounded-sm p-[8px_11px] transition-colors duration-160 hover:bg-paper coarse:min-h-11 ${ring}`}
+                    >
                       <span aria-hidden style={{ background: p.pack.accent, color: p.pack.surface }} className="inline-flex size-[17px] shrink-0 items-center justify-center rounded-[4px] text-[9px] font-semibold">
                         {initialOf(p.name)}
                       </span>

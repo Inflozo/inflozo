@@ -453,7 +453,9 @@ create table public.assets (
   source_bytes  bigint check (source_bytes > 0),
   replaced_at   timestamptz,
   unique (user_id, hash, renditions_version),
-  -- Story 8.5 (DW-439): `path` is always the original's name, so it never names a file the nightly pass may take.
+  -- Story 8.5 (DW-439): a row that names an original names it as `path`, so `path` never names a file the nightly pass may take.
+  -- A row naming no original passes, as a CHECK lets NULL through (8.5's Review); none is written: only the service role inserts, from
+  -- one map that always names it (`server/asset-upload.ts`), and the deploy refuses such a row (DW-345).
   constraint assets_path_is_original check (renditions ->> 'original' = path)
 );
 create index on public.assets (user_id, created_at desc);
