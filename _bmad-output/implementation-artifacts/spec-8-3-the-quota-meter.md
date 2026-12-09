@@ -2,8 +2,8 @@
 title: 'Story 8.3 — The quota meter'
 type: 'feature'
 created: '2026-12-09'
-status: 'in-review'
-owner_test: pending
+status: 'done'
+owner_test: passed
 review_loop_iteration: 0
 baseline_commit: '3ea7fcd738a729d2d59e04a7fad531ffb04ae996'
 context: ['{project-root}/_bmad-output/implementation-artifacts/epic-8-context.md']
@@ -339,3 +339,16 @@ flowers). The story is live on `app.inflozo.com` (`dpl_367rJaga7TV7DRhVoXfRp1oQs
    `lighthouse.jpg` onto the page. **See:** a line that says it wasn't uploaded because the library is full.
 7. **URL:** `https://app.inflozo.com/controls`, still `umngkmr+full83@gmail.com`. **Do:** in the panel on the right press **Content**, then at **Picture** press **Replace**. **See:** the account's images, and the same card where the upload box was.
    **Do:** press an image. **See:** it becomes the section's picture, because a full library still works.
+
+## Owner's test findings
+
+**Owner's test (owner, 2026-12-09): passed.** The owner replied *"passed"* on the deployed site, `https://app.inflozo.com` (`dpl_367rJaga7TV7DRhVoXfRp1oQsPVQ`). No findings.
+
+**What production showed before the record** (`SUPABASE_URL`, `SUPABASE_SECRET_KEY` through `--env-file`, read only; times UTC, 2026-12-09):
+- **Step 2:** `garden.jpg` in his own library at 06:51:11 (seven images now).
+- **Steps 4 and 5:** `umngkmr+room83@gmail.com` signed in at 06:52:00, and `logo.svg` landed at 06:53:10; no `lighthouse.jpg` row, as a refusal leaves none.
+- **Steps 6 and 7:** `umngkmr+full83@gmail.com` signed in at 06:55:06, its three images unchanged and nothing added.
+- Steps 1 and 3, the refusals' words and the picker leave no row, so they are recorded on the owner's word.
+
+**Clean-up, on his in-session go ("1. Delete both (RECOMMENDED)"):** each account's folder emptied first (5 files and 11 files, 0 left), then both accounts deleted through the Auth Admin API, no
+row left; users 31 → 29, his own account untouched.
