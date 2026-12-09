@@ -5450,6 +5450,9 @@ below the cap; **Inflozo never auto-deletes** (UX-DR7)
 **And** *(DW-437, from Story 8.1's Create, 2026-12-08)* bytes in the `assets` bucket that no row counts — an upload abandoned part-way, or written
 straight to Storage by its owner — cannot hold room the meter does not see for good; and the three other ways round the upload route DW-437 names
 (a file's size and type, the hour's limit, an ended session) are each closed or accepted there by name *(from 8.1's Review)*.
+*(This story's Create, 2026-12-09: the meter is in the side menu under Assets on every page, as the frames draw it, and says "48 MB of 100 MB" on Free too, where S3b and S3c draw
+"48 MB used". DW-437: the `assets` bucket becomes the server's alone and a nightly pass clears what no image accounts for; a file's size and type and the hour's limit are accepted. Two
+migrations. "Until the user deletes below the cap" waits for Story 8.4's delete.)*
 
 **FRs:** FR-K3. · **Frame:** `S10 Assets.dc.html` S10a. · **Owner test:** yes.
 
@@ -5474,7 +5477,9 @@ canvases, and **compile blocks until resolved**
 **And** the delete-in-use confirm is S10c's, serious, and **opens with focus on the cancelling action** (UX-DR14).
 *(For this story's Create, from Story 8.2's Review, 2026-12-09: an open editor keeps each image it has drawn until it is closed (`knownImages`, `editor.tsx`), so it must be told
 of one that is deleted; and the Assets page and the Image Picker both draw what this tab uploaded from the queue's `added`, so a deleted image comes out of that too. A slot whose
-image is gone says "No image" and has no **Remove image**, which "until resolved" above will need.)*
+image is gone says "No image" and has no **Remove image**, which "until resolved" above will need. And from Story 8.3's Create, the same day: a deleted image gives its room back at
+once, so the meter moves with no reload and a full library takes uploads again; the customer's own session no longer reaches the `assets` bucket, so the server deletes the files, through
+`server/asset-io.ts`; and 8.3's card says nothing of deleting to make room, which from this story it can.)*
 
 **FRs:** FR-K4. · **Frame:** `S10 Assets.dc.html` S10c. · **Owner test:** yes.
 
@@ -5495,7 +5500,8 @@ So that every project using it updates at once.
 column holds, so a migration and one line in 8.1's upload; the toast's View becomes the way in here; and no image has a lasting address to copy, since
 every bucket is private (AD-32). And from Story 8.2's, the same day: the editor's image row also says Replace, as the Sidebar Kit draws it, for choosing another
 image in one section, while this one swaps the file everywhere: one word for two things (R-170). And from 8.2's Review, 2026-12-09: an open editor keeps each image's name, size and
-sizes until it is closed (`knownImages`, `editor.tsx`), so it must be told of one renamed or replaced.)*
+sizes until it is closed (`knownImages`, `editor.tsx`), so it must be told of one renamed or replaced. And from Story 8.3's Create, the same day: a replace needs room too, and the meter
+moves with it; and a file no row's `renditions` names is removed by the nightly pass, so the row names the new files before the day is out and the old ones are let go.)*
 
 **FRs:** FR-K6. · **Frame:** `S10 Assets.dc.html` S10d. · **Owner test:** yes.
 
@@ -10048,7 +10054,8 @@ So that a board that ships with no admin does not ship with no one who can grant
 board**
 **And** *(moved from Story 8.1 by its Create, 2026-12-08, word for word, R-195)* because the client may write Storage directly,
 **`suggestion-images` are sanitised again server-side before approval can be granted**, since one user's file reaches every visitor there — with
-DOMPurify under 8.1's named configuration
+DOMPurify under 8.1's named configuration *(Story 8.3's Create, 2026-12-09: `assets` becomes the server's bucket alone; this one's two policies still let a signed-in user write to it, so
+this story decides whether it follows)*
 **And** the claim lives on the user row and **survives the Test → Live cutover**, which migrates suggestions and
 votes — an admin claim that did not migrate would leave the live board unmoderated on day one
 **And** further admins are granted by an existing admin.
@@ -10142,6 +10149,7 @@ So that I do not have to go looking.
 **Then** it surfaces a **connected sites strip with health badges** showing "3 of 10", an **asset quota meter**,
 and a **"What's new" changelog popover**
 **And** the strip matches B25.
+*(For this story's Create, from Story 8.3's, 2026-12-09: the meter is in the side menu, the only place S3 draws one, so the dashboard has it already.)*
 
 **FRs:** FR-B6. · **Frame:** `B Missing Surfaces.dc.html` B25 · `S3 Dashboard.dc.html` S3a. · **Owner test:**
 yes.

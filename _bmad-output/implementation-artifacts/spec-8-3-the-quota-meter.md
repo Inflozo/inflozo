@@ -1,0 +1,194 @@
+---
+title: 'Story 8.3 — The quota meter'
+type: 'feature'
+created: '2026-12-09'
+status: 'ready-for-dev'
+owner_test: pending
+review_loop_iteration: 0
+context: ['{project-root}/_bmad-output/implementation-artifacts/epic-8-context.md']
+---
+
+## In plain English
+
+A thin bar under **Assets** in the side menu now shows how much of your image space you have used, such as "48 MB of 100 MB". An image that does not fit is not uploaded: its line says how much
+room it needs and how much is left, and a card offers Pro. When the space is full, uploading is switched off and every image you have stays exactly where it is.
+
+<frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
+
+## Intent
+
+**Problem:** every plan has a limit on image space, and nothing shows it or holds anyone to it. Bytes can also sit in Storage that no image in the library accounts for (DW-437).
+
+**Approach:** the frames' meter under Assets in the side menu, on every page of the app. The server refuses an upload that would pass the plan's limit, with D4b's upgrade card. The `assets`
+bucket becomes the server's alone, and a nightly pass clears what no image accounts for.
+
+## Boundaries & Constraints
+
+**Always:**
+- **What counts is `assets.stored_bytes`**, every size kept of every image (AD-32), and nothing else: never a deploy's zip, an export or a saved original theme.
+- **The server decides, twice:** before anything is sent, and where the row is written, in one step no second call can slip past. The browser only shows.
+- **The meter's number is always one the server gave:** the page's as it loads, then the upload's last answer. The browser adds nothing up, and no page is read again for it (8.1's Review).
+- **The limits have one home,** `lib/plan.ts`. A plan that could not be read is never treated as Free here: "didn't upload", never "Go Pro".
+- **Inflozo never deletes an image for the customer.** A full library is read-only for uploads alone: its images are found, chosen and shipped as before.
+- **One prompt, one look:** D4b's card, once on a surface however many files were refused. Pro has no Go Pro to press.
+
+**Ask First:**
+- Any database or Storage change beyond the two migrations below; any new package; the content-security policy.
+
+**Never:**
+- Delete (8.4) and replace (8.5); the Upgrade Sheet, the Over-Limit Sheet and Billing's meters (Epic 12). Go Pro goes to `/billing`, as every one does until then.
+- A notification or an email about space. A limit per project.
+
+## I/O & Edge-Case Matrix
+
+| Scenario | Input / State | Expected Output / Behavior | Error Handling |
+|---|---|---|---|
+| The meter | Free, 48 MB stored | "48 MB of 100 MB" under Assets on every page with the side menu, the bar 48% full | the number unread: no meter, never a zero; uploading still works |
+| Pro, or past due | 312 MB | "312 MB of 5 GB" | N/A |
+| None yet | | "0 MB of 100 MB" | N/A |
+| Nearly full | 90% or more | The bar turns gold. Never "100 MB of 100 MB" while there is room: what is used rounds down | N/A |
+| A phone | `/assets` at 390 | The meter is in ☰, as S3 draws it, and at the top of this page | N/A |
+| A file lands | on Assets, or in the editor's picker | The meter moves at once | one sent from another tab: at the next page load |
+| It just fits | 1 MB left, 1 MB needed | Uploaded; the library is now full | N/A |
+| It does not fit | 200 KB left, 610 KB once optimized | Nothing sent. Its line says both; the card is under the lines while one such line is there | the files behind it go on, for a smaller one may fit |
+| The same image again | it would not fit, and is there already | "already in your library" | N/A |
+| Full, or over | 312 MB of 100 MB | The card. Upload greyed, still reached by Tab, its reason read out. No drop zone while files are dragged over | a file dropped: a line says why; nothing optimized or sent |
+| It fills part-way | five files, the second takes the last of it | The three behind are refused at once | N/A |
+| The picker, full | | Its images as ever; the card where the drop box was | as above |
+| Filled meanwhile | from another tab, before the last call | No row, its files removed, its line says both figures, the meter as it now is | N/A |
+| Two last calls at once | room for one | One row; the other as above | N/A |
+| The plan, or the total, unread | at an upload | "didn't upload", **Try again** | 502 |
+| Pro, full | | "Pro includes 5 GB of images.", no button | N/A |
+| Abandoned | the tab closed part-way | Its files are gone from Storage the night after they are a day old | a file younger than that, or one a row names, is never touched |
+| Straight to Storage | a signed-in customer's own token, in their own folder | Write, overwrite, list, read and delete: all refused | the control: the app's own upload and tiles work |
+| An ended session | its token, not yet expired | Refused at Storage and at the app's routes | N/A |
+
+</frozen-after-approval>
+
+## Code Map
+
+`{A}` is `apps/web/app/(app)/app/(authed)`.
+
+**Change:**
+- `apps/web/server/asset-upload.ts` — `sign` (:82) and `done` (:102). `sign` checks `already` before room. Storage (:93, :110) is on the caller's session: hand it in through `AssetWorld`.
+- `apps/web/server/asset-io.ts` — the upload's one service-role file, held to one insert by `server-wiring.test.ts:932`. It gains the bucket.
+- `{A}/assets/upload/route.ts` — hands in the plan, read strictly. `{A}/canvas/route.ts:69` — signs a tile on the session; the bucket comes from `asset-io.ts`, the row still by RLS.
+- `apps/web/components/shell/shell.tsx` — `nav` (:416) draws ☰ too; `UploadButton` (:135), in the bar and at 390. **`server-wiring.test.ts:868` counts the exact string `<ShellUserContext value={user}>{children}</ShellUserContext>`,
+  so a second context goes outside it.** The editor's branch (:370) needs that context as well, for the picker. `{A}/layout.tsx` reads it: the layout is not run again as pages change.
+- `apps/web/lib/upload-queue.ts` — `add` (:65) and `upload`'s catch (:166): a 401 or a 429 already ends every file behind it. `components/assets/upload-line.tsx` is both surfaces' lines.
+- `{A}/assets/uploader.tsx`, `components/controls/image-picker.tsx` — the card, the greyed state, the drag.
+- `{A}/new-project-sheet.tsx:126`, `:235` — D4b's `GoPro` and card, private there: move both to the Kit.
+- `apps/web/lib/artifact-sweep.ts`, `app/api/cron/prune-artifacts/route.ts` — the nightly passes; one more, last. No cron is added (AD-33), and `DEAD_AFTER_MS` is already a day.
+
+**Reuse:**
+- `supabase/migrations/20261125120000_pin_version.sql` — the pattern: one advisory lock, the plan's number handed in (AD-28), the service role alone, comments outside the body.
+- `server/retention.ts:42` `strictPlan` — the plan read, or an error, never a guess. `lib/plan.ts:128` `siteCapSentence` — the sentence's shape.
+- `kit/greyed.ts` `greyedProps`; D4b's own greyed button, `grey-field` and `ink-faint`.
+- `harness/assets`, `harness/editor`, and `serve` in `tools/keyboard/assets.spec.mjs`, which answers for the server.
+
+**Facts:**
+- PostgREST answers no sum and a thousand rows at most, so the total needs a function; its pre-request guard (R-223) covers that and not Storage.
+- `SCHEMA.sql` warns against a SECURITY INVOKER function in `public` that touches `storage`. The RLS gate's diff reads `public` and `private` alone, so a Storage policy is seen only by `RLS-TEST.sql:277-291`, which
+  today asserts the write this story refuses.
+- `deploy/project-input.ts:172` downloads on the service role already. No other code reaches the bucket on a session.
+- `currentUser()` asks Supabase whether the session is live, so the app's own routes refuse an ended one today.
+
+## Tasks & Acceptance
+
+**Execution — the Schema phase, pushed first and alone (R-99):**
+- [ ] `supabase/migrations/20261209120000_asset_quota.sql` — three functions. `assets_used()`: the caller's own total, for `authenticated`. `add_asset(p_row jsonb, p_cap bigint)`: locks the account, inserts only if its
+  total with this row is within `p_cap`, answers whether it did; the service role's. `uncounted_asset_objects(p_before, p_limit)`: names in the `assets` bucket made before then that no row's `renditions` holds,
+  oldest first; a definer, the service role's.
+- [ ] `supabase/migrations/20261209120100_assets_server_only.sql` — drops `assets_owner`. **Pushed with the first and applied later** (Design Notes); its header says so.
+- [ ] `SCHEMA.sql`, `RLS-TEST.sql` and their copies — at the cap and one byte over it; another account's total; `authenticated` refused both service-role functions; an old unnamed object found, and a new one, a
+  named one and another bucket's not; A refused in A's own folder, its control A's own write to `suggestion-images`.
+
+**Execution — Dev:**
+- [ ] `apps/web/lib/plan.ts`, `lib/assets.ts` and their tests — the plan's sentence, the sizes' labels (GB; used rounds down, needed rounds up), the new words.
+- [ ] `server/asset-upload.ts`, `asset-io.ts`, the two routes, `asset-upload.test.ts`, `server-wiring.test.ts` — the two checks, `413`, the total in the answer, the bucket from the server.
+- [ ] `components/kit/upgrade-card.tsx` (new), `new-project-sheet.tsx` — D4b's card, one copy.
+- [ ] `components/assets/room.tsx` (new), `shell.tsx`, `{A}/layout.tsx` — the meter (`role="meter"`, inside the nav's landmark) and who else is told of it.
+- [ ] `upload-queue.ts`, `upload-line.tsx`, `uploader.tsx`, `{A}/assets/loading.tsx`, `image-picker.tsx` — the refusals and the full library; at 390 the skeleton gains the meter's outline.
+- [ ] `lib/artifact-sweep.ts`, its route and `artifact-sweep.test.ts` — the pass, its failure, and what it must never touch.
+- [ ] `tools/keyboard/assets.spec.mjs`, the two harness pages — in CI: each matrix row a browser can show. `tools/probe/run-verify-assets.mjs` — the walk, under Verification.
+- [ ] Propagate, dated: AD-29, AD-32 and AD-33; `SCHEMA.sql`'s note on Storage and an ended session; `RESTORE-RUNBOOK.md` (a restored database makes newer images uncounted, so the pass is stopped first); EXPERIENCE's Assets and
+  Dashboard rows; the comments at `shell.tsx:29`, `assets/page.tsx:16` and in `canvas/route.ts`; DW-437, each of its five ways closed or accepted by name.
+
+**Acceptance Criteria:**
+- **Matches the frames.** Given `S10 Assets.dc.html` at 1440, when any page with the side menu is drawn, then under Assets it has **S10a's meter**: a 4px bar, 8/12/4 in, and 6 below it an 11px line, "312 MB" in mono and
+  " of 5 GB"; in ☰, **S3's** at 12px. Given `D4 Dashboard Sheets and Blocks.dc.html`, when there is no room, then the card is **D4b's**: two sentences and the gold Go Pro.
+  Undrawn, so extrapolated (R-74): the gold bar, the page's own meter at 390, the card on Assets and in the picker. One departure: S3b and S3c draw "48 MB used" on Free, and the story says against what.
+- Given a keyboard or a screen reader, when the library is full, then Upload says it is unavailable and why, the meter is read as "Asset storage, 312 MB of 100 MB", and a refused file is announced.
+- Given 390, 834 or 1440, when `/assets` is drawn in any of these states, then nothing scrolls sideways and axe finds nothing.
+- Given the New project sheet at the Free cap, when it is opened, then it looks as it did.
+
+## Design Notes
+
+**DW-437's five ways, and what becomes of each:**
+
+| | |
+|---|---|
+| An upload abandoned part-way | **Closed:** the nightly pass |
+| Written straight to Storage by its owner | **Closed:** with no policy, only a link the server signs can write. It also ends overwriting a counted file with a larger one |
+| A file's size and type, by a hand-made call | **Accepted:** what is stored is what is counted, the type is checked before the row, and it reaches only its sender's own theme |
+| The 300 an hour, counted by rows their owner may delete | **Accepted:** the space is now the limit that matters |
+| A token whose session was ended | **Closed:** it reaches nothing in Storage, and the routes ask Supabase |
+
+**Two migrations, two moments.** The functions are applied at Schema. Dropping the policy then would stop every upload until Dev is live, which is what R-99 exists to prevent; so it is applied at the **Review**, once Dev's deployment
+is READY, and the code works either way. That a link signed by the service role takes the browser's file was read (`storage-js`), not executed: **Dev executes it first.**
+
+**The nightly pass deletes files nobody can bring back** (AD-29), so it goes by the names the rows hold and never by a folder (8.5's replace will keep a row and change its files), takes one batch a night, and logs each batch.
+
+**Routine calls:** gold at 90%; a refused file has no Try again, since nothing has changed until there is room; a full library refuses a file before optimizing it.
+
+**The words** (`ASSET_WORDS`, and `lib/plan.ts` for the plan's own):
+
+| | |
+|---|---|
+| the meter's name | Asset storage |
+| does not fit | {name} needs 610 KB, and you have 200 KB left. |
+| full, on a line | {name} wasn't uploaded. Your library is full. |
+| the card | Free includes 100 MB of images. Pro gives you 5 GB. / Pro includes 5 GB of images. |
+| under it | Your images stay exactly as they are. |
+| under it, full | Your library is full, so uploads are off. Your images stay exactly as they are. |
+
+## Verification
+
+**Dev gate:** no question waits on the owner. The Schema phase comes first, and needs his go in that session, as the walk does.
+
+**Commands** (Node 24):
+- `bash supabase/tests/run-rls-gate.sh` -- expected: exit 0, and red with either migration withheld
+- `pnpm check` and `pnpm build` -- expected: exit 0
+- `pnpm keyboard` -- expected: every journey passes, the new ones seen red under a planted reversion
+- `node tools/probe/run-verify-assets.mjs`, on the real Supabase: at Dev against a local production build, at Review against `app.inflozo.com` -- expected: every line PASS, its accounts, rows and files gone after.
+  **It makes throwaway accounts, so it needs the owner's go in that session.** New in it, with one row's `stored_bytes` planted large:
+  - the meter against the database's own total, before an upload and after; Free, then Pro by the `entitlements` row;
+  - a file that does not fit: no file sent and no row; a smaller one after it lands. Over: Upload greyed, a drop refused, the picker's card;
+  - the last call made by hand over the limit: 413, the folder emptied; two at once with room for one: one row;
+  - `uncounted_asset_objects`, asked as of now: an abandoned file of its own is named, a counted one is not, and Storage takes the one away;
+  - **at the Review, after the policy is dropped:** with the account's own live token, a write, an overwrite, a list, a read and a delete in its own folder, all refused; then uploads and tiles again, the control; then the
+    account signed out everywhere, its old token refused at `/assets/upload` and `/canvas`;
+  - the meter, the card and 390 photographed; axe at 1440, 834 and 390.
+- `python3 tools/doc-audit.py --check`, twice -- expected: PASS
+
+**Manual checks:**
+- The photographs beside S10a, S3's drawer and D4b. The morning after Deploy, Vercel's line for `prune-artifacts`: 200.
+
+**Real infrastructure (R-82):** Supabase's Auth, database and Storage (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`; `SUPABASE_DB_POOLER_URL` for the migrations). Vercel serves it from the Dev push and runs the
+nightly job. Resend, Dodo and T1 are not touched.
+
+## Owner's manual test
+
+**Before you start:** steps 1 to 3 use your own account. Steps 4 to 7 use two test accounts that Deploy prepares (it fills their addresses in here); their sign-in emails come to your own inbox. The files are in
+`~/Downloads/inflozo-images/` on this computer, where Deploy adds a new photo, `garden.jpg`. **Go Pro** leads to a "Page not found" until billing is built in Epic 12.
+
+1. **URL:** `https://app.inflozo.com/assets`. **Screen:** Assets, your own account. **See:** in the side menu, under Assets, a thin bar and a line like "3.2 MB of 100 MB".
+2. **URL:** `https://app.inflozo.com/assets`. **Do:** press **Upload** and pick `garden.jpg`. **See:** when it lands, the number under the bar goes up by itself.
+3. **URL:** `https://app.inflozo.com/sites`, then `https://app.inflozo.com/`. **Screen:** Sites, then Projects. **See:** the same bar and number on both.
+4. **URL:** `https://app.inflozo.com/assets`, signed in as the **first test address**. **See:** "99.9 MB of 100 MB", and the bar is gold. **Do:** press **Upload** and pick `lighthouse.jpg`. **See:** it is not added. A line says
+   how much it needs and how much you have left, and under it a card: "Free includes 100 MB of images. Pro gives you 5 GB." with a gold **Go Pro — $15/mo**.
+5. **URL:** `https://app.inflozo.com/assets`, the same account. **Do:** press **Upload** and pick `logo.svg`. **See:** it is tiny, so it fits: the logo appears.
+6. **URL:** `https://app.inflozo.com/assets`, signed in as the **second test address**. **See:** "312 MB of 100 MB", a card that says the library is full, **Upload** greyed out, and the images still there. **Do:** drag
+   `lighthouse.jpg` onto the page. **See:** a line that says it wasn't uploaded because the library is full.
+7. **URL:** `https://app.inflozo.com/controls`, the same account. **Do:** in the panel on the right press **Content**, then at **Picture** press **Replace**. **See:** the account's images, and the same card where the upload box was.
+   **Do:** press an image. **See:** it becomes the section's picture, because a full library still works.

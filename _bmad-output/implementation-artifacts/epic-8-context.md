@@ -24,6 +24,7 @@ A user uploads their own images once, into one account-wide library, and uses th
 - **No Video type, and nothing is fetched from a video provider**, by server or browser. An embed's title, description and poster are fields the customer fills in. No theme gets an `assets/media` directory.
 - **Quota:** Free 100 MB, Pro 5 GB; past-due counts as Pro during grace. An upload that would pass it is refused with an upgrade prompt. Over quota, the library is read-only for uploads, existing files stay, and Inflozo never deletes for the user. Deploy artifacts and theme snapshots do not count.
 - **Deleting a used image** warns and lists the projects, leaves a placeholder on the canvas, and blocks the compile until resolved. Never wrong in the direction that loses an image.
+  - From 8.3's Create (2026-12-09): the meter's number is always one the server gave (the page's, then the upload's last answer), so 8.4 and 8.5 answer with the new total too; a plan that could not be read is never treated as Free at an upload.
 - Upload rate limits are a security requirement: Story 8.1 holds an account to 300 images an hour.
 
 ## Technical Decisions
@@ -39,6 +40,7 @@ A user uploads their own images once, into one account-wide library, and uses th
 - **What 8.1's Review left the later stories:** the Assets page never re-reads itself (`router.refresh`), because Next makes a failed re-read a whole navigation and that drops the upload queue, so a story that removes or replaces an image must also take it out of the queue's `added` (`lib/upload-queue.ts` since 8.2). The upload's calls name their `owner`. The page runs in CI over `/app/harness/assets` (`tools/keyboard/assets.spec.mjs`).
 - **The app has no browser Supabase client, and its session cookie is `httpOnly`**, so the direct write needs a short-lived credential minted by the server. Execute that on the real project before relying on it.
 - **No bucket is public.** Every browser read is a short-lived signed URL. The canvas's own-image route answers one by redirect, which the browser keeps for a few minutes under the asset's id, so a replaced file can look stale there.
+  - From 8.3's Create (2026-12-09): the bucket loses its one policy (DW-437), so every read, write and delete in it is the server's, through `server/asset-io.ts`; a nightly pass removes any file a day old that no row's `renditions` names.
 - **Delete objects before rows.** A database cascade never removes bytes, and Storage has no undo. Account purge already drains this bucket.
 - **Content-security policy:** the app's `img-src` admits `'self'`, `data:` and `https:`, not `blob:`.
 - **`assets` is unique on owner + hash + `renditions_version`**, so uploading the same file again, or replacing with one already held, needs defined behaviour. Bump the version when the encoder, quality or cap changes.
