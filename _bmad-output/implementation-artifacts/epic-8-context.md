@@ -73,6 +73,9 @@ A user uploads their own images once, into one account-wide library, and uses th
   - From 8.5's Create (2026-12-09): Replace is the upload's own path into a fresh `{userId}/{newId}/` folder, then one locked swap of the row's files (`replace_asset`, under `add_asset`'s lock, counting the old row out and the new in). The image keeps its id and name, so `asset_usages` and every page are untouched, and the old files are left to the nightly pass.
   - Every canvas address carries `&hash=<16>` (`canvasAssets`, the tile, the picker), so a replaced file is a new address. An open editor's look learns a changed hash or name, as it learns a delete.
   - The migration adds `source_mime`, `source_bytes` (S10d's "optimized from JPG" and the struck size), `replaced_at`, and `check (renditions ->> 'original' = path)`, which closes DW-439.
-  - Three open questions for the owner: what Copy URL copies (7-day link recommended); "Replace file" in S10d against the editor's "Replace" (R-170); and the hand test of a replace on a canvas moving to Story 9.1 (as R-328).
+  - Ruled by the owner, 2026-12-09:
+    - **R-329:** Copy URL copies a link anyone can open for 7 days, the one signed URL that is not short-lived (AD-32's note).
+    - **R-330:** S10d's button says **Replace file**, and the editor's image row keeps **Replace**.
+    - **R-331:** the hand test of a replace reaching two projects' canvases and the live site is Story 9.1's, word for word.
 - **No library design takes a customer's image until Story 9.1** (A1's logo), so placement, usage and replace need a planted document here. Story 9.1 carries the owner's hand tests of bundling and the too-big message (R-309).
 - **Later epics:** image focus (DW-107) is Story 9.8's; downgrade sheets and billing are Epic 12's.

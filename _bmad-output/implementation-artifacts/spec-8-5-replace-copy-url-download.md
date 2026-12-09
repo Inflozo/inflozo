@@ -215,7 +215,7 @@ From there you can rename it, download it, copy a link to it, or replace its fil
 
 ## Verification
 
-**Dev gate:** Questions 1 and 2 must be ruled before Dev, because each changes what Dev builds. Question 3 changes only where a hand test lives. The Schema phase comes first, and it needs the owner's go in that session for the production read and the apply, as the walk does.
+**Dev gate:** none. All three questions are ruled (R-329, R-330, R-331), and Dev builds the ruled options as written. The Schema phase comes first, and it needs the owner's go in that session for the production read and the apply, as the walk does.
 
 **Commands** (Node 24):
 - `bash supabase/tests/run-rls-gate.sh` -- expected: exit 0, and red with the migration withheld
@@ -258,7 +258,7 @@ Your images are private. Today only you, signed in, can see one, and every addre
 3. **A permanent public link.** Anyone with it can see the image for good, and it always shows the current file. Inflozo then serves your images to whoever holds the link, which we avoid for live sites: those carry their images inside the theme.
 4. **Leave Copy URL out**, and keep Download.
 
-**Ruled:** _(awaiting the owner)_
+**Ruled: option 1 (owner, 2026-12-09).** R-329: a link anyone can open for `SHARE_LINK_DAYS` (7) days, signed for the `original`.
 
 ### Question 2 — Two buttons named "Replace" do different things
 
@@ -270,7 +270,7 @@ In the editor, an image row's **Replace** picks a different image for that one s
 2. **Keep "Replace" in both places**, as the designs draw them.
 3. **The editor's becomes "Change"**, and the details keep "Replace".
 
-**Ruled:** _(awaiting the owner)_
+**Ruled: option 1 (owner, 2026-12-09).** R-330: S10d's button and its words say **Replace file**; the editor's image row keeps **Replace**.
 
 ### Question 3 — Where do you test that a replaced image shows up in every project?
 
@@ -282,9 +282,9 @@ No section you can add to a real project takes one of your own images until the 
 2. **Keep it here**, and build a test-only section that takes an image, for planted projects only.
 3. **Don't hand-test it.** The automatic tests are enough.
 
-**Ruled:** _(awaiting the owner)_
+**Ruled: option 1 (owner, 2026-12-09).** R-331: the hand test below is in Story 9.1's card word for word, and on Epic 9's list.
 
-## The hand test that would move to Story 9.1 (Question 3, option 1)
+## The hand test that moved to Story 9.1 (Question 3, R-331)
 
 It runs on a header from Story 9.1 that shows its own logo, on the real site after that story's Deploy, on a laptop at full width:
 
@@ -297,7 +297,7 @@ It runs on a header from Story 9.1 that shows its own logo, on the real site aft
 
 ## Owner's manual test
 
-**Before you start:** these steps use a test account that Deploy plants on your go: `umngkmr+replace85@gmail.com`. Its sign-in email comes to your own inbox. It holds `harbour.jpg` and `street.jpg`, both uploaded through the app, and two projects, **Orbit Weekly** and **Field Notes**, whose pages use `harbour.jpg`. The files to pick are in `~/Downloads/inflozo-images/` on this computer. The story is live at `https://app.inflozo.com` (`<deployment, filled at Deploy>`). The steps assume the recommended answer to each question; a different ruling changes the words in steps 4 and 6.
+**Before you start:** these steps use a test account that Deploy plants on your go: `umngkmr+replace85@gmail.com`. Its sign-in email comes to your own inbox. It holds `harbour.jpg` and `street.jpg`, both uploaded through the app, and two projects, **Orbit Weekly** and **Field Notes**, whose pages use `harbour.jpg`. The files to pick are in `~/Downloads/inflozo-images/` on this computer. The story is live at `https://app.inflozo.com` (`<deployment, filled at Deploy>`). The words in steps 4 and 6 are your rulings (R-329, R-330).
 
 1. **URL:** `https://app.inflozo.com/sign-in`. **Do:** sign out of your own account first (your name at the bottom of the side menu → **Sign out**). Then sign in and open the link that arrives. **Type:** `umngkmr+replace85@gmail.com`. Then go to
    `https://app.inflozo.com/assets`. **See:** two photos. Moving the mouse over the harbour (boats) shows "Used in 2 projects".

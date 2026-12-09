@@ -7019,6 +7019,53 @@ covers the "Used in" label, the warning window and the delete itself, on test pr
   - ✅ `epics.md`: Story 8.4's card, Story 9.1's card (the hand test word for word), Epic 9's preamble list;
   - ✅ `epic-8-context.md`.
 
+**R-329 — Copy URL copies a link anyone can open for 7 days.** Story 8.5's Create, Question 1, ruled **option 1** (owner, 2026-12-09, in his words
+*"1"*): *"A link anyone can open for 7 days, after which it stops working. The message after copying says so. Your images stay private unless you share one,
+and the link points at that exact file, so a replace makes it stop within a day. (RECOMMENDED)"*
+
+- **Why it was a question.** FR-K6 asks for Copy URL. But no bucket is public, and every browser read is a short-lived signed URL (AD-32, AD-13), so no image
+  has a lasting address to copy.
+- **The rule.** Copy URL signs the image's `original` for `SHARE_LINK_DAYS` (7) days, only when the customer presses it. The message says who can open it and for
+  how long. A replace or a delete ends the link, because the link names that file. This is the one signed URL that is not short-lived.
+- **Declined.** Option 2, a link only its signed-in owner opens. Option 3, a permanent public link, which would have Inflozo serving images to whoever holds the
+  link. Option 4, no Copy URL.
+- Targets:
+  - ✅ this entry;
+  - ✅ Story 8.5's spec (Question 1's Ruled line, the Dev gate);
+  - ✅ `epics.md`: Story 8.5's card; `prd.md` FR-K6, a dated note; AD-32, a dated note; `epic-8-context.md`;
+  - ☐ `apps/web/lib/assets.ts` (`SHARE_LINK_DAYS`), `{A}/assets/link/route.ts`, and AD-13's Built note — Story 8.5's Dev.
+
+**R-330 — The button that swaps an image's file says "Replace file".** Story 8.5's Create, Question 2, ruled **option 1** (owner, 2026-12-09, in his words
+*"1"*): *"The details button says "Replace file"; the editor keeps "Replace". (RECOMMENDED)"*
+
+- **Why it was a question.** S10d draws **Replace** for swapping the file behind every project, and the Sidebar Kit draws **Replace** on the editor's image row
+  for choosing another image in one spot. That is one word for two things, the converse of R-170.
+- **The rule.** S10d's button, and every sentence about that action, says **Replace file**. The editor's image row keeps **Replace** (`ASSET_WORDS.replace`). This
+  departs from S10d's drawn word, by the owner's ruling (R-74).
+- **Declined.** Option 2, both say **Replace** as drawn. Option 3, the editor's says **Change**.
+- Targets:
+  - ✅ this entry;
+  - ✅ Story 8.5's spec (Question 2's Ruled line, the words);
+  - ✅ `epics.md`: Story 8.5's card; `prd.md` FR-K6, a dated note; `epic-8-context.md`;
+  - ☐ `apps/web/lib/assets.ts` (`ASSET_WORDS`), and EXPERIENCE.md's Assets row — Story 8.5's Dev.
+
+**R-331 — A replaced image reaching every project is hand-tested at Story 9.1.** Story 8.5's Create, Question 3, ruled **option 1** (owner, 2026-12-09, in
+his words *"1"*): *"Move that hand test to Story 9.1, word for word, next to the two already there (R-309, R-328). The table below would go into its card and
+Epic 9's list. (RECOMMENDED)"*
+
+- **Why it was a question.** FR-K6's replace updates every usage across all projects. But no library design declares an `image` prop until Story 9.1 (A1's
+  authored logo, DW-150), so the owner cannot see a replace reach a canvas or a live site at 8.5. Moving a hand test is the owner's call (R-195), as R-80 makes the
+  test his.
+- **The rule.** Story 8.5 proves the replace by machine: the canvas address moves with the hash, `readPictures` reads the new file for both projects, and the
+  index keeps both rows. Its own hand test covers the details, Download, Copy URL, rename and Replace file on a planted account. The four-step hand test is in
+  Story 9.1's card word for word, with R-328's clause: if none of 9.1's headers prints the authored logo, it travels with it.
+- **Declined.** Option 2, a test-only section that takes an image. Option 3, no hand test.
+- Targets:
+  - ✅ this entry;
+  - ✅ Story 8.5's spec (Question 3's Ruled line, the moved table);
+  - ✅ `epics.md`: Story 8.5's card, Story 9.1's card (the hand test word for word), Epic 9's preamble list;
+  - ✅ `epic-8-context.md`.
+
 ## B · Approved decisions superseded by this session
 
 Standing rule: D1–D39 were settled on 2026-08-24 and are not reopened — **except** where step 4a

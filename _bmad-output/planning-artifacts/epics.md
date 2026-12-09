@@ -5508,6 +5508,14 @@ sizes until it is closed (`knownImages`, `editor.tsx`), so it must be told of on
 moves with it; and a file no row's `renditions` names is removed by the nightly pass, so the row names the new files before the day is out and the old ones are let go. And from
 8.3's Review, the same day: that pass reads `renditions` alone and never `path`, so this story's migration makes `path` protect its file too, or holds `renditions ->> 'original' = path`
 (DW-439).)*
+*(This story's Create, 2026-12-09: one migration, pushed first (R-99). It keeps the customer's file type and size, adds `replace_asset`, and holds
+`renditions ->> 'original' = path` (DW-439). Replace runs the upload's own path into a fresh folder, then swaps the row's files in one locked step that
+counts the old row out and the new in. The image keeps its id and name, and the old files are left to the nightly pass. Every canvas address carries the
+image's hash, so no browser keeps the old picture, and an open editor learns of a replace or a rename the next time its tab is looked at. S10d also
+renames, as its pencil draws. The owner ruled all three questions option 1 (2026-12-09):
+- Copy URL copies a link anyone can open for 7 days (**R-329**);
+- S10d's button says **Replace file** while the editor's keeps **Replace** (**R-330**);
+- the hand test of a replace reaching every project's canvas and the live site moved to Story 9.1, word for word (**R-331**).)*
 
 **FRs:** FR-K6. · **Frame:** `S10 Assets.dc.html` S10d. · **Owner test:** yes.
 
@@ -5602,6 +5610,11 @@ button, link column, social row, inline newsletter form.
 > deletes an image a project uses, draws that spot unset and blocks Pre-flight and the export on it, proven by machine, but no
 > section takes an image of the customer's until A1's authored logo: **Story 9.1** carries the owner's hand test of the empty
 > spot, the editor's way to fix it and the blocked Pre-flight.
+>
+> **Moved in from Story 8.5 by its Question 3 (owner, 2026-12-09, R-331), word for word, so none is missed (R-195).** Story 8.5
+> replaces an image's file behind every project that uses it, proven by machine, but no section takes an image of the customer's
+> until A1's authored logo. **Story 9.1** carries the owner's hand test of a replaced logo reaching two projects' canvases and the
+> live site.
 >
 > **Each category's Layers picture — DW-281 (Story 5.24e's Dev, 2026-10-02).** A category's first story adds its Layers picture,
 > extrapolated from S4 and D8's five (R-74); A1, A3, A4, A17 and A22 have theirs (Story 5.24e), and A2's nearest is
@@ -5704,6 +5717,22 @@ width:
 | 3 | the editor's tab | Editor | Click back into the first tab. | — | The logo spot is empty. In the right-hand panel, **Logo** says "No image". |
 | 4 | the same page | Deploy | Press **Deploy**, choose `ghost6.inflozo.com`, and press **Run checks**. | — | Pre-flight stops on a red row: "An image your site uses was deleted from your library." **Fix in editor** sits on the row, and **Ship it** is greyed. |
 | 5 | the same page | Editor | Press **Fix in editor**. At **Logo** press **Choose** and pick another image, then press **Run checks** again. | another image you uploaded | The red row is gone. |
+
+**And** *(moved from Story 8.5 by its Question 3, ruled option 1, owner, 2026-12-09, word for word — R-331, R-195)* the owner's
+test includes the hand test of **a replaced image reaching every project that uses it**. Story 8.5 swaps the file behind an image
+and keeps its id, so every page that names it gets the new file. It proves this by machine. But no design on a real project takes
+an image the customer chooses until A1's authored logo (DW-150), so it cannot run on the live site before this story.
+
+It runs on a header from this story that shows its own logo, on the real site after this story's Deploy, on a laptop at full
+width. If none of this story's four prints the authored `logo`, the hand test travels with it, word for word, to the story that
+does.
+
+| # | URL | Screen | What to do | Dummy data | What you should see |
+|---|-----|--------|------------|------------|---------------------|
+| 1 | `https://app.inflozo.com/projects/<project A's id>`, then project B's | Editor | In two projects, click a header from Story 9.1 that shows its own logo, and choose the same uploaded image as its **Logo**. | `harbour.jpg` | Both canvases show the harbour. |
+| 2 | `https://app.inflozo.com/assets` | Assets | In another tab, click the harbour. Press **Replace file** and pick another image. | `lighthouse.jpg` | The details list both projects. The picture becomes the lighthouse. |
+| 3 | each editor's tab | Editor | Click back into each tab. | — | Both logos are the lighthouse. |
+| 4 | project A | Deploy | Press **Deploy**, choose `ghost6.inflozo.com`, then **Run checks** and **Ship it**. Open the live site. | — | The live site's logo is the lighthouse. |
 
 **And** *(given an owner by Story 7.29's Review, 2026-12-01 — DW-422, word for word)* a `compileInputOf` test places Story 9.1's
 logo header with an owner's asset id over a fake `assets` table and bucket. It asserts that `reads.pictures` carries the row and
