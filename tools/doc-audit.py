@@ -773,6 +773,12 @@ DOCS = [
   'beside the true one, the hour\'s limit, every refusal; S10a, S10b and D8d photographed, axe at 1440, 834 and 390. WRITES '
   'TO PRODUCTION (two throwaway accounts and their files, all deleted at the end), so it needs the owner\'s go in that '
   'session. APP_ORIGIN and APP_PREFIX point it at a local build.'),
+ ('tools/probe/plant-assets-83.mjs', 'tool', 'Story 8.3 owner-test plant',
+  "Story 8.3's Deploy: makes the two accounts the owner's manual test signs in as — photos uploaded through the app's own "
+  "Upload, then one row's stored_bytes raised so one library is 20 KB short of Free's limit and the other over it — and "
+  'checks the meter, the gold bar, lighthouse.jpg refused with nothing sent, and the greyed Upload. --check only says '
+  "whether either address exists. WRITES TO PRODUCTION and deletes nothing, so it needs the owner's go in that session; "
+  'keys through --env-file, none printed.'),
  ('tools/probe/run-verify-first-run.mjs', 'tool', 'First Run harness',
   "Story 3.8's I/O matrix executed against the DEPLOYED app and the live Supabase (R-82): a GoTrue "
   'fixture account with nothing answers 307 -> /start on a bare /, 200 on any query string, the doors '

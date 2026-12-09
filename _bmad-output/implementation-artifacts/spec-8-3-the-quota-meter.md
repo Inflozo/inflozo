@@ -299,18 +299,43 @@ nightly job. Resend, Dodo and T1 are not touched.
   `/canvas` signed out 303 to sign-in, `/api/cron/prune-artifacts` with no secret or a wrong one 401 (a path that is not a job, 404). 14 rows then, all with
   `original` = `path`. The one file a day old that no row names is a 0-byte `.emptyFolderPlaceholder` of 2026-09-05: the nightly pass's first, at 06:50Z.
 
+### Deploy — what ran (2026-12-09)
+
+**Deployment: `dpl_367rJaga7TV7DRhVoXfRp1oQsPVQ`** (`inflozo-i1fo0n160-umangkagathara.vercel.app`), READY, target production, built from `cb929a6f` (the Review's code), and what `app.inflozo.com` and
+`inflozo.com` both serve (Vercel's alias lookup).
+- Read with `VERCEL_TOKEN`, `VERCEL_TEAM_ID` and `VERCEL_PROJECT`, none printed. Signed out, `https://app.inflozo.com/assets` and `/controls` answer 307 to `/sign-in`, `POST /assets/upload` 401; `/sign-in` and
+  `https://inflozo.com/` 200.
+- **CI** (`GITHUB_TOKEN`, read only): on `cb929a6f` green, run 48239787281 (`check`, `rls`, `deploy`; the Review's record). The Review's last commit, `ce1af27a`, changes no app code (the spec, `deferred-work.md`,
+  the board): its `rls` and Render matrix green, its `check` still running.
+- **Schema:** both migrations are on production — `20261209120000_asset_quota.sql` at Schema, `20261209120100_assets_server_only.sql` at the Review, each read back there through `SUPABASE_DB_POOLER_URL`.
+  `bash supabase/tests/run-rls-gate.sh` here: exit 0, the 8.3 lines among it.
+- **The walk was not run again:** 215 PASS, 0 FAIL on this same deployment at the Review.
+
+**The owner's test plant, on his in-session go ("1. Go (RECOMMENDED)"), at about 12:12 PM his time:**
+- **How:** `node --env-file=tools/probe/.env tools/probe/plant-assets-83.mjs umngkmr+room83@gmail.com umngkmr+full83@gmail.com` (Node 24; `SUPABASE_URL`, `SUPABASE_SECRET_KEY`,
+  `SUPABASE_PUBLISHABLE_KEY`, none printed). Before the ask, the same with `--check`, read only: production held 29 users and neither address.
+- **Run 1: planted, 0 FAIL.** `umngkmr+room83@gmail.com` (`b69f1de5-991e-4024-b6e9-e18a438ee1ab`): `harbour.jpg` through the app's Upload, its row raised so the total is 20 KB short of Free's limit; the meter
+  "99.9 MB of 100 MB", gold; `lighthouse.jpg` refused, "lighthouse.jpg needs 494 KB, and you have 20 KB left.", nothing sent and no row (step 4's control). `umngkmr+full83@gmail.com`
+  (`6e3f383b-3545-4c11-900c-d8bd795d4c1a`): `harbour.jpg`, `street.jpg` and `portrait.jpg` the same way, the total 312 MB; the meter "312 MB of 100 MB", Upload greyed, the three images drawn.
+  The counted bytes are not the stored bytes, which only a plant does; the nightly pass keeps any file a row names.
+- **`garden.jpg`** (purple flowers, a stock photo from picsum.photos, 207 KB) is in `~/Downloads/inflozo-images/` for step 2.
+- **Owed after the owner's test, on his go:** both accounts deleted through the Auth Admin API, their folders emptied first (a cascade removes no bytes, AD-32).
+
 ## Owner's manual test
 
-**Before you start:** steps 1 to 3 use your own account. Steps 4 to 7 use two test accounts that Deploy prepares (it fills their addresses in here); their sign-in emails come to your own inbox. The files are in
-`~/Downloads/inflozo-images/` on this computer, where Deploy adds a new photo, `garden.jpg`. **Go Pro** leads to a "Page not found" until billing is built in Epic 12.
+**Before you start:** steps 1 to 3 use your own account. Steps 4 to 7 use two test accounts Deploy made on your go (2026-12-09, about 12:12 PM your time): `umngkmr+room83@gmail.com`, nearly full,
+and `umngkmr+full83@gmail.com`, over its limit. Their sign-in emails come to your own inbox. The files are in `~/Downloads/inflozo-images/` on this computer, with a new photo, `garden.jpg` (purple
+flowers). The story is live on `app.inflozo.com` (`dpl_367rJaga7TV7DRhVoXfRp1oQsPVQ`). **Go Pro** leads to a "Page not found" until billing is built in Epic 12.
 
 1. **URL:** `https://app.inflozo.com/assets`. **Screen:** Assets, your own account. **See:** in the side menu, under Assets, a thin bar and a line like "3.2 MB of 100 MB".
 2. **URL:** `https://app.inflozo.com/assets`. **Do:** press **Upload** and pick `garden.jpg`. **See:** when it lands, the number under the bar goes up by itself.
 3. **URL:** `https://app.inflozo.com/sites`, then `https://app.inflozo.com/`. **Screen:** Sites, then Projects. **See:** the same bar and number on both.
-4. **URL:** `https://app.inflozo.com/assets`, signed in as the **first test address**. **See:** "99.9 MB of 100 MB", and the bar is gold. **Do:** press **Upload** and pick `lighthouse.jpg`. **See:** it is not added. A line says
+4. **URL:** `https://app.inflozo.com/sign-in`. **Do:** first sign out of your own account (your name at the bottom of the side menu → **Sign out**), then sign in and open the link that arrives. **Type:**
+   `umngkmr+room83@gmail.com`. Then go to `https://app.inflozo.com/assets`. **See:** "99.9 MB of 100 MB", the bar is gold, and one photo (boats). **Do:** press **Upload** and pick `lighthouse.jpg`. **See:** it is not added. A line says
    how much it needs and how much you have left, and under it a card: "Free includes 100 MB of images. Pro gives you 5 GB." with a gold **Go Pro — $15/mo**.
-5. **URL:** `https://app.inflozo.com/assets`, the same account. **Do:** press **Upload** and pick `logo.svg`. **See:** it is tiny, so it fits: the logo appears.
-6. **URL:** `https://app.inflozo.com/assets`, signed in as the **second test address**. **See:** "312 MB of 100 MB", a card that says the library is full, **Upload** greyed out, and the images still there. **Do:** drag
+5. **URL:** `https://app.inflozo.com/assets`, still `umngkmr+room83@gmail.com`. **Do:** press **Upload** and pick `logo.svg`. **See:** it is tiny, so it fits: the logo appears.
+6. **URL:** `https://app.inflozo.com/sign-in`. **Do:** sign out as in step 4, then sign in and open the link that arrives. **Type:** `umngkmr+full83@gmail.com`. Then go to `https://app.inflozo.com/assets`.
+   **See:** "312 MB of 100 MB", a card that says the library is full, **Upload** greyed out, and its three photos still there. **Do:** drag
    `lighthouse.jpg` onto the page. **See:** a line that says it wasn't uploaded because the library is full.
-7. **URL:** `https://app.inflozo.com/controls`, the same account. **Do:** in the panel on the right press **Content**, then at **Picture** press **Replace**. **See:** the account's images, and the same card where the upload box was.
+7. **URL:** `https://app.inflozo.com/controls`, still `umngkmr+full83@gmail.com`. **Do:** in the panel on the right press **Content**, then at **Picture** press **Replace**. **See:** the account's images, and the same card where the upload box was.
    **Do:** press an image. **See:** it becomes the section's picture, because a full library still works.
