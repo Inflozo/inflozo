@@ -221,8 +221,10 @@ Five layers: four read the code and the spec, and the fifth ran on the real serv
 - [x] [Review][Patch] Low: two documents claimed more than is true.
   - DW-439: the check passes a row whose `renditions` has no `original` at all. No such row is ever written. Tightening the check is a migration, so it
     waits for the next one that changes `assets`.
-  - Copy URL's lifetime: a delete ends the link immediately; a replace ends it when the nightly pass removes the old file (R-329's own words).
-  Now worded exactly in SCHEMA.sql, AD-32, FR-K6 and deferred-work, and both link lifetimes are tested on production by the walk (Verification)
+  - Copy URL's lifetime: a delete ends the link within a minute (the files go at once; Storage's CDN served its copy for another 31 s, as run); a
+    replace ends it when the nightly pass removes the old file (R-329's own words).
+  Now worded exactly in SCHEMA.sql, AD-32, FR-K6, deferred-work and `assets/link`'s comment, from the walk's runs on production (Verification). Run 2
+  had found "a delete ends it at once" (this Review's own first wording) false
 - [x] [Review][Patch] Low:
   - the plant's catalogue row still said street.jpg (it uploads garden.jpg);
   - DW-440's note stated the hourly count as a number instead of naming `UPLOADS_PER_HOUR`;
@@ -462,9 +464,25 @@ What run 3's 8.5 lines returned:
 
     `asset-upload.test.ts`' new race went red on the Dev commit's `asset-upload.ts`. Its first form passed there, because the fake never paused that
     read, so the fake's folder read now waits on the hook down both of its paths.
-- **The Review's own deployment and the walk's new lines** (each project's editor reading the new hash, Copy URL's lifetime after a replace and after a
-  delete, a name that is not plain ASCII through the real Storage, and an SVG link's headers): run after this commit deploys, and recorded in the second
-  Review commit, below.
+- **The Review's own deployment (`16662e4e`, `dpl_7PwhXwjvpcH1tjYiRo3AXg9fcE1A`):** CI passed (`rls`, `check` with the whole keyboard gate, and `deploy`),
+  and Vercel shows it READY on production (`GITHUB_TOKEN`, `VERCEL_TOKEN`).
+- **`run-verify-assets.mjs` on it, runs 2 and 3** (the same keys, from the worktree moved to `16662e4e`):
+  - **Run 2: 281 PASS, 1 FAIL.** The FAIL was a real finding. Straight after a delete, the copied link still answered 200, so "a delete ends it at once"
+    (this Review's own wording in AD-32 and FR-K6) was false. The check now confirms the files are gone, then asks the link every 15 s until it ends.
+  - **Run 3: 282 PASS, 0 FAIL**, users 29 → 29 in both runs, and the accounts' rows and files gone. Its Review lines:
+    - **Each project's editor**, as production serves it, reads the image with the new hash and never the old one (both projects).
+    - **The link copied before the replace** still opens the old file (200, the original's bytes). The old files stay until the nightly pass, as R-329 says
+      ("within a day").
+    - **A name that is not plain ASCII:** `café; boats 2.jpg` downloads with
+      `Content-Disposition: attachment; filename="caf_; boats 2.webp"; filename*=UTF-8''caf%C3%A9%3B%20boats%202.webp`. It is encoded once, through the real
+      Storage, which is `signFile`'s reason for building `download` itself.
+    - **Copy URL after a delete:** the link opened 200; the delete answered 200 and left 0 files; straight after, the link answered 200 from Storage's CDN
+      (`cf-cache-status: HIT`, `age: 7`); 31 s later it answered 400 (`BYPASS`). A delete therefore ends a link within a minute, not at once. AD-32, FR-K6
+      and `assets/link`'s comment now say so.
+    - **An SVG's 7-day link** (a note, recorded): 200, `content-type: image/svg+xml`, `content-disposition: attachment`,
+      `content-security-policy: default-src 'none'; sandbox`, `x-content-type-options: nosniff`. Storage itself serves it as a download, under a policy
+      that runs nothing. The blind reviewer's concern, that code inside an SVG could run from a shared link, is closed by that header. It also means a
+      shared logo downloads rather than displays (AD-32 says so).
 - **Not touched:** Resend, Dodo and T1. No real project can place an image before Story 9.1 (Question 3, R-331).
 
 ## Questions for the owner

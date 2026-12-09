@@ -6,7 +6,8 @@ import { signFile } from '@/server/asset-io'
 
 /**
  * STORY 8.5 — S10d'S COPY URL (R-329): a link anyone can open for `SHARE_LINK_DAYS`, signed for the image's stored original — the one
- * signed URL that is not short-lived (AD-32's note). It names that exact file, so a replace stops it within a day (the nightly pass takes
+ * signed URL that is not short-lived (AD-32's note). It names that exact file, so a delete stops it within a minute (Storage's CDN keeps its
+ * copy a few seconds, executed at 8.5's Review) and a replace within a day (the nightly pass takes
  * the old file). The row is read on the caller's own session: another account's id is no row, a 404. Signed out a 401, never a redirect:
  * the window says so where it stands.
  */

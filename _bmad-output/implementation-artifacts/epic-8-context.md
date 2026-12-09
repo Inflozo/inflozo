@@ -83,6 +83,8 @@ A user uploads their own images once, into one account-wide library, and uses th
       replace, 8.4's delete window during a delete.
     - A read that starts after this tab's last rename or replace is newer than it, so it wins in `revised` (`listImages`), and `forget` clears `revised`.
     - `done`'s folder guard answers a folder that the call's own image already uses, rather than refusing it.
+    - Copy URL as run on production: a delete ends a link within a minute (the files go at once; Storage's CDN served its copy for 31 s), and an SVG's
+      link downloads under `default-src 'none'; sandbox`.
     - Question 4 (open): what an over-space library may replace.
 - **No library design takes a customer's image until Story 9.1** (A1's logo), so placement, usage and replace need a planted document here. Story 9.1 carries the owner's hand tests of bundling and the too-big message (R-309).
 - **Later epics:** image focus (DW-107) is Story 9.8's; downgrade sheets and billing are Epic 12's.

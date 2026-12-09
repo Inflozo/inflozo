@@ -1258,9 +1258,22 @@ try {
   const street85 = (await rows()).find((r) => r.display_name === 'street.jpg')
   const streetLink = (await (await routed('/assets/link', A, { method: 'POST', body: JSON.stringify({ owner: A.id, id: street85.id }) })).json()).url
   const beforeDelete = (await fetch(streetLink)).status
+  const streetFolder = street85.path.slice(0, street85.path.lastIndexOf('/'))
   const deleted85 = await routed('/assets/delete', A, { method: 'POST', body: JSON.stringify({ owner: A.id, id: street85.id }) })
-  const afterDelete = await fetch(streetLink)
-  check('Copy URL after a delete: the link ends at once (R-329)', beforeDelete === 200 && deleted85.status === 200 && afterDelete.status >= 400, `${beforeDelete} → delete ${deleted85.status} → ${afterDelete.status}`)
+  const filesLeft = (await objectsOf(A.id)).filter((o) => o.path.startsWith(`${streetFolder}/`)).length
+  // the files go at once; the link ends when Storage stops serving what its CDN cached at the first opening (Review run 2: 200 straight after the
+  // delete). Asked every 15 s, for at most 10 minutes, and how long it took is recorded with the cache's own headers
+  const cacheOf = (r) => ['cf-cache-status', 'age', 'x-cache'].map((h) => `${h}: ${r.headers.get(h) ?? '—'}`).join(', ')
+  const first = await fetch(streetLink)
+  const since = Date.now()
+  let after = first
+  for (let i = 0; i < 40 && after.status < 400; i += 1) {
+    await new Promise((r) => setTimeout(r, 15_000))
+    after = await fetch(streetLink)
+  }
+  const took = Math.round((Date.now() - since) / 1000)
+  check('Copy URL after a delete: the files gone at once, and the link ended once Storage stops serving its cached copy (R-329)', beforeDelete === 200 && deleted85.status === 200 && filesLeft === 0 && after.status >= 400,
+    `${beforeDelete} → delete ${deleted85.status}, ${filesLeft} files left → at once ${first.status} (${cacheOf(first)}) → ${after.status} after ${took} s (${cacheOf(after)})`)
   // (Story 8.5's Review) what the real Storage sends with a 7-day link to an SVG: recorded, for an SVG's code runs where it is served inline
   const svg85 = (await rows()).find((r) => r.mime === 'image/svg+xml')
   if (svg85 === undefined) console.log('note  no SVG of the walk\'s is left to read a link\'s headers from')
