@@ -366,6 +366,28 @@ What the new steps returned (run 2):
 - **The photographs** (run 3): `S10c-in-use.png` is the frame's window — the danger disc and trash, "Delete two.jpg?", the sentence, the hairline list with the
   pack-coloured squares and their sections at the right, Cancel beside the danger Delete image; `S10a-tile-hovered.png` the chip in the tile's foot.
 
+### Deploy — what ran (2026-12-09)
+
+**Deployment: `dpl_8NHRxrMiMmgdaKuHxFHUAEzfdgFo`** (`df61773f`, the Review's last commit), READY, target production, and what `app.inflozo.com` and `inflozo.com` both serve (Vercel's alias
+lookup, `GET v2/deployments/<id>/aliases`).
+- Read with `VERCEL_TOKEN`, `VERCEL_TEAM_ID` and `VERCEL_PROJECT`, none printed. `df61773f` changes no app code since `1872d169` (`dpl_Bt9hQTukEpKLUWFGGgthc7mgWqeB`, the Review's walk): only
+  this spec and the board. Signed out, `https://app.inflozo.com/assets/usage` answers 401; `https://app.inflozo.com/sign-in` and `https://inflozo.com/` 200.
+- **CI** (`GITHUB_TOKEN`, read only): run 48284275512 on `df61773f` green — `rls`, `check` with the whole keyboard gate, and `deploy`. The Render matrix on it green too.
+- **Schema:** none. No migration, so no Schema phase and no apply; the RLS gate ran unchanged at Dev and in CI's `rls`.
+- **The walk was not run again:** its 8.4 block was 32 PASS, 0 FAIL on the Review's deployment, and this one serves the same code.
+
+**The owner's test plant, on his in-session go ("Yes, plant it now (RECOMMENDED)"), at about 5:07 PM his time:**
+- **How:** `node --env-file=tools/probe/.env tools/probe/plant-assets-84.mjs umngkmr+used84@gmail.com` (Node 24; `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `SUPABASE_PUBLISHABLE_KEY`, none
+  printed). Before the ask, the same with `--check`, read only: production held 29 users and not that address.
+- **Run 1: planted, 0 FAIL.** `umngkmr+used84@gmail.com` (`e5797786-9a3f-4a21-a48b-eb31bff85a44`):
+  - `harbour.jpg`, `street.jpg` and `portrait.jpg` uploaded through the app's own Upload;
+  - **Orbit Weekly** and **Field Notes** seeded, their Home saved through the app's own `/projects/<id>/sync`: Orbit Weekly names `harbour.jpg` in "Hero — Latest Post"; Field Notes names
+    `harbour.jpg` in "Hero — Latest Post" and `street.jpg` in "Post Grid — Three Up";
+  - the control: `asset_usages` read back with the three rows the app's save wrote (harbour in both projects, street in Field Notes);
+  - the harbour's counted size raised: the meter reads "312 MB of 100 MB", Upload greyed, and on the page the chips "Used in 2 projects" (harbour), "Used in 1 project" (street) and none on the portrait.
+- **`garden.jpg`** (207 KB) is already in `~/Downloads/inflozo-images/` from Story 8.3, for step 6.
+- **Owed after the owner's test, on his go:** the account deleted through the Auth Admin API, its folder emptied first (a cascade removes no bytes, AD-32).
+
 ## Questions for the owner
 
 ### Question 1 — Where do you test what a deleted image leaves behind inside a project?
@@ -398,9 +420,9 @@ It runs on a header from Story 9.1 that shows its own logo, on the real site aft
 
 ## Owner's manual test
 
-**Before you start:** these steps use a test account that Deploy plants on your go: `umngkmr+used84@gmail.com`. Its sign-in email comes to your own inbox. It holds three photos, `harbour.jpg`, `street.jpg` and
+**Before you start:** these steps use a test account Deploy made on your go (2026-12-09, about 5:07 PM your time): `umngkmr+used84@gmail.com`. Its sign-in email comes to your own inbox. It holds three photos, `harbour.jpg`, `street.jpg` and
 `portrait.jpg`, and two projects, **Orbit Weekly** and **Field Notes**. Their pages use `harbour.jpg` (both projects) and `street.jpg` (Field Notes only). The harbour's counted size is raised, so the library is over its
-limit. `garden.jpg` is in `~/Downloads/inflozo-images/` on this computer. The story is live on `app.inflozo.com` (`<deployment id, filled at Deploy>`).
+limit. `garden.jpg` is in `~/Downloads/inflozo-images/` on this computer. The story is live on `app.inflozo.com` (`dpl_8NHRxrMiMmgdaKuHxFHUAEzfdgFo`).
 
 1. **URL:** `https://app.inflozo.com/sign-in`. **Do:** sign out of your own account first (your name at the bottom of the side menu → **Sign out**). Then sign in and open the link that arrives. **Type:**
    `umngkmr+used84@gmail.com`. Then go to `https://app.inflozo.com/assets`. **See:** under Assets in the side menu, a number above 100 MB "of 100 MB"; **Upload** greyed out; three photos.
