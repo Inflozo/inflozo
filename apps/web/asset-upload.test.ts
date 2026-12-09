@@ -93,7 +93,8 @@ function world({ down = null, plan = 'free' }: { down?: 'count' | 'all' | 'total
     const old = rows.find((r) => r.id === id && r.user_id === row.user_id)
     if (old === undefined) return { gone: true }
     const before = used(row.user_id)
-    if (before - old.stored_bytes + row.stored_bytes > limit) return { replaced: false, used: before }
+    // R-332 (Story 8.5's Review): a file no bigger than the old fits at any total; a bigger one only within the limit
+    if (row.stored_bytes > old.stored_bytes && before - old.stored_bytes + row.stored_bytes > limit) return { replaced: false, used: before }
     if (rows.some((r) => r !== old && r.user_id === row.user_id && r.hash === row.hash)) return { code: '23505' }
     const { path, renditions, hash, mime, w, h, bytes, stored_bytes, source_mime, source_bytes } = row
     Object.assign(old, { path, renditions, hash, mime, w, h, bytes, stored_bytes, source_mime, source_bytes, renditions_version: 1, replaced_at: new Date().toISOString() })
@@ -613,6 +614,19 @@ test('8.5 the same last call twice at once, the first landing whole between the 
   const swapped = await r.ask(last(folder, image))
   assert.deepEqual([swapped.status, (swapped.body as { asset: Row }).asset.id, (swapped.body as { asset: Row }).asset.hash], [200, image, H2])
   assert.equal([...r.objects.keys()].filter((p) => p.startsWith(`${OWNER}/${folder}/`)).length, 3, 'the image\'s new files kept')
+})
+
+test('8.5 R-332: a library over its space swaps an image\'s file for one no bigger — at the sign and at the swap, the space it frees said; one bigger is 413 at the sign with what it adds', async () => {
+  const w = world()
+  const image = await uploaded(w)
+  w.plant(OWNER, FREE)
+  const id = await replacing(w, image)
+  const swapped = await w.ask(last(id, image))
+  assert.equal(swapped.status, 200, JSON.stringify(swapped))
+  assert.deepEqual((swapped.body as { room: unknown }).room, { plan: 'free', used: FREE + 320 }, 'still over, by less')
+  assert.equal(w.rows.find((r) => r.id === image)?.hash, H2)
+  const bigger = await w.ask({ intent: 'sign', hash: 'f6'.repeat(32), mime: 'image/webp', w: 1600, bytes: 321, replaces: image })
+  assert.deepEqual([bigger.status, (bigger.body as { more: number }).more], [413, 1])
 })
 
 test('8.5 too many: an image replaced in the hour counts as one uploaded does — at the sign, and at the last call where the folder is emptied', async () => {

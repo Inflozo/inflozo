@@ -1298,6 +1298,25 @@ try {
     routed(`/assets/download?${new URLSearchParams({ owner: A.id, id: harbour.id })}`, null),
   ])
   check('signed out: each route answers 401', same(signedOut85.map((r) => r.status), [401, 401, 401]), signedOut85.map((r) => r.status))
+
+  // (Story 8.5's Review) R-332: a library OVER its space swaps an image's file for one no bigger, through S10d; one byte bigger is refused at the
+  // sign with what it adds. Over by a planted row with no files, as 8.3's steps are, taken away after
+  const overBy = await plantRoom(A, FREE - (await total()) + 1024 * 1024)
+  const over = await context(A)
+  await open(over.page)
+  await lookAt(over.page, harbour.id)
+  const before332 = (await rows()).find((r) => r.id === harbour.id)
+  await details(over.page).locator('input[type="file"]').setInputFiles([file('small.jpg', await picture(lab, { w: 600, h: 400, type: 'image/jpeg', quality: 0.8, seed: 88 }))])
+  await said85(over.page).filter({ hasText: /\S/ }).waitFor({ timeout: 120_000 }).catch(() => {})
+  const said332 = await said85(over.page).innerText()
+  const after332 = (await rows()).find((r) => r.id === harbour.id)
+  const total332 = await total()
+  check('R-332: over its space, a file no bigger replaces through S10d — said, the row moved, the library still over by less', said332 === W.replaced('boats.jpg') && after332.hash !== before332.hash && after332.stored_bytes <= before332.stored_bytes && total332 > FREE,
+    `${said332} · ${before332.stored_bytes} → ${after332.stored_bytes}, ${total332} of ${FREE}`)
+  const bigger332 = await call(A, { intent: 'sign', hash: sha('bigger-332'), mime: 'image/webp', w: 300, bytes: after332.stored_bytes + 1, replaces: harbour.id })
+  check('… and one byte bigger, while over, is 413 at the sign with what it adds', bigger332.status === 413 && bigger332.body?.more === 1, `HTTP ${bigger332.status} ${JSON.stringify(bigger332.body)}`)
+  await over.c.close()
+  await admin.from('assets').delete().eq('id', overBy)
   }
 
   // ── signed out, under an open page

@@ -192,7 +192,8 @@ Five layers: four read the code and the spec, and the fifth ran on the real serv
   disagree here ("room for what it adds, and no more" against "the total … within the plan") → Question 4. A library at exactly its space is unaffected.
   **Ruled option 1 (R-332):** `replace_asset` now fits a file no bigger than the old one at any total (migration `20261209120300`, applied to production
   first, R-99). The RLS gate's block (10) covers it: smaller, then the same weight, over the cap, then one byte bigger refused. It aborted with the
-  migration withheld.
+  migration withheld. The upload test's stand-in takes the same rule, with a test that went red on the old one, and the walk proved it on production
+  (Verification).
 - [x] [Review][Patch] Medium: pressing Escape twice closed S10d in the middle of a replace, and 8.4's delete window in the middle of a delete. A page may
   refuse only one Escape per real press (Chromium's close watcher), so the second closed the window, and how it ended was never said. A window doing work
   now reopens itself. Two journeys press Escape twice while the work is held [`image-details.tsx`, `delete-image.tsx`, `assets.spec.mjs`]
@@ -497,6 +498,13 @@ What run 3's 8.5 lines returned:
     - its `prosrc` equals the file's body; it is not a definer; EXECUTE belongs to `postgres` and `service_role` alone;
     - still 7 of 7 rows hold `renditions ->> 'original' = path`;
     - an anonymous PostgREST call by name, with `SUPABASE_PUBLISHABLE_KEY`, gets 401 `42501`, so the schema cache knows the function.
+- **R-332 on production, after the apply** (the owner's same go, which covered at most two runs of the walk): `asset-upload.test.ts`' stand-in for
+  `replace_asset` takes the new rule, and its new test went red with the old one put back. `run-verify-assets.mjs` gained the step. It ran from the main
+  tree against `16662e4e`, whose app code is HEAD's but for one comment, on the migrated database: **284 PASS, 0 FAIL**, users 29 → 29.
+  - With a planted row putting the account over its space (105804808 of 104857600 bytes), S10d replaced `boats.jpg` with a smaller file. It said "boats.jpg
+    is replaced…"; the row moved (119502 → 18134 stored bytes); the library is still over, by less.
+  - One byte bigger, while over: 413 at the sign with `more` 1, and nothing sent.
+  - Copy URL after a delete, a second time: 200 from Storage's CDN (`HIT`, `age: 6`) straight after; 400 at 16 s.
 - **Not touched:** Resend, Dodo and T1. No real project can place an image before Story 9.1 (Question 3, R-331).
 
 ## Questions for the owner

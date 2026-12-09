@@ -7083,7 +7083,7 @@ in his words *"1"*): *"A file no bigger than the one it replaces always goes thr
   - ✅ `supabase/migrations/20261209120300_asset_replace_shrinks.sql`, applied to production through the pooler on the owner's go and read back; `SCHEMA.sql`
     §17; `RLS-TEST.sql` block (10) and its copy;
   - ✅ `epics.md`: Story 8.5's card; `prd.md` FR-K3, a dated note; `epic-8-context.md`;
-  - ☐ `asset-upload.test.ts`' fake `replace_asset` and its test, and the walk's step — Story 8.5's Review, the commit after this one.
+  - ✅ `asset-upload.test.ts`' fake `replace_asset` and its test, and the walk's step, run on production (284 PASS) — Story 8.5's Review.
 
 ## B · Approved decisions superseded by this session
 
