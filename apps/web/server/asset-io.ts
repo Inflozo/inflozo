@@ -1,4 +1,5 @@
 import { supabaseAdmin } from '@/lib/supabase/server'
+import { IDS_AT_ONCE } from '@/lib/assets'
 import type { Added, AssetRow } from './asset-upload'
 
 /**
@@ -10,11 +11,61 @@ import type { Added, AssetRow } from './asset-upload'
  *
  * The bucket: no Storage policy admits a customer's own token (`20261209120100_assets_server_only.sql`), so every link signed, folder
  * listed and file removed is asked for here. NOTHING BELOW THIS SAYS WHOSE A FILE IS: the caller does, by the session's own id
- * (`asset-upload.ts`), or by a row RLS let it read (`canvas/route.ts`). `server-wiring.test.ts` holds this file to these two.
+ * (`asset-upload.ts`), or by a row RLS let it read (`canvas/route.ts`, and Story 8.4's delete, `asset-usage.ts`).
+ *
+ * STORY 8.4 — AND THE USAGE INDEX, `asset_usages`, which its owner may only read (AD-8): the service role writes it, from the ids
+ * `asset-usage.ts` read off the project's stored docs on the caller's own session. `server-wiring.test.ts` holds this file to these.
  */
 export const assetBucket = () => supabaseAdmin().storage.from('assets')
 
 export async function addAsset(row: AssetRow, limit: number): Promise<Added> {
   const { data, error } = await supabaseAdmin().rpc('add_asset', { p_row: row, p_cap: limit })
   return error ? { code: error.code || 'unknown' } : (data as Added)
+}
+
+const chunks = <T>(all: readonly T[]): T[][] => Array.from({ length: Math.ceil(all.length / IDS_AT_ONCE) }, (_, n) => all.slice(n * IDS_AT_ONCE, (n + 1) * IDS_AT_ONCE))
+
+/**
+ * STORY 8.4 — ONE PROJECT'S ROWS OF THE INDEX, REWRITTEN: the owner's own images among `ids` are kept, those rows upserted, and only then
+ * the project's other rows deleted — in that order no row that should be there is ever missing, and a foreign key never refuses a gone
+ * id (an id of another account's, or one deleted meanwhile, is simply not kept). `userId` is the project's owner, as the caller's
+ * session proved by reading its docs. False where any step failed: the index is then as it was, or fuller, never emptier.
+ * ponytail: two rewrites of one project can finish in the wrong order; the later save's rewrite corrects it. Lock per project if seen.
+ */
+export async function writeUsages(userId: string, projectId: string, ids: readonly string[]): Promise<boolean> {
+  const db = supabaseAdmin()
+  const kept: string[] = []
+  for (const some of chunks(ids)) {
+    const { data, error } = await db.from('assets').select('id').eq('user_id', userId).in('id', some)
+    if (error) return failed('the images could not be read', error)
+    kept.push(...(data as { id: string }[]).map((r) => r.id))
+  }
+  if (kept.length > 0) {
+    const rows = kept.map((asset_id) => ({ asset_id, project_id: projectId, user_id: userId }))
+    const { error } = await db.from('asset_usages').upsert(rows, { onConflict: 'asset_id,project_id' })
+    if (error) return failed('the rows could not be written', error)
+  }
+  const { data: held, error } = await db.from('asset_usages').select('asset_id').eq('project_id', projectId)
+  if (error) return failed('the rows could not be read', error)
+  const stale = (held as { asset_id: string }[]).map((r) => r.asset_id).filter((id) => !kept.includes(id))
+  for (const some of chunks(stale)) {
+    const { error } = await db.from('asset_usages').delete().eq('project_id', projectId).in('asset_id', some)
+    if (error) return failed('the rows could not be removed', error)
+  }
+  return true
+}
+
+/** STORY 8.4 — a delete's files, which the caller has already held to its own folder (`inFolder`). A name Storage does not hold is
+ *  already gone, which is what was asked: an answer that says so is no failure, whichever way Storage says it. */
+export async function removeFiles(paths: readonly string[]): Promise<boolean> {
+  if (paths.length === 0) return true
+  const { error } = await assetBucket().remove([...paths])
+  if (error === null || /not.?found|\b404\b/i.test(`${error.message} ${(error as { statusCode?: string }).statusCode ?? ''}`)) return true
+  return failed('the files could not be removed', { code: error.name })
+}
+
+/** Logged by its code, never the message or an id: logs carry no user content */
+function failed(what: string, error: { code?: string }): false {
+  console.error(`assets: ${what}`, { code: error.code })
+  return false
 }

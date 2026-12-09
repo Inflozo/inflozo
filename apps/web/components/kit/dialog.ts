@@ -52,6 +52,10 @@ export const wideSheet = 'm-auto box-content max-h-[calc(100dvh-76px)] w-[520px]
    vocabulary — paper, corner, `modal` shadow, scrim (`DESIGN.md:202`, `:436`). */
 export const routeSheet = 'm-auto box-content max-h-[calc(100dvh-72px)] w-[480px] max-w-[calc(100vw-72px)] flex-col gap-[18px] overflow-y-auto rounded-lg bg-surface p-[26px] shadow-modal backdrop:bg-scrim open:flex'
 
+/* STORY 8.4 — S10c's DELETE IN USE (`S10 Assets.dc.html`): `width:440px; padding:26px; border-radius:16px; gap:18px`, content-box like
+   `routeSheet` (R-247), so the box drawn is 492. Its list scrolls inside a short window rather than the page. The same vocabulary. */
+export const deleteSheet = 'm-auto box-content max-h-[calc(100dvh-72px)] w-[440px] max-w-[calc(100vw-72px)] flex-col gap-[18px] overflow-y-auto rounded-lg bg-surface p-[26px] shadow-modal backdrop:bg-scrim open:flex'
+
 /* STORY 7.30 — B19 IN A DIALOG (the Template switcher's "Template checklist"): `wideSheet`'s shape — content-box, its 28px padding,
    paper, corner, `modal` shadow, scrim — at the card's own 700 (`B Missing Surfaces.dc.html` B19). The card keeps its border inside;
    the sheet's footer holds Close. */

@@ -5,7 +5,7 @@ import type { Finding, QualityVerdict, Verdict } from '@inflozo/theme-compiler/g
 import { themeBudget } from '@inflozo/theme-compiler/budget'
 import type { RoutesOutcome } from '../../lib/routes-upload.ts'
 import {
-  ACCOUNT_COMPILES_PER_HOUR, activateAnswer, activationLost, budgetFinding, CANCELLABLE, deployError, DEPLOY_WORDS, editsHash, EXPORT_WORDS, exportPath, HOUR_MS, isMoving, isSnapshotError, overLimit, refusalWords, ROUTES_REASONS, SITE_DEPLOYS_PER_HOUR, snapshotError, thrownCode, uploadAnswer, versionNumber,
+  ACCOUNT_COMPILES_PER_HOUR, activateAnswer, activationLost, budgetFinding, CANCELLABLE, imageGoneFinding, deployError, DEPLOY_WORDS, editsHash, EXPORT_WORDS, exportPath, HOUR_MS, isMoving, isSnapshotError, overLimit, refusalWords, ROUTES_REASONS, SITE_DEPLOYS_PER_HOUR, snapshotError, thrownCode, uploadAnswer, versionNumber,
   type DeployError, type DeployKind, type DeployStatus, type DeployView, type ExportView, type Locked, type Mode, type PreflightFacts, type RoutesEnding, type SnapshotTiming, type Stage, type Timings,
 } from '../../lib/deploy.ts'
 import { hostOf } from '../../lib/connect-rule.ts'
@@ -64,6 +64,10 @@ import { unzipTheme } from './zip.ts'
  * (`budgetFinding`, `theme-too-big`) in the quality verdict, so Ship it is greyed by the check rows' own path: the read's guard
  * (`ProjectRead.tooBig`, the pictures' stored bytes, nothing downloaded) blocks before the compile, and the zip a compile made is
  * weighed before anything is stored. Over it, nothing is stored and nothing is uploaded.
+ *
+ * STORY 8.4 — A PAGE THAT NAMES A DELETED IMAGE (`ProjectRead.missing`, a visible section's image id with no row) blocks the same way and
+ * first (`pictureGuard`): Pre-flight, Ship it's stale re-make and the export each fail on `imageGoneFinding` (`image-deleted`) before
+ * any picture is downloaded or anything compiles. Inflozo never edits the page; the customer chooses another image or removes it.
  *
  * STORY 7.30 — FR-I6's TEMPLATE CHECKLIST, at the stored artefact (the only moment `read.input.routed` is in hand): the deploy row
  * records every `custom-*.hbs` it ships (`emitted_custom_templates`, with the rest of the artefact's record), and one
@@ -620,6 +624,10 @@ function beforeCompile(read: ProjectRead, projectId: string, ctx: { host: string
   return problem === undefined ? null : { code: 'routes_invalid', message: DEPLOY_WORDS.routesLine(problem.line, problem.message) }
 }
 
+/** STORY 8.4 — what stops a run before any picture is downloaded: a page that names a deleted image, then the pictures over the budget */
+const pictureGuard = (read: ProjectRead) =>
+  read.missing.length > 0 ? imageGoneFinding(read.missing, read.names) : read.tooBig === null ? null : budgetFinding(read.tooBig)
+
 /**
  * COMPILING AND CHECKING, on the job's row — Pre-flight's whole work, and Ship it's again when the artefact is stale. Ends
  * with the artefact stored on the `deploys` row and the answer `clean`, or the job failed or cancelled.
@@ -670,9 +678,10 @@ async function compileAndCheck(io: DeployIo, job: SiteJob, c: Clock, existing: D
     deploy = { ...deploy, ...reset }
   }
   // Story 7.29 — the guard: the pictures alone are over the theme-size budget, so nothing was downloaded and nothing compiles — the
-  // blocked verdict stored on the row, the check rows' path (`budgetFinding`)
-  if (read.tooBig !== null) {
-    const finding = budgetFinding(read.tooBig)
+  // blocked verdict stored on the row, the check rows' path (`budgetFinding`). Story 8.4 — and a page that names a deleted image, the
+  // same way and first (`imageGoneFinding`): Pre-flight and Ship it's re-make both come through here
+  const finding = pictureGuard(read)
+  if (finding !== null) {
     await twice(io, 'deploy blocked', () => io.deploys.update(deploy!.id, job.user_id, { status: 'failed', quality: { blocked: true, errors: [finding], warnings: [] } }))
     await fail(io, job, c, finding)
     return { kind: 'stopped' }
@@ -1390,8 +1399,10 @@ export async function exportTheme(a: { jobId: string; userId: string }, io: Depl
     if (read === null) return void (await fail(io, job, c, exportInfra()))
     const refused = beforeCompile(read, job.project_id, { host: '' })
     if (refused !== null) return void (await fail(io, job, c, refused))
-    // Story 7.29 — the guard, as Pre-flight's: over the budget before any picture is downloaded, nothing compiles or is stored
-    if (read.tooBig !== null) return void (await fail(io, job, c, budgetFinding(read.tooBig)))
+    // Story 7.29 — the guard, as Pre-flight's: over the budget before any picture is downloaded, nothing compiles or is stored. Story
+    // 8.4 — and a deleted image a page names
+    const guarded = pictureGuard(read)
+    if (guarded !== null) return void (await fail(io, job, c, guarded))
     await twice(io, 'pictures read', () => read.loadPictures())
     let theme: CompiledTheme
     try {

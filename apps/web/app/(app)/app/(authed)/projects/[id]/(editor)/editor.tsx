@@ -39,7 +39,7 @@ import type { ImageSource } from '@/components/controls/image-picker'
 import { PromoteAside, Sidebar, type Edit, type Promotion } from '@/components/controls/sidebar'
 import { IDS_AT_ONCE } from '@/lib/assets'
 import { PLANS } from '@/lib/plan'
-import { listImages, refuseFiles } from '@/lib/upload-queue'
+import { forget, listImages, refuseFiles } from '@/lib/upload-queue'
 import type { LibraryImage } from '@/server/asset-list'
 import { bindingsOf, locked, lockedContent, namesOn, parkedOn, promoteHref, THEME_WORDS, unlocked } from '@/lib/theme-settings'
 import { MainFeedChip, ProBadge } from '@/components/kit/badge'
@@ -1702,6 +1702,20 @@ function EditorShell({
   }
   /** …and the ids asked for already: the stored docs', which the server's own read answered for — unless it failed (`images` absent) */
   const [imagesAsked] = useState(() => new Set(images === undefined ? [] : imagesNamed(stored)))
+  /** STORY 8.4 — …and some fewer: images deleted from the library meanwhile, let go. A page that names one is drawn with that spot unset,
+   *  its row says "No image" and the picker offers Remove image; the page itself keeps naming it — Inflozo never edits a customer's page. */
+  const forgetImages = (lost: readonly string[]) => {
+    if (lost.length === 0 || gone.current) return
+    imagesNow.current = new Map([...imagesNow.current].filter(([id]) => !lost.includes(id)))
+    // …and from what the picker last read, and this tab uploaded, so its row names nothing that is gone
+    for (const id of lost) {
+      imagesAsked.add(id)
+      forget(id)
+    }
+    setKnownImages(imagesNow.current)
+    const named = latest.current.stack.flatMap((i) => imagesIn(i.content))
+    if (editing.current === null && lost.some((id) => named.includes(id))) paint()
+  }
   /** Story 5.16 — R-180: the site-wide sections that have asked on THIS visit to page 2, by instance id. Emptied on
    *  every change of page, so a section asks again the next time page 2 is shown. */
   const asked = useRef(new Set<string>())
@@ -4737,6 +4751,26 @@ function EditorShell({
       })
     }
   }, [docs])
+  /* STORY 8.4 — AN IMAGE DELETED ELSEWHERE IS LET GO THE NEXT TIME THIS TAB IS LOOKED AT: on the window's focus and on its becoming
+     visible, the known images the docs name are asked for again, and any not answered are let go. A message between tabs would reach
+     only this browser; a look when the tab is next used covers another tab, window or device alike, for one small read. A read that
+     fails changes nothing. */
+  useEffect(() => {
+    const look = () => {
+      if (document.visibilityState !== 'visible') return
+      const ids = imagesNamed(latest.current.docs).filter((id) => imagesNow.current.has(id))
+      for (let n = 0; n < ids.length; n += IDS_AT_ONCE) {
+        const ask = ids.slice(n, n + IDS_AT_ONCE)
+        listImages(userId, ask).then((found) => forgetImages(ask.filter((id) => !found.some((i) => i.id === id))), () => {})
+      }
+    }
+    window.addEventListener('focus', look)
+    document.addEventListener('visibilitychange', look)
+    return () => {
+      window.removeEventListener('focus', look)
+      document.removeEventListener('visibilitychange', look)
+    }
+  }, [])
   // the two canvases refuse a dropped file themselves (`wire`, `wireCards`); this is the editor's own page
   useEffect(() => refuseFiles(), [])
 

@@ -1,11 +1,13 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { after } from 'next/server'
 import { checkSetting, claimKey, clearProject, ghostName, parseDoc, postsPerPage, SETTING_WORDS, settingKey, USER_SETTING_CAP } from '@inflozo/section-runtime'
 import type { ProjectDoc, SettingGroup, SettingRow } from '@inflozo/section-runtime'
 import { isUuid, namesOf, settingsPath, templateKeyOf } from '@/lib/editor'
 import { resolveEntitlement } from '@/lib/entitlement'
 import { signedIn, supabaseServer } from '@/lib/supabase/server'
+import { rewriteUsages } from '@/server/asset-usage'
 import { conditionOf, packInForce, placedControls, promotable, refusalOf, ruleRow, SETTING_COLUMNS, storedSettings, THEME_WORDS, type StoredSetting } from '@/lib/theme-settings'
 import { editorData, projectOf } from '../(editor)/read'
 
@@ -133,6 +135,8 @@ export async function clearProjectDarkOverrides(_previous: SettingsResult | null
     console.error('projects/settings: clear write refused', { code: rpcError?.code, applied: (answer as { applied?: boolean } | null)?.applied ?? null })
     return { error: COULD_NOT.clear }
   }
+  // Story 8.4 — every write of a project's docs rewrites its rows of the usage index, once the answer has gone (`server/asset-usage.ts`)
+  after(() => rewriteUsages(supabase, id))
   revalidateProject(id)
   return { ok: true }
 }

@@ -10,7 +10,7 @@ import type { CompiledTheme } from '@inflozo/theme-compiler'
 import { THEME_BUDGET } from '@inflozo/theme-compiler/budget'
 import { LIBRARY_VERSION, type Changelog } from '@inflozo/library'
 import type { Finding, QualityVerdict, Verdict } from '@inflozo/theme-compiler/gate'
-import { ACCOUNT_COMPILES_PER_HOUR, budgetFinding, DEPLOY_WORDS, editsHash, endingOf, EXPORT_WORDS, exportPath, SITE_DEPLOYS_PER_HOUR, SNAPSHOT_WORDS, stepOf } from './lib/deploy.ts'
+import { ACCOUNT_COMPILES_PER_HOUR, budgetFinding, DEPLOY_WORDS, imageGoneFinding, editsHash, endingOf, EXPORT_WORDS, exportPath, SITE_DEPLOYS_PER_HOUR, SNAPSHOT_WORDS, stepOf } from './lib/deploy.ts'
 import type { RoutesOutcome } from './lib/routes-upload.ts'
 import { putBack, type PutBackIo } from './server/deploy/put-back.ts'
 import { actionOf, newestAccepted } from './lib/retention.ts'
@@ -153,6 +153,7 @@ function world(over: {
     names: {},
     preset: 'paper',
     tooBig: null,
+    missing: [],
     // Story 7.29 (the Review) — the pictures' download, recorded: a run calls it just before its compile, never otherwise
     loadPictures: async () => void events.push('pictures'),
   })
@@ -2469,6 +2470,50 @@ test('7.29 (the Review) a picture that cannot be downloaded fails the run as inf
   assert.equal(w.bucket.size, 0, 'nothing stored')
   // the control: the same project whose pictures download compiles
   assert.equal((await begin(world({}))).stage, 'awaiting_ship')
+})
+
+// ── Story 8.4 — a page that names an image deleted from the library ────────────────────────────────────────────────────
+
+const GONE = [{ id: '6f1c2b0a-0000-4000-8000-00000000d001', file: 'home.hbs' }]
+
+test('8.4 a page that names a deleted image blocks Pre-flight before any download or compile — the deploy row failed with the quality verdict alone, the job on `image-deleted`, nothing stored or sent; it is said before the budget', async () => {
+  const w = world({ read: () => ({ ...w.baseRead(), missing: GONE }) })
+  const job = await begin(w)
+  assert.equal(job.stage, 'failed')
+  assert.deepEqual(job.error, imageGoneFinding(GONE))
+  assert.equal(job.error?.code, 'image-deleted')
+  assert.ok(!w.events.includes('pictures') && !w.events.includes('compile'), 'nothing downloaded, nothing compiled')
+  const d = w.deploys.get(job.deploy_id as string) as DeployRow
+  assert.equal(d.status, 'failed')
+  assert.deepEqual(d.quality, { blocked: true, errors: [imageGoneFinding(GONE)], warnings: [] })
+  assert.equal(w.bucket.size, 0, 'nothing stored')
+  assert.equal(w.calls.length, 0, 'nothing sent')
+  const both = world({ read: () => ({ ...both.baseRead(), missing: GONE, tooBig: OVER }) })
+  assert.equal((await begin(both)).error?.code, 'image-deleted', 'the deleted image first: it is the one to fix')
+  // the control: an image that still exists (nothing missing) compiles and rests at awaiting_ship
+  assert.equal((await begin(world({}))).stage, 'awaiting_ship')
+})
+
+test('8.4 deleted after a clean Pre-flight: Ship it\'s stale re-make blocks on it before any download — nothing uploaded; and the export does the same', async () => {
+  let gone = false
+  const w = world({ hash: ['h1', 'h2', 'h2'], read: () => ({ ...w.baseRead(), missing: gone ? GONE : [] }) })
+  const job = await begin(w)
+  assert.equal(job.stage, 'awaiting_ship', 'the control: clean before the delete')
+  gone = true
+  const before = w.events.length
+  await ship({ jobId: job.id, userId: U, mode: 'activate' }, w.io)
+  const after = w.jobs.get(job.id)
+  assert.equal(after?.stage, 'failed')
+  assert.equal(after?.error?.code, 'image-deleted')
+  assert.ok(!w.events.slice(before).includes('pictures') && !w.events.slice(before).includes('compile'), 'the re-make downloads and compiles nothing')
+  assert.equal(w.calls.length, 0, 'nothing uploaded')
+  const e = world({ files: EMITTED, settings: STORED(), read: () => ({ ...e.baseRead(), missing: GONE }) })
+  const exported = await exporting(e)
+  assert.equal(exported.stage, 'failed')
+  assert.deepEqual(exported.error, imageGoneFinding(GONE))
+  assert.ok(!e.events.includes('pictures') && !e.events.includes('compile'))
+  assert.equal(e.bucket.size, 0, 'no export.zip')
+  assert.deepEqual(e.exported, [], 'no exports row')
 })
 
 // ── Story 7.30 — FR-I6's template checklist at the stored artefact, and DW-423's names at the upload Ghost accepts ──

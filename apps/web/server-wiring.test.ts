@@ -931,11 +931,18 @@ test('Story 7.22: the one prune decides and is handed its world — `server/rete
   assert.doesNotMatch(readFileSync(RETENTION_IO, 'utf8'), /from\('entitlements'\)/, 'the plan is read through readEntitlement, never queried here')
 })
 
-test('Story 8.1, Story 8.3: the service role\'s two calls in an upload are the bucket and `add_asset` — and the bucket is reached through them alone', () => {
+test('Story 8.1, Story 8.3, Story 8.4: the service role\'s calls are the bucket, `add_asset` and the usage index — and the bucket is reached through them alone', () => {
   const bare = (file: string) => readFileSync(file, 'utf8').replace(/\/\/[^\n]*|\/\*[^]*?\*\//g, ' ')
   const io = bare(ASSET_IO)
-  assert.deepEqual([...io.matchAll(/supabaseAdmin\(\)([^\n]*)/g)].map((m) => m[1]), [".storage.from('assets')", ".rpc('add_asset', { p_row: row, p_cap: limit })"], `${ASSET_IO} does more`)
-  assert.doesNotMatch(io, /\.(select|update|upsert|delete|insert)\b/, 'a row is written by add_asset alone, which counts it first')
+  // Story 8.4 WIDENED IT, for one reason: `asset_usages` is a fact the server asserts (AD-8), so its owner may only read it, and the index
+  // is written on the service role from ids the caller's own session read off its own docs. Its one other client (`const db`) reads the
+  // owner's own images by `user_id` to keep only those, and writes `asset_usages` alone
+  assert.deepEqual([...io.matchAll(/supabaseAdmin\(\)([^\n]*)/g)].map((m) => m[1]), [".storage.from('assets')", ".rpc('add_asset', { p_row: row, p_cap: limit })", ''], `${ASSET_IO} does more`)
+  assert.deepEqual([...io.matchAll(/\.from\('(\w+)'\)\.(\w+)\(/g)].map((m) => `${m[1]}.${m[2]}`), ['assets.select', 'asset_usages.upsert', 'asset_usages.select', 'asset_usages.delete'], `${ASSET_IO} touches some other table`)
+  assert.match(io, /from\('assets'\)\.select\('id'\)\.eq\('user_id', userId\)/, 'the images kept are the owner\'s own')
+  assert.doesNotMatch(io, /from\('assets'\)\.(update|upsert|delete|insert)\b/, 'an image row is written by add_asset alone, which counts it first, and deleted by its owner\'s own session')
+  // a delete's files go through the bucket's one door
+  assert.match(io, /assetBucket\(\)\.remove\(/)
   // and the rule it writes for never reaches for a client of its own
   assert.doesNotMatch(bare(join('server', 'asset-upload.ts')), /supabase\/server/)
   // NO CODE REACHES THE BUCKET ON A SESSION (DW-437: there is no policy to answer it): every `storage.from('assets')` is this file's.
@@ -957,4 +964,25 @@ test('Story 8.3: the two places that give an account its image space read its pl
   }
   // the planted control: the layout's own lenient plan, handed in, is caught
   assert.doesNotMatch('readRoom({ db: supabase, plan: async () => plan })', strict)
+})
+
+test('Story 8.4: every file that writes `project_templates`, or sends `sync_project_doc` any docs, rewrites the usage index after it', () => {
+  // A writer that drops a doc and does not rewrite leaves S10a's chip counting a project that no longer uses the image, and a delete
+  // warning about it; one that adds an image and does not rewrite under-counts, which is the direction that loses an image. Only the
+  // editor's save can add one today; every writer calls the rewrite anyway, so the next one cannot be forgotten.
+  const code = (text: string) => text.replace(/\/\*[^]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ')
+  const writes = (text: string) =>
+    /from\('project_templates'\)\s*\.(insert|upsert|update|delete)\(/.test(text) || [...text.matchAll(/rpc\('sync_project_doc',/g)].some((m) => !/^[^)]*?p_docs:\s*\{\s*\}/.test(text.slice(m.index)))
+  const reindexes = (text: string) => /\brewriteUsages\(/.test(text)
+  const writers = sources().filter((p) => writes(code(readFileSync(p, 'utf8'))))
+  const SYNC = join('app', '(app)', 'app', '(authed)', 'projects', '[id]', 'sync', 'route.ts')
+  assert.ok(writers.map((p) => p.replace(/^\.\//, '')).includes(SYNC), 'the control: the editor\'s save is found as a writer')
+  assert.ok(writers.length >= 3, `the routes and settings writers are found too: ${writers.join(', ')}`)
+  assert.deepEqual(writers.filter((p) => !reindexes(code(readFileSync(p, 'utf8')))), [], 'these write a project\'s docs and never rewrite its usage index')
+  // useBrand sends no docs, so it is no writer
+  assert.ok(!writers.some((p) => p.endsWith(join('sites', 'actions.ts'))), 'the control: a write of `p_docs: {}` alone is no doc write')
+  // THE PLANTED CONTROL: the sync route with its call taken out is red
+  const sync = code(readFileSync(SYNC, 'utf8'))
+  assert.ok(writes(sync) && reindexes(sync))
+  assert.equal(reindexes(sync.replace(/after\(\(\) => rewriteUsages\([^)]*\)\)/, 'void 0')), false, 'control: the rule does not fire with the call removed')
 })

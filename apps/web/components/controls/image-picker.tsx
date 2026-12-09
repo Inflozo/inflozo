@@ -12,7 +12,7 @@ import { ACCEPT, ASSET_WORDS as W, findImages, imageMeta, noneFound } from '@/li
 import { isFull } from '@/lib/plan'
 import { CLEAR_SEARCH } from '@/lib/projects'
 import { useRoom } from '@/lib/room'
-import { add, Answered, DROP, HEADING, holdsFiles, listImages, tileId, useUploads } from '@/lib/upload-queue'
+import { add, Answered, DROP, HEADING, holdsFiles, isForgotten, listImages, tileId, useUploads } from '@/lib/upload-queue'
 import type { LibraryImage } from '@/server/asset-list'
 import type { Tile } from '@/server/asset-upload'
 import { gridKeys } from './icon-picker'
@@ -43,6 +43,8 @@ export type ImageSource = {
 
 /** The library as it was last read, shown while it is read again. ponytail: the last account's alone, for as long as the tab lives. */
 let held: { owner: string; images: readonly LibraryImage[] } | null = null
+/** …the owner's, less what this tab has deleted since (Story 8.4, `forget`) */
+const heldBy = (owner: string) => (held?.owner === owner ? held.images.filter((i) => !isForgotten(i.id)) : null)
 const COLUMNS = 4
 const pictureOf = ({ pictures }: ImageSource, id: string) => `${pictures}?image=${id}&w=400`
 
@@ -66,7 +68,7 @@ export function ImagePicker({
   const [open, setOpen] = useState(0)
   const openings = useRef(0)
   const { added } = useUploads(source.owner)
-  const mine = [...source.known, ...added, ...(held?.owner === source.owner ? held.images : [])].find((i) => i.id === value)
+  const mine = [...source.known, ...added, ...(heldBy(source.owner) ?? [])].find((i) => i.id === value)
   const sample = source.samples.find((a) => a.id === value)
   const shown = mine ?? sample
   const pop = `${id}-images`
@@ -102,7 +104,8 @@ export function ImagePicker({
         onToggle={(event) => event.newState === 'closed' && setOpen(0)}
         className="w-[380px] max-w-[calc(100vw-16px)] rounded border border-line bg-surface p-0 shadow-lg"
       >
-        {open > 0 ? <Images key={open} id={id} value={value} filled={shown !== undefined} source={source} close={() => hide(pop)} onChange={onChange} /> : null}
+        {/* Story 8.4 — filled is the slot holding a value, drawn or not: a deleted image's slot offers Remove image too */}
+        {open > 0 ? <Images key={open} id={id} value={value} filled={typeof value === 'string' && value !== ''} source={source} close={() => hide(pop)} onChange={onChange} /> : null}
       </div>
     </div>
   )
@@ -166,7 +169,7 @@ function Images({ id, value, filled, source, close, onChange }: { id: string; va
     if (!lines.some((l) => l.key === landed.key)) close()
   }, [landed])
 
-  const list = held?.owner === owner ? held.images : null
+  const list = heldBy(owner)
   const all: (Tile | LibraryImage)[] = [...added.filter((t) => !list?.some((i) => i.id === t.id)), ...(list ?? [])]
   const found = findImages(all, { q: query })
   return (

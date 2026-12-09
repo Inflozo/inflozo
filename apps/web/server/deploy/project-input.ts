@@ -8,7 +8,8 @@ import type { CompileInput, CompilePicture, CompileSetting } from '@inflozo/them
 import { themeBudget, type BudgetVerdict } from '@inflozo/theme-compiler/budget'
 import { editsHash, nextVersion, themeNameFor, versionNumber, versionOf } from '../../lib/deploy.ts'
 import { creditShown, planFor, type EntitlementState } from '../../lib/plan.ts'
-import { canvasOfPageTwoKey, fileOf, fileOfKey, isRouteKey, isUuid, routeCanvasOf, templateKeyOf } from '../../lib/editor.ts'
+import { inFolder, isImageId } from '../../lib/assets.ts'
+import { canvasOfPageTwoKey, fileOf, fileOfKey, isRouteKey, routeCanvasOf, templateKeyOf } from '../../lib/editor.ts'
 import { docRefusal, pilot, pilotIds, resolveDoc } from '../../lib/pilots.ts'
 import { templatesOf } from '../../lib/routes.ts'
 import { cardChunks, chunkUniverse, ORBIT_WEEKLY_DIR, PACKAGES } from '../../lib/style-guide.ts'
@@ -46,7 +47,8 @@ import { heldNamesIn } from './held-names.ts'
  *
  * STORY 7.29 — THE OWNER'S PICTURES (FR-J3, FR-K5, AD-12, AD-13): the ids the visible sections' image props hold (`pictureIdsIn`,
  * each design's content schema saying which props are images; a pool picture's name is no id), then `readPictures`: those
- * `assets` rows with `user_id` the OWNER's — another account's id is no row, so its image is unset as an unknown one is — each
+ * `assets` rows with `user_id` the OWNER's — STORY 8.4: an id with no row, deleted from the library or another account's, is
+ * `missing`, with the file that places it, and the run blocks on it before any compile (`imageGoneFinding`) — each
  * held to Story 8.1's contract, and THE GUARD before any byte moves (`themeBudget` over each picture's original, `bytes`, once per
  * file — R-311: the one file every placed picture sends, so it never stops a theme that fits; over the budget, `tooBig` and nothing
  * downloaded); else every object of the fixed set from the `assets` bucket, kept inside this function and
@@ -80,6 +82,9 @@ export type ProjectRead = {
   /** STORY 7.29 — the guard's verdict: the pictures' stored bytes are over the theme-size budget, so nothing was downloaded and the
    *  run blocks before the compile (`budgetFinding`); null otherwise */
   tooBig: BudgetVerdict | null
+  /** STORY 8.4 — the visible sections' image ids that have no row (deleted, or another account's), each with the template file that
+   *  first places it: the run blocks before the compile (`imageGoneFinding`); empty otherwise */
+  missing: { id: string; file: string }[]
   /** STORY 7.29 (the Review) — downloads the pictures' objects into `input.pictureBytes`, called by a run just before its compile and
    *  never by a read that compiles nothing; a failed download is infrastructure, logged with the asset's id */
   loadPictures: () => Promise<void>
@@ -103,7 +108,7 @@ export function pictureIdsIn(docs: readonly { key: string; doc: ProjectDoc }[], 
       if (instance.hidden) continue
       for (const [path, def] of Object.entries(library(instance.designId)?.contentSchema ?? {})) {
         if (def.type !== 'image') continue
-        for (const v of values(instance.content, path)) if (typeof v === 'string' && isUuid(v) && v === v.toLowerCase() && !out.has(v)) out.set(v, fileOfKey(key))
+        for (const v of values(instance.content, path)) if (isImageId(v) && !out.has(v)) out.set(v, fileOfKey(key))
       }
     }
   }
@@ -117,10 +122,11 @@ type AssetRow = { id: string; display_name: string; mime: string; w: number | nu
 
 /** STORY 7.29 — what the compile is handed of the owner's pictures, what `reads` keeps of them, the guard's verdict, and the download
  *  of every object, run only when a compile follows (the Review) */
-export type PictureRead = { pictures: Record<string, CompilePicture>; reads: unknown[]; tooBig: BudgetVerdict | null; download: () => Promise<ReadonlyMap<string, Uint8Array>> }
+export type PictureRead = { pictures: Record<string, CompilePicture>; reads: unknown[]; tooBig: BudgetVerdict | null; missing: { id: string; file: string }[]; download: () => Promise<ReadonlyMap<string, Uint8Array>> }
 
 /** STORY 7.29 — THE OWNER'S PICTURES, read on the service role, so `user_id` is the project's owner: an id of another account's is
- *  no row. Each row is held to Story 8.1's contract (a broken one is thrown plain — Inflozo's own fault, never retried); then the
+ *  no row, and since Story 8.4 an id with no row is `missing` with its file — Inflozo never edits a customer's page, so a deleted image
+ *  stays named there and the run blocks until it is replaced or removed. Each row is held to Story 8.1's contract (a broken one is thrown plain — Inflozo's own fault, never retried); then the
  *  guard before any download — R-311 (owner, 2026-12-01, Story 7.29's Question 3): it weighs each picture's ORIGINAL (`bytes`, the
  *  `original` object's size), the one file every placed picture sends, once per bundled name, so their sum over the zip's budget
  *  means the zip WOULD be over and a theme that fits is never stopped (a picture on a tag without `sizes` ships its original alone,
@@ -128,7 +134,7 @@ export type PictureRead = { pictures: Record<string, CompilePicture>; reads: unk
  *  `original` — any other key is ignored), whose failed read is infrastructure, logged with the asset's id, and retried once (AD-20,
  *  `run.ts`' `twice`). The bytes never leave the function (AD-13) */
 export async function readPictures(db: SupabaseClient, a: { userId: string; ids: ReadonlyMap<string, string> }): Promise<PictureRead> {
-  if (a.ids.size === 0) return { pictures: {}, reads: [], tooBig: null, download: async () => new Map() }
+  if (a.ids.size === 0) return { pictures: {}, reads: [], tooBig: null, missing: [], download: async () => new Map() }
   const rows = (must(
     await db.from('assets').select('id, display_name, mime, w, hash, renditions, renditions_version, bytes').eq('user_id', a.userId).in('id', [...a.ids.keys()]).order('id'),
     'the pictures',
@@ -144,12 +150,14 @@ export async function readPictures(db: SupabaseClient, a: { userId: string; ids:
       const object = stored[key]
       if (object === undefined) continue
       // the owner's own folder, and nothing that could climb out of it
-      if (typeof object !== 'string' || !object.startsWith(`${a.userId}/`) || object.split('/').some((part) => part === '' || part === '.' || part === '..')) throw broken(`its ${key} is not an object in its owner's folder`)
+      if (!inFolder(a.userId, object)) throw broken(`its ${key} is not an object in its owner's folder`)
       renditions[key] = object
     }
     if (renditions['original'] === undefined) throw broken('its renditions name no original')
     pictures[r.id] = { name: r.display_name, mime: r.mime, w: typeof r.w === 'number' ? r.w : null, hash: r.hash, renditions }
   }
+  // Story 8.4 — what a page places and the library no longer holds, in the order the docs place them
+  const missing = [...a.ids].filter(([id]) => !rows.some((r) => r.id === id)).map(([id, file]) => ({ id, file }))
   // what a replaced picture moves: `inputsHash` reads these
   const reads = rows.map((r) => ({ id: r.id, hash: r.hash, renditions_version: r.renditions_version, renditions: r.renditions, mime: r.mime, w: r.w }))
   // R-311 — each original once per bundled name (`images/{hash16}.{ext}`): the first row by id that names it carries its bytes
@@ -165,7 +173,7 @@ export async function readPictures(db: SupabaseClient, a: { userId: string; ids:
     iconBytes: 0,
   })
   // over the budget nothing is downloaded, whoever asks
-  if (tooBig !== null) return { pictures, reads, tooBig, download: async () => new Map() }
+  if (tooBig !== null) return { pictures, reads, tooBig, missing, download: async () => new Map() }
   const objects = [...new Set(Object.values(pictures).flatMap((p) => Object.values(p.renditions)))]
   const owner = new Map(Object.entries(pictures).flatMap(([id, p]) => Object.values(p.renditions).map((o) => [o, id] as const)))
   const download = async (): Promise<ReadonlyMap<string, Uint8Array>> => new Map(await Promise.all(objects.map(async (object) => {
@@ -176,7 +184,7 @@ export async function readPictures(db: SupabaseClient, a: { userId: string; ids:
     }
     return [object, new Uint8Array(await got.data.arrayBuffer())] as const
   })))
-  return { pictures, reads, tooBig: null, download }
+  return { pictures, reads, tooBig: null, missing, download }
 }
 
 const MODULES = () => join(PACKAGES(), 'library', 'modules')
@@ -415,6 +423,7 @@ export async function compileInputOf(a: { projectId: string; siteId: string | nu
     rtlAckAt: typeof p.rtl_ack_at === 'string' ? p.rtl_ack_at : null,
     preset: presetIdIn(p.style_pack),
     tooBig: pictures.tooBig,
+    missing: pictures.missing,
     loadPictures: async () => {
       for (const [object, bytes] of await pictures.download()) loaded.set(object, bytes)
     },

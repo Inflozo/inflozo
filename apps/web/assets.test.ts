@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { ACCEPT, ASSET_WORDS as W, bytesLabel, findImages, fit, imageMeta, isLogo, kindOf, noneFound, objectNames, refusal, renditionWidths, spaceLabel, toastOf, usedLabel } from './lib/assets.ts'
+import { ACCEPT, ASSET_WORDS as W, bytesLabel, findImages, fit, imageMeta, imagesIn, imagesNamed, inFolder, isImageId, isLogo, kindOf, noneFound, objectNames, refusal, renditionWidths, sectionsNaming, spaceLabel, toastOf, usedLabel } from './lib/assets.ts'
 import { PLANS, storageBytes } from './lib/plan.ts'
 
 /* STORY 8.1 — the image library's pure half, at each edge of the spec's matrix. */
@@ -160,4 +160,48 @@ test('a file that does not fit: what it needs rounds UP and what is left DOWN, s
   assert.equal(W.full('a.jpg'), "a.jpg wasn't uploaded. Your library is full.")
   // and the sizes it has always shown, unchanged
   assert.deepEqual([bytesLabel(1), bytesLabel(1023), bytesLabel(1.25 * MB), bytesLabel(2 * 1024 * MB)], ['1 KB', '1 KB', '1.3 MB', '2 GB'])
+})
+
+/* STORY 8.4 — where an image is used: the ids a doc names (moved here from `lib/canvas.ts`), the sections that name one, the folder
+   guard a delete removes by, and the words. */
+
+const PIC = '6f1c2b0a-0000-4000-8000-00000000a729'
+const OTHER = '6f1c2b0a-0000-4000-8000-00000000c0de'
+const at = (layerName: string, content: unknown, hidden = false) => ({ layerName, content, hidden })
+
+test('an image id is a lowercase UUID, found anywhere in a section’s content; a pool picture, an uppercase id and a text are none', () => {
+  assert.equal(isImageId(PIC), true)
+  for (const no of [PIC.toUpperCase(), 'feature-03', `${PIC} `, 7, null, undefined]) assert.equal(isImageId(no), false, String(no))
+  assert.deepEqual(imagesIn({ hero: PIC, logos: [{ src: OTHER }, { src: 'feature-03' }], deep: { a: { b: [PIC] } }, n: 3 }), [PIC, OTHER, PIC])
+  // every doc and every section, hidden ones too, each id once: the index counts on the safe side
+  assert.deepEqual(imagesNamed({ home: { instances: [at('Hero', { hero: PIC }), at('Logos', { x: OTHER }, true)] }, post: { instances: [at('Again', { y: PIC })] } }), [PIC, OTHER])
+  assert.deepEqual(imagesNamed({}), [])
+  // the control: canvas.ts re-exports the very two
+  assert.match(readFileSync('lib/canvas.ts', 'utf8'), /export \{ imagesIn, imagesNamed \} from '\.\/assets\.ts'/)
+})
+
+test('the sections that name an image, by Layers’ names: a hidden one too, each once, and a nameless one as “Section”', () => {
+  const docs = { site: { instances: [at('Header — Rail', { logo: PIC })] }, home: { instances: [at('Hero', { hero: PIC }), at('Grid', { hero: OTHER }), at('  ', { a: [PIC] }, true), at('Header — Rail', { logo: PIC })] } }
+  assert.deepEqual(sectionsNaming(docs, PIC), ['Header — Rail', 'Hero', W.section])
+  assert.deepEqual(sectionsNaming(docs, OTHER), ['Grid'])
+  assert.deepEqual(sectionsNaming(docs, '6f1c2b0a-0000-4000-8000-000000000000'), [])
+})
+
+test('the folder guard: the owner’s own folder, and nothing that climbs out of it or names nothing', () => {
+  const U = '00000000-0000-4000-8000-0000000000aa'
+  assert.equal(inFolder(U, `${U}/${PIC}/original.webp`), true)
+  for (const no of [`00000000-0000-4000-8000-0000000000bb/${PIC}/original.webp`, `${U}/../x/original.webp`, `${U}//original.webp`, `${U}/./original.webp`, `${U}/`, U, `x${U}/a.webp`, 7, null]) assert.equal(inFolder(U, no), false, String(no))
+})
+
+test('the chip and the window say how many projects, in the singular for one', () => {
+  assert.equal(W.used(1), 'Used in 1 project')
+  assert.equal(W.used(2), 'Used in 2 projects')
+  assert.equal(W.inUse(2), "This image is used in 2 projects. Those spots will show an empty placeholder until you replace it. This can't be undone.")
+  assert.equal(W.inUse(1), "This image is used in 1 project. Those spots will show an empty placeholder until you replace it. This can't be undone.")
+  assert.equal(W.deleteTitle('street.jpg'), 'Delete street.jpg?')
+  assert.equal(W.unused, "This image isn't used in any project. This can't be undone.")
+  assert.equal(W.deleted('street.jpg'), 'street.jpg is deleted.')
+  assert.equal(W.notDeleted('street.jpg'), "We couldn't delete street.jpg just now. Try again in a moment.")
+  // serious: no exclamation, no emoji, on any of the delete's words (Appendix H)
+  for (const words of [W.checking, W.unchecked, W.unused, W.inUse(3), W.signedOutDelete, W.notDeleted('a'), W.deleted('a'), W.deleteImage]) assert.doesNotMatch(words, /[!\p{Extended_Pictographic}]/u, words)
 })

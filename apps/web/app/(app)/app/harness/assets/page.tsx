@@ -16,18 +16,21 @@ import { PLANS } from '@/lib/plan'
  *  header, since the search rewrites the page's own query. `x-inflozo-harness-path: /sites` is that bar as Sites has it, whose search
  *  is a navigation (the review).
  *
- *  STORY 8.3 — and the image space, as the layout hands it to every page: `x-inflozo-harness-room` (`lib/harness.ts`). */
+ *  STORY 8.3 — and the image space, as the layout hands it to every page: `x-inflozo-harness-room` (`lib/harness.ts`).
+ *
+ *  STORY 8.4 — and where each is used, as the library's read gives it: `Hero-shot.jpg` in two projects, `img2.jpg` in one. The delete
+ *  window's two calls are the spec's to answer, as the upload's are. */
 
 const OWNER = '00000000-0000-4000-8000-0000000000aa'
 const KB = 1024
 const IMAGES = [
-  ['img10.jpg', 300 * KB, 'image/webp'],
-  ['old-logo.png', 20 * KB, 'image/webp'],
-  ['Hero-shot.jpg', 2150 * KB, 'image/webp'],
-  ['mark.svg', 4 * KB, 'image/svg+xml'],
-  ['img2.jpg', 310 * KB, 'image/webp'],
-  ['a hero.webp', 90 * KB, 'image/webp'],
-].map(([display_name, bytes, mime], n) => ({ id: `00000000-0000-4000-8000-00000000f00${n}`, display_name, bytes, mime }) as { id: string; display_name: string; bytes: number; mime: string })
+  ['img10.jpg', 300 * KB, 'image/webp', 0],
+  ['old-logo.png', 20 * KB, 'image/webp', 0],
+  ['Hero-shot.jpg', 2150 * KB, 'image/webp', 2],
+  ['mark.svg', 4 * KB, 'image/svg+xml', 0],
+  ['img2.jpg', 310 * KB, 'image/webp', 1],
+  ['a hero.webp', 90 * KB, 'image/webp', 0],
+].map(([display_name, bytes, mime, used], n) => ({ id: `00000000-0000-4000-8000-00000000f00${n}`, display_name, bytes, mime, used }) as { id: string; display_name: string; bytes: number; mime: string; used: number })
 
 export default async function HarnessAssets({ searchParams }: { searchParams: Promise<{ read?: string }> }) {
   if (!HARNESS) notFound()

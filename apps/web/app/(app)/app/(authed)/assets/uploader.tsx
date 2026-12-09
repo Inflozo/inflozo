@@ -1,23 +1,24 @@
 'use client'
 
 import { useSearchParams } from 'next/navigation'
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { DeleteImage } from '@/components/assets/delete-image'
 import { Meter, RoomCard } from '@/components/assets/room'
 import { Uploads, UploadsSaid } from '@/components/assets/upload-line'
 import { Banner } from '@/components/kit/banner'
 import { Button } from '@/components/kit/button'
 import { ring } from '@/components/kit/greyed'
-import { ChevronDown, Upload } from '@/components/kit/icons'
+import { ChevronDown, Trash, Upload } from '@/components/kit/icons'
 import { Menu, openPopover } from '@/components/kit/select'
 import { Toast } from '@/components/kit/toast'
 import { searchAssets, UploadButton } from '@/components/shell/shell'
 import { ACCEPT, ASSET_FILES, ASSET_SORTS, ASSET_TYPES, ASSET_WORDS as W, bytesLabel, findImages, noneFound, type AssetSort, type AssetType } from '@/lib/assets'
-import { arrowKeys } from '@/lib/menu'
+import { arrowKeys, item, openMenu } from '@/lib/menu'
 import { isFull } from '@/lib/plan'
 import { CLEAR_SEARCH } from '@/lib/projects'
 import { useSaid } from '@/lib/renders'
 import { useRoom } from '@/lib/room'
-import { add, CHOOSE, dropToast, HEADING, holdsFiles, tileId, useUploads } from '@/lib/upload-queue'
+import { add, CHOOSE, dropToast, forget, HEADING, holdsFiles, tileId, useUploads } from '@/lib/upload-queue'
 import type { Tile } from '@/server/asset-upload'
 
 /* ───────── STORY 8.1 — THE LIBRARY AND ITS UPLOAD: S10a with images, D8d with none, S10b while files are dragged over. STORY 8.2 —
@@ -28,7 +29,13 @@ import type { Tile } from '@/server/asset-upload'
 
    STORY 8.3 — THE SPACE. Undrawn too: at 390 the side menu's meter at the top of the page, as ☰ draws it; and D4b's card under the
    lines, while the library is full or a line says its file did not fit. A full library takes no file: Upload is greyed, nothing
-   dragged over draws S10b, and a file let go says why on its line, with nothing optimized or sent. */
+   dragged over draws S10b, and a file let go says why on its line, with nothing optimized or sent.
+
+   STORY 8.4 — S10a's chip ("Used in 2 projects") and ⋯, and S10c's delete behind it (`components/assets/delete-image.tsx`). The page is
+   never read again (8.1's Review), so what a delete removes the page removes itself: `gone`, over the page's images and the queue's
+   `added` (`forget`, which the picker's last read asks too), and the space the answer carried, which the meter shows at once. The
+   keyboard's place goes to the next image, else the one before, else the heading. Undrawn, so extrapolated (R-74): the ⋯'s menu, S3c's
+   with Delete alone until Story 8.5 adds the rest. */
 
 export function Library({ owner, images, pictures, capMb }: { owner: string; images: readonly Tile[] | null; pictures: string; capMb: number }) {
   const { lines, added, toast, said } = useUploads(owner)
@@ -73,7 +80,9 @@ export function Library({ owner, images, pictures, capMb }: { owner: string; ima
     }
   }, [owner, capMb])
 
-  const tiles = useMemo(() => [...added.filter((t) => !images?.some((m) => m.id === t.id)), ...(images ?? [])], [added, images])
+  // Story 8.4 — what this page deleted, gone from it at once: the page is never read again
+  const [gone, setGone] = useState<ReadonlySet<string>>(() => new Set())
+  const tiles = useMemo(() => [...added.filter((t) => !images?.some((m) => m.id === t.id)), ...(images ?? [])].filter((t) => !gone.has(t.id)), [added, images, gone])
   // a full library offers no Choose files
   const empty = tiles.length === 0 && images !== null && !full
   // a library that could not be read is never searched: what is not found in part of one may be in the rest
@@ -97,6 +106,27 @@ export function Library({ owner, images, pictures, capMb }: { owner: string; ima
     tile.focus({ preventScroll: true })
     setGoing(null)
   })
+  /** Story 8.4 — the image whose delete window is open, and the ⋯ it was opened from */
+  const [asking, setAsking] = useState<{ tile: Tile; back: string } | null>(null)
+  const ask = useCallback((tile: Tile, back: string) => setAsking({ tile, back }), [])
+  /** …and where the keyboard's place goes once a delete has been drawn: the image that took its place, else the one before, else the heading */
+  const landing = useRef<string | null>(null)
+  useEffect(() => {
+    if (landing.current === null) return
+    const to = document.getElementById(landing.current) ?? document.getElementById(HEADING)
+    landing.current = null
+    to?.focus({ preventScroll: true })
+  })
+  const deleted = (tile: Tile) => {
+    const at = shown.findIndex((t) => t.id === tile.id)
+    const next = shown[at + 1] ?? shown[at - 1]
+    landing.current = next === undefined ? HEADING : tileId(next.id)
+    setGone((was) => new Set([...was, tile.id]))
+    forget(tile.id)
+    setAsking(null)
+    sayCount(W.deleted(tile.display_name))
+  }
+
   const view = (id: string) => {
     if (!shown.some((t) => t.id === id)) {
       setType('all')
@@ -172,7 +202,7 @@ export function Library({ owner, images, pictures, capMb }: { owner: string; ima
             ) : (
               <ul aria-label="Images" className="grid grid-cols-2 gap-[14px] tablet:grid-cols-3 min-[1200px]:grid-cols-5">
                 {shown.map((tile) => (
-                  <ImageTile key={tile.id} tile={tile} pictures={pictures} />
+                  <ImageTile key={tile.id} tile={tile} pictures={pictures} onDelete={ask} />
                 ))}
               </ul>
             )}
@@ -185,6 +215,7 @@ export function Library({ owner, images, pictures, capMb }: { owner: string; ima
           <DropZone capMb={capMb} />
         </div>
       ) : null}
+      {asking === null ? null : <DeleteImage key={asking.tile.id} owner={owner} tile={asking.tile} back={asking.back} onDeleted={deleted} onClose={() => setAsking(null)} />}
       {toast !== null ? (
         <div className="pointer-events-none fixed inset-x-0 bottom-[22px] z-10 flex justify-center px-4 tablet:left-[220px]">
           <div className="pointer-events-auto">
@@ -252,11 +283,14 @@ function DropZone({ capMb, children = null }: { capMb: number; children?: ReactN
   )
 }
 
-/** S10a's tile. The dark foot is the hovered one's; a keyboard's focus shows it too, and a touch screen, which hovers over nothing,
- *  always. Focusable so View has somewhere to land; Story 8.5 makes it open the details. `memo`, because an upload's byte count is
- *  the page's state and moves many times a second, under as many as a thousand tiles. */
-const ImageTile = memo(function ImageTile({ tile, pictures }: { tile: Tile; pictures: string }) {
+/** S10a's tile. The dark foot is the hovered one's; a keyboard's focus shows it too — on the tile, or on its ⋯ — and a touch screen, which
+ *  hovers over nothing, always. Focusable so View has somewhere to land; Story 8.5 makes it open the details. `memo`, because an upload's
+ *  byte count is the page's state and moves many times a second, under as many as a thousand tiles. Story 8.4 — the name and its ⋯ on
+ *  the first line, the size and the chip on the second; the ⋯ opens S3c's menu, which holds Delete until Story 8.5 adds the rest. */
+const ImageTile = memo(function ImageTile({ tile, pictures, onDelete }: { tile: Tile; pictures: string; onDelete: (tile: Tile, back: string) => void }) {
   const logo = tile.mime === 'image/svg+xml'
+  const menuId = `asset-menu-${tile.id}`
+  const more = `asset-more-${tile.id}`
   return (
     <li
       id={tileId(tile.id)}
@@ -265,9 +299,43 @@ const ImageTile = memo(function ImageTile({ tile, pictures }: { tile: Tile; pict
     >
       {/* not draggable: a browser offers a dragged picture as a file, which would open the drop zone */}
       <img src={`${pictures}?image=${tile.id}&w=400`} alt="" loading="lazy" draggable={false} className={`size-full ${logo ? 'object-contain p-5' : 'object-cover'}`} />
-      <div className="absolute inset-0 flex flex-col justify-end gap-[5px] bg-linear-to-t from-ink/[.74] to-ink/0 to-55% p-[10px] text-surface opacity-0 transition-opacity group-hover:opacity-100 group-focus:opacity-100 coarse:opacity-100">
-        <span className="truncate text-control-label font-semibold">{tile.display_name}</span>
-        <span className="font-mono text-[10px] text-surface/75">{bytesLabel(tile.bytes)}</span>
+      <div className="absolute inset-0 flex flex-col justify-end gap-[5px] bg-linear-to-t from-ink/[.74] to-ink/0 to-55% p-[10px] text-surface opacity-0 transition-opacity group-hover:opacity-100 group-focus:opacity-100 group-focus-within:opacity-100 coarse:opacity-100">
+        <div className="flex min-w-0 items-center justify-between gap-2">
+          <span className="truncate text-control-label font-semibold">{tile.display_name}</span>
+          <button
+            type="button"
+            id={more}
+            popoverTarget={menuId}
+            aria-label={W.options(tile.display_name)}
+            onClick={(event) => {
+              const menu = document.getElementById(menuId)
+              if (menu) openMenu(menu, event.currentTarget, { side: 'down', align: 'right' })
+            }}
+            className={`shrink-0 rounded-sm px-1 font-semibold tracking-[2px] text-surface coarse:min-h-11 coarse:min-w-11 ${ring}`}
+          >
+            ⋯
+          </button>
+        </div>
+        <div className="flex items-center gap-[7px]">
+          <span className="whitespace-nowrap font-mono text-[10px] text-surface/75">{bytesLabel(tile.bytes)}</span>
+          {tile.used ? <span className="ml-auto whitespace-nowrap rounded-pill border border-surface/30 bg-surface/[.18] px-[7px] py-px text-[10px] font-medium text-surface">{W.used(tile.used)}</span> : null}
+        </div>
+      </div>
+      {/* S3c's menu, as the project card's ⋯ opens it: light dismiss, Escape and focus back on the ⋯ are the platform's */}
+      <div id={menuId} popover="auto" onKeyDown={arrowKeys} className="w-[160px] flex-col rounded border border-line bg-surface p-[6px] shadow-lg open:flex">
+        <button
+          type="button"
+          onClick={() => {
+            document.getElementById(menuId)?.hidePopover()
+            onDelete(tile, more)
+          }}
+          className={`${item} ${ring} text-danger-text hover:bg-danger-tint`}
+        >
+          <span className="shrink-0 text-danger">
+            <Trash size={15} />
+          </span>
+          {W.delete}
+        </button>
       </div>
     </li>
   )

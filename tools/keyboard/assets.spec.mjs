@@ -10,6 +10,11 @@
 // Story 8.2 adds the library's search, filter and sort, and the editor's Image Picker, in the real editor (`harness/editor`, whose
 // fixture section holds a picture). No section of a real project does before Story 9.1, so this is the only place the two meet.
 //
+// Story 8.4 adds where an image is used and its delete: S10a's chip and ⋯, S10c's window in each of its states, this browser's own
+// unsaved copy read from IndexedDB, and an open editor letting go of an image deleted elsewhere. `serve` answers `assets/usage` from
+// `using` (and `known`, for the projects this browser names) and `assets/delete` with the space; the real ones are
+// `asset-usage.test.ts`' and the walk's.
+//
 // Story 8.3 adds the image space: the meter, the refusals and the full library, every row of its matrix a browser can show. `serve`
 // keeps the space as the server would (`room`), and each file that lands weighs `weighs`; the two checks it makes are the server's,
 // stood in for, so what is held here is what the page does with their answers. The real checks are `asset-upload.test.ts`' and the walk's.
@@ -26,7 +31,7 @@ const EDITOR = '/app/harness/editor'
  *  is told — null for yes, a status, or 0 for no connection at all — after `held`, where there is one. `library` is what the list route
  *  answers, newest first, `lists` what it was asked for and `owners` by whom, and `already` the image every file turns out to be */
 async function serve(page) {
-  const world = { sent: [], calls: [], library: [], lists: [], owners: new Set(), answer: () => null, room: null, weighs: MB }
+  const world = { sent: [], calls: [], library: [], lists: [], owners: new Set(), answer: () => null, room: null, weighs: MB, using: {}, known: {}, usages: [], deletes: [] }
   const told = (at, route) => {
     const status = world.answer(at)
     if (status === null) return null
@@ -63,6 +68,21 @@ async function serve(page) {
     await world.held?.('list')
     const ids = asked.get('ids')?.split(',')
     return told('list', route) ?? route.fulfill({ json: { images: world.library.filter((i) => ids?.includes(i.id) ?? true) } })
+  })
+  // Story 8.4 — where an image is used, and its delete
+  await page.route('**/app/assets/usage**', async (route) => {
+    const asked = new URL(route.request().url()).searchParams
+    world.usages.push({ id: asked.get('id'), also: asked.get('also')?.split(',') ?? [], owner: asked.get('owner') })
+    await world.held?.('usage')
+    const listed = [...(world.using[asked.get('id')] ?? [])]
+    for (const also of asked.get('also')?.split(',') ?? []) if (world.known[also] && !listed.some((p) => p.id === also)) listed.push({ ...world.known[also], sections: [] })
+    listed.sort((a, b) => a.name.localeCompare(b.name))
+    return told('usage', route) ?? route.fulfill({ json: { projects: listed } })
+  })
+  await page.route('**/app/assets/delete', async (route) => {
+    world.deletes.push(route.request().postDataJSON())
+    await world.held?.('delete')
+    return told('delete', route) ?? route.fulfill({ json: world.room === null ? {} : { room: world.room } })
   })
   await page.route('**/stand-in/**', (route) => {
     world.sent.push({ key: route.request().url().split('/').at(-1), type: route.request().headers()['content-type'], body: route.request().postDataBuffer() })
@@ -1012,4 +1032,320 @@ test('the picker fills as it takes them: the drop box goes, the card stands wher
   await expect(page.locator('#assets-heading'), 'focus on the picker’s heading, never the page').toBeFocused()
   await expect(dialog(page)).toHaveCount(1)
   expect(world.calls.filter((c) => c.intent === 'sign').map((c) => c.bytes > 0), 'one sent, the one behind it never').toEqual([true])
+})
+
+/* ───────── STORY 8.4 — where an image is used, and its delete. */
+
+const F = (n) => `00000000-0000-4000-8000-00000000f00${n}`
+const tile = (page, n) => page.locator(`#asset-${F(n)}`)
+const more = (page, n) => page.locator(`#asset-more-${F(n)}`)
+const window_ = (page) => page.locator('dialog[open]')
+const deleteButton = (page) => window_(page).getByRole('button', { name: W.deleteImage })
+const said = (page) => page.locator('#assets-count')
+const ORBIT = { id: '7a000000-0000-4000-8000-000000000001', name: 'Orbit Weekly', pack: { accent: '#2F4A3E', surface: '#F4EFE6' } }
+const FIELD = { id: '7a000000-0000-4000-8000-000000000002', name: 'Field Notes', pack: { accent: '#2B5BD7', surface: '#FFFFFF' } }
+const LAUNCH = { id: '7a000000-0000-4000-8000-000000000003', name: 'Launch page', pack: { accent: '#2F4A3E', surface: '#F4EFE6' } }
+/** a held answer, let go by the test */
+const holding = (world, at) => {
+  const held = { go: null }
+  world.held = (where) => (where === at ? new Promise((go) => (held.go = go)) : null)
+  return held
+}
+/** the window for tile n, opened from the keyboard alone: its tile, Tab to the ⋯, Enter, and Enter on Delete */
+async function askToDelete(page, n) {
+  await tile(page, n).focus()
+  await page.keyboard.press('Tab')
+  await expect(more(page, n)).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.locator(`#asset-menu-${F(n)}`).getByRole('button', { name: W.delete })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(window_(page)).toHaveCount(1)
+}
+/** this browser's own unsent copy of a project, as the editor's local store writes it (`lib/local-store.ts`) */
+const plantLocal = (page, projectId, layerName, content) =>
+  page.evaluate(({ projectId, layerName, content }) => new Promise((done, failed) => {
+    const open = indexedDB.open('inflozo-doc-00000000-0000-4000-8000-0000000000aa', 1)
+    open.onupgradeneeded = () => {
+      open.result.createObjectStore('meta', { keyPath: 'projectId' })
+      open.result.createObjectStore('journal', { keyPath: 'key' }).createIndex('byProject', 'projectId')
+    }
+    open.onerror = () => failed(open.error)
+    open.onsuccess = () => {
+      const tx = open.result.transaction('meta', 'readwrite')
+      const instance = { instanceId: `l-${layerName.length}`, layerName, designId: 'controls/1', content, controls: {}, data: {}, darkOverrides: {}, hidden: false }
+      tx.objectStore('meta').put({ projectId, baseRevision: 3, docs: { home: { schemaVersion: 1, instances: [instance] } }, auto: [], undone: 0, synced: 0, pending: { home: 1 }, stamp: 1, nextSeq: 2 })
+      tx.oncomplete = () => (open.result.close(), done())
+    }
+  }), { projectId, layerName, content })
+const sideways = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+
+test('the chip: on a hovered or focused tile, how many projects use it — one in the singular, none none — drawn as S10a draws it; the ⋯ beside the name, reached by Tab, its menu walked by the arrows', async ({ page }) => {
+  await serve(page)
+  await withImages(page)
+  await open(page)
+  const foot = (n) => tile(page, n).locator('div').first()
+  await tile(page, 2).focus()
+  await expect(foot(2)).toHaveCSS('opacity', '1')
+  const chip = tile(page, 2).getByText(W.used(2), { exact: true })
+  await expect(chip).toBeVisible()
+  expect(await chip.evaluate((el) => {
+    const s = getComputedStyle(el)
+    // Tailwind's opacity modifier is written in oklab: white, at the frame's alpha
+    const white = (c) => (/^rgba\(255, 255, 255, ([\d.]+)\)$/.exec(c) ?? /^oklab\(0\.99\d* [-\de.]+ [-\de.]+ \/ ([\d.]+)\)$/.exec(c))?.[1] ?? c
+    return [s.fontSize, s.color, white(s.backgroundColor), s.borderTopWidth, white(s.borderTopColor), s.paddingTop, s.paddingLeft, s.borderTopLeftRadius]
+  })).toEqual(['10px', 'rgb(255, 255, 255)', '0.18', '1px', '0.3', '1px', '7px', '24px'])
+  // the size in mono on the same line, the chip at its right
+  const size = tile(page, 2).locator('.font-mono')
+  expect(await size.evaluate((el) => getComputedStyle(el).fontSize)).toBe('10px')
+  expect(Math.abs((await size.boundingBox()).y + (await size.boundingBox()).height / 2 - ((await chip.boundingBox()).y + (await chip.boundingBox()).height / 2))).toBeLessThan(2)
+  await expect(tile(page, 4).getByText(W.used(1), { exact: true })).toHaveCount(1)
+  await expect(tile(page, 0).getByText(/^Used in/)).toHaveCount(0)
+  // the ⋯: by Tab from its tile, named for its image, and the foot stays while it is focused
+  await page.keyboard.press('Tab')
+  await expect(more(page, 2)).toBeFocused()
+  await expect(more(page, 2)).toHaveAccessibleName(W.options('Hero-shot.jpg'))
+  await expect(foot(2)).toHaveCSS('opacity', '1')
+  const name = tile(page, 2).getByText('Hero-shot.jpg', { exact: true })
+  expect(Math.abs((await name.boundingBox()).y - (await more(page, 2).boundingBox()).y)).toBeLessThan(6)
+  await page.keyboard.press('Enter')
+  const menu = page.locator(`#asset-menu-${F(2)}`)
+  await expect(menu.getByRole('button', { name: W.delete })).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(menu.getByRole('button', { name: W.delete }), 'one row: the arrows stay on it').toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeHidden()
+  await expect(more(page, 2)).toBeFocused()
+})
+
+test('unused: it checks first — Delete image greyed with that as its reason — then says so, with no list; Cancel focused; Escape, Cancel and the backdrop each close it, nothing sent, focus back on ⋯', async ({ page }) => {
+  const world = await serve(page)
+  await withImages(page)
+  await open(page)
+  const held = holding(world, 'usage')
+  await askToDelete(page, 0)
+  await expect(window_(page).getByRole('heading')).toHaveText(W.deleteTitle('img10.jpg'))
+  await expect(window_(page).getByRole('button', { name: W.cancel })).toBeFocused()
+  await expect(window_(page)).toContainText(W.checking)
+  await expect(deleteButton(page)).toHaveAttribute('aria-disabled', 'true')
+  await expect(deleteButton(page)).toHaveAccessibleDescription(W.checking)
+  // pressed while it checks, it sends nothing
+  await deleteButton(page).press('Enter')
+  world.held = null
+  held.go()
+  await expect(window_(page)).toContainText(W.unused)
+  await expect(window_(page).locator('ul')).toHaveCount(0)
+  await expect(deleteButton(page)).not.toHaveAttribute('aria-disabled', 'true')
+  // `next dev`'s StrictMode mounts the window twice, and the first one's answer is dropped: every ask is this one
+  expect([...new Set(world.usages.map((u) => JSON.stringify(u)))], 'asked by whose library, with nothing of this browser’s').toEqual([JSON.stringify({ id: F(0), also: [], owner: '00000000-0000-4000-8000-0000000000aa' })])
+  for (const width of [1440, 834, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    expect(await sideways(page), `${width}: nothing sideways`).toBe(0)
+    const box = await window_(page).boundingBox()
+    expect(box.x >= 0 && box.x + box.width <= width, `${width}: the window inside it`).toBe(true)
+  }
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.keyboard.press('Escape')
+  await expect(window_(page)).toHaveCount(0)
+  await expect(more(page, 0)).toBeFocused()
+  // from the ⋯ again: its menu focuses its row a frame after it opens, which is waited for
+  const again = async () => {
+    await page.keyboard.press('Enter')
+    await expect(page.locator(`#asset-menu-${F(0)}`).getByRole('button', { name: W.delete })).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(window_(page)).toHaveCount(1)
+  }
+  await again()
+  await expect(window_(page).getByRole('button', { name: W.cancel })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(window_(page)).toHaveCount(0)
+  await expect(more(page, 0)).toBeFocused()
+  await again()
+  await page.mouse.click(4, 4)
+  await expect(window_(page)).toHaveCount(0)
+  await expect(more(page, 0)).toBeFocused()
+  expect(world.deletes, 'nothing sent').toEqual([])
+  await expect(tiles(page)).toHaveCount(6)
+})
+
+test('in use: the sentence counts the projects and the list names each with its sections — this browser’s own unsent copy adding one the server does not know, and a section to one it does — drawn as S10c draws it', async ({ page }) => {
+  const world = await serve(page)
+  world.using[F(2)] = [{ ...ORBIT, sections: ['Hero', 'Post Header'] }, { ...FIELD, sections: ['Newsletter'] }]
+  world.known[LAUNCH.id] = LAUNCH
+  await withImages(page)
+  await open(page)
+  await plantLocal(page, LAUNCH.id, 'Local hero', { picture: F(2) })
+  await plantLocal(page, ORBIT.id, 'Unsaved banner', { items: [{ src: F(2) }] })
+  await plantLocal(page, '7a000000-0000-4000-8000-000000000004', 'Elsewhere', { picture: F(0) })
+  await askToDelete(page, 2)
+  await expect(window_(page)).toContainText(W.inUse(3))
+  const rows = window_(page).locator('ul[aria-label="Projects"] li')
+  await expect(rows).toHaveCount(3)
+  expect(await rows.evaluateAll((all) => all.map((li) => [...li.children].map((c) => c.textContent)))).toEqual([
+    ['F', 'Field Notes', 'Newsletter'],
+    ['L', 'Launch page', 'Local hero'],
+    ['O', 'Orbit Weekly', 'Hero · Post Header · Unsaved banner'],
+  ])
+  expect(world.usages.at(-1).also.sort(), 'the projects this browser names it in, and no other').toEqual([LAUNCH.id, ORBIT.id].sort())
+  // S10c, at 1440: the box, the disc, the title, the sentence, the rows and the buttons
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const s10c = await window_(page).evaluate((d) => {
+    const css = (el) => getComputedStyle(el)
+    const box = css(d)
+    const disc = d.querySelector('span[aria-hidden]')
+    const li = d.querySelector('li')
+    const [square, name, sections] = li.children
+    const buttons = [...d.querySelectorAll('button')]
+    return {
+      box: [box.width, box.paddingTop, box.borderTopLeftRadius, box.rowGap, box.boxSizing],
+      disc: [disc.getBoundingClientRect().width, css(disc).backgroundColor, disc.querySelector('svg').getAttribute('width')],
+      title: css(d.querySelector('h2')).fontSize,
+      sentence: css(d.querySelector('p')).fontSize,
+      list: [css(d.querySelector('ul')).borderTopWidth, css(li).paddingTop, css(li).paddingLeft],
+      row: [square.getBoundingClientRect().width, css(name).fontSize, css(sections).fontSize],
+      buttons: buttons.map((b) => [b.textContent.trim(), b.getBoundingClientRect().height]),
+    }
+  })
+  expect(s10c).toEqual({
+    box: ['440px', '26px', '16px', '18px', 'content-box'],
+    disc: [38, s10c.disc[1], '17'],
+    title: '20px',
+    sentence: '13px',
+    list: ['1px', '10px', '13px'],
+    row: [18, '13px', '11px'],
+    buttons: [[W.cancel, 38], [`${W.deleteImage}${W.deleting}`, 38]],
+  })
+  expect(await sideways(page)).toBe(0)
+  await page.setViewportSize({ width: 390, height: 844 })
+  expect(await sideways(page), '390, in use').toBe(0)
+})
+
+test('the check that could not run: 502 and no connection say so and keep Delete image greyed with that reason; signed out says so', async ({ page }) => {
+  const world = await serve(page)
+  await withImages(page)
+  await open(page)
+  for (const [status, words] of [[502, W.unchecked], [0, W.unchecked], [401, W.signedOutDelete]]) {
+    world.answer = (at) => (at === 'usage' ? status : null)
+    await askToDelete(page, 0)
+    await expect(window_(page)).toContainText(words)
+    await expect(deleteButton(page)).toHaveAttribute('aria-disabled', 'true')
+    await expect(deleteButton(page)).toHaveAccessibleDescription(words)
+    await deleteButton(page).press('Enter')
+    await page.keyboard.press('Escape')
+    await expect(window_(page)).toHaveCount(0)
+    // the window's `close` arrives a task later, and puts the keyboard back on the ⋯
+    await expect(more(page, 0)).toBeFocused()
+  }
+  expect(world.deletes, 'nothing sent').toEqual([])
+})
+
+test('deleted: Deleting… — busy, never disabled — then closed, the tile gone, said, the meter moved, and the keyboard’s place on the next image, else the one before, else the heading', async ({ page }) => {
+  const world = await serve(page)
+  world.room = room('free', 48 * MB)
+  await withRoom(page, world.room, { 'x-inflozo-harness-images': 'on' })
+  await open(page)
+  await askToDelete(page, 0)
+  await expect(window_(page)).toContainText(W.unused)
+  const held = holding(world, 'delete')
+  world.room = room('free', 40 * MB)
+  await deleteButton(page).press('Enter')
+  await expect(window_(page).getByRole('button', { name: W.deleting })).toHaveAttribute('aria-busy', 'true')
+  await expect(window_(page).getByRole('button', { name: W.deleting })).toHaveAttribute('aria-disabled', 'true')
+  expect(await window_(page).getByRole('button', { name: W.deleting }).evaluate((b) => b.disabled), 'never `disabled`').toBe(false)
+  await expect(window_(page).getByRole('button', { name: W.deleting })).toBeFocused()
+  await page.keyboard.press('Enter')
+  world.held = null
+  held.go()
+  await expect(window_(page)).toHaveCount(0)
+  expect(world.deletes, 'once, by whose library').toEqual([{ owner: '00000000-0000-4000-8000-0000000000aa', id: F(0) }])
+  await expect(tiles(page)).toHaveCount(5)
+  await expect(tile(page, 0)).toHaveCount(0)
+  await expect(said(page)).toHaveText(W.deleted('img10.jpg'))
+  await expect(tile(page, 1), 'the next image').toBeFocused()
+  await expect(meter(page)).toHaveAttribute('aria-valuetext', '40 MB of 100 MB')
+  // the last: the one before it
+  await askToDelete(page, 5)
+  await expect(window_(page)).toContainText(W.unused)
+  await deleteButton(page).press('Enter')
+  await expect(window_(page)).toHaveCount(0)
+  await expect(tile(page, 4)).toBeFocused()
+  await expect(said(page)).toHaveText(W.deleted('a hero.webp'))
+  // the only one a search shows: the heading
+  await open(page, '?q=mark')
+  await expect(tiles(page)).toHaveCount(1)
+  await askToDelete(page, 3)
+  await expect(window_(page)).toContainText(W.unused)
+  await deleteButton(page).press('Enter')
+  await expect(window_(page)).toHaveCount(0)
+  await expect(page.locator('#assets-heading')).toBeFocused()
+})
+
+test('full, then room: a delete below the limit — Upload pressable again, the drop zone back, the card gone', async ({ page }) => {
+  const world = await serve(page)
+  world.room = room('free', 312 * MB)
+  await withRoom(page, world.room, { 'x-inflozo-harness-images': 'on' })
+  await open(page)
+  await expect(upload(page)).toHaveAttribute('aria-disabled', 'true')
+  await expect(card(page)).toHaveCount(1)
+  world.room = room('free', 3 * MB)
+  await askToDelete(page, 2)
+  await expect(deleteButton(page)).not.toHaveAttribute('aria-disabled', 'true')
+  await deleteButton(page).press('Enter')
+  await expect(window_(page)).toHaveCount(0)
+  await expect(meter(page)).toHaveAttribute('aria-valuetext', '3 MB of 100 MB')
+  await expect(upload(page)).not.toHaveAttribute('aria-disabled', 'true')
+  await expect(card(page)).toHaveCount(0)
+  expect(await dragOver(page, [...(await picture(page, { w: 300, h: 200 }))])).toBe(true)
+  await expect(page.locator('[data-drop]')).toHaveCount(1)
+})
+
+test('a delete that fails stays open and says so — the server, no connection, signed out — and a second press finishes', async ({ page }) => {
+  const world = await serve(page)
+  await withImages(page)
+  await open(page)
+  await askToDelete(page, 4)
+  await expect(window_(page)).toContainText(W.unused)
+  for (const [status, words] of [[502, W.notDeleted('img2.jpg')], [0, W.notDeleted('img2.jpg')], [401, W.signedOutDelete]]) {
+    world.answer = (at) => (at === 'delete' ? status : null)
+    await deleteButton(page).press('Enter')
+    await expect(window_(page).getByRole('alert')).toHaveText(words)
+    await expect(window_(page)).toHaveCount(1)
+    await expect(deleteButton(page), 'pressable again').not.toHaveAttribute('aria-disabled', 'true')
+  }
+  await expect(tile(page, 4)).toHaveCount(1)
+  world.answer = () => null
+  await deleteButton(page).press('Enter')
+  await expect(window_(page)).toHaveCount(0)
+  await expect(tile(page, 4)).toHaveCount(0)
+  expect(world.deletes.length).toBe(4)
+})
+
+test('an open editor: an image deleted elsewhere is let go when the tab is next looked at — the spot unset, its row “No image”, the picker offering Remove image; a read that fails changes nothing', async ({ page }) => {
+  const world = await serve(page)
+  await page.setExtraHTTPHeaders({ 'x-inflozo-harness-image': 'read' })
+  await openEditor(page)
+  expect(await drawn(page)).toBe(SAVED.id)
+  // the picker opened once, so what it last read holds the image too
+  world.library = [SAVED]
+  await openPicker(page)
+  await expect(cells(page)).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  world.lists = []
+  // deleted in another tab; this one is looked at again while the library cannot be read
+  world.library = []
+  world.answer = (at) => (at === 'list' ? 502 : null)
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await expect.poll(() => world.lists).toEqual([SAVED.id])
+  await page.waitForTimeout(300)
+  expect(await drawn(page), 'a read that fails changes nothing').toBe(SAVED.id)
+  expect(await rowSays(page)).toEqual(['saved.jpg', '1 KB · WebP', W.replace])
+  world.answer = () => null
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await expect.poll(() => drawn(page)).toBe(null)
+  expect(world.lists).toEqual([SAVED.id, SAVED.id])
+  expect(await rowSays(page)).toEqual([W.noImage, '—', W.chooseOne])
+  await openPicker(page)
+  await dialog(page).getByRole('button', { name: W.remove }).press('Enter')
+  await expect(dialog(page)).toHaveCount(0)
+  await openPicker(page)
+  await expect(dialog(page).getByRole('button', { name: W.remove }), 'removed, nothing left to remove').toHaveCount(0)
 })

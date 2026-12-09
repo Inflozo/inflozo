@@ -966,6 +966,16 @@ test('7.29 budgetFinding: the zip, one file and unpacked sentences; the detail n
   assert.equal(checkRows({ gscan: null, quality: { blocked: true, errors: [shared], warnings: [] } }, 6, []).rows[0]?.canvas, null)
 })
 
+// ── Story 8.4 — a page that names a deleted image: its row through the check rows' own path ─────────
+test('8.4 imageGoneFinding through checkRows: a red row whose Fix in editor opens the canvas that places the image, and Ship it greyed', async () => {
+  const { checkRows, imageGoneFinding, DEPLOY_WORDS: W } = await import('./lib/deploy.ts')
+  const gone = imageGoneFinding([{ id: '11111111-1111-4111-8111-111111111111', file: 'default.hbs' }])
+  const rows = checkRows({ gscan: null, quality: { blocked: true, errors: [gone], warnings: [] } }, 6, [])
+  assert.equal(rows.blocked, true, 'Ship it greyed')
+  assert.deepEqual(rows.rows[0], { level: 'error', code: 'image-deleted', message: 'An image your site uses was deleted from your library.', detail: gone.detail, place: 'Every page', canvas: 'home' })
+  assert.equal(W.fixErrors(rows.errors), 'Fix the error above to ship.')
+})
+
 // AD-12 (Story 7.29): the compile never decodes an image — read here, since the compiler's own tests may not read files (AD-1)
 test('7.29 AD-12: packages/theme-compiler imports no image codec — its dependencies and its sources name none', () => {
   const root = new URL('../../packages/theme-compiler/', import.meta.url)

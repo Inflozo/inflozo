@@ -1,11 +1,12 @@
 import { useSyncExternalStore } from 'react'
-import { ASSET_WORDS as W, QUIET_MS, refusal, toastOf } from '@/lib/assets'
+import { ASSET_WORDS as W, IDS_AT_ONCE, QUIET_MS, refusal, toastOf } from '@/lib/assets'
 import { isFull, roomLeft, type Room } from '@/lib/plan'
 import { prepareImage } from '@/lib/prepare-image'
 import { roomNow, tellRoom } from '@/lib/room'
 import { isApp } from '@/routing'
 import type { LibraryImage } from '@/server/asset-list'
 import type { Tile } from '@/server/asset-upload'
+import type { Using } from '@/server/asset-usage'
 
 /* ───────── STORY 8.1 — THE UPLOAD'S QUEUE. Story 8.2 moved it here, as it was, from the Assets page: the editor's Image Picker
    uploads through it too. */
@@ -64,6 +65,16 @@ export function useUploads(owner: string): State {
   return all.owner === owner ? all : NOTHING
 }
 export const dropToast = () => set({ toast: null })
+
+/** STORY 8.4 — the images this tab deleted: out of `added` here, and out of the picker's last read (`image-picker.tsx`'s `held`), which
+ *  asks this. An id is never reused, so a set that only grows for as long as the tab lives is the whole of it. */
+const forgotten = new Set<string>()
+export const isForgotten = (id: string) => forgotten.has(id)
+/** …and the toast's View, which has nowhere left to go */
+export function forget(id: string) {
+  forgotten.add(id)
+  set({ added: state.added.filter((t) => t.id !== id), ...(state.toast?.tile === id ? { toast: null } : {}) })
+}
 
 /** Answers the line of each file that will be sent: one refused on the spot is said, and no more */
 export function add(files: readonly File[], owner: string, capMb: number): number[] {
@@ -192,13 +203,40 @@ export class Answered extends Error {
   }
 }
 
-const at = (route: 'upload' | 'list') => `${isApp(location.pathname) ? '/app' : ''}/assets/${route}`
+const at = (route: 'upload' | 'list' | 'usage' | 'delete') => `${isApp(location.pathname) ? '/app' : ''}/assets/${route}`
 
 /** STORY 8.2 — the account's library as it is now, newest first: every image, or those of `ids` */
 export async function listImages(owner: string, ids?: readonly string[]): Promise<LibraryImage[]> {
   const answer = await fetch(`${at('list')}?${new URLSearchParams({ owner, ...(ids && { ids: ids.join() }) })}`, { signal: AbortSignal.timeout(QUIET_MS) })
   if (!answer.ok) throw new Answered(answer.status)
   return (await answer.json()).images
+}
+
+/** STORY 8.4 — where one image is used: the index's projects and `also`'s (the ones this browser's own copy names it in), with their
+ *  sections, in as many calls as `also` needs. Throws `Answered` on any refusal: a check that could not run offers no Delete. */
+export async function usageOf(owner: string, id: string, also: readonly string[]): Promise<Using[]> {
+  const found = new Map<string, Using>()
+  for (let n = 0; n === 0 || n < also.length; n += IDS_AT_ONCE) {
+    const some = also.slice(n, n + IDS_AT_ONCE)
+    const answer = await fetch(`${at('usage')}?${new URLSearchParams({ owner, id, ...(some.length > 0 && { also: some.join() }) })}`, { signal: AbortSignal.timeout(QUIET_MS) })
+    if (!answer.ok) throw new Answered(answer.status)
+    for (const p of (await answer.json()).projects as Using[]) found.set(p.id, p)
+  }
+  return [...found.values()]
+}
+
+/** STORY 8.4 — one image deleted: its files, then its row (`assets/delete`). The answer's space is the meter's at once, as an upload's
+ *  is; nothing here adds anything up. Throws `Answered` where it did not delete. */
+export async function deleteImage(owner: string, id: string): Promise<void> {
+  const answer = await fetch(at('delete'), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ owner, id }),
+    signal: AbortSignal.timeout(QUIET_MS),
+  })
+  if (!answer.ok) throw new Answered(answer.status)
+  const { room } = (await answer.json()) as { room?: Room }
+  if (room) tellRoom(owner, room)
 }
 
 type Reply = { id: string; uploads: { key: string; url: string }[] } | { already: Tile }

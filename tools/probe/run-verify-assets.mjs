@@ -5,6 +5,11 @@
 //   APP_ORIGIN=http://localhost:3100 APP_PREFIX=/app …            # Dev: a local production build
 //   AFTER_DROP=1 …                                                # Story 8.3's Review, once `assets_owner` is dropped
 //
+// STORY 8.4 — where an image is used and its delete: two projects saved through the app's own save, the index's rows read back (and a
+// save that drops one, and another account's id that writes none), the chip, S10c listing both with Cancel focused, the delete — every
+// file gone from Storage, the row, its index rows and the meter by its `stored_bytes` — full then room, the route by hand signed out
+// and with the other account's id, and `readPictures` on production with the fixture library handed in. Axe with the window open.
+//
 // STORY 8.3 — the image space: the meter against `assets_used()`, Free and then Pro by the `entitlements` row; a file that does not
 // fit, and one that does after it; a library over its limit (one planted row's `stored_bytes`, large); the last call made by hand
 // over the limit, and two at once with room for one; and `uncounted_asset_objects` naming an abandoned file of the walk's own, which it
@@ -924,6 +929,132 @@ try {
   check('uncounted_asset_objects, as of now: an abandoned file of its own is named, a counted one is not', uncountedError === null && uncounted.includes(abandoned) && !Object.values(counted.renditions).some((o) => uncounted.includes(o)), uncountedError?.code ?? `${uncounted.length} named`)
   const { data: removed, error: removeError } = await bucket.remove([abandoned])
   check('… and Storage takes it away', removeError === null && removed.length === 1 && !(await objectsOf(A.id)).some((o) => o.path === abandoned))
+
+  // ── Story 8.4: where an image is used, and its delete
+  {
+  /** a project's Home saved through the app's own save, each of its first sections naming the id given for it ('' names none) */
+  const saveHome = async (who, projectId, ids) => {
+    const [{ data: home }, { data: p }] = await Promise.all([
+      admin.from('project_templates').select('doc').eq('project_id', projectId).eq('template_key', 'home').single(),
+      admin.from('projects').select('revision').eq('id', projectId).single(),
+    ])
+    ids.forEach((id, n) => {
+      if (id === '') delete home.doc.instances[n].content.picture
+      else home.doc.instances[n].content.picture = id
+    })
+    const r = await fetch(at(`/projects/${projectId}/sync`), { method: 'POST', headers: { 'content-type': 'application/json', cookie: who.header }, body: JSON.stringify({ base: p.revision, docs: { home: home.doc } }) })
+    if (r.status !== 200) throw new Error(`the save answered HTTP ${r.status}`)
+    return home.doc.instances.map((i) => i.layerName)
+  }
+  /** the index's rows of an account, as `asset@project`, read until `want` holds or 30 s pass: the save writes them after its answer */
+  const usages = async (who, want = null) => {
+    let found = []
+    for (let i = 0; i < 60; i += 1) {
+      const { data, error } = await admin.from('asset_usages').select('asset_id, project_id').eq('user_id', who.id)
+      if (error) throw new Error(`the index could not be read: ${error.code}`)
+      found = data.map((r) => `${r.asset_id}@${r.project_id}`).sort()
+      if (want === null || same(found, [...want].sort())) break
+      await new Promise((r) => setTimeout(r, 500))
+    }
+    return found
+  }
+  const window84 = (page) => page.locator('dialog[open]')
+  /** S10c for one tile, opened as a customer does: the pointer over it, its ⋯, Delete — and its check waited for */
+  const askToDelete = async (page, id) => {
+    await page.locator(`#asset-${id}`).hover()
+    await page.locator(`#asset-more-${id}`).click()
+    await page.locator(`#asset-menu-${id}`).getByRole('button', { name: W.delete }).click()
+    await window84(page).waitFor()
+    await window84(page).locator('p', { hasNotText: W.checking }).first().waitFor({ timeout: 30_000 })
+  }
+  const second = await seed({ email: `assets-harness-${stamp}-a@inflozo.com`, name: 'Assets walk two' })
+  // B's own image, with its file: what the other account's id names
+  const theirs = await signFor('b84')
+  await sendTo(theirs, 10 * KB)
+  const theirsDone = await call(B, { intent: 'done', id: theirs.body.id, hash: sha('over-b84'), mime: 'image/webp', w: 300, h: 200, name: 'theirs.webp' })
+  if (theirsDone.status !== 200) throw new Error(`B's image did not land: HTTP ${theirsDone.status}`)
+  const theirsId = theirs.body.id
+  const sections = await saveHome(A, project.id, [first.id])
+  await saveHome(A, second.id, [first.id, theirsId])
+  const both = [`${first.id}@${project.id}`, `${first.id}@${second.id}`]
+  check('two projects saved through the app’s own save, each naming one image: asset_usages has both rows', same(await usages(A, both), [...both].sort()), await usages(A))
+  check('… and a doc naming the other account’s image writes no row — its own image, beside it, did', !(await usages(A)).some((u) => u.startsWith(theirsId)) && (await usages(B)).length === 0)
+  const used = await context(A)
+  await open(used.page)
+  await used.page.locator(`#asset-${first.id}`).hover()
+  const chip = await used.page.locator(`#asset-${first.id}`).getByText(/^Used in/).allTextContents()
+  check('/assets says “Used in 2 projects” on it, from the index', same(chip, [W.used(2)]), chip)
+  await used.page.locator(`#asset-${first.id}`).screenshot({ path: join(OUT, 'S10a-tile-hovered.png') })
+  await saveHome(A, second.id, ['', theirsId])
+  check('a save that drops it removes its row', same(await usages(A, [both[0]]), [both[0]]), await usages(A))
+  await saveHome(A, second.id, [first.id, theirsId])
+  await usages(A, both)
+
+  // the window: both projects, with their sections, and Cancel focused
+  await open(used.page)
+  await askToDelete(used.page, first.id)
+  const listed = await window84(used.page).locator('ul[aria-label="Projects"] li').evaluateAll((all) => all.map((li) => [...li.children].slice(1).map((c) => c.textContent)))
+  check('S10c: the image used in 2 projects, each listed with its sections', (await window84(used.page).innerText()).includes(W.inUse(2)) && same(listed, [['Assets walk', sections[0]], ['Assets walk two', sections[0]]]), listed)
+  check('… with Cancel focused', await window84(used.page).getByRole('button', { name: W.cancel }).evaluate((b) => b === document.activeElement))
+  await axe(used.page, 'S10c in use', { within: 'dialog[open]' })
+  await window84(used.page).screenshot({ path: join(OUT, 'S10c-in-use.png') })
+  const row = (await rows()).find((r) => r.id === first.id)
+  const before84 = await total()
+  await window84(used.page).getByRole('button', { name: W.deleteImage }).click()
+  await window84(used.page).waitFor({ state: 'detached', timeout: 60_000 })
+  const left84 = (await objectsOf(A.id)).filter((o) => o.path.startsWith(`${A.id}/${first.id}/`))
+  const after84 = await total()
+  check('Delete image: every file of the row gone from Storage, the row gone, and its asset_usages with it', left84.length === 0 && !(await rows()).some((r) => r.id === first.id) && !(await usages(A)).some((u) => u.startsWith(first.id)), `${left84.length} files left`)
+  check('… the meter down by its stored_bytes, matching assets_used()', before84 - after84 === row.stored_bytes && (await meterSays(used.page)) === spaceLabel({ plan: 'free', used: after84 }) && (await tiles(used.page).count()) === (await rows()).length, `${before84} → ${after84}`)
+
+  // an unused one's window, at every width
+  const [unused] = await rows()
+  await askToDelete(used.page, unused.id)
+  check('an unused image: “isn’t used in any project”, and no list', (await window84(used.page).innerText()).includes(W.unused) && (await window84(used.page).locator('ul').count()) === 0)
+  await axe(used.page, 'S10c unused', { within: 'dialog[open]' })
+  await used.page.keyboard.press('Escape')
+  // the window's `close` arrives a task later, and puts the keyboard back on the ⋯
+  await used.page.waitForTimeout(300)
+  check('Escape closes it, nothing deleted, focus on its ⋯', (await window84(used.page).count()) === 0 && (await rows()).some((r) => r.id === unused.id) && (await used.page.locator(`#asset-more-${unused.id}`).evaluate((b) => b === document.activeElement)))
+
+  // full, then a delete below the limit: Upload pressable, and an upload lands. The planted row names a file Storage never held, so its
+  // removal is the hypothesis executed: a name that is not there is no failure
+  const roomy = await plantRoom(A, FREE * 3)
+  await open(used.page)
+  check('full: Upload greyed', (await used.page.locator('button:visible', { hasText: W.upload }).getAttribute('aria-disabled')) === 'true')
+  await askToDelete(used.page, roomy)
+  await window84(used.page).getByRole('button', { name: W.deleteImage }).click()
+  await window84(used.page).waitFor({ state: 'detached', timeout: 60_000 })
+  check('… a delete below the limit (its file never stored, which Storage takes as done): the row gone, Upload pressable again', !(await rows()).some((r) => r.id === roomy) && (await used.page.locator('button:visible', { hasText: W.upload }).getAttribute('aria-disabled')) === null)
+  await choose(used.page, file('after-delete.jpg', await picture(lab, { w: 500, h: 400, type: 'image/jpeg', quality: 0.85, seed: 84 })))
+  await toasted(used.page)
+  check('… and an upload lands', (await rows())[0].display_name === 'after-delete.jpg')
+  check('nothing threw there, and the policy refused nothing', used.log.errors.length === 0 && used.log.policy.length === 0, [...used.log.errors, ...used.log.policy].join(' · '))
+  await used.c.close()
+
+  // by hand: signed out, and the other account's id
+  const del = async (who, owner, id) => {
+    const r = await fetch(at('/assets/delete'), { method: 'POST', headers: { 'content-type': 'application/json', ...(who ? { cookie: who.header } : {}) }, body: JSON.stringify({ owner, id }), redirect: 'manual' })
+    return { status: r.status, body: await r.json().catch(() => null) }
+  }
+  const theirsFiles = async () => (await objectsOf(B.id)).filter((o) => o.path.startsWith(`${B.id}/${theirsId}/`)).length
+  const filesBefore = await theirsFiles()
+  check('POST /assets/delete signed out: 401', (await del(null, A.id, theirsId)).status === 401)
+  const foreign = await del(A, A.id, theirsId)
+  check('the other account’s id: 200 with A’s own space, and B’s row and files untouched', foreign.status === 200 && foreign.body?.room?.used === (await total()) && (await rows(B)).some((r) => r.id === theirsId) && filesBefore > 0 && (await theirsFiles()) === filesBefore, `HTTP ${foreign.status}`)
+  const own = await del(B, B.id, theirsId)
+  check('the control: the same call on its own session deletes it, files first', own.status === 200 && !(await rows(B)).some((r) => r.id === theirsId) && (await theirsFiles()) === 0, `HTTP ${own.status}`)
+
+  // the compile's read on production, with the fixture library handed in (7.29's way): the deleted id is missing with its file
+  const { pictureIdsIn, readPictures } = await import('../../apps/web/server/deploy/project-input.ts')
+  const { samples } = await import('../../apps/web/lib/controls-review.ts')
+  const fixtures = new Map(samples().map((e) => [e.id, e]))
+  const [kept] = await rows()
+  const at84 = (designId, picture) => ({ instanceId: `w84-${designId.replace('/', '-')}-${picture.slice(0, 4)}`, layerName: 'W', designId, content: { picture }, controls: {}, data: {}, darkOverrides: {}, hidden: false })
+  const ids84 = pictureIdsIn([{ key: 'home', doc: { schemaVersion: 1, instances: [at84('controls/1', first.id), at84('controls/2', kept.id)] } }], (id) => fixtures.get(id))
+  const pictures84 = await readPictures(admin, { userId: A.id, ids: ids84 })
+  check('readPictures on production: the deleted id is missing with its file, and the existing one is not', same(pictures84.missing, [{ id: first.id, file: 'home.hbs' }]) && Object.keys(pictures84.pictures).includes(kept.id), pictures84.missing)
+  }
 
   // ── signed out, under an open page
   await main.c.clearCookies()

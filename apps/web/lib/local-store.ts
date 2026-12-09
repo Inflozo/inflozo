@@ -2,6 +2,7 @@ import type { CardDesigns } from '@inflozo/library'
 import type { ProjectDoc } from '@inflozo/section-runtime'
 import { EMPTY_JOURNAL, owedOf, type Journal, type JournalEntry, type OwedRecord } from './journal.ts'
 import type { PackRecords } from './pack-edit.ts'
+import { sectionsNaming } from './assets.ts'
 
 /* THE IndexedDB DOOR (Story 5.8, `addendum.md` §AD4's default store).
  *
@@ -259,6 +260,30 @@ export async function owedRecords(userId: string): Promise<OwedRecord[]> {
   if (!store) return []
   try {
     return (await store.list()).flatMap((record) => owedOf(record.projectId, record) ?? [])
+  } finally {
+    store.close()
+  }
+}
+
+/** STORY 8.4 — each of these records whose docs name image `id`, with the sections that do (by Layers' names): what this browser's own
+ *  copy says, which the server's index cannot know while it is unsent. Pure, so `local-store.test.ts` reaches it. */
+export const usesIn = (records: readonly { projectId: string; docs: LocalRecord['docs'] }[], id: string): { projectId: string; sections: string[] }[] =>
+  records.flatMap(({ projectId, docs }) => {
+    const sections = sectionsNaming(docs, id)
+    return sections.length === 0 ? [] : [{ projectId, sections }]
+  })
+
+/** STORY 8.4 — THE DELETE WINDOW'S LOCAL HALF: one read of every record this browser holds for the user, naming each project, and its
+ *  sections, whose docs name the image. The connection is closed before it answers, so a sign-out's erase is never held by it. FAILS SOFT
+ *  TO NONE — no IndexedDB, a refused open — and that is right, not merely safe: a browser that cannot hold a copy sends every change at
+ *  once (FR-D10's fallback), so the server's index already knows. */
+export async function localUses(userId: string, id: string): Promise<{ projectId: string; sections: string[] }[]> {
+  const store = await openLocal(userId)
+  if (!store) return []
+  try {
+    return usesIn(await store.list(), id)
+  } catch {
+    return []
   } finally {
     store.close()
   }

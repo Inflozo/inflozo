@@ -13,7 +13,8 @@ import { readdirSync, readFileSync, realpathSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { defaultContent } from '@inflozo/section-runtime'
 import { compileInputOf, editsNow, editsRead, pictureIdsIn, readPictures } from './server/deploy/project-input.ts'
-import { editsHash, inputsHash } from './lib/deploy.ts'
+import { DEPLOY_WORDS, editsHash, imageGoneFinding, inputsHash } from './lib/deploy.ts'
+import { samples } from './lib/controls-review.ts'
 import { THEME_BUDGET } from '@inflozo/theme-compiler/budget'
 import type { SectionRegistryEntry } from '@inflozo/library'
 import { preflightFacts } from './server/deploy/run.ts'
@@ -489,6 +490,8 @@ test('7.29 readPictures: the owner\'s rows only — a stranger\'s id is never re
   const read = await readPictures(assetsDb([row(), theirs], ALL_OBJECTS, log), { userId: OWNER, ids: new Map([[PIC, 'home.hbs'], [THEIRS, 'home.hbs']]) })
   assert.deepEqual(log.filter((l) => l.startsWith('assets:')), [`assets: user_id=${OWNER} ids=${PIC},${THEIRS}`], 'one read, scoped to the owner')
   assert.deepEqual(Object.keys(read.pictures), [PIC], 'the stranger\'s id is no row, so it is unset')
+  // Story 8.4 — and it is missing, with its file: the run blocks on it rather than ship the spot empty
+  assert.deepEqual(read.missing, [{ id: THEIRS, file: 'home.hbs' }])
   assert.deepEqual(read.pictures[PIC], { name: 'Harbour', mime: 'image/webp', w: 2400, hash: '0123456789abcdef0123', renditions: { 400: `${OWNER}/h-400.webp`, 800: `${OWNER}/h-800.webp`, 1600: `${OWNER}/h-1600.webp`, original: `${OWNER}/h.webp` } })
   assert.equal(read.tooBig, null)
   assert.ok(!log.some((l) => l.startsWith('download:')), 'the read alone downloads nothing — a read that compiles nothing moves no picture')
@@ -498,7 +501,7 @@ test('7.29 readPictures: the owner\'s rows only — a stranger\'s id is never re
   for (const [name, b] of bytes) assert.deepEqual(b, bytesOf(name), name)
   const none: string[] = []
   const empty = await readPictures(assetsDb([], {}, none), { userId: OWNER, ids: new Map() })
-  assert.deepEqual({ ...empty, download: undefined }, { pictures: {}, reads: [], tooBig: null, download: undefined })
+  assert.deepEqual({ ...empty, download: undefined }, { pictures: {}, reads: [], tooBig: null, missing: [], download: undefined })
   assert.equal((await empty.download()).size, 0)
   assert.deepEqual(none, [], 'no id, no query')
 })
@@ -569,4 +572,38 @@ test('7.29 the guard weighs only what every placed picture sends (R-311, owner, 
   assert.equal(two.tooBig?.over, 'zip')
   assert.equal(two.tooBig?.size, 2 * (half + 1))
   assert.deepEqual(two.tooBig?.top.map((p) => p.bytes), [half + 1, half + 1])
+})
+
+test('8.4 with the fixture library: a visible section\'s deleted image is missing, with the file that places it; a hidden section\'s is never read; an image that still exists is not missing', async () => {
+  const library = new Map(samples().map((e) => [e.id, e]))
+  // the control: the fixture designs really declare an image prop
+  assert.ok([...library.values()].every((e) => e.contentSchema['picture']?.type === 'image'))
+  const GONE = '6f1c2b0a-0000-4000-8000-00000000d001'
+  const HIDDEN = '6f1c2b0a-0000-4000-8000-00000000d002'
+  const LATER = '6f1c2b0a-0000-4000-8000-00000000d003'
+  const at = (designId: string, picture: string, hidden = false) => ({ instanceId: `f-${++n}-x9q`, layerName: 'F', designId, content: { picture }, controls: {}, data: {}, darkOverrides: {}, hidden })
+  const docs = [
+    { key: 'home', doc: { schemaVersion: 1, instances: [at('controls/1', GONE), at('controls/2', PIC), at('controls/3', HIDDEN, true)] } as never },
+    { key: 'post', doc: { schemaVersion: 1, instances: [at('controls/2', LATER), at('controls/1', GONE)] } as never },
+  ]
+  const ids = pictureIdsIn(docs, (id) => library.get(id))
+  assert.deepEqual([...ids], [[GONE, 'home.hbs'], [PIC, 'home.hbs'], [LATER, 'post.hbs']], 'a hidden section is never read')
+  const log: string[] = []
+  const read = await readPictures(assetsDb([row()], ALL_OBJECTS, log), { userId: OWNER, ids })
+  assert.deepEqual(read.missing, [{ id: GONE, file: 'home.hbs' }, { id: LATER, file: 'post.hbs' }])
+  assert.deepEqual(Object.keys(read.pictures), [PIC], 'the image that still exists is read as ever')
+  assert.ok(!log.some((l) => l.startsWith('download:')), 'nothing downloaded by the read')
+  // the finding: one image or several, the pages by their labels, Fix in editor on the first file
+  const finding = imageGoneFinding(read.missing)
+  assert.deepEqual(finding, { code: 'image-deleted', message: DEPLOY_WORDS.imageGone(2), detail: 'Choose another image, or remove it, on Home and Post. Then run the checks again.', level: 'error', fatal: false, refs: ['home.hbs'] })
+  assert.equal(imageGoneFinding([{ id: GONE, file: 'home.hbs' }]).message, 'An image your site uses was deleted from your library.')
+  assert.equal(DEPLOY_WORDS.imageGone(2), '2 images your site uses were deleted from your library.')
+  // resolved: the customer removed it (Remove image leaves no value) or chose another that exists — the next run reads nothing missing
+  const fixed = [
+    { key: 'home', doc: { schemaVersion: 1, instances: [{ ...at('controls/1', GONE), content: {} }, at('controls/2', PIC)] } as never },
+    { key: 'post', doc: { schemaVersion: 1, instances: [at('controls/1', PIC)] } as never },
+  ]
+  assert.deepEqual((await readPictures(assetsDb([row()], ALL_OBJECTS, []), { userId: OWNER, ids: pictureIdsIn(fixed, (id) => library.get(id)) })).missing, [])
+  // the control: none missing when every id has its row
+  assert.deepEqual((await readPictures(assetsDb([row()], ALL_OBJECTS, []), { userId: OWNER, ids: new Map([[PIC, 'home.hbs']]) })).missing, [])
 })

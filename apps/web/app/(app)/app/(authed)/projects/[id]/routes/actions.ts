@@ -1,6 +1,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { after } from 'next/server'
 import {
   EMPTY_ROUTES, listsOf, parseRoutesConfig, pathsUsing, routesYaml, ROUTE_WORDS, templateName, validateRoutes, withoutTemplate, type RoutesConfig,
 } from '@inflozo/section-runtime/routes'
@@ -10,6 +11,7 @@ import type { Move } from '@/lib/journal'
 import { docRefusal, pilot, pilotIds } from '@/lib/pilots'
 import { ROUTES_WORDS, templatesOf, templateWriteRefusal, type Template } from '@/lib/routes'
 import { signedIn, supabaseServer } from '@/lib/supabase/server'
+import { rewriteUsages } from '@/server/asset-usage'
 
 /**
  * STORY 7.16a — THE ROUTES MANAGER'S WRITES (FR-I2, FR-I3), in the house shape (`settings/translations/actions.ts`):
@@ -143,6 +145,7 @@ async function insertTemplate(sb: Supabase, id: string, userId: string, display:
     sb.from('project_template_prefs').delete().eq('project_id', id).eq('template_key', key),
   ])
   const unclear = cleared.find((c) => c.error !== null)?.error
+  reindex(sb, id)
   if (unclear) {
     console.error('projects/routes: an earlier template\'s leftovers could not be cleared', { code: unclear.code })
     return { error: ROUTES_WORDS.couldNot }
@@ -192,6 +195,11 @@ async function writeListedStart(sb: Supabase, id: string, file: string, moved: M
  *  STORY 7.17 — DW-370: IT ANSWERS THE MOVE (`{ from, to, docs, gone }`, or null when nothing was written) and records it in
  *  `moved`, the action's list. `gone` is the keys this move takes away (a deleted template's canvas), written by the caller
  *  beside it; an editor in this browser told of the move takes the docs in and drops the gone keys from its own base. */
+/** STORY 8.4 — after a write of this project's docs, its rows of the usage index are rewritten from what is now stored, once the answer
+ *  has gone (`server/asset-usage.ts`): a write that drops a doc would otherwise leave the chip counting a project that no longer uses
+ *  the image. Its failure is logged and never fails the write. */
+const reindex = (sb: Supabase, id: string) => after(() => rewriteUsages(sb, id))
+
 async function syncDocs(sb: Supabase, id: string, docs: Record<string, ProjectDoc>, moved: Move[], gone: string[] = []): Promise<Move | null> {
   const { data: project, error: readError } = await sb.from('projects').select('revision').eq('id', id).maybeSingle()
   if (readError || !project) {
@@ -199,6 +207,8 @@ async function syncDocs(sb: Supabase, id: string, docs: Record<string, ProjectDo
     return null
   }
   let base = project.revision as number
+  // scheduled here, run once the answer has gone: it reads whatever the write below left stored, applied or not
+  reindex(sb, id)
   for (let tries = 0; tries < 3; tries++) {
     const { data, error } = await sb.rpc('sync_project_doc', { p_project: id, p_docs: docs, p_base: base })
     if (error || data === null) {
@@ -364,6 +374,7 @@ export async function deleteTemplate(_previous: RoutesResult | null, formData: F
   const dropped = await sb.from('project_templates').delete().eq('project_id', id).eq('template_key', key).select('doc')
   if (dropped.error) return failed('the template\'s doc delete failed', dropped.error.code)
   const held = (dropped.data ?? []).length > 0
+  if (held) reindex(sb, id)
   const doc: unknown = dropped.data?.[0]?.doc
   const { data, error } = await sb.from('custom_templates').delete().eq('id', templateId).eq('project_id', id).select('id')
   if (error || !data || data.length === 0) {
@@ -371,6 +382,7 @@ export async function deleteTemplate(_previous: RoutesResult | null, formData: F
     if (held) {
       const back = await sb.from('project_templates').upsert({ project_id: id, user_id: user.id, template_key: key, doc }, { onConflict: 'project_id,template_key' })
       if (back.error) console.error('projects/routes: the template\'s doc could not be put back', { code: back.error.code })
+      else reindex(sb, id)
     }
     return failed('template delete failed', error?.code)
   }

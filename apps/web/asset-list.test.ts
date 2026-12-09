@@ -10,7 +10,7 @@ import { IDS_AT_ONCE } from './lib/assets.ts'
 
 const MOST = 1000
 const OWNER = '00000000-0000-4000-8000-0000000000aa'
-type Row = { id: string; user_id: string; display_name: string; bytes: number; mime: string; w: number | null; renditions: unknown; created_at: string }
+type Row = { id: string; user_id: string; display_name: string; bytes: number; mime: string; w: number | null; renditions: unknown; created_at: string; asset_usages?: { project_id: string }[] }
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 /** row n of the library: ids that run AGAINST the order it is listed in, so nothing here is in order by accident */
 const row = (n: number, over: Partial<Row> = {}): Row => ({
@@ -41,7 +41,11 @@ export const supabaseServer = async () => ({
         reads += 1
         const failed = between(reads)
         // the columns asked for and no other
-        const data = found.slice(0, most).map((r) => Object.fromEntries(Object.entries(r).filter(([name]) => columns.includes(name))))
+        // Story 8.4 — an embed, `asset_usages(project_id)`, answers its rows as an array, empty where there are none
+        const data = found.slice(0, most).map((r) => ({
+          ...Object.fromEntries(Object.entries(r).filter(([name]) => columns.includes(name))),
+          ...(columns.includes('asset_usages(project_id)') ? { asset_usages: r.asset_usages ?? [] } : {}),
+        }))
         return failed ? { data: null, count: null, error: failed } : { data, count: found.length, error: null }
       },
     }
@@ -106,8 +110,10 @@ test('a read that fails, at the first or part-way, is no library at all', async 
   assert.equal(await read(many(1200), { between: (n) => (n === 2 ? { code: 'XX000' } : null) }), null)
 })
 
-test('an image is what its tile and the canvas need, and no more', async () => {
-  assert.deepEqual(await read([row(7)]), [{ id: uuid(8993), display_name: 'img7.jpg', bytes: 7, mime: 'image/webp', w: 900, renditions: ['400', '800', 'original'] }])
+test('an image is what its tile and the canvas need, and no more — Story 8.4: and how many projects the index says use it', async () => {
+  assert.deepEqual(await read([row(7)]), [{ id: uuid(8993), display_name: 'img7.jpg', bytes: 7, mime: 'image/webp', w: 900, renditions: ['400', '800', 'original'], used: 0 }])
+  const used = await read([row(8, { asset_usages: [{ project_id: 'p1' }, { project_id: 'p2' }] })])
+  assert.equal(used?.[0]?.used, 2)
 })
 
 test('the route: its own account’s images alone, the ones asked for, and 401 signed out, or signed in as somebody else', async () => {

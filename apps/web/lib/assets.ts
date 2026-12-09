@@ -25,6 +25,33 @@ export const STALE_UPLOAD_MS = 12 * 60 * 60 * 1000
 /** Images asked for by their ids in one call (Story 8.2): an address is only so long */
 export const IDS_AT_ONCE = 100
 
+/* ───────── STORY 7.29 — THE IDS AN IMAGE PROP HOLDS, moved here from `lib/canvas.ts` at Story 8.4: the Assets page, the editor's save
+   (`server/asset-usage.ts`) and the compile's read all need them, and `canvas.ts` brings both emitters with it (`picture.ts`' note).
+   `canvas.ts` re-exports the two the editor imports from it. */
+
+/** An id an upload makes: a lowercase UUID. A pool picture's name (`feature-03`), or an uppercase id, is none. */
+const IMAGE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+export const isImageId = (v: unknown): v is string => typeof v === 'string' && IMAGE_ID.test(v)
+
+/** STORY 7.29 — every image id anywhere in a section's content: the ids an owner's image prop can hold (an upload's) */
+export const imagesIn = (v: unknown): string[] =>
+  isImageId(v) ? [v] : v !== null && typeof v === 'object' ? Object.values(v).flatMap(imagesIn) : []
+/** …and every one the docs name, once each. STORY 8.4 — the usage index's scan (AD-27): EVERY section, hidden ones too, so it counts on
+ *  the safe side — a hidden section's image comes back with the section. The compile's block reads only the visible sections' declared
+ *  image props (`pictureIdsIn`): the two differ on purpose. */
+export const imagesNamed = (docs: Readonly<Record<string, { instances: readonly { content?: unknown }[] }>>): string[] =>
+  [...new Set(Object.values(docs).flatMap((d) => d.instances.flatMap((i) => imagesIn(i.content))))]
+
+/** STORY 8.4 — the sections of these docs whose content names `id`, by the name Layers shows them under: S10c's list, read from the
+ *  stored docs by the server and from this browser's own copy by the delete window, by this one rule */
+export const sectionsNaming = (docs: Readonly<Record<string, { instances: readonly { content?: unknown; layerName?: string }[] }>>, id: string): string[] =>
+  [...new Set(Object.values(docs).flatMap((d) => d.instances.filter((i) => imagesIn(i.content).includes(id)).map((i) => i.layerName?.trim() || ASSET_WORDS.section)))]
+
+/** STORY 7.29's folder guard, named at Story 8.4: an object in its owner's own folder, and nothing that could climb out of it. The
+ *  compile reads by it, and a delete removes by it. */
+export const inFolder = (userId: string, object: unknown): object is string =>
+  typeof object === 'string' && object.startsWith(`${userId}/`) && !object.split('/').some((part) => part === '' || part === '.' || part === '..')
+
 /** How long a call, an encoder, or an upload whose bytes have stopped moving may say nothing before its file is given up on */
 export const QUIET_MS = 120_000
 
@@ -169,6 +196,23 @@ export const ASSET_WORDS = {
   sample: 'Sample image',
   chooseOne: 'Choose',
   replace: 'Replace',
+  // Story 8.4 — where an image is used (S10a's chip), and its delete (S10c). Serious: no jokes on this surface (Appendix H)
+  options: (name: string) => `Options for ${name}`,
+  delete: 'Delete',
+  used: (n: number) => (n === 1 ? 'Used in 1 project' : `Used in ${n} projects`),
+  deleteTitle: (name: string) => `Delete ${name}?`,
+  checking: 'Checking where this image is used…',
+  inUse: (n: number) => `This image is used in ${n === 1 ? '1 project' : `${n} projects`}. Those spots will show an empty placeholder until you replace it. This can't be undone.`,
+  unused: "This image isn't used in any project. This can't be undone.",
+  unchecked: "We couldn't check where this image is used, so it can't be deleted just now. Try again in a moment.",
+  cancel: 'Cancel',
+  deleteImage: 'Delete image',
+  deleting: 'Deleting…',
+  deleted: (name: string) => `${name} is deleted.`,
+  notDeleted: (name: string) => `We couldn't delete ${name} just now. Try again in a moment.`,
+  signedOutDelete: "You're signed out. Sign in again to delete images.",
+  // a section Layers names nothing, in S10c's list
+  section: 'Section',
 } as const
 
 /** What stops a file before anything is read or sent, as the sentence its line says; null when nothing does */

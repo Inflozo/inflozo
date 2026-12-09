@@ -23,7 +23,9 @@ import { z } from '../lib/zod.ts'
 
 /** The columns a tile is drawn from */
 const TILE = 'id, display_name, bytes, mime'
-export type Tile = { id: string; display_name: string; bytes: number; mime: string }
+/** `used` (Story 8.4): how many projects the usage index says place it — the library's read gives it; an upload's answer, a new image
+ *  used nowhere yet, does not */
+export type Tile = { id: string; display_name: string; bytes: number; mime: string; used?: number }
 
 const px = z.number().int().min(1).max(100_000).nullable()
 // `owner` is whose library the page was drawn for: another tab may have signed in to somebody else's since

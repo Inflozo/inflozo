@@ -7,7 +7,6 @@
 import { DEFAULT_LIMIT, orbitWeekly, postAccess, safeCssColor } from '@inflozo/library'
 import type { DataBinding, IconLookup, Listed, SectionRegistryEntry, Visitor } from '@inflozo/library'
 import { contentCta, pictureOf, renderCanvas, withData } from '@inflozo/section-runtime'
-import { isUuid } from './editor.ts'
 import { isCustom } from './pack-edit.ts'
 import { DEFAULT_PRESET } from './pack-switch.ts'
 import { PAYWALL_WORDS } from './paywall.ts'
@@ -234,12 +233,8 @@ export const ownImages = (rows: readonly { id: unknown; renditions: unknown; w: 
     return typeof r.id !== 'string' || !named.includes('original') ? [] : [{ id: r.id, renditions: named, w: typeof r.w === 'number' ? r.w : null }]
   })
 
-/** STORY 7.29 — every lowercase UUID string anywhere in a section's content: the ids an owner's image prop can hold (an upload's) */
-export const imagesIn = (v: unknown): string[] =>
-  typeof v === 'string' ? (isUuid(v) && v === v.toLowerCase() ? [v] : []) : v !== null && typeof v === 'object' ? Object.values(v).flatMap(imagesIn) : []
-/** …and every one the docs name, once each */
-export const imagesNamed = (docs: Readonly<Record<string, { instances: readonly { content?: unknown }[] }>>): string[] =>
-  [...new Set(Object.values(docs).flatMap((d) => d.instances.flatMap((i) => imagesIn(i.content))))]
+/** STORY 7.29's two, which live in `lib/assets.ts` since Story 8.4 (the Assets page and the editor's save read them without the emitters) */
+export { imagesIn, imagesNamed } from './assets.ts'
 
 /** An asset id resolves only through this map (AD-27(b)), relative to the canvas document: a pool picture by its name, and since
  *  Story 7.29 an owner's image as a `Picture` — `canvas?image=<id>` for the original and `&w=<key>` for each rendition, by the

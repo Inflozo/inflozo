@@ -1,4 +1,4 @@
-import { NextResponse, type NextRequest } from 'next/server'
+import { after, NextResponse, type NextRequest } from 'next/server'
 import type { CardDesigns } from '@inflozo/library'
 import { presetOf } from '@inflozo/library/packs'
 import { docSchema } from '@inflozo/section-runtime'
@@ -10,6 +10,7 @@ import { isCustom } from '@/lib/pack-edit'
 import { docRefusal } from '@/lib/pilots'
 import { ownPacksOf } from '@/lib/style-pack'
 import { currentUser, supabaseServer } from '@/lib/supabase/server'
+import { rewriteUsages } from '@/server/asset-usage'
 
 /**
  * AD-15'S FLUSH, AS ONE ROUTE (Story 5.8) — the path the 3-minute timer, ⌘S and the `keepalive` fetch at tab close
@@ -61,6 +62,10 @@ import { currentUser, supabaseServer } from '@/lib/supabase/server'
  * an editor that had the template open would otherwise put its doc back the moment it saved. Every other key is written as
  * usual, and the answer names each key it left (`left`), which is how the editor learns the template is gone and moves to
  * Home with the notice. A membership key is never asked about: its canvas cannot be deleted.
+ *
+ * STORY 8.4 — A SAVE THAT WROTE DOCS REWRITES THE PROJECT'S ROWS OF THE USAGE INDEX (`asset_usages`, `server/asset-usage.ts`), in Next's
+ * `after()` as the deploy route runs its work: from the docs as now stored, read on this same session. Its failure is logged and never
+ * fails the save; the next save rewrites it.
  */
 
 export const dynamic = 'force-dynamic'
@@ -220,5 +225,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const ours = written.length > 0 || answer.revision === (base as number) + 1
     if (same && packThere && packsThere && cardsThere && ours) return json(200, { applied: true, revision: answer.revision, left })
   }
+  if (answer.applied && written.length > 0) after(() => rewriteUsages(supabase, projectId))
   return json(answer.applied ? 200 : 409, { applied: answer.applied, revision: answer.revision, left })
 }

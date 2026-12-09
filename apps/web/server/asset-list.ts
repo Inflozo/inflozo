@@ -14,8 +14,10 @@ import type { Tile } from './asset-upload.ts'
 /** An image as a tile draws it and as a canvas does */
 export type LibraryImage = Tile & OwnImage
 
-const COLUMNS = 'id, display_name, bytes, mime, w, renditions, created_at'
-type Row = Tile & { w: number | null; renditions: unknown; created_at: string }
+/* STORY 8.4 — and where each is used: the index's rows, embedded and read on the same session, so RLS scopes them too. Their count is
+   S10a's chip ("Used in 2 projects"); the index is written by the server alone (`server/asset-usage.ts`) and never read off a doc here. */
+const COLUMNS = 'id, display_name, bytes, mime, w, renditions, created_at, asset_usages(project_id)'
+type Row = Tile & { w: number | null; renditions: unknown; created_at: string; asset_usages: unknown[] | null }
 
 /** Newest first — every image, or those of `ids` */
 export async function readImages(db: SupabaseClient, ids?: readonly string[]): Promise<LibraryImage[] | null> {
@@ -35,5 +37,5 @@ export async function readImages(db: SupabaseClient, ids?: readonly string[]): P
   }
   // both are text Postgres writes in one form, so they compare as they sort there
   rows.sort((a, b) => (a.created_at === b.created_at ? (a.id < b.id ? 1 : -1) : a.created_at < b.created_at ? 1 : -1))
-  return rows.flatMap((row) => ownImages([row]).map((own) => ({ ...own, display_name: row.display_name, bytes: row.bytes, mime: row.mime })))
+  return rows.flatMap((row) => ownImages([row]).map((own) => ({ ...own, display_name: row.display_name, bytes: row.bytes, mime: row.mime, used: row.asset_usages?.length ?? 0 })))
 }

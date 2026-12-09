@@ -2,9 +2,10 @@
 title: 'Story 8.4 — Usage tracking and safe deletion'
 type: 'feature'
 created: '2026-12-09'
-status: 'ready-for-dev'
+status: 'in-progress'
 owner_test: pending
 review_loop_iteration: 0
+baseline_commit: '5ad68f37cbd29a3dd0fe66fdc626b541e12d6f41'
 context: ['{project-root}/_bmad-output/implementation-artifacts/epic-8-context.md']
 ---
 
@@ -117,19 +118,19 @@ its tab is looked at. Pre-flight and the export refuse a theme whose pages still
 ## Tasks & Acceptance
 
 **Execution — Dev (no Schema phase):**
-- [ ] `lib/assets.ts`, `lib/canvas.ts`, `assets.test.ts` — the move, the words, the chip's count.
-- [ ] `lib/local-store.ts` and its test — the local read: a record that names the id, one that does not, one that names it in a hidden section, and no IndexedDB at all.
-- [ ] `server/asset-io.ts`, `server/asset-usage.ts` (new: read the docs, name the ids, write) and the writers above. In `server-wiring.test.ts`, every file that writes `project_templates`, or sends
+- [x] `lib/assets.ts`, `lib/canvas.ts`, `assets.test.ts` — the move, the words, the chip's count.
+- [x] `lib/local-store.ts` and its test — the local read: a record that names the id, one that does not, one that names it in a hidden section, and no IndexedDB at all.
+- [x] `server/asset-io.ts`, `server/asset-usage.ts` (new: read the docs, name the ids, write) and the writers above. In `server-wiring.test.ts`, every file that writes `project_templates`, or sends
   `sync_project_doc` any docs, calls the rewrite (red with the sync route's call taken out), and `asset-io.ts`'s calls are widened.
-- [ ] `{A}/assets/usage/route.ts`, `{A}/assets/delete/route.ts`, `asset-usage.test.ts` (new) — the files before the row, the folder guard, gone or not yours, the room, 401 and 502. Add both routes to `app-routes.test.ts` if it lists routes.
-- [ ] `server/asset-list.ts`, `server/asset-upload.ts` — `used`.
-- [ ] `kit/dialog.ts`, `{A}/assets/uploader.tsx`, `components/assets/delete-image.tsx` (new) — the ⋯, the chip, the window in each of its states, the `gone` set, focus, the announcement and `forget`.
-- [ ] `lib/upload-queue.ts`, `controls/image-picker.tsx`, `editor.tsx` — `forget`, `held`, `filled`, and the look again.
-- [ ] `server/deploy/project-input.ts`, `server/deploy/run.ts`, `lib/deploy.ts`, `deploy-input.test.ts`, `deploy-run.test.ts` — with the fixture library. A visible section's deleted image blocks Pre-flight, Ship it's
+- [x] `{A}/assets/usage/route.ts`, `{A}/assets/delete/route.ts`, `asset-usage.test.ts` (new) — the files before the row, the folder guard, gone or not yours, the room, 401 and 502. Add both routes to `app-routes.test.ts` if it lists routes.
+- [x] `server/asset-list.ts`, `server/asset-upload.ts` — `used`.
+- [x] `kit/dialog.ts`, `{A}/assets/uploader.tsx`, `components/assets/delete-image.tsx` (new) — the ⋯, the chip, the window in each of its states, the `gone` set, focus, the announcement and `forget`.
+- [x] `lib/upload-queue.ts`, `controls/image-picker.tsx`, `editor.tsx` — `forget`, `held`, `filled`, and the look again.
+- [x] `server/deploy/project-input.ts`, `server/deploy/run.ts`, `lib/deploy.ts`, `deploy-input.test.ts`, `deploy-run.test.ts` — with the fixture library. A visible section's deleted image blocks Pre-flight, Ship it's
   re-make and the export, before any download. A hidden section's does not, and an image that still exists does not.
-- [ ] `tools/keyboard/assets.spec.mjs` and the two harness pages — every matrix row a browser can show, each new journey seen red under a planted reversion. `tools/probe/run-verify-assets.mjs` — the walk
+- [x] `tools/keyboard/assets.spec.mjs` and the two harness pages — every matrix row a browser can show, each new journey seen red under a planted reversion. `tools/probe/run-verify-assets.mjs` — the walk
   (Verification). `tools/probe/plant-assets-84.mjs` (new, with its catalogue row) — the owner's plant.
-- [ ] Propagate, dated:
+- [x] Propagate, dated:
   - AD-8: who writes `asset_usages`, and when. AD-27: E8's scan is `imagesNamed`, after parsing. AD-32: a delete's order.
   - EXPERIENCE: the Assets rows (chip, ⋯ and S10c built) and the editor's deleted image.
   - The comments at `assets/page.tsx:16` and in `project-input.ts`'s header; the epic context.
@@ -212,6 +213,78 @@ accent, as its card does. The window checks first and offers Delete only after t
 
 **Real infrastructure (R-82):** Supabase Auth, the database and Storage (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`; `SUPABASE_DB_POOLER_URL` for the read-only confirmation). Vercel
 serves it. Resend, Dodo and T1 are not touched: the block is proven by `readPictures` on the real database and by the run's tests, because no real project can place an image before Story 9.1.
+
+### Dev, 2026-12-09: what ran and what it returned
+
+**The production read, on the owner's go in the session** (read-only, through `SUPABASE_DB_POOLER_URL`, read inside the process and printed nowhere, in a `read only` transaction):
+- 7 `assets` rows, 57 `project_templates` rows, 0 `asset_usages` rows.
+- 0 docs that name any image id: a `strpos` join of every doc's text against every `assets.id`. The control: the same join finds a known `instanceId` in 2 docs.
+- So the index starts empty and correct, with no backfill.
+
+**The two hypotheses, executed before the code relied on them:**
+- **Storage `remove` of names that are not there** (service role, `SUPABASE_URL` and `SUPABASE_SECRET_KEY`, two paths in a fresh random folder) answered `error: null, data: []`. It fails nothing and removes nothing. The walk's delete of a planted row whose file Storage never held then succeeded through the route (below).
+- **The embed `asset_usages(project_id)` under RLS on production's PostgREST** is executed by the walk. `/assets`, read on the walk account's own session, says "Used in 2 projects" from the index's two rows.
+
+**On this computer (Node 24):**
+- `pnpm check`: exit 0, run again on the final tree. `apps/web` 1488 pass, 0 fail, including one test the main session added: `imageGoneFinding` through `checkRows` gives the red row "An image your site uses was deleted from your library.", with Fix in editor on the canvas that places the image and Ship it greyed.
+- `pnpm build`: exit 0, with `/app/assets/usage` and `/app/assets/delete` among the routes.
+- `bash supabase/tests/run-rls-gate.sh`: exit 0, unchanged.
+- `pnpm keyboard`, the whole gate, run by the main session: **487 passed, 0 failed** (34.5 min), the eight new Assets journeys among them. Before this run, the implementation run had 479 to 8. The 8 were one cluster in `journey.spec.mjs` that touches no image, and all 30 of those journeys passed when run on their own. Red under planted reversions, as the implementation run reported for all eight. One was re-proven here: with `filled` put back to "an image is drawn", the open-editor journey fails at Remove image (exit 1). With it restored, the whole gate is the run above.
+
+**The walk, on the owner's go in the session.** `run-verify-assets.mjs` ran against a local production build (`next start`, port 3100) on the hosted Supabase project: Auth, the database and Storage, through `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_SECRET_KEY`.
+- **Run 2: 239 PASS, 0 FAIL.** Users 29 before and after; every row and file of its accounts gone.
+- **Run 1: 238 to 1, and the failure was the walk's own.** Its "both rows" check compared the index's rows, which it sorts, with an unsorted list. The rows were right, as the evidence printed. The check now sorts both sides.
+
+What the new steps returned (run 2):
+- **The index follows saves.** Two projects saved through the app's own `/projects/<id>/sync`, each naming one image: `asset_usages` has both rows, written in `after()`. A save that drops it leaves only the other project's row. A doc naming the other account's image writes no row, and that account has no rows, while the walk account's own image beside it did.
+- **The chip.** `/assets` says "Used in 2 projects" on it, read with the library through the embed.
+- **S10c.** "This image is used in 2 projects. …", listing "Assets walk" and "Assets walk two", each with "Hero — Latest Post", and Cancel focused. Axe found nothing at 1440, 834 and 390, and nothing hangs off the side, both in use and unused.
+- **The delete.**
+  - Delete image: every file of its row gone from Storage (the service role's listing: 0 left), the row gone, and its `asset_usages` with it.
+  - The meter went down by its `stored_bytes` (1442610 → 1151486), matching `assets_used()` and the tiles.
+  - An unused image says "This image isn't used in any project. This can't be undone." with no list. Escape closed it with nothing deleted and focus on its ⋯.
+- **Full, then room.** A planted row at three times Free's limit greys Upload. Its delete (the hypothesis above) gave the room back: Upload was pressable again, and an upload landed.
+- **By hand.**
+  - `POST /assets/delete` signed out: 401.
+  - The other account's id on the walk account's session: 200 with the walk account's own space, and the other account's row and files untouched.
+  - The control: the same call on that account's own session deleted it, files first.
+- **`readPictures` on production with the fixture library handed in:** the deleted id is `missing` with `home.hbs`, and the existing one is read as ever.
+- **The photographs, beside S10a and S10c.**
+  - `S10a-tile-hovered.png`: the name and ⋯ on one line; the mono size and the pill "Used in 2 projects" on the next, at its right, as the frame's `margin-left:auto`.
+  - `S10c-in-use.png`: the frame's disc, title, sentence, hairline list with the pack-coloured squares, and Cancel beside the danger Delete image.
+
+**Resend, Dodo, Vercel and T1 were not touched at Dev:**
+- Vercel serves the Review's walk on `app.inflozo.com`.
+- No real project can place an image before Story 9.1, so the block is proven by `readPictures` on the real database and by `deploy-run.test.ts`.
+- Held for the Review: the walk against `app.inflozo.com`. Held for Deploy, on the owner's go: `plant-assets-84.mjs`, which has not run. It writes a production account and deletes nothing, so it was not run here.
+
+**The matrix, row by row:**
+
+| Row | Covered by |
+|---|---|
+| The chip | the chip journey; `asset-list.test.ts`; `assets.test.ts` (one, in the singular); the walk |
+| The index follows saves | `asset-usage.test.ts`; the walk. A failed rewrite never fails the save: `rewriteUsages` never throws (`asset-usage.test.ts`), and it runs in `after()` |
+| Another account's id | `asset-usage.test.ts`; the walk |
+| Checking | the unused journey (held answer) |
+| Delete, unused | the unused journey; the walk |
+| Delete, in use | the in-use journey, with S10c's measures at 1440; the walk |
+| Only this browser knows | the in-use journey (IndexedDB planted, one project the server does not list, and a section added to one it does) |
+| No IndexedDB | `local-store.test.ts` |
+| The check failed | the check journey: 502, no connection and 401 |
+| Cancel, Escape, backdrop | the unused journey; the walk (Escape) |
+| Deleted | the deleted journey: busy and `aria-disabled`, never `disabled`; the second press; focus next, before, then the heading; said; the meter. Also the walk |
+| Full, then room | its journey; the walk |
+| Delete failed | the failed-delete journey (502, no connection, 401); `asset-usage.test.ts` (files removed and the row not, then a second press) |
+| Already gone | `asset-usage.test.ts`; the walk |
+| An open editor | the editor journey, including a failed read changing nothing |
+| Pre-flight and the export | `deploy-run.test.ts` (Pre-flight, Ship it's re-make, the export); `deploy-input.test.ts` (hidden not read); `deploy.test.ts` (the row's Fix in editor, Ship it greyed); the walk's `readPictures` |
+| Resolved | `deploy-input.test.ts`: an image that exists is not missing, and a removed one is no id |
+
+**Notes from Dev, none of which changes the spec's intent:**
+- `rewriteUsages(db, projectId)` takes no user id. The owner is read from the project row on the caller's own session, so another account's project is no row.
+- In `routes/actions.ts`' `syncDocs`, the rewrite is scheduled before the RPC loop, because `routes.test.ts` pins that branch's source. It runs in `after()`, so it reads what the write left.
+- The sentence for one project reads "This image is used in 1 project." (singular).
+- `Tile.used` is optional: an upload's answer carries none.
 
 ## Questions for the owner
 
