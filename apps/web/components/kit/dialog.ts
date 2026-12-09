@@ -56,6 +56,12 @@ export const routeSheet = 'm-auto box-content max-h-[calc(100dvh-72px)] w-[480px
    `routeSheet` (R-247), so the box drawn is 492. Its list scrolls inside a short window rather than the page. The same vocabulary. */
 export const deleteSheet = 'm-auto box-content max-h-[calc(100dvh-72px)] w-[440px] max-w-[calc(100vw-72px)] flex-col gap-[18px] overflow-y-auto rounded-lg bg-surface p-[26px] shadow-modal backdrop:bg-scrim open:flex'
 
+/* STORY 8.5 — S10d's IMAGE DETAILS (`S10 Assets.dc.html`): an 820px box with the 16px corner and no padding of its own, for its two
+   columns run edge to edge — the picture on the sunk paper, the details beside it — and `overflow-hidden` keeps the picture's ground
+   inside the corner. Undrawn, so extrapolated (R-74): where 820 and its gutters do not fit (834, 390), the picture sits above the
+   details at full width and the window scrolls inside. The same vocabulary — paper, corner, `modal` shadow, scrim. */
+export const detailsSheet = 'm-auto max-h-[calc(100dvh-20px)] w-[820px] max-w-[calc(100vw-20px)] flex-col overflow-y-auto rounded-lg bg-surface shadow-modal backdrop:bg-scrim open:flex min-[860px]:flex-row min-[860px]:overflow-hidden'
+
 /* STORY 7.30 — B19 IN A DIALOG (the Template switcher's "Template checklist"): `wideSheet`'s shape — content-box, its 28px padding,
    paper, corner, `modal` shadow, scrim — at the card's own 700 (`B Missing Surfaces.dc.html` B19). The card keeps its border inside;
    the sheet's footer holds Close. */

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { ASSET_WORDS as W, IDS_AT_ONCE, QUIET_MS, refusal, toastOf } from '@/lib/assets'
+import { ASSET_WORDS as W, IDS_AT_ONCE, QUIET_MS, refusal, sourceMime, toastOf } from '@/lib/assets'
 import { isFull, roomLeft, type Room } from '@/lib/plan'
 import { prepareImage } from '@/lib/prepare-image'
 import { roomNow, tellRoom } from '@/lib/room'
@@ -39,9 +39,11 @@ export type State = {
   toast: { words: string; sizes: string | null; tile: string } | null
   /** what the live region has said lately. A list, so two things said at once are both heard */
   said: readonly { key: number; words: string }[]
+  /** Story 8.5 — the newest of each image this tab renamed or replaced (`revise`): the page and the picker draw it over what they read */
+  revised: ReadonlyMap<string, Tile>
 }
 
-const NOTHING: State = { owner: '', lines: [], added: [], landed: null, toast: null, said: [] }
+const NOTHING: State = { owner: '', lines: [], added: [], landed: null, toast: null, said: [], revised: new Map() }
 let state = NOTHING
 let keys = 0
 let running = false
@@ -74,6 +76,18 @@ export const isForgotten = (id: string) => forgotten.has(id)
 export function forget(id: string) {
   forgotten.add(id)
   set({ added: state.added.filter((t) => t.id !== id), ...(state.toast?.tile === id ? { toast: null } : {}) })
+}
+
+/** STORY 8.5 — an image this tab renamed or replaced, as the server answered it: over its tile in `added`, and in `revised`, which the page
+ *  and the picker's last read are drawn through (`revisedOver`). Never read again for it, as an upload is not (8.1's Review). */
+export function revise(owner: string, tile: Tile) {
+  if (state.owner !== owner) set({ ...NOTHING, owner })
+  set({ revised: new Map([...state.revised, [tile.id, { ...state.revised.get(tile.id), ...tile }]]), added: state.added.map((t) => (t.id === tile.id ? { ...t, ...tile } : t)) })
+}
+/** …an image as it now is: what was read, with what this tab has since made of it */
+export const revisedOver = <T extends Tile>(image: T, revised: ReadonlyMap<string, Tile>): T => {
+  const now = revised.get(image.id)
+  return now === undefined ? image : { ...image, ...now }
 }
 
 /** Answers the line of each file that will be sent: one refused on the spot is said, and no more */
@@ -158,6 +172,8 @@ async function upload({ key, file }: Line): Promise<Tile | null> {
     if (left()) return null
     const signed = await post({ intent: 'sign', owner, hash, mime, w, bytes: needs })
     if (left()) return null
+    // an upload names no image it replaces, so `same` never answers it
+    if ('same' in signed) return ends('said', W.already(name))
     if ('already' in signed) {
       show(signed.already)
       return ends('said', W.already(name))
@@ -171,7 +187,8 @@ async function upload({ key, file }: Line): Promise<Tile | null> {
       before += blob.size
     }
 
-    const answer = await post({ intent: 'done', owner, id: signed.id, hash, mime, w, h, name: name.slice(0, 255) })
+    // Story 8.5 — and the customer's own file, which S10d's "optimized from JPG" and the size struck read
+    const answer = await post({ intent: 'done', owner, id: signed.id, hash, mime, w, h, name: name.slice(0, 255), from: { mime: sourceMime(file), bytes: file.size } })
     if (left()) return null
     const tile = 'asset' in answer ? answer.asset : answer.already
     show(tile)
@@ -197,13 +214,31 @@ async function upload({ key, file }: Line): Promise<Tile | null> {
 
 export class Answered extends Error {
   status: number
-  constructor(status: number) {
+  /** Story 8.5 — what a refusal said, where it said something: a replace's 413 says what it adds (`more`) */
+  body: unknown
+  constructor(status: number, body: unknown = null) {
     super(`the library answered ${status}`)
     this.status = status
+    this.body = body
   }
 }
 
-const at = (route: 'upload' | 'list' | 'usage' | 'delete') => `${isApp(location.pathname) ? '/app' : ''}/assets/${route}`
+const at = (route: 'upload' | 'list' | 'usage' | 'delete' | 'rename' | 'link' | 'download') => `${isApp(location.pathname) ? '/app' : ''}/assets/${route}`
+
+/** STORY 8.5 — Download's route for one image, which `followSigned` follows (7.23b's) */
+export const downloadOf = (owner: string, id: string) => `${at('download')}?${new URLSearchParams({ owner, id })}`
+
+/** One small call of the library's, answered with JSON or thrown as `Answered` */
+async function send<T>(route: 'delete' | 'rename' | 'link', body: object): Promise<T> {
+  const answer = await fetch(at(route), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(QUIET_MS),
+  })
+  if (!answer.ok) throw new Answered(answer.status)
+  return (await answer.json()) as T
+}
 
 /** STORY 8.2 — the account's library as it is now, newest first: every image, or those of `ids` */
 export async function listImages(owner: string, ids?: readonly string[]): Promise<LibraryImage[]> {
@@ -228,18 +263,69 @@ export async function usageOf(owner: string, id: string, also: readonly string[]
 /** STORY 8.4 — one image deleted: its files, then its row (`assets/delete`). The answer's space is the meter's at once, as an upload's
  *  is; nothing here adds anything up. Throws `Answered` where it did not delete. */
 export async function deleteImage(owner: string, id: string): Promise<void> {
-  const answer = await fetch(at('delete'), {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ owner, id }),
-    signal: AbortSignal.timeout(QUIET_MS),
-  })
-  if (!answer.ok) throw new Answered(answer.status)
-  const { room } = (await answer.json()) as { room?: Room }
+  const { room } = await send<{ room?: Room }>('delete', { owner, id })
   if (room) tellRoom(owner, room)
 }
 
-type Reply = { id: string; uploads: { key: string; url: string }[] } | { already: Tile }
+/** STORY 8.5 — an image renamed (`assets/rename`), and the page, the picker and the queue told (`revise`). Throws `Answered`. */
+export async function renameImage(owner: string, id: string, name: string): Promise<Tile> {
+  const { asset } = await send<{ asset: Tile }>('rename', { owner, id, name })
+  revise(owner, asset)
+  return asset
+}
+
+/** STORY 8.5 — Copy URL's link (`assets/link`, R-329): anyone may open it for `SHARE_LINK_DAYS`. Throws `Answered`. */
+export const linkOf = async (owner: string, id: string): Promise<string> => (await send<{ url: string }>('link', { owner, id })).url
+
+/** STORY 8.5 — what a replace's window is told as it goes: "Optimizing…", then the bytes sent */
+export type ReplaceStep = { step: 'optimizing' } | { step: 'sending'; sent: number; total: number }
+/** …and how it ended: the image as it now is, or only the sentence to say — `gone` where the image itself is no more */
+export type Replacement = { tile: Tile | null; words: string; gone?: boolean }
+
+/**
+ * STORY 8.5 — ONE IMAGE'S FILE REPLACED: the upload's own path (`upload`, above) naming the image it `replaces` — the same refusals, the
+ * same optimisation and cleaning, the same signing into a fresh folder and the same look at what arrived — then the server's one swap.
+ * Its own sentences, and no line in the queue: S10d says how it went. The image keeps its id and name; what it now is goes to the page,
+ * the picker and the queue (`revise`), and the space the answer carried to the meter (`post`). A full library still replaces with a
+ * smaller file: the server decides by what it adds.
+ */
+export async function replaceImage(owner: string, image: Tile, file: File, capMb: number, told: (step: ReplaceStep) => void): Promise<Replacement> {
+  const { name } = file
+  const said = (words: string): Replacement => ({ tile: null, words })
+  const refused = refusal(file, capMb)
+  if (refused !== null) return said(refused)
+  try {
+    told({ step: 'optimizing' })
+    const prepared = await prepareImage(file)
+    if (typeof prepared === 'string') return said(W[prepared](name))
+    const { mime, w, h, hash, objects } = prepared
+    const total = [...objects.values()].reduce((n, b) => n + b.size, 0)
+    const signed = await post({ intent: 'sign', owner, hash, mime, w, bytes: total, replaces: image.id })
+    if ('same' in signed) return said(W.same(name))
+    if ('already' in signed) return said(W.alreadyAs(name, signed.already.display_name))
+    let before = 0
+    told({ step: 'sending', sent: 0, total })
+    for (const { key, url } of signed.uploads) {
+      const blob = objects.get(key) as Blob
+      await put(url, blob, (sent) => told({ step: 'sending', sent: before + sent, total }))
+      before += blob.size
+    }
+    const answer = await post({ intent: 'done', owner, id: signed.id, hash, mime, w, h, name: image.display_name, replaces: image.id, from: { mime: sourceMime(file), bytes: file.size } })
+    if ('already' in answer) return said(W.alreadyAs(name, answer.already.display_name))
+    revise(owner, answer.asset)
+    // an SVG whose code parts were taken out still replaces, and says so as an upload does
+    return { tile: answer.asset, words: prepared.lost ? W.lost(name) : W.replaced(image.display_name) }
+  } catch (error) {
+    if (!(error instanceof Answered)) return said(W.notReplaced(image.display_name))
+    if (error.status === 404) return { tile: null, words: W.gone(image.display_name), gone: true }
+    const more = (error.body as { more?: unknown } | null)?.more
+    const room = roomNow(owner)
+    if (error.status === 413 && typeof more === 'number' && room !== null) return said(W.noRoomMore(name, more, roomLeft(room)))
+    return said(error.status === 401 ? W.signedOutReplace : error.status === 429 ? W.tooMany : W.notReplaced(image.display_name))
+  }
+}
+
+type Reply = { id: string; uploads: { key: string; url: string }[] } | { already: Tile } | { same: Tile }
 type Row = { asset: Tile } | { already: Tile }
 type Call = { owner: string } & Record<string, unknown>
 async function post(call: { intent: 'sign' } & Call): Promise<Reply>
@@ -258,7 +344,7 @@ async function post(call: Call): Promise<Reply | Row> {
     if (isFull(reply.room)) refocus(DROP, `#${HEADING}`)
     tellRoom(call.owner, reply.room)
   }
-  if (!answer.ok || reply === null) throw new Answered(answer.status)
+  if (!answer.ok || reply === null) throw new Answered(answer.status, reply)
   return reply
 }
 

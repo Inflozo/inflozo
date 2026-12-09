@@ -266,7 +266,7 @@ const docOf = (key: string, entries: SectionRegistryEntry[], override = false): 
   parseDoc({ schemaVersion: 1, instances: entries.map((e, n) => ({ ...instanceOf(e), ...(override && n === 0 ? { darkOverrides: { bg: 'contrast' } } : {}) })) }, key)
 
 /** Story 8.2 — what `server/asset-list.ts` answers for it */
-const HARNESS_IMAGE = { id: '00000000-0000-4000-8000-00000000e009', display_name: 'saved.jpg', bytes: 1000, mime: 'image/webp', w: 900, renditions: ['400', '800', 'original'] }
+const HARNESS_IMAGE = { id: '00000000-0000-4000-8000-00000000e009', display_name: 'saved.jpg', bytes: 1000, mime: 'image/webp', hash: '09'.repeat(32), w: 900, renditions: ['400', '800', 'original'] }
 
 /** Story 5.20 — another tab's lock, just beaten: the reader's side of B5a, for R-192's walk */
 const READER_LOCK: EditorData['lock'] = {

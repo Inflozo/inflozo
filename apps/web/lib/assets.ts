@@ -25,6 +25,16 @@ export const STALE_UPLOAD_MS = 12 * 60 * 60 * 1000
 /** Images asked for by their ids in one call (Story 8.2): an address is only so long */
 export const IDS_AT_ONCE = 100
 
+/** STORY 8.5 (R-329) — how long Copy URL's link lets anyone open the image: the one signed URL that is not short-lived (AD-32's note) */
+export const SHARE_LINK_DAYS = 7
+
+/** STORY 8.5 — how much of an image's hash its every address carries (`&hash=`), so a replaced file is a new address: the tile's, the
+ *  picker's, S10d's and the canvas's (`canvasAssets`). The canvas route lets a browser keep its redirect for minutes, and an `<img>` whose
+ *  `src` did not change is not fetched again. The bundled name's 16 (`compile.ts`), for the same reason. */
+export const hashParam = (hash: string | undefined) => (hash ? `&hash=${hash.slice(0, 16)}` : '')
+/** An image of the customer's own, or a sample (no hash), at a width the route serves */
+export const pictureAt = (pictures: string, { id, hash }: { id: string; hash?: string }, w: 400 | 800) => `${pictures}?image=${id}&w=${w}${hashParam(hash)}`
+
 /* ───────── STORY 7.29 — THE IDS AN IMAGE PROP HOLDS, moved here from `lib/canvas.ts` at Story 8.4: the Assets page, the editor's save
    (`server/asset-usage.ts`) and the compile's read all need them, and `canvas.ts` brings both emitters with it (`picture.ts`' note).
    `canvas.ts` re-exports the two the editor imports from it. */
@@ -66,10 +76,34 @@ const BY_NAME: Readonly<Record<string, string>> = { jpg: 'image/jpeg', jpeg: 'im
 /** The file window's filter */
 export const ACCEPT = Object.keys(ACCEPTED).join(',')
 
-export function kindOf(file: { name: string; type: string }): 'raster' | 'svg' | null {
+/** STORY 8.5 — the customer's own file, as the row keeps it (`source_mime`, which the migration checks against these four) */
+export const SOURCE_MIMES = ['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml'] as const
+export type SourceMime = (typeof SOURCE_MIMES)[number]
+/** …a file's, by its type or its name; null for one that is none of the four */
+export function sourceMime(file: { name: string; type: string }): SourceMime | null {
   const type = file.type || (BY_NAME[file.name.slice(file.name.lastIndexOf('.') + 1).toLowerCase()] ?? '')
-  return Object.hasOwn(ACCEPTED, type) ? (ACCEPTED[type] as 'raster' | 'svg') : null
+  return Object.hasOwn(ACCEPTED, type) ? (type as SourceMime) : null
 }
+
+export function kindOf(file: { name: string; type: string }): 'raster' | 'svg' | null {
+  const type = sourceMime(file)
+  return type === null ? null : (ACCEPTED[type] as 'raster' | 'svg')
+}
+
+/** STORY 8.5 — a type as S10d names it: "WebP", and "optimized from JPG" */
+const LABELS: Readonly<Record<string, string>> = { 'image/jpeg': 'JPG', 'image/png': 'PNG', 'image/webp': 'WebP', 'image/svg+xml': 'SVG', 'image/gif': 'GIF' }
+export const sourceLabel = (mime: string): string => LABELS[mime] ?? mime
+
+/** STORY 8.5 — Download's file: the name's stem and the type it is stored as, `harbour.jpg` as a WebP is `harbour.webp`. A name with no
+ *  stem (`.jpg`) or none at all keeps what it has. */
+export function downloadName(name: string, mime: string): string {
+  const dot = name.lastIndexOf('.')
+  return `${dot > 0 ? name.slice(0, dot) : name}.${PICTURE_EXT[mime] ?? 'bin'}`
+}
+
+/** STORY 8.5 — a day as S10d writes it, "Dec 9, 2026", in the viewer's own zone */
+export const dayLabel = (at: string, timeZone?: string): string =>
+  new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', ...(timeZone === undefined ? {} : { timeZone }) }).format(new Date(at))
 
 /** The size an image is stored at: inside `MAX_EDGE`, its shape kept, never enlarged */
 export function fit(w: number, h: number): { w: number; h: number } {
@@ -136,6 +170,10 @@ export const bytesLabel = (bytes: number): string => sized(bytes, bytes < 1024 ?
 export const usedLabel = ({ used }: Room): string => (used < 1024 ? '0 MB' : sized(used, Math.floor))
 /** "48 MB of 100 MB" */
 export const spaceLabel = (room: Room): string => `${usedLabel(room)} of ${storageLabel(room.plan)}`
+
+/** STORY 8.5 — the size before Inflozo made it smaller, struck beside the size now, as the toast says it (one rule for both, R-170):
+ *  null where it did not become smaller, or reads the same */
+export const shrunkFrom = (from: number, to: number): string | null => (from > to && bytesLabel(from) !== bytesLabel(to) ? bytesLabel(from) : null)
 
 /** "380 KB · WebP": an image of the customer's own, or a sample, which is an SVG */
 export const imageMeta = ({ bytes, mime }: { bytes: number; mime: string }) => `${bytesLabel(bytes)} · ${mime === 'image/svg+xml' ? 'SVG' : 'WebP'}`
@@ -213,6 +251,44 @@ export const ASSET_WORDS = {
   signedOutDelete: "You're signed out. Sign in again to delete images.",
   // a section Layers names nothing, in S10c's list
   section: 'Section',
+  // Story 8.5 — S10d, an image's details. R-330: its button is "Replace file"; the editor's image row keeps `replace`
+  details: (name: string) => `Details of ${name}`,
+  detailsItem: 'Details',
+  format: 'Format',
+  // read before the size struck through, which a screen reader does not say is struck
+  was: 'was',
+  size: 'Size',
+  dimensions: 'Dimensions',
+  uploaded: 'Uploaded',
+  optimizedFrom: (label: string) => `optimized from ${label}`,
+  replacedOn: (day: string) => `replaced ${day}`,
+  unreadDetails: "We couldn't load this image's details just now.",
+  notUsed: 'Not used in any project yet.',
+  usageUnread: "We couldn't check where this image is used just now.",
+  rename: (name: string) => `Rename ${name}`,
+  saving: 'Saving…',
+  renamed: (name: string) => `Renamed to ${name}.`,
+  notRenamed: "We couldn't rename this image just now. Try again in a moment.",
+  signedOutRename: "You're signed out. Sign in again to rename images.",
+  copyUrl: 'Copy URL',
+  download: 'Download',
+  replaceFile: 'Replace file',
+  close: 'Close',
+  copying: 'Copying…',
+  copied: (days: number) => `Copied. Anyone with this URL can see the image for ${days} days.`,
+  copyHere: 'Copy the URL from here.',
+  linkLabel: 'Image URL',
+  notCopied: "We couldn't make a URL for this image just now. Try again in a moment.",
+  signedOutCopy: "You're signed out. Sign in again to copy image URLs.",
+  replacing: 'Replacing…',
+  replaced: (name: string) => `${name} is replaced. Your projects show the new image now, and your live sites after their next ship.`,
+  same: (file: string) => `${file} is the file this image already has, so nothing changed.`,
+  alreadyAs: (file: string, other: string) => `${file} is already in your library, as ${other}.`,
+  // the growth it needs rounded UP and what is left DOWN, as `noRoom`
+  noRoomMore: (file: string, more: number, left: number) => `${file} needs ${sized(more, Math.ceil)} more, and you have ${sized(left, Math.floor)} left.`,
+  notReplaced: (name: string) => `We couldn't replace ${name} just now. Try again in a moment.`,
+  signedOutReplace: "You're signed out. Sign in again to replace images.",
+  gone: (name: string) => `${name} was deleted.`,
 } as const
 
 /** What stops a file before anything is read or sent, as the sentence its line says; null when nothing does */
@@ -225,9 +301,9 @@ export function refusal(file: { name: string; type: string; size: number }, capM
 
 /** The toast, for everything one run of the queue uploaded. `sizes` is null where nothing became smaller. */
 export function toastOf(done: readonly { name: string; from: number; to: number }[]): { words: string; sizes: string | null } {
-  const sum = (key: 'from' | 'to') => bytesLabel(done.reduce((n, d) => n + d[key], 0))
-  const smaller = done.reduce((n, d) => n + d.to - d.from, 0) < 0 && sum('from') !== sum('to')
+  const sum = (key: 'from' | 'to') => done.reduce((n, d) => n + d[key], 0)
+  const was = shrunkFrom(sum('from'), sum('to'))
   const images = `${done.length} images`
-  if (!smaller) return { words: `Uploaded ${done.length === 1 ? done[0]?.name : images}`, sizes: null }
-  return { words: done.length === 1 ? 'Optimized:' : `Optimized ${images}:`, sizes: `${sum('from')} → ${sum('to')}` }
+  if (was === null) return { words: `Uploaded ${done.length === 1 ? done[0]?.name : images}`, sizes: null }
+  return { words: done.length === 1 ? 'Optimized:' : `Optimized ${images}:`, sizes: `${was} → ${bytesLabel(sum('to'))}` }
 }

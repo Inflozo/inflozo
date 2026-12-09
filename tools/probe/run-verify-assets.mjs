@@ -10,6 +10,14 @@
 // file gone from Storage, the row, its index rows and the meter by its `stored_bytes` — full then room, the route by hand signed out
 // and with the other account's id, and `readPictures` on production with the fixture library handed in. Axe with the window open.
 //
+// STORY 8.5 — an image's details and a replace: an upload keeping the customer's own file and S10d drawing it; harbour.jpg named by two
+// projects saved through the app's own save, then replaced through S10d — the row's new folder, hash, `replaced_at`, id and name, both
+// index rows kept, the meter by the difference, the old files left in Storage named by no row, the canvas address with the new hash
+// redirecting into the new folder, `readPictures` reading the new hash; the same file ("nothing changed"), another image's ("already"),
+// and a growth past the limit (413, the row as it was); a rename through S10d read back by the page and `/assets/list`, a session's
+// update of `hash` refused (42501); Download's `Content-Disposition` and bytes; Copy URL fetched with no session, its token's life; the
+// three routes and a replace with another account's id (404) and signed out (401). Axe with S10d open, and its photograph.
+//
 // STORY 8.3 — the image space: the meter against `assets_used()`, Free and then Pro by the `entitlements` row; a file that does not
 // fit, and one that does after it; a library over its limit (one planted row's `stored_bytes`, large); the last call made by hand
 // over the limit, and two at once with room for one; and `uncounted_asset_objects` naming an abandoned file of the walk's own, which it
@@ -35,7 +43,7 @@ const web = createRequire(new URL('../../apps/web/package.json', import.meta.url
 const { chromium } = here('@playwright/test')
 const { createClient } = web('@supabase/supabase-js')
 const AXE = here.resolve('axe-core/axe.min.js')
-const { ASSET_WORDS: W, isLogo, noneFound, spaceLabel, UPLOADS_PER_HOUR } = await import('../../apps/web/lib/assets.ts')
+const { ASSET_WORDS: W, bytesLabel, dayLabel, isLogo, noneFound, SHARE_LINK_DAYS, shrunkFrom, spaceLabel, UPLOADS_PER_HOUR } = await import('../../apps/web/lib/assets.ts')
 const { storageBytes, storageSentence } = await import('../../apps/web/lib/plan.ts')
 const { seed } = await import('./seed-editor-project.mjs')
 
@@ -265,6 +273,8 @@ try {
   const toast = (page) => page.locator('[role="status"]', { has: page.locator('button', { hasText: 'View' }) })
   const lines = (page) => page.locator('ul[aria-label="Uploads"] li')
   const tiles = (page) => page.locator('ul[aria-label="Images"] li')
+  /** Story 8.5 — one image's tile, by the picture inside it */
+  const tileOf = (page, id) => page.locator(`li:has(> #asset-${id})`)
   const toasted = async (page) => {
     await toast(page).waitFor({ timeout: 90_000 })
     return (await toast(page).locator('span').first().innerText()).replace(/\s+/g, ' ').trim()
@@ -370,9 +380,18 @@ try {
   check('only optimised bytes left the browser, to Storage and nowhere else', log.puts === 4 && bodies === first.stored_bytes && bodies < photo.length, `${log.puts} files, ${bodies} bytes of the photo's ${photo.length}`)
   check('this browser needed no encoder, and fetched none', log.encoder.length === 0)
   await tiles(page).first().locator('img').evaluate((img) => (img.loading = 'eager') && img.decode())
-  check('its tile comes first, and its picture opens', (await tiles(page).first().getAttribute('id')) === `asset-${first.id}` && (await tiles(page).first().locator('img').evaluate((i) => i.naturalWidth)) === 400)
+  // Story 8.5 — the tile's id is on its picture, the button that opens S10d
+  check('its tile comes first, and its picture opens', (await tiles(page).first().locator(':scope > button').getAttribute('id')) === `asset-${first.id}` && (await tiles(page).first().locator('img').evaluate((i) => i.naturalWidth)) === 400)
   await toast(page).getByText('View').click()
-  check('View scrolls to the new tile and focuses it', (await page.evaluate(() => document.activeElement?.id)) === `asset-${first.id}`)
+  // Story 8.5 — View goes to the new tile and opens its details; closed, the keyboard's place is its picture
+  const viewed = page.locator('dialog[open]')
+  await viewed.waitFor({ timeout: 30_000 })
+  const viewedAs = await viewed.getAttribute('aria-label')
+  await page.keyboard.press('Escape')
+  await viewed.waitFor({ state: 'detached', timeout: 10_000 }).catch(() => {})
+  // the window's `close` arrives a task after it closes, and gives the keyboard's place back then: polled, never read once (Dev run 3)
+  await page.waitForFunction((id) => document.activeElement?.id === id, `asset-${first.id}`, { timeout: 5_000 }).catch(() => {})
+  check('View opens the new image’s details, and closed, its picture has the keyboard', viewedAs === W.details('photo.jpg') && (await page.evaluate(() => document.activeElement?.id)) === `asset-${first.id}`, `${viewedAs} · ${await page.evaluate(() => document.activeElement?.id)}`)
 
   // ── the same one again
   const puts = log.puts
@@ -608,6 +627,11 @@ try {
   check('an upload the search hides has no tile, and the keyboard’s place is the heading', !(await names()).includes('offline.jpg') && (await page.evaluate(() => document.activeElement?.id)) === 'assets-heading')
   await toast(page).getByText('View').click()
   await settle()
+  // Story 8.5 — and opens its details: closed, the keyboard's place is its picture
+  await page.locator('dialog[open]').waitFor({ timeout: 30_000 })
+  await page.keyboard.press('Escape')
+  await page.locator('dialog[open]').waitFor({ state: 'detached', timeout: 10_000 }).catch(() => {})
+  await page.waitForFunction((id) => document.activeElement?.id === id, `asset-${(await rows())[0].id}`, { timeout: 5_000 }).catch(() => {})
   check('View takes the search off, and goes to it', (await page.evaluate(() => document.activeElement?.id)) === `asset-${(await rows())[0].id}` && !page.url().includes('q=') && (await names()).length === (await rows()).length)
 
   // ── another page of the app, part-way (under the internal prefix a link leaves it, so this is a deployed app's alone)
@@ -622,7 +646,7 @@ try {
     await page.locator('#asset-files').waitFor({ state: 'attached' })
     await slow(-1)
     await toasted(page)
-    check('… and it is there on the way back, uploaded', (await still()) && (await rows())[0].display_name === 'away.jpg' && (await tiles(page).first().getAttribute('id')) === `asset-${(await rows())[0].id}`)
+    check('… and it is there on the way back, uploaded', (await still()) && (await rows())[0].display_name === 'away.jpg' && (await tiles(page).first().locator(':scope > button').getAttribute('id')) === `asset-${(await rows())[0].id}`)
   }
   check('with nothing going up, closing the tab asks nothing', !(await asks()))
 
@@ -758,6 +782,8 @@ try {
   const target = (await rows()).find((r) => r.display_name === 'edge.png')
   await cells.and(panel.page.locator('[title="edge.png"]')).click()
   const chosen = await drawn(target.id)
+  // the Controls review page names an image by its id alone (`controls/review.tsx`' `assetsFor`): it holds no row, so no hash (Story 8.5's
+  // hash is the canvas's, `canvasAssets`, and S10a's, `pictureAt`)
   check('one chosen is the section’s picture, and it opens', chosen.src === `../canvas?image=${target.id}` && chosen.open && /^edge\.png \d+ KB · WebP Replace$/.test(await says()), `${JSON.stringify(chosen)} ${await says()}`)
   await trigger.click()
   await cells.first().waitFor()
@@ -981,10 +1007,11 @@ try {
   check('… and a doc naming the other account’s image writes no row — its own image, beside it, did', !(await usages(A)).some((u) => u.startsWith(theirsId)) && (await usages(B)).length === 0)
   const used = await context(A)
   await open(used.page)
+  // Story 8.5 — the picture is the button that opens S10d (`#asset-<id>`); the chip is in the tile around it
   await used.page.locator(`#asset-${first.id}`).hover()
-  const chip = await used.page.locator(`#asset-${first.id}`).getByText(/^Used in/).allTextContents()
+  const chip = await tileOf(used.page, first.id).getByText(/^Used in/).allTextContents()
   check('/assets says “Used in 2 projects” on it, from the index', same(chip, [W.used(2)]), chip)
-  await used.page.locator(`#asset-${first.id}`).screenshot({ path: join(OUT, 'S10a-tile-hovered.png') })
+  await tileOf(used.page, first.id).screenshot({ path: join(OUT, 'S10a-tile-hovered.png') })
   await saveHome(A, second.id, ['', theirsId])
   check('a save that drops it removes its row', same(await usages(A, [both[0]]), [both[0]]), await usages(A))
   await saveHome(A, second.id, [first.id, theirsId])
@@ -1056,6 +1083,177 @@ try {
   check('readPictures on production: the deleted id is missing with its file, and the existing one is not', same(pictures84.missing, [{ id: first.id, file: 'home.hbs' }]) && Object.keys(pictures84.pictures).includes(kept.id), pictures84.missing)
   }
 
+  // ── Story 8.5: an image's details, and a replace that reaches both projects that use it
+  {
+  const details = (page) => page.locator('dialog[open][aria-label^="Details of"]')
+  const said85 = (page) => details(page).locator('[id$="-said"]')
+  const lookAt = async (page, id) => {
+    await page.locator(`#asset-${id}`).click()
+    await details(page).waitFor()
+    // read again on open, and its usage checked
+    await details(page).locator('h3', { hasNotText: W.checking }).waitFor({ timeout: 30_000 })
+  }
+  const saveNaming = async (projectId, id) => {
+    const { data: home } = await admin.from('project_templates').select('doc').eq('project_id', projectId).eq('template_key', 'home').single()
+    const { data: p } = await admin.from('projects').select('revision').eq('id', projectId).single()
+    home.doc.instances[0].content.picture = id
+    const r = await fetch(at(`/projects/${projectId}/sync`), { method: 'POST', headers: { 'content-type': 'application/json', cookie: A.header }, body: JSON.stringify({ base: p.revision, docs: { home: home.doc } }) })
+    if (r.status !== 200) throw new Error(`the save answered HTTP ${r.status}`)
+  }
+  /** the index's rows of A, as `asset@project`, read until `want` holds or 30 s pass (8.4's `usages`, whose block this is not): the save
+   *  writes them after its answer */
+  const usages = async (want = null) => {
+    let found = []
+    for (let i = 0; i < 60; i += 1) {
+      const { data, error } = await admin.from('asset_usages').select('asset_id, project_id').eq('user_id', A.id)
+      if (error) throw new Error(`the index could not be read: ${error.code}`)
+      found = data.map((r) => `${r.asset_id}@${r.project_id}`).sort()
+      if (want === null || want.every((w) => found.includes(w))) break
+      await new Promise((r) => setTimeout(r, 500))
+    }
+    return found
+  }
+  const third = await seed({ email: `assets-harness-${stamp}-a@inflozo.com`, name: 'Assets walk three' })
+  const routed = (path, who, init = {}) => fetch(at(path), { redirect: 'manual', ...init, headers: { 'content-type': 'application/json', accept: 'application/json', ...(who ? { cookie: who.header } : {}), ...init.headers } })
+
+  // the upload keeps the customer's own file, and S10d draws it
+  const looks = await context(A)
+  const p85 = looks.page
+  await p85.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: APP })
+  await open(p85)
+  const harbourJpg = await picture(lab, { w: 2400, h: 1600, type: 'image/jpeg', quality: 0.92, grain: 3, seed: 85 })
+  await choose(p85, file('harbour.jpg', harbourJpg))
+  await toasted(p85)
+  const harbour = (await rows()).find((r) => r.display_name === 'harbour.jpg')
+  check('an upload keeps the customer’s own file: a JPG, of its size on disk', harbour?.source_mime === 'image/jpeg' && harbour?.source_bytes === harbourJpg.length && harbour.replaced_at === null, `${harbour?.source_mime} ${harbour?.source_bytes} of ${harbourJpg.length}`)
+  await saveNaming(project.id, harbour.id)
+  await saveNaming(third.id, harbour.id)
+  const both85 = [`${harbour.id}@${project.id}`, `${harbour.id}@${third.id}`].sort()
+  check('two projects saved through the app’s own save name it: both index rows', same((await usages(both85)).filter((u) => u.startsWith(harbour.id)), both85), await usages())
+  await open(p85)
+  await lookAt(p85, harbour.id)
+  const facts = (await details(p85).innerText()).replace(/\s+/g, ' ')
+  const struck85 = shrunkFrom(harbour.source_bytes, harbour.bytes)
+  check('S10d: WebP “optimized from JPG”, its size with the JPG’s struck, its dimensions and day, both projects',
+    facts.includes(W.optimizedFrom('JPG')) && struck85 !== null && facts.includes(`${bytesLabel(harbour.bytes)} ${W.was} ${struck85}`) && facts.includes(`${harbour.w} × ${harbour.h}`) && facts.includes(dayLabel(harbour.created_at)) &&
+      facts.toLowerCase().includes(W.used(2).toLowerCase()) && facts.includes('Assets walk') && facts.includes('Assets walk three'), facts.slice(0, 400))
+  check('… opened with its first control focused', await details(p85).getByRole('button', { name: W.rename('harbour.jpg') }).evaluate((b) => b === document.activeElement))
+  await details(p85).screenshot({ path: join(OUT, 'S10d-1440.png') })
+  await axe(p85, 'S10d', { within: 'dialog[open]' })
+
+  // Download: the follow, as an attachment named by its stem and the stored type; and the route by hand, its bytes the original's
+  const downloading = p85.waitForEvent('download', { timeout: 60_000 })
+  await details(p85).getByRole('link', { name: W.download }).click()
+  const got = await downloading
+  check('Download: the file arrives as harbour.webp, and the page stays', got.suggestedFilename() === 'harbour.webp' && new URL(p85.url()).pathname.endsWith('/assets'), got.suggestedFilename())
+  const dl = await routed(`/assets/download?${new URLSearchParams({ owner: A.id, id: harbour.id })}`, A)
+  const dlUrl = (await dl.json().catch(() => ({}))).url
+  const head = dlUrl ? await fetch(dlUrl) : null
+  const originalBytes = Buffer.from(await (await bucket.download(harbour.path)).data.arrayBuffer())
+  check('… its Content-Disposition names harbour.webp, and the bytes are the original’s', dl.status === 200 && /attachment/.test(head?.headers.get('content-disposition') ?? '') && /harbour\.webp/.test(head?.headers.get('content-disposition') ?? '') && sha(Buffer.from(await head.arrayBuffer())) === sha(originalBytes), `HTTP ${dl.status} ${head?.headers.get('content-disposition')}`)
+
+  // Copy URL (R-329): on the clipboard, fetched with no session, its token's life
+  await details(p85).getByRole('button', { name: W.copyUrl }).click()
+  await said85(p85).filter({ hasText: /\S/ }).waitFor({ timeout: 30_000 })
+  const copied = await p85.evaluate(() => navigator.clipboard.readText())
+  const shared = await fetch(copied)
+  const payload = JSON.parse(Buffer.from((new URL(copied).searchParams.get('token') ?? '..').split('.')[1] ?? '', 'base64url').toString() || '{}')
+  check('Copy URL: said for 7 days; with no session it is 200 and the original’s bytes', (await said85(p85).innerText()) === W.copied(SHARE_LINK_DAYS) && shared.status === 200 && sha(Buffer.from(await shared.arrayBuffer())) === sha(originalBytes), `HTTP ${shared.status}`)
+  check('… its token lives SHARE_LINK_DAYS (exp − iat)', payload.exp - payload.iat === SHARE_LINK_DAYS * 24 * 60 * 60, `${payload.exp - payload.iat} s`)
+
+  // the replace, through S10d
+  const lighthouseJpg = await picture(lab, { w: 1600, h: 1200, type: 'image/jpeg', quality: 0.9, seed: 86 })
+  const before85 = await total()
+  const oldFolder = harbour.path.slice(0, harbour.path.lastIndexOf('/'))
+  const oldFiles = (await objectsOf(A.id)).filter((o) => o.path.startsWith(`${oldFolder}/`)).map((o) => o.path).sort()
+  await details(p85).locator('input[type="file"]').setInputFiles([file('lighthouse.jpg', lighthouseJpg)])
+  await said85(p85).filter({ hasText: W.replaced('harbour.jpg') }).waitFor({ timeout: 120_000 }).catch(() => {})
+  check('Replace file: said as replaced', (await said85(p85).innerText()) === W.replaced('harbour.jpg'), await said85(p85).innerText())
+  const now85 = (await rows()).find((r) => r.id === harbour.id)
+  const newFolder = now85.path.slice(0, now85.path.lastIndexOf('/'))
+  const newFiles = (await objectsOf(A.id)).filter((o) => o.path.startsWith(`${newFolder}/`))
+  const newOriginal = Buffer.from(await (await bucket.download(now85.path)).data.arrayBuffer())
+  check('… the row: the same id, name and age; a new folder holding exactly its renditions; the new hash; replaced_at; its version back to 1; the new source',
+    now85.display_name === 'harbour.jpg' && now85.created_at === harbour.created_at && newFolder !== oldFolder && newFolder.startsWith(`${A.id}/`) &&
+      same(newFiles.map((o) => o.path).sort(), Object.values(now85.renditions).sort()) && now85.hash === sha(newOriginal) && now85.hash !== harbour.hash &&
+      now85.replaced_at !== null && now85.renditions_version === 1 && now85.source_bytes === lighthouseJpg.length && now85.stored_bytes === newFiles.reduce((n, o) => n + o.size, 0),
+    { path: now85.path, replaced_at: now85.replaced_at, version: now85.renditions_version })
+  check('… both index rows stay', same((await usages()).filter((u) => u.startsWith(harbour.id)), both85))
+  const after85 = await total()
+  check('… the meter moves by the difference, matching assets_used()', after85 - before85 === now85.stored_bytes - harbour.stored_bytes && (await meterSays(p85)) === spaceLabel({ plan: 'free', used: after85 }), `${before85} → ${after85}`)
+  const stillThere = (await objectsOf(A.id)).filter((o) => o.path.startsWith(`${oldFolder}/`)).map((o) => o.path).sort()
+  const { data: unnamed } = await admin.rpc('uncounted_asset_objects', { p_before: new Date(Date.now() + 60_000).toISOString(), p_limit: 1000 })
+  check('… the old files are still in Storage, named by no row (the nightly pass’s to take)', oldFiles.length > 0 && same(stillThere, oldFiles) && oldFiles.every((o) => unnamed?.includes(o)), `${stillThere.length} of ${oldFiles.length}`)
+  const canvas85 = await fetch(at(`/canvas?image=${harbour.id}&w=400&hash=${now85.hash.slice(0, 16)}`), { headers: { cookie: A.header }, redirect: 'manual' })
+  check('… canvas?image=<id>&hash=<new> redirects into the new folder', canvas85.status === 302 && (canvas85.headers.get('location') ?? '').includes(`/${newFolder}/`), `${canvas85.status} ${canvas85.headers.get('location')?.split('?')[0]}`)
+  check('… S10d draws the new file, its facts and the day it was replaced', (await details(p85).locator('img').getAttribute('src'))?.endsWith(`hash=${now85.hash.slice(0, 16)}`) && (await details(p85).innerText()).includes(W.replacedOn(dayLabel(now85.replaced_at))))
+  const { pictureIdsIn: idsIn85, readPictures: read85 } = await import('../../apps/web/server/deploy/project-input.ts')
+  const { samples: samples85 } = await import('../../apps/web/lib/controls-review.ts')
+  const fixtures85 = new Map(samples85().map((e) => [e.id, e]))
+  const placing = (key) => idsIn85([{ key: 'home', doc: { schemaVersion: 1, instances: [{ instanceId: `w85-${key}-x9q`, layerName: 'W', designId: 'controls/1', content: { picture: harbour.id }, controls: {}, data: {}, darkOverrides: {}, hidden: false }] } }], (id) => fixtures85.get(id))
+  const reads85 = await Promise.all([project.id, third.id].map((key) => read85(admin, { userId: A.id, ids: placing(key) })))
+  check('… readPictures, with the fixture library, reads the new hash for both projects', reads85.every((r) => r.pictures[harbour.id]?.hash === now85.hash && r.missing.length === 0))
+
+  // the same file again, and another image's
+  const folders = async () => new Set((await objectsOf(A.id)).map((o) => o.path.split('/')[1])).size
+  const foldersBefore = await folders()
+  await details(p85).locator('input[type="file"]').setInputFiles([file('lighthouse.jpg', lighthouseJpg)])
+  await said85(p85).filter({ hasText: W.same('lighthouse.jpg') }).waitFor({ timeout: 60_000 }).catch(() => {})
+  check('the same file: “nothing changed”, and nothing sent', (await said85(p85).innerText()) === W.same('lighthouse.jpg') && (await folders()) === foldersBefore && (await rows()).find((r) => r.id === harbour.id).hash === now85.hash)
+  await p85.keyboard.press('Escape')
+  const streetJpg = await picture(lab, { w: 1200, h: 800, type: 'image/jpeg', quality: 0.9, seed: 87 })
+  await choose(p85, file('street.jpg', streetJpg))
+  await toasted(p85)
+  await open(p85)
+  await lookAt(p85, harbour.id)
+  await details(p85).locator('input[type="file"]').setInputFiles([file('street-again.jpg', streetJpg)])
+  await said85(p85).filter({ hasText: /\S/ }).waitFor({ timeout: 60_000 })
+  check('another image’s file: “already in your library, as street.jpg”, the image as it was', (await said85(p85).innerText()) === W.alreadyAs('street-again.jpg', 'street.jpg') && (await rows()).find((r) => r.id === harbour.id).hash === now85.hash, await said85(p85).innerText())
+
+  // a growth past the limit, by hand: refused at the sign with what it adds, and again at the last call, the folder emptied
+  const nearly = await plantRoom(A, FREE - (await total()) - 50 * 1024)
+  const signed85 = await call(A, { intent: 'sign', hash: sha('grow-85'), mime: 'image/webp', w: 300, bytes: now85.stored_bytes + 60 * 1024, replaces: harbour.id })
+  check('a replace that grows past the limit: 413 at the sign, with what it adds', signed85.status === 413 && signed85.body?.more === 60 * 1024 && signed85.body?.room?.used === (await total()), `HTTP ${signed85.status} ${JSON.stringify(signed85.body)}`)
+  const lied85 = await call(A, { intent: 'sign', hash: sha('grow-85'), mime: 'image/webp', w: 300, bytes: 1, replaces: harbour.id })
+  await fetch(lied85.body.uploads[0].url, { method: 'PUT', headers: { 'content-type': 'image/webp' }, body: Buffer.alloc(now85.stored_bytes + 60 * 1024, 7) })
+  const done85 = await call(A, { intent: 'done', id: lied85.body.id, hash: sha('grow-85'), mime: 'image/webp', w: 300, h: 200, name: 'grow.webp', replaces: harbour.id })
+  check('… and at the last call: 413, its folder emptied, the row as it was', done85.status === 413 && (await objectsOf(A.id)).every((o) => !o.path.includes(lied85.body.id)) && (await rows()).find((r) => r.id === harbour.id).hash === now85.hash, `HTTP ${done85.status}`)
+  await admin.from('assets').delete().eq('id', nearly)
+
+  // rename, through S10d: the page and /assets/list both say it
+  await open(p85)
+  await lookAt(p85, harbour.id)
+  await details(p85).getByRole('button', { name: W.rename('harbour.jpg') }).click()
+  await details(p85).getByRole('textbox').fill('boats.jpg')
+  await p85.keyboard.press('Enter')
+  await details(p85).locator('[id$="-named"]', { hasText: W.renamed('boats.jpg') }).waitFor({ timeout: 30_000 }).catch(() => {})
+  await p85.keyboard.press('Escape')
+  const listed85 = await (await routed(`/assets/list?${new URLSearchParams({ owner: A.id, ids: harbour.id })}`, A)).json()
+  check('Rename: the window, the tile and /assets/list say boats.jpg', (await tileOf(p85, harbour.id).innerText()).includes('boats.jpg') && listed85.images?.[0]?.display_name === 'boats.jpg' && (await rows()).find((r) => r.id === harbour.id).display_name === 'boats.jpg')
+  const ownHash = await asUser(A).from('assets').update({ hash: sha('mine now') }).eq('id', harbour.id).select('id')
+  const ownName = await asUser(A).from('assets').update({ display_name: 'boats.jpg' }).eq('id', harbour.id).select('id')
+  check('a session may update display_name on its own row, and never hash (42501)', ownHash.error?.code === '42501' && ownName.error === null && ownName.data?.length === 1 && (await rows()).find((r) => r.id === harbour.id).hash === now85.hash, `${ownHash.error?.code} / ${ownName.error?.code ?? 'ok'}`)
+  await axe(p85, 'S10a after a replace')
+  check('nothing threw there, and the policy refused nothing', looks.log.errors.length === 0 && looks.log.policy.length === 0, [...looks.log.errors, ...looks.log.policy].join(' · '))
+  await looks.c.close()
+
+  // another account's id: 404 on all three and on a replace, the row untouched; and signed out, 401
+  const asB = await Promise.all([
+    routed('/assets/link', B, { method: 'POST', body: JSON.stringify({ owner: B.id, id: harbour.id }) }),
+    routed('/assets/rename', B, { method: 'POST', body: JSON.stringify({ owner: B.id, id: harbour.id, name: 'theirs.jpg' }) }),
+    routed(`/assets/download?${new URLSearchParams({ owner: B.id, id: harbour.id })}`, B),
+  ])
+  const replacedByB = await call(B, { intent: 'sign', hash: sha('b-85'), mime: 'image/webp', w: 300, bytes: 1, replaces: harbour.id })
+  const untouched = (await rows()).find((r) => r.id === harbour.id)
+  check('another account’s id: 404 on Copy URL, Rename, Download and a replace — and the row untouched', same(asB.map((r) => r.status), [404, 404, 404]) && replacedByB.status === 404 && untouched.display_name === 'boats.jpg' && untouched.hash === now85.hash, [...asB.map((r) => r.status), replacedByB.status])
+  const signedOut85 = await Promise.all([
+    routed('/assets/link', null, { method: 'POST', body: JSON.stringify({ owner: A.id, id: harbour.id }) }),
+    routed('/assets/rename', null, { method: 'POST', body: JSON.stringify({ owner: A.id, id: harbour.id, name: 'x.jpg' }) }),
+    routed(`/assets/download?${new URLSearchParams({ owner: A.id, id: harbour.id })}`, null),
+  ])
+  check('signed out: each route answers 401', same(signedOut85.map((r) => r.status), [401, 401, 401]), signedOut85.map((r) => r.status))
+  }
+
   // ── signed out, under an open page
   await main.c.clearCookies()
   await choose(page, file('late.jpg', await picture(lab, { w: 500, h: 500, type: 'image/jpeg', quality: 0.8, seed: 41 })))
@@ -1064,7 +1262,7 @@ try {
 
   // ── as it is found again, and off the side of the desk
   await open(page)
-  check('reloaded, they are all there, newest first', (await tiles(page).count()) === (await rows()).length && (await tiles(page).first().getAttribute('id')) === `asset-${(await rows())[0].id}`)
+  check('reloaded, they are all there, newest first', (await tiles(page).count()) === (await rows()).length && (await tiles(page).first().locator(':scope > button').getAttribute('id')) === `asset-${(await rows())[0].id}`)
   const broke = await page.evaluate(async () => {
     const imgs = [...document.querySelectorAll('ul[aria-label="Images"] img')]
     const ok = await Promise.all(imgs.map((i) => ((i.loading = 'eager'), i.decode().then(() => true, () => false))))

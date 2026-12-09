@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { UPLOADS_PER_HOUR } from './lib/assets.ts'
 import { storageBytes, type PlanId } from './lib/plan.ts'
-import { answerAsset, AssetCall, readRoom, type Added, type AssetAnswer, type AssetRow, type AssetWorld } from './server/asset-upload.ts'
+import { answerAsset, AssetCall, readRoom, type Added, type AssetAnswer, type AssetRow, type AssetWorld, type Replaced } from './server/asset-upload.ts'
 import { readPictures } from './server/deploy/project-input.ts'
 
 /* STORY 8.1 — the upload's two calls, over a fake Supabase: the spec's matrix from "Already there" to "Too many". The fake holds
@@ -24,7 +24,7 @@ const photo = { hash: HASH, mime: 'image/webp', w: 2400, bytes: 690 } as const
 const logo = { hash: 'b2'.repeat(32), mime: 'image/svg+xml', w: 120, bytes: 12 } as const
 const FREE = storageBytes('free')
 
-type Row = AssetRow & { created_at: string; renditions_version: number }
+type Row = AssetRow & { created_at: string; renditions_version: number; replaced_at?: string }
 type Object_ = { type: string; size: number; created_at?: string }
 
 function world({ down = null, plan = 'free' }: { down?: 'count' | 'all' | 'total' | null; plan?: PlanId | 'unread' } = {}) {
@@ -34,15 +34,20 @@ function world({ down = null, plan = 'free' }: { down?: 'count' | 'all' | 'total
   const code = { code: 'XX000' }
   const table = () => {
     let found: Row[] = rows
+    // the columns asked for, as PostgREST answers them (a count's `id` is never read back)
+    let columns: string[] | null = null
+    const pick = (r: Row) => (columns === null ? r : Object.fromEntries(columns.map((c) => [c, r[c as keyof Row]])))
     const query = {
-      select: () => query,
+      select: (asked?: string) => ((columns = asked === undefined ? null : asked.split(',').map((c) => c.trim())), query),
       eq: (column: keyof Row, value: unknown) => ((found = found.filter((r) => r[column] === value)), query),
       in: (column: keyof Row, values: unknown[]) => ((found = found.filter((r) => values.includes(r[column]))), query),
-      gte: (column: 'created_at', value: string) => ((found = found.filter((r) => r[column] >= value)), query),
+      gte: (column: 'created_at' | 'replaced_at', value: string) => ((found = found.filter((r) => (r[column] ?? '') >= value)), query),
+      // only the trailing `%` PostgREST is asked for here (`done`'s folder guard)
+      like: (column: 'path', pattern: string) => ((found = found.filter((r) => typeof r[column] === 'string' && r[column].startsWith(pattern.slice(0, -1)))), query),
       order: () => query,
       limit: () => query,
-      maybeSingle: async () => (down === 'all' ? { data: null, error: code } : { data: found[0] ?? null, error: null }),
-      then: (answer: (a: unknown) => unknown) => Promise.resolve(down === null ? { data: found, count: found.length, error: null } : { data: null, count: null, error: code }).then(answer),
+      maybeSingle: async () => (down === 'all' ? { data: null, error: code } : { data: found[0] === undefined ? null : pick(found[0]), error: null }),
+      then: (answer: (a: unknown) => unknown) => Promise.resolve(down === null ? { data: found.map(pick), count: found.length, error: null } : { data: null, count: null, error: code }).then(answer),
     }
     return query
   }
@@ -70,13 +75,26 @@ function world({ down = null, plan = 'free' }: { down?: 'count' | 'all' | 'total
     rows.push({ ...row, created_at: new Date().toISOString(), renditions_version: 1 })
     return { added: true, used: used(row.user_id) }
   }
+  /** Story 8.5 — `replace_asset`: the account's own row by id or gone; within the limit with the old row counted out, or no change; the
+   *  hash another of its rows holds refused on the key; else the files' columns moved, the version back to 1, and `replaced_at` stamped */
+  const replace = async (id: string, row: AssetRow, limit: number): Promise<Replaced> => {
+    const old = rows.find((r) => r.id === id && r.user_id === row.user_id)
+    if (old === undefined) return { gone: true }
+    const before = used(row.user_id)
+    if (before - old.stored_bytes + row.stored_bytes > limit) return { replaced: false, used: before }
+    if (rows.some((r) => r !== old && r.user_id === row.user_id && r.hash === row.hash)) return { code: '23505' }
+    const { path, renditions, hash, mime, w, h, bytes, stored_bytes, source_mime, source_bytes } = row
+    Object.assign(old, { path, renditions, hash, mime, w, h, bytes, stored_bytes, source_mime, source_bytes, renditions_version: 1, replaced_at: new Date().toISOString() })
+    return { replaced: true, used: used(row.user_id) }
+  }
   const planOf = async (): Promise<PlanId> => {
     if (plan === 'unread') throw Object.assign(new Error('the plan could not be read'), { code: 'plan_unread' })
     return plan
   }
   return {
-    rows, objects, signed, add, db,
-    ask: (call: unknown, userId = OWNER, with_ = add) => answerAsset({ db: session(userId), userId, plan: planOf, bucket: bucket as unknown as AssetWorld['bucket'], add: with_ }, AssetCall.parse({ owner: userId, ...(call as object) })),
+    rows, objects, signed, add, replace, db,
+    ask: (call: unknown, userId = OWNER, with_ = add, swap = replace) =>
+      answerAsset({ db: session(userId), userId, plan: planOf, bucket: bucket as unknown as AssetWorld['bucket'], add: with_, replace: swap }, AssetCall.parse({ owner: userId, ...(call as object) })),
     /** a row of this size, with no files, as the walk plants one */
     plant: (userId: string, stored_bytes: number) => rows.push({ id: crypto.randomUUID(), user_id: userId, hash: crypto.randomUUID(), stored_bytes, created_at: '2026-01-01T00:00:00.000Z' } as Row),
     /** what the browser's PUTs leave behind */
@@ -96,7 +114,7 @@ const quietly = async <T>(work: () => Promise<T>): Promise<T> => {
   }
 }
 const idOf = (a: AssetAnswer): string => (a.body as { id: string }).id
-const done = (id: string, over: object = {}) => ({ intent: 'done', id, ...photo, h: 1800, name: 'photo.jpg', ...over })
+const done = (id: string, over: object = {}) => ({ intent: 'done', id, ...photo, h: 1800, name: 'photo.jpg', from: { mime: 'image/jpeg', bytes: 1_300_000 }, ...over })
 
 /** A photo, signed for and sent, up to its last call */
 async function sent(w: ReturnType<typeof world>, userId = OWNER, files: Record<string, number> = PHOTO) {
@@ -123,11 +141,13 @@ test('done: the row says what Storage holds, in the shape Story 7.29’s compile
   const w = world()
   const id = await sent(w)
   const answer = await w.ask(done(id))
-  assert.deepEqual(answer, { status: 200, body: { asset: { id, display_name: 'photo.jpg', bytes: 380, mime: 'image/webp' }, room: { plan: 'free', used: 690 } } })
+  assert.deepEqual(answer, { status: 200, body: { asset: { id, display_name: 'photo.jpg', bytes: 380, mime: 'image/webp', hash: HASH }, room: { plan: 'free', used: 690 } } })
   const [{ created_at: _, renditions_version: __, ...row }] = w.rows as [Row]
   assert.deepEqual(row, {
     id, user_id: OWNER, path: `${OWNER}/${id}/original.webp`, display_name: 'photo.jpg', bytes: 380, stored_bytes: 690, mime: 'image/webp', w: 2400, h: 1800, hash: HASH,
     renditions: { original: `${OWNER}/${id}/original.webp`, 1600: `${OWNER}/${id}/1600.webp`, 800: `${OWNER}/${id}/800.webp`, 400: `${OWNER}/${id}/400.webp` },
+    // Story 8.5 — the customer's own file, a JPG of 1.3 MB: one line in this upload
+    source_mime: 'image/jpeg', source_bytes: 1_300_000,
   })
   const read = await readPictures(w.db, { userId: OWNER, ids: new Map([[id, ['home.hbs']]]) })
   assert.deepEqual(read.pictures[id], { name: 'photo.jpg', mime: 'image/webp', w: 2400, hash: HASH, renditions: row.renditions })
@@ -188,7 +208,7 @@ test('already there: the second asks, is told, and nothing is signed for', async
   const id = await sent(w)
   await w.ask(done(id))
   const links = w.signed.length
-  assert.deepEqual((await w.ask({ intent: 'sign', ...photo })).body, { already: w.rows[0], room: { plan: 'free', used: 690 } })
+  assert.deepEqual((await w.ask({ intent: 'sign', ...photo })).body, { already: { id, display_name: 'photo.jpg', bytes: 380, mime: 'image/webp', hash: HASH }, room: { plan: 'free', used: 690 } })
   assert.equal(w.signed.length, links)
   // the control: another account's copy is not this one's
   assert.equal(idOf(await w.ask({ intent: 'sign', ...photo }, OTHER)).length, 36)
@@ -332,7 +352,7 @@ test('it just fits: exactly what is left is signed for, and lands, and the libra
   const w = world()
   w.plant(OWNER, FREE - 690)
   const id = await sent(w)
-  assert.deepEqual(await w.ask(done(id)), { status: 200, body: { asset: { id, display_name: 'photo.jpg', bytes: 380, mime: 'image/webp' }, room: { plan: 'free', used: FREE } } })
+  assert.deepEqual(await w.ask(done(id)), { status: 200, body: { asset: { id, display_name: 'photo.jpg', bytes: 380, mime: 'image/webp', hash: HASH }, room: { plan: 'free', used: FREE } } })
 })
 
 test('it does not fit: 413 with the space as it stands, and nothing signed for — though somebody else’s full library is no matter', async () => {
@@ -354,7 +374,7 @@ test('it does not fit: 413 with the space as it stands, and nothing signed for �
   pro.store(OWNER, idOf(signed), PHOTO)
   assert.deepEqual(await pro.ask(done(idOf(signed))), {
     status: 200,
-    body: { asset: { id: idOf(signed), display_name: 'photo.jpg', bytes: 380, mime: 'image/webp' }, room: { plan: 'pro', used: 312 * MB + 690 } },
+    body: { asset: { id: idOf(signed), display_name: 'photo.jpg', bytes: 380, mime: 'image/webp', hash: HASH }, room: { plan: 'pro', used: 312 * MB + 690 } },
   })
 })
 
@@ -409,4 +429,185 @@ test('readRoom: the plan and the total, or nothing at all', async () => {
     assert.equal(await readRoom({ db: w.db, plan: async () => Promise.reject(new Error('unread')) }), null, 'never Free for a plan unread')
     assert.equal(await readRoom({ db: world({ down: 'total' }).db, plan: async () => 'pro' }), null, 'never a zero')
   })
+})
+
+/* ───────── STORY 8.5 — a replace: the upload's own path into a fresh folder, then one locked swap of the row's files (`replace_asset`, as
+   the fake's `replace` writes it). That the swap is atomic, exclusive under `add_asset`'s lock and refused to `authenticated` is the RLS
+   gate's (RLS-TEST.sql's 8.5 block); that Storage and the canvas route really follow it is the walk's (`run-verify-assets.mjs`). */
+
+const H2 = 'c3'.repeat(32)
+const LIGHTHOUSE = { 'original.webp': 240, '800.webp': 60, '400.webp': 20 }
+/** the image `photo.jpg`, uploaded as the walk's harbour is, its row aged so a replace shows what moves and what stays */
+async function uploaded(w: ReturnType<typeof world>) {
+  const id = await sent(w)
+  await w.ask(done(id))
+  Object.assign(w.rows.find((r) => r.id === id) as Row, { created_at: '2026-01-01T00:00:00.000Z', renditions_version: 2 })
+  return id
+}
+/** a replace of `replaces`, signed for and sent, up to its last call */
+async function replacing(w: ReturnType<typeof world>, replaces: string, files: Record<string, number> = LIGHTHOUSE, hash = H2, userId = OWNER) {
+  const signed = await w.ask({ intent: 'sign', hash, mime: 'image/webp', w: 1600, bytes: Object.values(files).reduce((n, b) => n + b, 0), replaces }, userId)
+  assert.equal(signed.status, 200, JSON.stringify(signed))
+  const id = idOf(signed)
+  w.store(userId, id, files)
+  return id
+}
+const last = (id: string, replaces: string, over: object = {}) => done(id, { hash: H2, w: 1600, h: 1200, replaces, name: 'lighthouse.jpg', from: { mime: 'image/png', bytes: 610_000 }, ...over })
+
+test('8.5 replace: a fresh folder, then one swap — the image keeps its id, name, owner and age, takes the new files, hash and source, its version back to 1; the old files stay for the nightly pass', async () => {
+  const w = world()
+  const image = await uploaded(w)
+  const id = await replacing(w, image)
+  assert.notEqual(id, image, 'a fresh folder: a stored object is never written twice')
+  assert.ok(w.signed.slice(-3).every((p) => p.startsWith(`${OWNER}/${id}/`)), w.signed.slice(-3).join(' '))
+  const answer = await w.ask(last(id, image))
+  assert.deepEqual(answer, { status: 200, body: { asset: { id: image, display_name: 'photo.jpg', bytes: 240, mime: 'image/webp', hash: H2 }, room: { plan: 'free', used: 320 } } })
+  const [{ replaced_at, ...row }] = w.rows as [Row]
+  assert.ok(Date.parse(replaced_at as string) > Date.now() - 60_000, 'stamped')
+  assert.deepEqual(row, {
+    id: image, user_id: OWNER, display_name: 'photo.jpg', created_at: '2026-01-01T00:00:00.000Z', renditions_version: 1,
+    path: `${OWNER}/${id}/original.webp`, bytes: 240, stored_bytes: 320, mime: 'image/webp', w: 1600, h: 1200, hash: H2,
+    renditions: { original: `${OWNER}/${id}/original.webp`, 800: `${OWNER}/${id}/800.webp`, 400: `${OWNER}/${id}/400.webp` },
+    source_mime: 'image/png', source_bytes: 610_000,
+  })
+  assert.deepEqual([...w.objects.keys()].filter((p) => p.startsWith(`${OWNER}/${image}/`)).length, 4, 'the old files are still there, named by no row')
+  // the compile reads the new file under the same id
+  const read = await readPictures(w.db, { userId: OWNER, ids: new Map([[image, ['home.hbs']]]) })
+  assert.equal(read.pictures[image]?.hash, H2)
+})
+
+test('8.5 replace: its own file again is `same` and nothing is signed for; another image\'s file is `already` (as an upload\'s); the image of another account, or one deleted, is a 404 at both calls — and that row is untouched', async () => {
+  const w = world()
+  const image = await uploaded(w)
+  const links = w.signed.length
+  assert.deepEqual((await w.ask({ intent: 'sign', ...photo, replaces: image })).body, { same: { id: image, display_name: 'photo.jpg', bytes: 380, mime: 'image/webp', hash: HASH } })
+  assert.equal(w.signed.length, links, 'nothing signed for')
+  // a second image, of another hash
+  const D4 = 'd4'.repeat(32)
+  const street = idOf(await w.ask({ intent: 'sign', ...photo, hash: D4 }))
+  w.store(OWNER, street, PHOTO)
+  await w.ask(done(street, { hash: D4, name: 'street.jpg' }))
+  assert.equal(((await w.ask({ intent: 'sign', ...photo, hash: D4, replaces: image })).body as { already: Row }).already.display_name, 'street.jpg')
+  assert.equal(w.signed.length, links + 4, 'only the second upload signed anything')
+  // another account's image, at the sign and at the last call
+  const id = await replacing(w, image)
+  const stranger = w.rows.find((r) => r.id === street) as Row
+  stranger.user_id = OTHER
+  assert.deepEqual(await w.ask({ intent: 'sign', hash: H2, mime: 'image/webp', w: 1600, bytes: 320, replaces: street }), { status: 404, body: null })
+  assert.deepEqual(await w.ask(last(id, street)), { status: 404, body: null })
+  assert.equal(stranger.hash, D4, 'theirs untouched')
+  // one deleted meanwhile, after its sign: 404, and its folder emptied, for no row names it
+  w.rows.splice(w.rows.findIndex((r) => r.id === image), 1)
+  assert.deepEqual(await w.ask(last(id, image)), { status: 404, body: null })
+  assert.equal([...w.objects.keys()].filter((p) => p.startsWith(`${OWNER}/${id}/`)).length, 3, 'a 404 before the swap empties nothing: no call has looked at the folder')
+})
+
+test('8.5 replace: room for what it adds — exactly what is left, the old files counted out, fits; one byte more is 413 with `more`, and nothing signed; a full library replaces with a smaller file', async () => {
+  const w = world()
+  const image = await uploaded(w)
+  w.plant(OWNER, FREE - 690 - 100)
+  // 690 stored now, 100 left: a 790-byte file adds exactly 100
+  const fits = await w.ask({ intent: 'sign', hash: H2, mime: 'image/webp', w: 1600, bytes: 790, replaces: image })
+  assert.equal(fits.status, 200)
+  const links = w.signed.length
+  assert.deepEqual(await w.ask({ intent: 'sign', hash: H2, mime: 'image/webp', w: 1600, bytes: 791, replaces: image }), { status: 413, body: { room: { plan: 'free', used: FREE - 100 }, more: 101 } })
+  assert.equal(w.signed.length, links, 'nothing signed for')
+  // full: a smaller file still replaces, and the space moves down
+  w.plant(OWNER, 100)
+  const id = await replacing(w, image)
+  assert.deepEqual((await w.ask(last(id, image))).body, { asset: { id: image, display_name: 'photo.jpg', bytes: 240, mime: 'image/webp', hash: H2 }, room: { plan: 'free', used: FREE - 690 + 320 } })
+})
+
+test('8.5 replace: filled meanwhile, at the last call — 413 with the space and what it adds, its folder emptied, the image as it was', async () => {
+  const w = world()
+  const image = await uploaded(w)
+  const id = await replacing(w, image, { 'original.webp': 900, '800.webp': 60, '400.webp': 20 })
+  w.plant(OWNER, FREE - 690 - 100)
+  assert.deepEqual(await w.ask(last(id, image)), { status: 413, body: { room: { plan: 'free', used: FREE - 100 }, more: 980 - 690 } })
+  assert.equal(w.rows[0]?.hash, HASH, 'the row as it was')
+  assert.equal([...w.objects.keys()].filter((p) => p.startsWith(`${OWNER}/${id}/`)).length, 0, 'its folder emptied')
+  assert.equal([...w.objects.keys()].filter((p) => p.startsWith(`${OWNER}/${image}/`)).length, 4, 'the image\'s own files kept')
+})
+
+test('8.5 replace: the last call twice — sent again after a lost answer, 200 with the same tile and the space; both at once, both answered with the image and its new files kept', async () => {
+  const w = world()
+  const image = await uploaded(w)
+  const id = await replacing(w, image)
+  const first = await w.ask(last(id, image))
+  const again = await w.ask(last(id, image, { w: 800, name: 'other.jpg' }))
+  assert.deepEqual(again, first, 'its path is already in this upload\'s folder')
+  assert.equal(w.objects.size, 4 + 3)
+  // both in flight at once: the second's swap is refused BECAUSE the first's took the room (an upload landed between, say), and it must
+  // not believe that refusal and empty the folder the image now names
+  const race = world()
+  const raced = await uploaded(race)
+  const folder = await replacing(race, raced)
+  let tookIt!: () => void
+  const swappedFirst = new Promise<void>((done) => (tookIt = done))
+  const answers = await Promise.all([
+    race.ask(last(folder, raced), OWNER, race.add, async (...a) => race.replace(...a).finally(tookIt)),
+    race.ask(last(folder, raced), OWNER, race.add, async () => (await swappedFirst, { replaced: false, used: FREE })),
+  ])
+  assert.deepEqual(answers.map((a) => [a.status, (a.body as { asset: Row }).asset.id]), [[200, raced], [200, raced]])
+  assert.equal([...race.objects.keys()].filter((p) => p.startsWith(`${OWNER}/${folder}/`)).length, 3, 'the image\'s new files kept')
+})
+
+test('8.5 replace: a hash another image took meanwhile is `already` at the last call, its folder emptied; refused for another reason, 502 with the files kept', async () => {
+  const w = world()
+  const image = await uploaded(w)
+  const id = await replacing(w, image)
+  w.rows.push({ ...(w.rows[0] as Row), id: crypto.randomUUID(), hash: H2, display_name: 'street.jpg', path: `${OWNER}/elsewhere/original.webp` })
+  const answer = await w.ask(last(id, image))
+  assert.equal((answer.body as { already: Row }).already.display_name, 'street.jpg')
+  assert.equal(w.rows[0]?.hash, HASH)
+  assert.equal([...w.objects.keys()].filter((p) => p.startsWith(`${OWNER}/${id}/`)).length, 0)
+  const up = world()
+  const kept = await uploaded(up)
+  const folder = await replacing(up, kept)
+  await quietly(async () => assert.equal((await up.ask(last(folder, kept), OWNER, up.add, async () => ({ code: '23514' }))).status, 502))
+  assert.equal([...up.objects.keys()].filter((p) => p.startsWith(`${OWNER}/${folder}/`)).length, 3, 'Try again starts afresh')
+})
+
+test('8.5 a folder another row already names is no upload\'s: a last call naming it — as an upload, or as another image\'s replace — is 409, and nothing of that row\'s is emptied', async () => {
+  const w = world()
+  const image = await uploaded(w)
+  const home = await replacing(w, image)
+  await w.ask(last(home, image))
+  const second = await sent(w, OWNER, PHOTO)
+  w.objects.delete(`${OWNER}/${second}/original.webp`)
+  w.store(OWNER, second, PHOTO)
+  await w.ask(done(second, { hash: 'd4'.repeat(32) }))
+  // the replaced image's files live in `home`, which is no row's id
+  assert.deepEqual(await w.ask(done(home, { hash: 'e5'.repeat(32), w: 1600 })), { status: 409, body: null }, 'as an upload')
+  assert.deepEqual(await w.ask(last(home, second, { hash: 'e5'.repeat(32) })), { status: 409, body: null }, 'as another image\'s replace')
+  assert.equal([...w.objects.keys()].filter((p) => p.startsWith(`${OWNER}/${home}/`)).length, 3, 'the image\'s files are all there')
+  assert.equal(w.rows.find((r) => r.id === second)?.hash, 'd4'.repeat(32))
+})
+
+test('8.5 too many: an image replaced in the hour counts as one uploaded does — at the sign, and at the last call where the folder is emptied', async () => {
+  const w = world()
+  const image = await uploaded(w)
+  const id = await replacing(w, image)
+  for (let i = 0; i < UPLOADS_PER_HOUR; i += 1) w.rows.push({ id: crypto.randomUUID(), user_id: OWNER, hash: crypto.randomUUID(), stored_bytes: 1, created_at: '2026-01-01T00:00:00.000Z', replaced_at: new Date().toISOString() } as Row)
+  assert.deepEqual(await w.ask({ intent: 'sign', hash: 'f6'.repeat(32), mime: 'image/webp', w: 1600, bytes: 10 }), { status: 429, body: null })
+  assert.deepEqual(await w.ask(last(id, image)), { status: 429, body: null })
+  assert.equal([...w.objects.keys()].filter((p) => p.startsWith(`${OWNER}/${id}/`)).length, 0)
+  // the control: a replace an hour ago is not counted
+  for (const r of w.rows) if (r.replaced_at) r.replaced_at = '2026-01-01T00:00:00.000Z'
+  assert.equal((await w.ask({ intent: 'sign', hash: 'f6'.repeat(32), mime: 'image/webp', w: 1600, bytes: 10 })).status, 200)
+})
+
+test('8.5 the schema: `from` is one of the four types an upload accepts, of some size, and may be absent (a tab opened before the deploy); `replaces` is an id', () => {
+  const takes = (call: object) => AssetCall.safeParse({ owner: OWNER, ...call }).success
+  const id = crypto.randomUUID()
+  assert.ok(takes(done(id)))
+  assert.ok(takes(done(id, { from: undefined })))
+  assert.ok(takes(done(id, { from: { mime: 'image/svg+xml', bytes: 1 }, replaces: id })))
+  for (const [what, call] of [
+    ['a GIF', done(id, { from: { mime: 'image/gif', bytes: 9 } })],
+    ['nothing at all', done(id, { from: { mime: 'image/png', bytes: 0 } })],
+    ['no size', done(id, { from: { mime: 'image/png' } })],
+    ['a replace of no id', { intent: 'sign', ...photo, replaces: 'harbour' }],
+  ] as const) assert.ok(!takes(call), what)
+  // with no `from`, the row knows no source, as a row from before the migration
 })

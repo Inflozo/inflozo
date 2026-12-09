@@ -1,6 +1,6 @@
 import { supabaseAdmin } from '@/lib/supabase/server'
 import { IDS_AT_ONCE } from '@/lib/assets'
-import type { Added, AssetRow } from './asset-upload'
+import type { Added, AssetRow, Replaced } from './asset-upload'
 
 /**
  * STORY 8.1 — THE ONE WRITE OF AN UPLOAD THE CALLER'S SESSION CANNOT MAKE, and since STORY 8.3 (DW-437) THE ONE WAY INTO THE BUCKET.
@@ -15,12 +15,35 @@ import type { Added, AssetRow } from './asset-upload'
  *
  * STORY 8.4 — AND THE USAGE INDEX, `asset_usages`, which its owner may only read (AD-8): the service role writes it, from the ids
  * `asset-usage.ts` read off the project's stored docs on the caller's own session. `server-wiring.test.ts` holds this file to these.
+ *
+ * STORY 8.5 — and a replace's swap (`replace_asset`, as `add_asset` is), and the signing Download and Copy URL ask for, on a row the
+ * caller's own session read.
  */
 export const assetBucket = () => supabaseAdmin().storage.from('assets')
 
 export async function addAsset(row: AssetRow, limit: number): Promise<Added> {
   const { data, error } = await supabaseAdmin().rpc('add_asset', { p_row: row, p_cap: limit })
   return error ? { code: error.code || 'unknown' } : (data as Added)
+}
+
+/** STORY 8.5 — a replace's one write: `replace_asset` swaps the row's files within the limit, under `add_asset`'s lock */
+export async function replaceAsset(id: string, row: AssetRow, limit: number): Promise<Replaced> {
+  const { data, error } = await supabaseAdmin().rpc('replace_asset', { p_id: id, p_row: row, p_cap: limit })
+  return error ? { code: error.code || 'unknown' } : (data as Replaced)
+}
+
+/** STORY 8.5 — ONE FILE, SIGNED FOR `seconds`: Download's (60, named as an attachment) and Copy URL's (R-329's days). The caller has read
+ *  the row on its own session and held the file to its own folder (`inFolder`). A file Storage does not hold is `missing` — a 404, never
+ *  a 502 that invites retries (the canvas route's rule, by the same code). `download` is put on the URL here, once encoded: storage-js
+ *  2.115.0 writes it through `URLSearchParams` and then `encodeURI` (read in its source), which encodes a non-ASCII name twice. */
+export async function signFile(object: string, seconds: number, download?: string): Promise<{ url: string } | { missing: boolean }> {
+  const { data, error } = await assetBucket().createSignedUrl(object, seconds)
+  if (error || !data?.signedUrl) {
+    const missing = (error as { code?: string } | null)?.code === 'NoSuchKey'
+    if (!missing) console.error('assets: a file could not be signed', { code: (error as { code?: string } | null)?.code ?? error?.name })
+    return { missing }
+  }
+  return { url: download === undefined ? data.signedUrl : `${data.signedUrl}&download=${encodeURIComponent(download)}` }
 }
 
 const chunks = <T>(all: readonly T[]): T[][] => Array.from({ length: Math.ceil(all.length / IDS_AT_ONCE) }, (_, n) => all.slice(n * IDS_AT_ONCE, (n + 1) * IDS_AT_ONCE))

@@ -1692,8 +1692,13 @@ function EditorShell({
   const [knownImages, setKnownImages] = useState<ReadonlyMap<string, LibraryImage>>(() => new Map(images?.map((i) => [i.id, i])))
   const imagesNow = useRef(knownImages)
   /** …and some more: one this page names already is drawn now. Never under a field being typed in on the canvas, which a paint ends,
-   *  caret and all: that field's own end paints (the review). */
-  const learnImages = (found: readonly LibraryImage[]) => {
+   *  caret and all: that field's own end paints (the review). STORY 8.5 — and some changed: only an image new to this tab, or whose
+   *  file (`hash`, `w`, `bytes`) or name moved — replaced or renamed elsewhere — is kept, so one known unchanged repaints nothing. */
+  const learnImages = (answered: readonly LibraryImage[]) => {
+    const found = answered.filter((i) => {
+      const was = imagesNow.current.get(i.id)
+      return was === undefined || was.hash !== i.hash || was.display_name !== i.display_name || was.w !== i.w || was.bytes !== i.bytes
+    })
     if (found.length === 0 || gone.current) return
     imagesNow.current = new Map([...imagesNow.current, ...found.map((i) => [i.id, i] as const)])
     setKnownImages(imagesNow.current)
@@ -4754,14 +4759,19 @@ function EditorShell({
   /* STORY 8.4 — AN IMAGE DELETED ELSEWHERE IS LET GO THE NEXT TIME THIS TAB IS LOOKED AT: on the window's focus and on its becoming
      visible, the known images the docs name are asked for again, and any not answered are let go. A message between tabs would reach
      only this browser; a look when the tab is next used covers another tab, window or device alike, for one small read. A read that
-     fails changes nothing. */
+     fails changes nothing. STORY 8.5 — and one REPLACED or RENAMED elsewhere is learned from the same read: the rows it answers go to
+     `learnImages`, which keeps only what moved, so the canvas draws the new file (its address carries the hash) and the slot's row the
+     new name. */
   useEffect(() => {
     const look = () => {
       if (document.visibilityState !== 'visible') return
       const ids = imagesNamed(latest.current.docs).filter((id) => imagesNow.current.has(id))
       for (let n = 0; n < ids.length; n += IDS_AT_ONCE) {
         const ask = ids.slice(n, n + IDS_AT_ONCE)
-        listImages(userId, ask).then((found) => forgetImages(ask.filter((id) => !found.some((i) => i.id === id))), () => {})
+        listImages(userId, ask).then((found) => {
+          forgetImages(ask.filter((id) => !found.some((i) => i.id === id)))
+          learnImages(found)
+        }, () => {})
       }
     }
     window.addEventListener('focus', look)

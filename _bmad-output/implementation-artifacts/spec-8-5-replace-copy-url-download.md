@@ -150,17 +150,17 @@ From there you can rename it, download it, copy a link to it, or replace its fil
   The production read above comes first. The apply goes through the pooler, on the owner's go.
 
 **Execution — Dev:**
-- [ ] `lib/assets.ts`, `assets.test.ts` — the words, `sourceMime`, `sourceLabel` and `downloadName`.
-- [ ] `server/asset-upload.ts`, `server/asset-io.ts`, `asset-upload.test.ts`, `server-wiring.test.ts` — every Replace row of the matrix over the fake, and the source on an upload.
-- [ ] The three new routes; `asset-details.test.ts` (new) — 401, another account's id (404), 502, the download's name, the link's life, the rename's bounds. Add them to `app-routes.test.ts` if it lists routes.
-- [ ] `server/asset-list.ts`, `lib/canvas.ts` and their tests — the hash in every canvas address.
-- [ ] `lib/upload-queue.ts`, `kit/dialog.ts`, `components/assets/image-details.tsx`, `{A}/assets/uploader.tsx`, `controls/image-picker.tsx` — S10d in each of its states.
-- [ ] `editor.tsx` — the look learns a replace and a rename.
-- [ ] `deploy-input.test.ts` — a replaced row moves `reads.pictures`, and so the inputs hash.
-- [ ] `tools/keyboard/assets.spec.mjs` and the harness pages: every matrix row a browser can show, each new journey seen red under a planted reversion.
-- [ ] `tools/probe/run-verify-assets.mjs` — the walk (Verification).
-- [ ] `tools/probe/plant-assets-85.mjs` (new, with its catalogue row) — the owner's plant.
-- [ ] Propagate, dated:
+- [x] `lib/assets.ts`, `assets.test.ts` — the words, `sourceMime`, `sourceLabel` and `downloadName`.
+- [x] `server/asset-upload.ts`, `server/asset-io.ts`, `asset-upload.test.ts`, `server-wiring.test.ts` — every Replace row of the matrix over the fake, and the source on an upload.
+- [x] The three new routes; `asset-details.test.ts` (new) — 401, another account's id (404), 502, the download's name, the link's life, the rename's bounds. Add them to `app-routes.test.ts` if it lists routes.
+- [x] `server/asset-list.ts`, `lib/canvas.ts` and their tests — the hash in every canvas address.
+- [x] `lib/upload-queue.ts`, `kit/dialog.ts`, `components/assets/image-details.tsx`, `{A}/assets/uploader.tsx`, `controls/image-picker.tsx` — S10d in each of its states.
+- [x] `editor.tsx` — the look learns a replace and a rename.
+- [x] `deploy-input.test.ts` — a replaced row moves `reads.pictures`, and so the inputs hash.
+- [x] `tools/keyboard/assets.spec.mjs` and the harness pages: every matrix row a browser can show, each new journey seen red under a planted reversion.
+- [x] `tools/probe/run-verify-assets.mjs` — the walk (Verification).
+- [x] `tools/probe/plant-assets-85.mjs` (new, with its catalogue row) — the owner's plant.
+- [x] Propagate, dated:
   - AD-32: a replace's order, and its old files left to the nightly pass. AD-13: Download and Copy URL.
   - EXPERIENCE: the Assets rows, built.
   - The epic context. `assets/page.tsx:16`'s comment.
@@ -183,6 +183,16 @@ From there you can rename it, download it, copy a link to it, or replace its fil
 - Given the walk on the real services, then a replace reaches both projects that use the image. Each project's canvas address for it carries the new hash and redirects to a file in the new folder. `readPictures` reads the new hash for both. `asset_usages` still holds both rows (the Epic's exit).
 
 ## Spec Change Log
+
+Dev (2026-12-09) — routine calls beyond the Code Map, each made and said here:
+- **`done` refuses a folder another row already names** (409, nothing emptied). Since a replace, a row's files need not sit in its own id's folder, so a forged last call naming that folder would put a second row on the first's files. Covered in `asset-upload.test.ts` ("a folder another row already names is no upload's").
+- **`from` is optional** on `done`, so a tab opened before this deploy still uploads; its row knows no source, as every row before the migration.
+- **`tooMany` counts twice:** rows made in the hour plus rows replaced in it. One image made and replaced in the hour counts twice (the safe side); one replaced again and again counts once (DW-440 carries it).
+- **Download and Copy URL sign through `signFile`** (`server/asset-io.ts`), which puts `&download=` on the URL itself: storage-js 2.115.0 encodes a non-ASCII name twice (read in its source). The walk read the header the real Storage sends.
+- **The Kit's `Button` gains size 34 and a `danger-soft` variant** for S10d's four buttons; `kit/dialog.ts` gains `detailsSheet`. S10d's columns stack below 860px (no breakpoint token fits 820 + margins).
+- **A window's `close` event arrives a task after it closes.** S10d and the delete window over it are keyed by their opening, so one opened again at once is never shut by the last one's late close. A late close never takes the keyboard from where it has moved since: S10d's handler, and since this Dev's own full keyboard run **8.4's `DeleteImage` too** (`components/assets/delete-image.tsx`; it took the ⋯ back from a tile focused meanwhile, red 3 of 4 alone, 4 of 4 after). The page's own delete window (`asking`) is not keyed by its opening: reopening it inside one task takes three keys, which no hand presses; a `ponytail:` comment beside it says so.
+- **The Controls review page names an image by its id alone** (`controls/review.tsx`' `assetsFor`): it holds no row, so its address carries no hash. Every canvas address the editor and S10a draw carries it (`canvasAssets`, `pictureAt`).
+- **The plant uploads `harbour.jpg` and `garden.jpg`:** `street.jpg` is no longer in `~/Downloads/inflozo-images/`, and the plant refuses before writing anything when a file is missing. The owner's manual test says "garden" to match.
 
 ## Design Notes
 
@@ -245,11 +255,82 @@ From there you can rename it, download it, copy a link to it, or replace its fil
   - **Looks:** axe at 1440, 834 and 390 with S10d open, and the photograph beside S10d.
 - `python3 tools/doc-audit.py --check`, twice -- expected: PASS
 
+**Dev results (2026-12-09), on the tree the Dev commit pushes** (Node 24):
+- `pnpm check`: exit 0, every `apps/web` test passing as it prints.
+- `pnpm build`: exit 0, with `/app/assets/download`, `/app/assets/link` and `/app/assets/rename` among the routes.
+- `pnpm keyboard`, the whole gate, run by the main session: 499 passed and 2 failed (38.1 min).
+  - `journey.spec.mjs`'s 7.20a (c) is a cold start: its canvas was not drawn within 5 s. It touches no image, and it passed 4 of 4 when run alone.
+  - `assets.spec.mjs`'s "the check that could not run" was a real race (Spec Change Log). It went red 3 of 4 alone. After the fix in `delete-image.tsx` it passed 4 of 4, and the whole of `assets.spec.mjs` then passed 55 of 55.
+  - The implementation run saw every new 8.5 journey go red under its own planted reversion. That includes the three the matrix audit added: the picker after a rename, the picker after a replace, and "Optimizing…" with "Replacing…" in flight.
+- `python3 tools/doc-audit.py --check`, twice: PASS.
+
+**The matrix, row by row** (journeys in `tools/keyboard/assets.spec.mjs`, every one run in the passes above):
+
+| Row | Covered by |
+|---|---|
+| Open | "8.5 S10d opens from the picture, from ⋯ → Details and (above) from the toast's View…". The toast's View also has its own journey, "an upload a search or a filter hides…". A failed read is covered by "8.5 while it reads…". |
+| Facts | "8.5 the facts, as S10d draws them at 1440…", plus `assets.test.ts`' `sourceLabel`, `shrunkFrom` and `dayLabel`. |
+| Used in | "8.5 S10d opens…" (both rows and their links) and "8.5 the facts…" (none). "8.5 while it reads…" covers a failed check. |
+| Rename | "8.5 rename: …" and "8.5 a rename reaches the picker in the same tab…". `asset-details.test.ts` covers its bounds. |
+| Download | "8.5 Download: …". `asset-details.test.ts` covers the name and the 60 s. |
+| Copy URL | "8.5 Copy URL (R-329): …". `asset-details.test.ts` covers the link's life. |
+| Replace | "8.5 Replace file: Replacing… with Optimizing……" and "8.5 a replace reaches the picker in the same tab…". `asset-upload.test.ts` covers "8.5 replace: a fresh folder, then one swap…". |
+| The same file, Held by another image, No room, Lost part-way | "8.5 Replace file refused: …". `asset-upload.test.ts` covers the room, a meter filled meanwhile, and a hash taken meanwhile. |
+| Gone meanwhile | "8.5 gone meanwhile: …". |
+| Done twice | `asset-upload.test.ts` "8.5 replace: the last call twice…". |
+| An open editor | "8.5 an open editor: …". |
+| Pre-flight | `deploy-input.test.ts` "8.5 a replace, as `replace_asset` leaves the row…". |
+| Escape, ×, backdrop | "8.5 S10d opens…", including the backdrop and a reopening at once. "8.5 rename: …" covers Escape in the field. |
+
+**The walk, on the owner's in-session go (up to three runs).** `run-verify-assets.mjs` ran against a local production build (`next start`, port 3100) on the hosted Supabase project. It used Auth, the database and Storage, through `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_SECRET_KEY`. Every run left the user count at 29 before and after, and every row and file of its accounts gone.
+- **Run 1: 32 PASS, 3 FAIL.** It stopped at the 8.1 steps, which still expected the old tile: the id on the `li`, and View focusing the tile. Those steps now open S10d, close it with Escape, and expect the picture to have the keyboard.
+- **Run 2: 273 PASS, 3 FAIL, all three the walk's own:**
+  - two Controls review page checks that the implementation run had changed to expect `&hash=` (Spec Change Log; back to 8.4's form);
+  - S10d's "Used in 2 projects" read through `innerText`, which returns it upper-cased by CSS.
+- **Run 3, the last the go allowed: 275 PASS, 1 FAIL, the walk's own.** Its new View check read the focus before the window's late `close` gave it back. The evidence on the same line, read a moment later, shows the photo's own `asset-<id>`, and the check now polls. **Every 8.5 line passed in runs 2 and 3.** The Review runs the corrected walk whole against `app.inflozo.com`.
+
+What run 3's 8.5 lines returned:
+- **The upload keeps the source:** `image/jpeg`, 582068 bytes of 582068. Two projects saved through `/projects/<id>/sync` have both `asset_usages` rows.
+- **S10d:**
+  - "WebP" with "optimized from JPG";
+  - "190 KB" with "568 KB" struck;
+  - 2400 × 1600, and "Dec 9, 2026";
+  - both projects listed, and its first control focused;
+  - axe found nothing, and nothing hangs off the side, at 1440, 834 and 390.
+- **Download.** The file arrives as `harbour.webp` and the page stays. **Hypothesis executed:** the route's URL answers `Content-Disposition: attachment; filename=harbour.webp; filename*=UTF-8''harbour.webp`, and its bytes are the original's.
+- **Copy URL.** It said "Copied. Anyone with this URL can see the image for 7 days." Fetched with no session, it answered 200 with the original's bytes. **Hypothesis executed:** the token's `exp − iat` is 604800 s.
+- **Replace:**
+  - The sentence was said.
+  - The row keeps its id, name and `created_at`. Its new folder holds exactly its renditions, and the new hash is the new original's SHA-256.
+  - `replaced_at` is set, `renditions_version` is 1, and the source is the new file's.
+  - Both usage rows stay.
+  - The meter moved by the difference (1473014 → 1288338), matching `assets_used()`.
+  - The old files are 4 of 4 still in Storage, and `uncounted_asset_objects` names all 4.
+  - `canvas?image=<id>&w=400&hash=<new>` answers 302 into the new folder.
+  - S10d draws the new file and "replaced".
+  - `readPictures` with the fixture library reads the new hash for both projects.
+- **Refusals:**
+  - the same file: "nothing changed", with nothing sent;
+  - another image's file: "street-again.jpg is already in your library, as street.jpg.";
+  - a growth past the limit: 413 at the sign with `more` 61440, then 413 at the last call, its folder emptied and the row as it was.
+- **Rename.** The window, the tile and `/assets/list` say `boats.jpg`. **Hypothesis executed:** a session's update of `hash` is 42501, and of `display_name` succeeds.
+- **Other accounts and signed out:**
+  - another account's id is 404 on Copy URL, Rename, Download and a replace, and the row is untouched;
+  - signed out, the three routes answer 401.
+- **The photograph beside S10d at 1440** (`S10d-1440.png`, in the run's output folder) matches the frame:
+  - the 820px box, the sunk picture column, the dashed name with its pencil and ×;
+  - the four facts with the pill and the struck size;
+  - the uppercase list with each project's square, sections and chevron;
+  - the four 34px buttons, with Delete in the danger outline.
+
+  The buttons wrap to two rows, as the frame's own column width would make them.
+
 **Manual checks:** the photograph beside S10d at 1440.
 
 **Real infrastructure (R-82):**
 - Supabase Auth, the database and Storage (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`; `SUPABASE_DB_POOLER_URL` for the read and the apply). Vercel serves it.
 - Resend, Dodo and T1 are not touched: no real project can place an image before Story 9.1 (Question 3), so the theme's half is proven by `readPictures` on the real database and by `deploy-input.test.ts`.
+- **At Dev, what was hit:** production Supabase through `SUPABASE_DB_POOLER_URL` (the Schema read and apply), PostgREST with `SUPABASE_PUBLISHABLE_KEY` (anon's `replace_asset` call refused 42501), and Auth, the database and Storage through the walk. GitHub's API with `GITHUB_TOKEN` read the Schema commit's CI: `check`, `rls` and `deploy` succeeded, and so did the render matrix. Vercel served that deploy; it was not read further at Dev. Resend, Dodo and T1 were not touched.
 
 ## Questions for the owner
 
@@ -303,7 +384,7 @@ It runs on a header from Story 9.1 that shows its own logo, on the real site aft
 
 ## Owner's manual test
 
-**Before you start:** these steps use a test account that Deploy plants on your go: `umngkmr+replace85@gmail.com`. Its sign-in email comes to your own inbox. It holds `harbour.jpg` and `street.jpg`, both uploaded through the app, and two projects, **Orbit Weekly** and **Field Notes**, whose pages use `harbour.jpg`. The files to pick are in `~/Downloads/inflozo-images/` on this computer. The story is live at `https://app.inflozo.com` (`<deployment, filled at Deploy>`). The words in steps 4 and 6 are your rulings (R-329, R-330).
+**Before you start:** these steps use a test account that Deploy plants on your go: `umngkmr+replace85@gmail.com`. Its sign-in email comes to your own inbox. It holds `harbour.jpg` and `garden.jpg`, both uploaded through the app, and two projects, **Orbit Weekly** and **Field Notes**, whose pages use `harbour.jpg`. The files to pick are in `~/Downloads/inflozo-images/` on this computer. The story is live at `https://app.inflozo.com` (`<deployment, filled at Deploy>`). The words in steps 4 and 6 are your rulings (R-329, R-330).
 
 1. **URL:** `https://app.inflozo.com/sign-in`. **Do:** sign out of your own account first (your name at the bottom of the side menu → **Sign out**). Then sign in and open the link that arrives. **Type:** `umngkmr+replace85@gmail.com`. Then go to
    `https://app.inflozo.com/assets`. **See:** two photos. Moving the mouse over the harbour (boats) shows "Used in 2 projects".
@@ -323,6 +404,6 @@ It runs on a header from Story 9.1 that shows its own logo, on the real site aft
    - the name is still `boats.jpg`, and the list still shows both projects;
    - the sentence "boats.jpg is replaced. Your projects show the new image now, and your live sites after their next ship."
    Close the window: the tile is the lighthouse and still says "Used in 2 projects", and the number under Assets in the side menu has moved a little.
-7. **Screen:** Assets. **Do:** click the street photo and press **Replace file**. **Pick:** `lighthouse.jpg` again. **See:** "lighthouse.jpg is already in your library, as boats.jpg." The street photo stays as it was.
+7. **Screen:** Assets. **Do:** click the garden photo and press **Replace file**. **Pick:** `lighthouse.jpg` again. **See:** "lighthouse.jpg is already in your library, as boats.jpg." The garden photo stays as it was.
 8. **Screen:** the boats' window. **Do:** click **Orbit Weekly** in its list. **See:** Orbit Weekly's editor opens.
 9. **URL:** `https://app.inflozo.com/assets`. **Do:** press **Upload** and pick `photo.jpg`. When "Optimized: 4.2 MB → …" appears at the bottom, press **View**. **See:** photo.jpg's window, with "optimized from JPG" and "4.2 MB" crossed out, as in the design.

@@ -73,7 +73,11 @@ export function DeleteImage({ owner, tile, back, onDeleted, onClose }: { owner: 
       onClick={(event) => deleting || closeOnBackdrop(event)}
       onCancel={(event) => deleting && event.preventDefault()}
       onClose={() => {
-        document.getElementById(back)?.focus()
+        // the browser gives the keyboard's place back as the window closes; where it could not (a menu's row), it goes to `back`. Never
+        // taken from where it has moved since: this event arrives a task later (Story 8.5's Dev: it took the ⋯ back from a tile focused
+        // meanwhile, as S10d's close no longer does)
+        const at = document.activeElement
+        if (at === null || at === document.body || dialog.current?.contains(at)) document.getElementById(back)?.focus()
         onClose()
       }}
       aria-labelledby={`${id}-title`}

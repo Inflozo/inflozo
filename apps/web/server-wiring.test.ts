@@ -931,13 +931,17 @@ test('Story 7.22: the one prune decides and is handed its world — `server/rete
   assert.doesNotMatch(readFileSync(RETENTION_IO, 'utf8'), /from\('entitlements'\)/, 'the plan is read through readEntitlement, never queried here')
 })
 
-test('Story 8.1, Story 8.3, Story 8.4: the service role\'s calls are the bucket, `add_asset` and the usage index — and the bucket is reached through them alone', () => {
+test('Story 8.1, Story 8.3, Story 8.4, Story 8.5: the service role\'s calls are the bucket, `add_asset`, `replace_asset` and the usage index — and the bucket is reached through them alone', () => {
   const bare = (file: string) => readFileSync(file, 'utf8').replace(/\/\/[^\n]*|\/\*[^]*?\*\//g, ' ')
   const io = bare(ASSET_IO)
   // Story 8.4 WIDENED IT, for one reason: `asset_usages` is a fact the server asserts (AD-8), so its owner may only read it, and the index
   // is written on the service role from ids the caller's own session read off its own docs. Its one other client (`const db`) reads the
-  // owner's own images by `user_id` to keep only those, and writes `asset_usages` alone
-  assert.deepEqual([...io.matchAll(/supabaseAdmin\(\)([^\n]*)/g)].map((m) => m[1]), [".storage.from('assets')", ".rpc('add_asset', { p_row: row, p_cap: limit })", ''], `${ASSET_IO} does more`)
+  // owner's own images by `user_id` to keep only those, and writes `asset_usages` alone.
+  // Story 8.5 WIDENED IT AGAIN, for the same reason `add_asset` is here: a replace's row says what Storage holds, so a tenant who could
+  // write it could understate its size — the swap is `replace_asset`'s, which counts the account first, and only the service role may run
+  // it. Download's and Copy URL's signing go through `assetBucket()`, the bucket's one door, on a row the caller's session read
+  assert.deepEqual([...io.matchAll(/supabaseAdmin\(\)([^\n]*)/g)].map((m) => m[1]), [".storage.from('assets')", ".rpc('add_asset', { p_row: row, p_cap: limit })", ".rpc('replace_asset', { p_id: id, p_row: row, p_cap: limit })", ''], `${ASSET_IO} does more`)
+  assert.match(io, /assetBucket\(\)\.createSignedUrl\(object, seconds\)/, 'a file is signed through the bucket\'s one door')
   assert.deepEqual([...io.matchAll(/\.from\('(\w+)'\)\.(\w+)\(/g)].map((m) => `${m[1]}.${m[2]}`), ['assets.select', 'asset_usages.upsert', 'asset_usages.select', 'asset_usages.delete'], `${ASSET_IO} touches some other table`)
   assert.match(io, /from\('assets'\)\.select\('id'\)\.eq\('user_id', userId\)/, 'the images kept are the owner\'s own')
   assert.doesNotMatch(io, /from\('assets'\)\.(update|upsert|delete|insert)\b/, 'an image row is written by add_asset alone, which counts it first, and deleted by its owner\'s own session')

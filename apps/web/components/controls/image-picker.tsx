@@ -8,11 +8,11 @@ import { ring, slimScrollbar } from '@/components/kit/greyed'
 import { AssetRow, DropZone } from '@/components/kit/image-control'
 import { SearchInput } from '@/components/kit/input'
 import { openPopover } from '@/components/kit/select'
-import { ACCEPT, ASSET_WORDS as W, findImages, imageMeta, noneFound } from '@/lib/assets'
+import { ACCEPT, ASSET_WORDS as W, findImages, imageMeta, noneFound, pictureAt } from '@/lib/assets'
 import { isFull } from '@/lib/plan'
 import { CLEAR_SEARCH } from '@/lib/projects'
 import { useRoom } from '@/lib/room'
-import { add, Answered, DROP, HEADING, holdsFiles, isForgotten, listImages, tileId, useUploads } from '@/lib/upload-queue'
+import { add, Answered, DROP, HEADING, holdsFiles, isForgotten, listImages, revisedOver, tileId, useUploads } from '@/lib/upload-queue'
 import type { LibraryImage } from '@/server/asset-list'
 import type { Tile } from '@/server/asset-upload'
 import { gridKeys } from './icon-picker'
@@ -43,10 +43,11 @@ export type ImageSource = {
 
 /** The library as it was last read, shown while it is read again. ponytail: the last account's alone, for as long as the tab lives. */
 let held: { owner: string; images: readonly LibraryImage[] } | null = null
-/** …the owner's, less what this tab has deleted since (Story 8.4, `forget`) */
-const heldBy = (owner: string) => (held?.owner === owner ? held.images.filter((i) => !isForgotten(i.id)) : null)
+/** …the owner's, less what this tab has deleted since (Story 8.4, `forget`), and as this tab has renamed or replaced them (Story 8.5) */
+const heldBy = (owner: string, revised: ReadonlyMap<string, Tile>) => (held?.owner === owner ? held.images.filter((i) => !isForgotten(i.id)).map((i) => revisedOver(i, revised)) : null)
 const COLUMNS = 4
-const pictureOf = ({ pictures }: ImageSource, id: string) => `${pictures}?image=${id}&w=400`
+/** Story 8.5 — with its hash, so a replaced file is fetched anew; a sample has none */
+const pictureOf = ({ pictures }: ImageSource, image: { id: string; hash?: string }) => pictureAt(pictures, image, 400)
 
 export function ImagePicker({
   id,
@@ -67,8 +68,10 @@ export function ImagePicker({
   // which opening this is, and 0 while it is closed: a picker opened again before the browser has said it closed is another opening
   const [open, setOpen] = useState(0)
   const openings = useRef(0)
-  const { added } = useUploads(source.owner)
-  const mine = [...source.known, ...added, ...(heldBy(source.owner) ?? [])].find((i) => i.id === value)
+  const { added, revised } = useUploads(source.owner)
+  // Story 8.5 — what this tab renamed or replaced comes first: the slot's row says the new name, and draws the new file
+  const found = [...source.known, ...added, ...(heldBy(source.owner, revised) ?? [])].find((i) => i.id === value)
+  const mine = found === undefined ? (typeof value === 'string' ? revised.get(value) : undefined) : revisedOver(found, revised)
   const sample = source.samples.find((a) => a.id === value)
   const shown = mine ?? sample
   const pop = `${id}-images`
@@ -82,7 +85,7 @@ export function ImagePicker({
       <AssetRow
         name={mine?.display_name ?? (sample ? W.sample : W.noImage)}
         meta={shown ? imageMeta({ mime: 'image/svg+xml', ...shown }) : '—'}
-        src={shown && pictureOf(source, shown.id)}
+        src={shown && pictureOf(source, shown)}
         action={action}
         replace={{
           id,
@@ -119,7 +122,7 @@ const hide = (pop: string) => {
 /** The picker, from one opening to its closing */
 function Images({ id, value, filled, source, close, onChange }: { id: string; value: unknown; filled: boolean; source: ImageSource; close: () => void; onChange: (id: string | null) => void }) {
   const { owner, capMb } = source
-  const { lines, added, landed, said } = useUploads(owner)
+  const { lines, added, landed, said, revised } = useUploads(owner)
   const [read, setRead] = useState<'reading' | 'read' | 'failed' | 'signed out'>('reading')
   const [query, setQuery] = useState('')
   const files = useRef<HTMLInputElement>(null)
@@ -169,7 +172,7 @@ function Images({ id, value, filled, source, close, onChange }: { id: string; va
     if (!lines.some((l) => l.key === landed.key)) close()
   }, [landed])
 
-  const list = heldBy(owner)
+  const list = heldBy(owner, revised)
   const all: (Tile | LibraryImage)[] = [...added.filter((t) => !list?.some((i) => i.id === t.id)), ...(list ?? [])]
   const found = findImages(all, { q: query })
   return (
@@ -234,7 +237,7 @@ function Images({ id, value, filled, source, close, onChange }: { id: string; va
                 }}
                 className={`aspect-[4/3] overflow-hidden rounded-[6px] border ${image.id === value ? 'border-coral shadow-[0_0_0_2px_var(--color-coral-wash)]' : 'border-line hover:border-line-strong'} ${ring}`}
               >
-                <img src={pictureOf(source, image.id)} alt="" loading="lazy" draggable={false} className={`size-full ${image.mime === 'image/svg+xml' ? 'object-contain p-2' : 'object-cover'}`} />
+                <img src={pictureOf(source, image)} alt="" loading="lazy" draggable={false} className={`size-full ${image.mime === 'image/svg+xml' ? 'object-contain p-2' : 'object-cover'}`} />
               </button>
             ))}
           </div>

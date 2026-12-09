@@ -13,9 +13,10 @@ import { Library } from './uploader'
    the sort run over them in the browser. A tile's picture is the canvas's own-image route (Story 7.29), a 302 to a signed URL: no
    bucket is public.
 
-   ABSENT, each another story's and absent rather than greyed: details, rename, Replace, Copy URL and Download (8.5). The meter and the
-   quota are Story 8.3's, the layout's for every page (`components/assets/room.tsx`). Since Story 8.4 each tile says how many projects use
-   it (the usage index, read with the library) and its ⋯ deletes it (`components/assets/delete-image.tsx`). */
+   The meter and the quota are Story 8.3's, the layout's for every page (`components/assets/room.tsx`). Since Story 8.4 each tile says how
+   many projects use it (the usage index, read with the library) and its ⋯ deletes it (`components/assets/delete-image.tsx`). Since Story
+   8.5 a tile opens S10d, its details, with rename, Copy URL, Download and Replace file beside Delete
+   (`components/assets/image-details.tsx`); what they change the page draws over this one read, which is never made again. */
 
 export const metadata: Metadata = {
   title: 'Assets · Inflozo',

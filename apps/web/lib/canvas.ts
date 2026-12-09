@@ -10,6 +10,7 @@ import { contentCta, pictureOf, renderCanvas, withData } from '@inflozo/section-
 import { isCustom } from './pack-edit.ts'
 import { DEFAULT_PRESET } from './pack-switch.ts'
 import { PAYWALL_WORDS } from './paywall.ts'
+import { hashParam } from './assets.ts'
 import type { ControlState, MemberState, Picture, RuntimeDocument } from '@inflozo/section-runtime'
 import { reader, SETTINGS, siteRows, siteSource, sitePieces, zoneOf, type LiveQuery, type Look, type Row } from './live-content.ts'
 
@@ -220,17 +221,18 @@ export const previewSrc = (src: string, designId: string, pack: string = DEFAULT
 export const withImages = (html: string) =>
   html.replace(new RegExp(`${orbitWeekly.ORBIT_WEEKLY_ORIGIN.replace(/[.]/g, '\\.')}/images/([a-z0-9-]+)\\.svg`, 'g'), 'canvas?image=$1')
 
-/** STORY 7.29 — one of the owner's own images as the editor reads it: its id, the rendition keys its row holds, the original's width */
-export type OwnImage = { id: string; renditions: readonly string[]; w: number | null }
-/** `assets` rows (`id, renditions, w`) as `OwnImage`s — a row of another shape is left out. As the compile reads a row (`pictureNames`):
+/** STORY 7.29 — one of the owner's own images as the editor reads it: its id, the rendition keys its row holds, the original's width.
+ *  STORY 8.5 — and its hash, which every address of it carries, so a replaced file is a new address */
+export type OwnImage = { id: string; renditions: readonly string[]; w: number | null; hash: string }
+/** `assets` rows (`id, renditions, w, hash`) as `OwnImage`s — a row of another shape is left out. As the compile reads a row (`pictureNames`):
  *  only the keys that name an object count, and a row naming no original is no image (the Review: the canvas never draws a
  *  candidate, or a picture, the theme would not ship) */
-export const ownImages = (rows: readonly { id: unknown; renditions: unknown; w: unknown }[]): OwnImage[] =>
+export const ownImages = (rows: readonly { id: unknown; renditions: unknown; w: unknown; hash: unknown }[]): OwnImage[] =>
   rows.flatMap((r) => {
     const named = typeof r.renditions === 'object' && r.renditions !== null
       ? Object.entries(r.renditions).filter(([, object]) => typeof object === 'string').map(([key]) => key)
       : []
-    return typeof r.id !== 'string' || !named.includes('original') ? [] : [{ id: r.id, renditions: named, w: typeof r.w === 'number' ? r.w : null }]
+    return typeof r.id !== 'string' || typeof r.hash !== 'string' || !named.includes('original') ? [] : [{ id: r.id, renditions: named, w: typeof r.w === 'number' ? r.w : null, hash: r.hash }]
   })
 
 /** STORY 7.29's two, which live in `lib/assets.ts` since Story 8.4 (the Assets page and the editor's save read them without the emitters) */
@@ -238,10 +240,12 @@ export { imagesIn, imagesNamed } from './assets.ts'
 
 /** An asset id resolves only through this map (AD-27(b)), relative to the canvas document: a pool picture by its name, and since
  *  Story 7.29 an owner's image as a `Picture` — `canvas?image=<id>` for the original and `&w=<key>` for each rendition, by the
- *  runtime's one rule (`pictureOf`), so the canvas's `srcset` is the theme's widths, each a short-lived signed URL (AD-13) */
+ *  runtime's one rule (`pictureOf`), so the canvas's `srcset` is the theme's widths, each a short-lived signed URL (AD-13).
+ *  STORY 8.5 — each with `&hash=<16>` (`hashParam`): the route lets a browser keep its redirect for minutes (`OWN_IMAGE_KEEP_S`), so a
+ *  replaced file must be a new address. Not `v` (the document's version) and not `h` (a font's hash), which the route reads. */
 export const canvasAssets = (pool: readonly { id: string }[], own: readonly OwnImage[] = []): Record<string, string | Picture> => ({
   ...Object.fromEntries(pool.map((a) => [a.id, `canvas?image=${a.id}`])),
-  ...Object.fromEntries(own.map((r) => [r.id, pictureOf(r.renditions, r.w, (key) => `canvas?image=${r.id}${key === null ? '' : `&w=${key}`}`)])),
+  ...Object.fromEntries(own.map((r) => [r.id, pictureOf(r.renditions, r.w, (key) => `canvas?image=${r.id}${key === null ? '' : `&w=${key}`}${hashParam(r.hash)}`)])),
 })
 
 /** DW-209 (Story 5.11): a wheel that lands on a pill drawn OVER the canvas is forwarded to the canvas document, the

@@ -557,6 +557,21 @@ test('7.29 a picture replaced under its id makes the artefact stale: the rows re
   assert.notEqual(await hash(row({ renditions_version: 2 })), first)
 })
 
+test('8.5 a replace, as `replace_asset` leaves the row — the same id and name, a new hash and new files in a fresh folder, its version back to 1 — moves `reads`, and so the inputs hash: Pre-flight\'s checked theme is stale and Ship it compiles again', async () => {
+  const read = async (r: AssetRow) => readPictures(assetsDb([r], { ...ALL_OBJECTS, [`${OWNER}/n5/original.webp`]: bytesOf('lighthouse'), [`${OWNER}/n5/400.webp`]: bytesOf('lighthouse 400') }, []), { userId: OWNER, ids: new Map([[PIC, ['home.hbs']]]) })
+  const base = { project: { id: P } }
+  const before = row({ renditions_version: 2 })
+  const after = row({ hash: '5e1a5e1a5e1a5e1a5e1a', w: 800, bytes: 240_000, stored_bytes: 260_000, renditions_version: 1, renditions: { 400: `${OWNER}/n5/400.webp`, original: `${OWNER}/n5/original.webp` } })
+  const [was, now] = [await read(before), await read(after)]
+  assert.notDeepEqual(now.reads, was.reads)
+  assert.notEqual(await inputsHash({ ...base, pictures: now.reads }, 'r1'), await inputsHash({ ...base, pictures: was.reads }, 'r1'))
+  // the compile names its bundled file by the new hash, and downloads the new folder's objects
+  assert.equal(now.pictures[PIC]?.hash, '5e1a5e1a5e1a5e1a5e1a')
+  assert.deepEqual([...(await now.download()).keys()].sort(), [`${OWNER}/n5/400.webp`, `${OWNER}/n5/original.webp`])
+  // the control: the same row read twice is the same hash
+  assert.equal(await inputsHash({ ...base, pictures: (await read(after)).reads }, 'r1'), await inputsHash({ ...base, pictures: now.reads }, 'r1'))
+})
+
 test('7.29 the guard weighs only what every placed picture sends (R-311, owner, 2026-12-01): four sizes stored over the budget with their originals under it pass on; two rows of one hash weigh their one file once; two pictures\' originals over it stop', async () => {
   const ids = (...pairs: string[]) => new Map(pairs.map((id) => [id, ['home.hbs']]))
   // Question 3's example in small: the four sizes together are over the budget, the originals are not — the exact weigh decides

@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { ACCEPT, ASSET_WORDS as W, bytesLabel, findImages, fit, imageMeta, imagesIn, imagesNamed, inFolder, isImageId, isLogo, kindOf, noneFound, objectNames, refusal, renditionWidths, sectionsNaming, spaceLabel, toastOf, usedLabel } from './lib/assets.ts'
+import { ACCEPT, ASSET_WORDS as W, bytesLabel, dayLabel, downloadName, findImages, fit, hashParam, imageMeta, imagesIn, imagesNamed, inFolder, isImageId, isLogo, kindOf, noneFound, objectNames, pictureAt, refusal, renditionWidths, sectionsNaming, SHARE_LINK_DAYS, shrunkFrom, SOURCE_MIMES, sourceLabel, sourceMime, spaceLabel, toastOf, usedLabel } from './lib/assets.ts'
 import { PLANS, storageBytes } from './lib/plan.ts'
 
 /* STORY 8.1 — the image library's pure half, at each edge of the spec's matrix. */
@@ -204,4 +204,55 @@ test('the chip and the window say how many projects, in the singular for one', (
   assert.equal(W.notDeleted('street.jpg'), "We couldn't delete street.jpg just now. Try again in a moment.")
   // serious: no exclamation, no emoji, on any of the delete's words (Appendix H)
   for (const words of [W.checking, W.unchecked, W.unused, W.inUse(3), W.signedOutDelete, W.notDeleted('a'), W.deleted('a'), W.deleteImage]) assert.doesNotMatch(words, /[!\p{Extended_Pictographic}]/u, words)
+})
+
+/* ───────── STORY 8.5 — S10d's facts, its Download's name, and the words of every outcome. */
+
+test('8.5 the customer\'s own file: one of the four an upload accepts, by its type or its name — the same four the migration checks', () => {
+  assert.deepEqual([...SOURCE_MIMES], ACCEPT.split(','), 'one list: what may be chosen is what a source may be')
+  assert.equal(sourceMime({ name: 'harbour.jpg', type: 'image/jpeg' }), 'image/jpeg')
+  assert.equal(sourceMime({ name: 'harbour.JPEG', type: '' }), 'image/jpeg')
+  assert.equal(sourceMime({ name: 'mark.svg', type: '' }), 'image/svg+xml')
+  for (const [name, type] of [['a.gif', 'image/gif'], ['holiday', ''], ['a.constructor', '']] as const) assert.equal(sourceMime({ name, type }), null, name)
+})
+
+test('8.5 the facts: a type by its name, "optimized from JPG"; the size before struck only where it became smaller and reads so — the toast\'s own rule', () => {
+  assert.deepEqual(['image/webp', 'image/svg+xml', 'image/jpeg', 'image/png', 'image/gif'].map(sourceLabel), ['WebP', 'SVG', 'JPG', 'PNG', 'GIF'])
+  assert.equal(W.optimizedFrom(sourceLabel('image/jpeg')), 'optimized from JPG')
+  assert.equal(shrunkFrom(1.3 * MB, 310 * KB), '1.3 MB')
+  assert.equal(shrunkFrom(310 * KB, 1.3 * MB), null, 'larger is not struck')
+  assert.equal(shrunkFrom(380 * KB + 10, 380 * KB), null, 'what reads the same is not struck')
+  // the toast says the same two numbers
+  assert.deepEqual(toastOf([{ name: 'harbour.jpg', from: 1.3 * MB, to: 310 * KB }]), { words: 'Optimized:', sizes: '1.3 MB → 310 KB' })
+})
+
+test('8.5 Download\'s file: the name\'s stem and the type it is stored as', () => {
+  assert.equal(downloadName('harbour.jpg', 'image/webp'), 'harbour.webp')
+  assert.equal(downloadName('boats.final.png', 'image/webp'), 'boats.final.webp')
+  assert.equal(downloadName('mark.svg', 'image/svg+xml'), 'mark.svg')
+  assert.equal(downloadName('no stem', 'image/webp'), 'no stem.webp')
+  assert.equal(downloadName('.hidden', 'image/webp'), '.hidden.webp', 'a leading dot is no stem')
+})
+
+test('8.5 a day as S10d writes it, in the viewer\'s zone', () => {
+  assert.equal(dayLabel('2026-12-09T12:00:00Z', 'UTC'), 'Dec 9, 2026')
+  assert.equal(dayLabel('2026-12-09T23:30:00Z', 'Asia/Kolkata'), 'Dec 10, 2026')
+  assert.equal(`${W.uploaded} ${dayLabel('2026-08-12T09:00:00Z', 'UTC')} · ${W.replacedOn(dayLabel('2026-12-09T09:00:00Z', 'UTC'))}`, 'Uploaded Aug 12, 2026 · replaced Dec 9, 2026')
+})
+
+test('8.5 every address of an image carries its hash, so a replaced file is a new one; a sample has none', () => {
+  assert.equal(hashParam('0123456789abcdef'.repeat(4)), '&hash=0123456789abcdef')
+  assert.equal(hashParam(undefined), '')
+  assert.equal(pictureAt('/canvas', { id: 'x', hash: 'ab'.repeat(32) }, 400), '/canvas?image=x&w=400&hash=abababababababab')
+  assert.equal(pictureAt('/canvas', { id: 'feature-01' }, 800), '/canvas?image=feature-01&w=800')
+})
+
+test('8.5 the words: a replace that does not fit says what it adds rounded UP and what is left DOWN; Copy URL says how long the link lives', () => {
+  assert.equal(W.noRoomMore('lighthouse.jpg', 119.2 * KB, 50.8 * KB), 'lighthouse.jpg needs 120 KB more, and you have 50 KB left.')
+  assert.equal(W.copied(SHARE_LINK_DAYS), 'Copied. Anyone with this URL can see the image for 7 days.')
+  assert.equal(W.replaced('harbour.jpg'), 'harbour.jpg is replaced. Your projects show the new image now, and your live sites after their next ship.')
+  assert.equal(W.alreadyAs('lighthouse.jpg', 'street.jpg'), 'lighthouse.jpg is already in your library, as street.jpg.')
+  assert.equal(W.same('lighthouse.jpg'), 'lighthouse.jpg is the file this image already has, so nothing changed.')
+  // R-330: S10d's button is not the editor's
+  assert.notEqual(W.replaceFile, W.replace)
 })

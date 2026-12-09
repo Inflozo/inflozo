@@ -773,7 +773,12 @@ DOCS = [
   'beside the true one, the hour\'s limit, every refusal; S10a, S10b and D8d photographed, axe at 1440, 834 and 390. Story '
   "8.4's steps: two projects saved through the app's own save and the usage index read back, the chip, S10c listing both, the "
   "delete held to Storage's listing, the row, its index rows and the meter, the route signed out and with another account's id, "
-  "and readPictures on production naming a deleted id missing. WRITES "
+  "and readPictures on production naming a deleted id missing. Story 8.5's steps: an upload keeping its source, S10d's facts, "
+  "Download's Content-Disposition and bytes, Copy URL fetched with no session and its token's life, a replace through S10d "
+  "reaching both projects (the row's new folder and hash, the index rows kept, the meter by the difference, the old files left "
+  "named by no row, the canvas address redirecting into the new folder, readPictures' new hash), the same file, another image's "
+  "and a growth past the limit refused, a rename read back, a session's update of hash refused, and the three routes with "
+  "another account's id and signed out. WRITES "
   'TO PRODUCTION (two throwaway accounts and their files, all deleted at the end), so it needs the owner\'s go in that '
   'session. APP_ORIGIN and APP_PREFIX point it at a local build.'),
  ('tools/probe/plant-assets-83.mjs', 'tool', 'Story 8.3 owner-test plant',
@@ -789,6 +794,14 @@ DOCS = [
   "harbour's counted size raised over Free's limit — and checks the index's rows, the meter, the greyed Upload and the three "
   "chips. --check only says whether the address exists. WRITES TO PRODUCTION and deletes nothing, so it needs the owner's go "
   'in that session; keys through --env-file, none printed.'),
+ ('tools/probe/plant-assets-85.mjs', 'tool', 'Story 8.5 owner-test plant',
+  "Story 8.5's Deploy: makes the account the owner's manual test signs in as — harbour.jpg and street.jpg uploaded through the "
+  "app's own Upload, each row keeping the customer's own file (source type and size), and two projects (Orbit Weekly, Field "
+  "Notes) whose Home pages are saved through the app's own save naming harbour.jpg, so the usage index is written by the code "
+  "under test — and checks the sources, the index's rows, the chip and S10d opened on the harbour, and that lighthouse.jpg and "
+  "photo.jpg are there for his steps; it prints each file's size for the test's text. --check only says whether the address "
+  "exists. WRITES TO PRODUCTION and deletes nothing, so it needs the owner's go in that session; keys through --env-file, none "
+  'printed.'),
  ('tools/probe/run-verify-first-run.mjs', 'tool', 'First Run harness',
   "Story 3.8's I/O matrix executed against the DEPLOYED app and the live Supabase (R-82): a GoTrue "
   'fixture account with nothing answers 307 -> /start on a bare /, 200 on any query string, the doors '

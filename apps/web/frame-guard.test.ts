@@ -213,15 +213,23 @@ test('the canvas\'s own-image addresses (`ownImages` → `canvasAssets`) each re
   const ID = '6f1c2b0a-0000-4000-8000-0000000c4a7a'
   const renditions = { 400: 'owner/c-400.webp', 800: 'owner/c-800.webp', 1600: 'owner/c-1600.webp', original: 'owner/c.webp' }
   ASSETS[ID] = { user_id: 'owner', renditions }
+  const HASH = '0123456789abcdef'.repeat(4)
   const images = ownImages([
-    { id: ID, renditions: { ...renditions, 2400: null }, w: 2400 },
-    { id: '6f1c2b0a-0000-4000-8000-0000000c4a7b', renditions: { 400: 'owner/x-400.webp' }, w: 800 },
-    { id: 7, renditions, w: 1 },
+    { id: ID, renditions: { ...renditions, 2400: null }, w: 2400, hash: HASH },
+    { id: '6f1c2b0a-0000-4000-8000-0000000c4a7b', renditions: { 400: 'owner/x-400.webp' }, w: 800, hash: HASH },
+    { id: 7, renditions, w: 1, hash: HASH },
+    // Story 8.5 — a row with no hash is no image: every address of one carries it
+    { id: '6f1c2b0a-0000-4000-8000-0000000c4a7c', renditions, w: 2400, hash: null },
   ])
-  assert.deepEqual(images, [{ id: ID, renditions: ['400', '800', '1600', 'original'], w: 2400 }], 'a key naming no object is no candidate; no original, no image')
+  assert.deepEqual(images, [{ id: ID, renditions: ['400', '800', '1600', 'original'], w: 2400, hash: HASH }], 'a key naming no object is no candidate; no original, no image')
   const picture = canvasAssets([{ id: 'feature-01' }], images)[ID]
   assert.ok(typeof picture === 'object' && picture !== null)
   assert.deepEqual(picture.set.map((c) => c.w), [400, 800, 1600, 2400], 'the theme\'s widths, ascending, the original at its own')
+  // Story 8.5 — every address carries the image's hash, so a replaced file is a new address and no kept redirect shows the old one
+  assert.equal(picture.src, `canvas?image=${ID}&hash=0123456789abcdef`)
+  assert.ok(picture.set.every((c) => c.url.endsWith('&hash=0123456789abcdef')), picture.set.map((c) => c.url).join(' '))
+  const replaced = canvasAssets([], ownImages([{ id: ID, renditions, w: 2400, hash: 'fedcba9876543210'.repeat(4) }]))[ID]
+  assert.ok(typeof replaced === 'object' && replaced !== null && replaced.src !== picture.src, 'a new hash, a new address')
   const want: Record<number, string> = { 400: renditions[400], 800: renditions[800], 1600: renditions[1600], 2400: renditions.original }
   signed.length = 0
   await as({ id: 'owner' }, async () => {

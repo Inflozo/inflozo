@@ -10,11 +10,15 @@ import { IDS_AT_ONCE } from './lib/assets.ts'
 
 const MOST = 1000
 const OWNER = '00000000-0000-4000-8000-0000000000aa'
-type Row = { id: string; user_id: string; display_name: string; bytes: number; mime: string; w: number | null; renditions: unknown; created_at: string; asset_usages?: { project_id: string }[] }
+type Row = {
+  id: string; user_id: string; display_name: string; bytes: number; mime: string; hash: string; w: number | null; h: number | null; renditions: unknown; created_at: string
+  replaced_at: string | null; source_mime: string | null; source_bytes: number | null; stored_bytes?: number; asset_usages?: { project_id: string }[]
+}
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 /** row n of the library: ids that run AGAINST the order it is listed in, so nothing here is in order by accident */
 const row = (n: number, over: Partial<Row> = {}): Row => ({
-  id: uuid(9000 - n), user_id: OWNER, display_name: `img${n}.jpg`, bytes: n, mime: 'image/webp', w: 900, renditions: { 400: 'a', 800: 'b', original: 'c' },
+  id: uuid(9000 - n), user_id: OWNER, display_name: `img${n}.jpg`, bytes: n, mime: 'image/webp', hash: 'ab'.repeat(32), w: 900, h: 600, renditions: { 400: 'a', 800: 'b', original: 'c' },
+  replaced_at: null, source_mime: 'image/jpeg', source_bytes: 4 * 1024 * 1024, stored_bytes: 2 * n,
   created_at: `2026-12-08T10:${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}+00:00`, ...over,
 })
 
@@ -110,8 +114,13 @@ test('a read that fails, at the first or part-way, is no library at all', async 
   assert.equal(await read(many(1200), { between: (n) => (n === 2 ? { code: 'XX000' } : null) }), null)
 })
 
-test('an image is what its tile and the canvas need, and no more — Story 8.4: and how many projects the index says use it', async () => {
-  assert.deepEqual(await read([row(7)]), [{ id: uuid(8993), display_name: 'img7.jpg', bytes: 7, mime: 'image/webp', w: 900, renditions: ['400', '800', 'original'], used: 0 }])
+test('an image is what its tile and the canvas need, and no more — Story 8.4: and how many projects the index says use it; Story 8.5: its hash, and S10d\'s facts', async () => {
+  assert.deepEqual(await read([row(7)]), [{
+    id: uuid(8993), display_name: 'img7.jpg', bytes: 7, mime: 'image/webp', hash: 'ab'.repeat(32), w: 900, renditions: ['400', '800', 'original'], used: 0,
+    h: 600, created_at: '2026-12-08T10:00:07+00:00', replaced_at: null, source_mime: 'image/jpeg', source_bytes: 4 * 1024 * 1024,
+  }], 'and never `stored_bytes`, nor `user_id`')
+  const replaced = await read([row(9, { replaced_at: '2026-12-09T09:00:00+00:00', source_mime: null, source_bytes: null })])
+  assert.deepEqual([replaced?.[0]?.replaced_at, replaced?.[0]?.source_mime, replaced?.[0]?.source_bytes], ['2026-12-09T09:00:00+00:00', null, null], 'a row from before the migration knows no source')
   const used = await read([row(8, { asset_usages: [{ project_id: 'p1' }, { project_id: 'p2' }] })])
   assert.equal(used?.[0]?.used, 2)
 })

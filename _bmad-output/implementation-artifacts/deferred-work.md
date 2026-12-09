@@ -11710,7 +11710,11 @@ reason: there is no Safari on the owner's machine; CI and the walk run the same 
 plain: Every night Inflozo clears out leftover image files that no image in anyone's library uses. It decides "in use" from each image's list of
   sizes. Today every image lists its main file there, so nothing in use is touched; but a later change that wrote an image without that list
   would see its files cleared the next night.
-status: open
+status: done 2026-12-09 (Story 8.5)
+resolution: Story 8.5's Schema (2026-12-09), the check's form: `20261209120200_asset_replace.sql` adds `assets_path_is_original check
+  (renditions ->> 'original' = path)`, read on production first (7 rows of 7 held it) and applied through the pooler on the owner's go, so `path` can
+  never name a file the nightly pass may take; the pass itself is unchanged. The RLS gate's 8.5 block refuses a row whose `path` is not its original
+  (23514), and Story 8.5's Dev writes both from one map in the upload and in a replace (`server/asset-upload.ts`).
 severity: medium
 origin: Story 8.3's Review (2026-12-09). `uncounted_asset_objects` treats a file as named when some row's `renditions` holds it, and never reads
   `assets.path`. Read on production through the pooler the same day: 6 rows, all 6 with `renditions ->> 'original' = path`, none without
@@ -11733,6 +11737,10 @@ owner: Story 15.8 (the Test → Live cutover), where accounts that are not the o
 location: `apps/web/server/asset-upload.ts` (`sign`) · `apps/web/lib/artifact-sweep.ts` (pass 5) · the `assets` bucket's settings
 reason: nobody but the owner has an account before launch; the fixes (a per-object size limit on the bucket, counting what is signed, more than one
   batch a night) are a Storage change or a migration, which 8.3's spec puts under "Ask First".
+  *(Story 8.5's Dev, 2026-12-09: **and a replace counts once per image in the hour.** The hour's 300 now counts the rows made in the hour and the rows
+  replaced in it (`replaced_at`, `tooMany` in `server/asset-upload.ts`), but `replaced_at` holds only an image's last replace, so one image replaced
+  again and again counts once — each replace signs a fresh folder, and the old files wait a day for the pass. The same bound, the same owner: count
+  what is signed, or keep a replace log, at Story 15.8.)*
 
 ## Deferred from: code review of spec-8-4-usage-tracking-and-safe-deletion (2026-12-09)
 

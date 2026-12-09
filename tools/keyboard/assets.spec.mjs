@@ -18,10 +18,18 @@
 // Story 8.3 adds the image space: the meter, the refusals and the full library, every row of its matrix a browser can show. `serve`
 // keeps the space as the server would (`room`), and each file that lands weighs `weighs`; the two checks it makes are the server's,
 // stood in for, so what is held here is what the page does with their answers. The real checks are `asset-upload.test.ts`' and the walk's.
+//
+// Story 8.5 adds S10d, an image's details, in each of its states: its facts, where it is used, rename, Download, Copy URL and Replace file
+// with every answer they can get, and an open editor learning a replace and a rename. `serve` answers `assets/rename`, `assets/link` and
+// `assets/download` (each signed URL at `/signed/…`, an attachment), and a replace through the upload's own route, as the server would:
+// `same` for the image's own hash, `already` for another's, 413 with what it adds, and the library's row moved on `done`. The real ones
+// are `asset-upload.test.ts`', `asset-details.test.ts`' and the walk's.
 
 import { expect, test } from '@playwright/test'
 
-const { ASSET_WORDS: W, noneFound, objectNames, spaceLabel } = await import(new URL('../../apps/web/lib/assets.ts', import.meta.url).href)
+const { ASSET_WORDS: W, bytesLabel, dayLabel, noneFound, objectNames, SHARE_LINK_DAYS, spaceLabel } = await import(new URL('../../apps/web/lib/assets.ts', import.meta.url).href)
+const { SIGNED_WORDS } = await import(new URL('../../apps/web/lib/signed-download.ts', import.meta.url).href)
+const AXE = (await import('node:module')).createRequire(import.meta.url).resolve('axe-core/axe.min.js')
 const { roomLeft, storageBytes, storageSentence } = await import(new URL('../../apps/web/lib/plan.ts', import.meta.url).href)
 const { CLEAR_SEARCH } = await import(new URL('../../apps/web/lib/projects.ts', import.meta.url).href)
 const HARNESS = '/app/harness/assets'
@@ -31,7 +39,7 @@ const EDITOR = '/app/harness/editor'
  *  is told — null for yes, a status, or 0 for no connection at all — after `held`, where there is one. `library` is what the list route
  *  answers, newest first, `lists` what it was asked for and `owners` by whom, and `already` the image every file turns out to be */
 async function serve(page) {
-  const world = { sent: [], calls: [], library: [], lists: [], owners: new Set(), answer: () => null, room: null, weighs: MB, using: {}, known: {}, usages: [], deletes: [] }
+  const world = { sent: [], calls: [], library: [], lists: [], owners: new Set(), answer: () => null, room: null, weighs: MB, using: {}, known: {}, usages: [], deletes: [], renames: [], links: [], downloads: [] }
   const told = (at, route) => {
     const status = world.answer(at)
     if (status === null) return null
@@ -48,16 +56,30 @@ async function serve(page) {
     world.calls.push(call)
     const id = call.id ?? `00000000-0000-4000-8000-${String(world.calls.length).padStart(12, '0')}`
     await world.held?.(call.intent)
+    // Story 8.5 — a replace names its image: gone is a 404, its own file `same`, and it needs room only for what it adds
+    const replaced = call.replaces === undefined ? null : world.library.find((i) => i.id === call.replaces)
+    if (replaced === undefined) return route.fulfill({ status: 404, body: '' })
+    if (replaced && call.intent === 'sign' && replaced.hash === call.hash) return route.fulfill({ json: { same: replaced } })
     if (world.already && call.intent === 'sign') return route.fulfill({ json: { already: world.already } })
     const refused = told(call.intent, route)
     if (refused) return refused
+    if (replaced) {
+      const more = (call.intent === 'sign' ? call.bytes : world.weighs) - (replaced.stored ?? 0)
+      if (world.room !== null && more > roomLeft(world.room)) return route.fulfill({ status: 413, json: { room: world.room, more } })
+      if (call.intent === 'done') {
+        Object.assign(replaced, { hash: call.hash, mime: call.mime, w: call.w, h: call.h, bytes: 240 * 1024, stored: world.weighs, replaced_at: new Date().toISOString(), source_mime: call.from?.mime ?? null, source_bytes: call.from?.bytes ?? null })
+        if (world.room !== null) world.room = { ...world.room, used: world.room.used + more }
+        return route.fulfill({ json: { asset: { id: replaced.id, display_name: replaced.display_name, bytes: replaced.bytes, mime: replaced.mime, hash: replaced.hash }, ...(world.room && { room: world.room }) } })
+      }
+      return route.fulfill({ json: { id, uploads: Object.keys(objectNames(call.mime, call.w)).map((key) => ({ key, url: `${new URL(page.url()).origin}/stand-in/${key}` })) } })
+    }
     // the server's first check, and its second, which a file passes by what it weighs here
     if (world.room !== null && (call.intent === 'sign' ? call.bytes : world.weighs) > roomLeft(world.room)) return route.fulfill({ status: 413, json: { room: world.room } })
-    if (call.intent === 'done') world.library.unshift({ ...image(id, call.name), mime: call.mime, w: call.w })
+    if (call.intent === 'done') world.library.unshift({ ...image(id, call.name, call.hash), mime: call.mime, w: call.w })
     if (call.intent === 'done' && world.room !== null) world.room = { ...world.room, used: world.room.used + world.weighs }
     return route.fulfill({
       json: call.intent === 'done'
-        ? { asset: { id, display_name: call.name, bytes: 1000, mime: call.mime }, ...(world.room && { room: world.room }) }
+        ? { asset: { id, display_name: call.name, bytes: 1000, mime: call.mime, hash: call.hash }, ...(world.room && { room: world.room }) }
         : { id, uploads: Object.keys(objectNames(call.mime, call.w)).map((key) => ({ key, url: `${new URL(page.url()).origin}/stand-in/${key}` })) },
     })
   })
@@ -84,6 +106,31 @@ async function serve(page) {
     await world.held?.('delete')
     return told('delete', route) ?? route.fulfill({ json: world.room === null ? {} : { room: world.room } })
   })
+  // Story 8.5 — S10d's three: a rename moves the library's row, and Copy URL's and Download's signed URLs are an attachment at `/signed/`
+  await page.route('**/app/assets/rename', async (route) => {
+    const call = route.request().postDataJSON()
+    world.renames.push(call)
+    await world.held?.('rename')
+    const refused = told('rename', route)
+    if (refused) return refused
+    const row = world.library.find((i) => i.id === call.id)
+    if (row === undefined) return route.fulfill({ status: 404, body: '' })
+    row.display_name = call.name.trim()
+    return route.fulfill({ json: { asset: { id: row.id, display_name: row.display_name, bytes: row.bytes, mime: row.mime, hash: row.hash } } })
+  })
+  await page.route('**/app/assets/link', async (route) => {
+    const call = route.request().postDataJSON()
+    world.links.push(call)
+    await world.held?.('link')
+    return told('link', route) ?? route.fulfill({ json: { url: `${new URL(page.url()).origin}/signed/${call.id}?token=seven-days` } })
+  })
+  await page.route('**/app/assets/download?**', async (route) => {
+    const asked = new URL(route.request().url()).searchParams
+    world.downloads.push({ owner: asked.get('owner'), id: asked.get('id'), accept: route.request().headers().accept })
+    await world.held?.('download')
+    return told('download', route) ?? route.fulfill({ json: { url: `${new URL(page.url()).origin}/signed/${asked.get('id')}?token=t&download=harbour.webp` } })
+  })
+  await page.route('**/signed/**', (route) => route.fulfill({ body: 'the original', headers: { 'content-type': 'image/webp', 'content-disposition': 'attachment; filename="harbour.webp"' } }))
   await page.route('**/stand-in/**', (route) => {
     world.sent.push({ key: route.request().url().split('/').at(-1), type: route.request().headers()['content-type'], body: route.request().postDataBuffer() })
     return told('put', route) ?? route.fulfill({ status: 200, body: '' })
@@ -94,7 +141,7 @@ async function serve(page) {
 const MB = 1024 * 1024
 
 /** an image of the library, as the list route answers one */
-const image = (id, display_name) => ({ id, display_name, bytes: 1000, mime: display_name.endsWith('.svg') ? 'image/svg+xml' : 'image/webp', w: 900, renditions: ['original'] })
+const image = (id, display_name, hash = id.slice(-2).repeat(32)) => ({ id, display_name, bytes: 1000, mime: display_name.endsWith('.svg') ? 'image/svg+xml' : 'image/webp', hash, w: 900, renditions: ['original'] })
 
 const open = async (page, query = '') => {
   await page.goto(`${HARNESS}${query}`)
@@ -208,7 +255,7 @@ test('the first image takes Choose files off the page, and the keyboard’s plac
   await page.getByRole('button', { name: W.choose }).focus()
   await choose(page, ['one.jpg', await picture(page, { w: 300, h: 200 })])
   await expect(tiles(page)).toHaveCount(1)
-  await expect(tiles(page).first()).toBeFocused()
+  await expect(tiles(page).first().locator(':scope > button')).toBeFocused()
 })
 
 test('a library that could not be read is never drawn as an empty one', async ({ page }) => {
@@ -352,7 +399,11 @@ test('an upload a search or a filter hides has no tile, and View takes them off 
   await expect.poll(() => shown(page)).toEqual(['harbour.jpg', ...ALL])
   await expect(page).toHaveURL(new RegExp(`${HARNESS}$`))
   await expect(pill(page, 'All')).toHaveAttribute('aria-pressed', 'true')
-  await expect(tiles(page).first()).toBeFocused()
+  // Story 8.5 — and its details open over it; closed, the keyboard's place is the image
+  await expect(details(page)).toHaveAccessibleName(W.details('harbour.jpg'))
+  await page.keyboard.press('Escape')
+  await expect(details(page)).toHaveCount(0)
+  await expect(tiles(page).first().locator(':scope > button')).toBeFocused()
   // …and one tried again while it is hidden, whose button goes as it lands
   await pill(page, 'Logos').press('Enter')
   world.answer = (at) => (at === 'done' ? 409 : null)
@@ -423,13 +474,15 @@ const ID = (n) => `00000000-0000-4000-8000-00000000e00${n}`
 const library = () => [image(ID(1), 'harbour.jpg'), image(ID(2), 'hero.jpg'), image(ID(3), 'mark.svg')]
 const canvas = (page) => page.frameLocator('iframe[title$="canvas"]')
 /** the picture the canvas draws, by the id in its address; null for none */
-const drawn = (page) => canvas(page).locator('#canvas').evaluate((c) => c.querySelector('.cx__picture')?.getAttribute('src')?.split('image=')[1] ?? null)
+const drawn = (page) => canvas(page).locator('#canvas').evaluate((c) => c.querySelector('.cx__picture')?.getAttribute('src')?.split('image=')[1]?.split('&')[0] ?? null)
+/** …and the hash its address carries (Story 8.5) */
+const drawnHash = (page) => canvas(page).locator('#canvas').evaluate((c) => new URLSearchParams(c.querySelector('.cx__picture')?.getAttribute('src')?.split('?')[1] ?? '').get('hash'))
 const trigger = (page) => page.locator('#editor-controls button[id$="-prop-picture"]')
 const rowSays = async (page) => (await trigger(page).locator('..').innerText()).split('\n').map((t) => t.trim()).filter(Boolean)
 const dialog = (page) => page.locator(`[role="dialog"][aria-label="${W.images}"]:popover-open`)
 const cells = (page) => dialog(page).locator('[data-cell]')
 /** the canvas route's own address, as a tile and the row ask it for a picture */
-const thumb = (id) => `/app/harness/canvas?image=${id}&w=400`
+const thumb = (id) => `/app/harness/canvas?image=${id}&w=400&hash=${id.slice(-2).repeat(8)}`
 const names = (page) => cells(page).evaluateAll((all) => all.map((b) => b.title))
 
 /** The editor, on the fixture section that holds a picture, its Content open */
@@ -1037,9 +1090,12 @@ test('the picker fills as it takes them: the drop box goes, the card stands wher
 /* ───────── STORY 8.4 — where an image is used, and its delete. */
 
 const F = (n) => `00000000-0000-4000-8000-00000000f00${n}`
-const tile = (page, n) => page.locator(`#asset-${F(n)}`)
+/** Story 8.5 — the tile, and its picture: the button that opens S10d, where the keyboard's place lands */
+const tile = (page, n) => page.locator(`li:has(> #asset-${F(n)})`)
+const pic = (page, n) => page.locator(`#asset-${F(n)}`)
 const more = (page, n) => page.locator(`#asset-more-${F(n)}`)
-const window_ = (page) => page.locator('dialog[open]')
+const window_ = (page) => page.locator('dialog[open][aria-labelledby^="delete-"]')
+const details = (page) => page.locator('dialog[open][aria-label^="Details of"]')
 const deleteButton = (page) => window_(page).getByRole('button', { name: W.deleteImage })
 const said = (page) => page.locator('#assets-count')
 const ORBIT = { id: '7a000000-0000-4000-8000-000000000001', name: 'Orbit Weekly', pack: { accent: '#2F4A3E', surface: '#F4EFE6' } }
@@ -1051,12 +1107,14 @@ const holding = (world, at) => {
   world.held = (where) => (where === at ? new Promise((go) => (held.go = go)) : null)
   return held
 }
-/** the window for tile n, opened from the keyboard alone: its tile, Tab to the ⋯, Enter, and Enter on Delete */
+/** the window for tile n, opened from the keyboard alone: its picture, Tab to the ⋯, Enter, Details focused, ArrowDown, and Enter on Delete */
 async function askToDelete(page, n) {
-  await tile(page, n).focus()
+  await pic(page, n).focus()
   await page.keyboard.press('Tab')
   await expect(more(page, n)).toBeFocused()
   await page.keyboard.press('Enter')
+  await expect(page.locator(`#asset-menu-${F(n)}`).getByRole('button', { name: W.detailsItem })).toBeFocused()
+  await page.keyboard.press('ArrowDown')
   await expect(page.locator(`#asset-menu-${F(n)}`).getByRole('button', { name: W.delete })).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(window_(page)).toHaveCount(1)
@@ -1084,7 +1142,7 @@ test('the chip: on a hovered or focused tile, how many projects use it — one i
   await withImages(page)
   await open(page)
   const foot = (n) => tile(page, n).locator('div').first()
-  await tile(page, 2).focus()
+  await pic(page, 2).focus()
   await expect(foot(2)).toHaveCSS('opacity', '1')
   const chip = tile(page, 2).getByText(W.used(2), { exact: true })
   await expect(chip).toBeVisible()
@@ -1109,9 +1167,12 @@ test('the chip: on a hovered or focused tile, how many projects use it — one i
   expect(Math.abs((await name.boundingBox()).y - (await more(page, 2).boundingBox()).y)).toBeLessThan(6)
   await page.keyboard.press('Enter')
   const menu = page.locator(`#asset-menu-${F(2)}`)
+  // Story 8.5 — Details, then Delete
+  await expect(menu.getByRole('button', { name: W.detailsItem })).toBeFocused()
+  await page.keyboard.press('ArrowDown')
   await expect(menu.getByRole('button', { name: W.delete })).toBeFocused()
   await page.keyboard.press('ArrowDown')
-  await expect(menu.getByRole('button', { name: W.delete }), 'one row: the arrows stay on it').toBeFocused()
+  await expect(menu.getByRole('button', { name: W.detailsItem }), 'two rows: the arrows wrap, as every menu does').toBeFocused()
   await page.keyboard.press('Escape')
   await expect(menu).toBeHidden()
   await expect(more(page, 2)).toBeFocused()
@@ -1150,7 +1211,8 @@ test('unused: it checks first — Delete image greyed with that as its reason �
   // from the ⋯ again: its menu focuses its row a frame after it opens, which is waited for
   const again = async () => {
     await page.keyboard.press('Enter')
-    await expect(page.locator(`#asset-menu-${F(0)}`).getByRole('button', { name: W.delete })).toBeFocused()
+    await expect(page.locator(`#asset-menu-${F(0)}`).getByRole('button', { name: W.detailsItem })).toBeFocused()
+    await page.keyboard.press('ArrowDown')
     await page.keyboard.press('Enter')
     await expect(window_(page)).toHaveCount(1)
   }
@@ -1260,14 +1322,14 @@ test('deleted: Deleting… — busy, never disabled — then closed, the tile go
   await expect(tiles(page)).toHaveCount(5)
   await expect(tile(page, 0)).toHaveCount(0)
   await expect(said(page)).toHaveText(W.deleted('img10.jpg'))
-  await expect(tile(page, 1), 'the next image').toBeFocused()
+  await expect(pic(page, 1), 'the next image').toBeFocused()
   await expect(meter(page)).toHaveAttribute('aria-valuetext', '40 MB of 100 MB')
   // the last: the one before it
   await askToDelete(page, 5)
   await expect(window_(page)).toContainText(W.unused)
   await deleteButton(page).press('Enter')
   await expect(window_(page)).toHaveCount(0)
-  await expect(tile(page, 4)).toBeFocused()
+  await expect(pic(page, 4)).toBeFocused()
   await expect(said(page)).toHaveText(W.deleted('a hero.webp'))
   // the only one a search shows: the heading
   await open(page, '?q=mark')
@@ -1345,7 +1407,8 @@ test('an image this tab uploaded, then deleted: its toast goes with it, for its 
   await page.keyboard.press('Tab')
   await expect(page.locator(`#asset-more-${id}`)).toBeFocused()
   await page.keyboard.press('Enter')
-  await expect(page.locator(`#asset-menu-${id}`).getByRole('button', { name: W.delete })).toBeFocused()
+  await expect(page.locator(`#asset-menu-${id}`).getByRole('button', { name: W.detailsItem })).toBeFocused()
+  await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await expect(window_(page)).toContainText(W.unused)
   await deleteButton(page).press('Enter')
@@ -1383,4 +1446,562 @@ test('an open editor: an image deleted elsewhere is let go when the tab is next 
   await expect(dialog(page)).toHaveCount(0)
   await openPicker(page)
   await expect(dialog(page).getByRole('button', { name: W.remove }), 'removed, nothing left to remove').toHaveCount(0)
+})
+
+/* ───────── STORY 8.5 — S10d, an image's details, in each of its states; and an open editor learning a replace and a rename. */
+
+const KB = 1024
+const UPLOADED = '2026-12-09T12:00:00.000Z'
+/** the harness's six as the library's read gives them, with S10d's facts: Hero-shot.jpg a 4.2 MB JPG made smaller, the rest from before
+ *  the migration (no source), and the logo an SVG of no size */
+const LIBRARY = () => [['img10.jpg', 300], ['old-logo.png', 20], ['Hero-shot.jpg', 2150], ['mark.svg', 4], ['img2.jpg', 310], ['a hero.webp', 90]].map(([name, kb], n) => ({
+  ...image(F(n), name), bytes: kb * KB, stored: kb * KB * 2,
+  w: name.endsWith('.svg') ? null : 2400, h: name.endsWith('.svg') ? null : 1600, created_at: UPLOADED, replaced_at: null,
+  source_mime: n === 2 ? 'image/jpeg' : null, source_bytes: n === 2 ? 4.2 * MB : null,
+}))
+const inDetails = (page) => details(page).locator('[id$="-said"]')
+const button = (page, name) => details(page).getByRole('button', { name, exact: true })
+/** S10d's four, by their place: a busy one's name is its busy word */
+const action = (page, which) => details(page).locator(`[id$="-${which}"]`)
+const downloadLink = (page) => action(page, 'download')
+/** S10d for tile n, opened from the keyboard alone: its picture, and Enter */
+async function lookAt(page, world, n) {
+  if (world.library.length === 0) world.library = LIBRARY()
+  await pic(page, n).focus()
+  await page.keyboard.press('Enter')
+  await expect(details(page)).toHaveCount(1)
+  await expect(details(page).getByRole('button', { name: W.rename(LIBRARY()[n].display_name) })).toBeFocused()
+}
+/** the fact under its label */
+const factOf = (page, label) => details(page).locator('dt', { hasText: label }).locator('xpath=following-sibling::dd')
+/** a file given to S10d's Replace file */
+const replaceWith = async (page, name, buffer, mimeType = 'image/jpeg') => {
+  await button(page, W.replaceFile).press('Enter')
+  await details(page).locator('input[type="file"]').setInputFiles({ name, buffer, mimeType })
+}
+
+test('8.5 S10d opens from the picture, from ⋯ → Details and (above) from the toast\'s View: focus on its first control; Tab reaches rename, ×, each project and the four buttons; Escape, × and the backdrop close it, and focus goes back where it came from', async ({ page }) => {
+  const world = await serve(page)
+  world.using[F(2)] = [{ ...ORBIT, sections: ['Hero', 'Post Header'] }, { ...FIELD, sections: ['Newsletter'] }]
+  await withImages(page)
+  await open(page)
+  await expect(pic(page, 2)).toHaveAccessibleName(W.details('Hero-shot.jpg'))
+  await lookAt(page, world, 2)
+  await expect(details(page)).toHaveAccessibleName(W.details('Hero-shot.jpg'))
+  await expect(details(page).getByRole('link')).toHaveCount(3)
+  const stops = []
+  for (let i = 0; i < 8; i += 1) {
+    stops.push(await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent?.trim()))
+    await page.keyboard.press('Tab')
+  }
+  expect(stops).toEqual([W.rename('Hero-shot.jpg'), W.close, 'FField NotesNewsletter', 'OOrbit WeeklyHero · Post Header', `${W.copyUrl}${W.copying}`, `${W.download}${SIGNED_WORDS.preparing}`, `${W.replaceFile}${W.replacing}`, W.delete])
+  // each project opens its editor
+  expect((await details(page).getByRole('link').evaluateAll((all) => all.map((a) => a.getAttribute('href')))).slice(0, 2)).toEqual([`/projects/${FIELD.id}`, `/projects/${ORBIT.id}`])
+  await page.keyboard.press('Escape')
+  await expect(details(page)).toHaveCount(0)
+  await expect(pic(page, 2)).toBeFocused()
+  // from the ⋯'s Details: × closes it, and the ⋯ has the keyboard's place again
+  await page.keyboard.press('Tab')
+  await expect(more(page, 2)).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.locator(`#asset-menu-${F(2)}`).getByRole('button', { name: W.detailsItem })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(details(page)).toHaveCount(1)
+  await button(page, W.close).press('Enter')
+  await expect(details(page)).toHaveCount(0)
+  await expect(more(page, 2)).toBeFocused()
+  // the backdrop
+  await lookAt(page, world, 2)
+  await page.mouse.click(4, 4)
+  await expect(details(page)).toHaveCount(0)
+  await expect(pic(page, 2)).toBeFocused()
+  // opened again at once, before the closed window's `close` has arrived (a task later): a new window, which that late close never takes
+  await lookAt(page, world, 2)
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(300)
+  await expect(details(page), 'the second opening stays open').toHaveCount(1)
+})
+
+test('8.5 the facts, as S10d draws them at 1440 — "optimized from JPG", the size before struck, the dimensions, the day — an image from before the migration with neither, an SVG with no dimensions; nothing sideways and nothing for axe at 1440, 834 and 390', async ({ page }) => {
+  const world = await serve(page)
+  world.using[F(2)] = [{ ...ORBIT, sections: ['Hero', 'Post Header'] }, { ...FIELD, sections: ['Newsletter'] }]
+  await withImages(page)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page)
+  await lookAt(page, world, 2)
+  await expect(factOf(page, W.dimensions)).toHaveText('2400 × 1600')
+  await expect(factOf(page, W.format)).toHaveText(`WebP${W.optimizedFrom('JPG')}`)
+  await expect(factOf(page, W.size)).toHaveText(`2.1 MB${W.was} 4.2 MB`)
+  await expect(factOf(page, W.uploaded)).toHaveText(dayLabel(UPLOADED))
+  await expect(details(page).locator('h3')).toHaveText(W.used(2))
+  const s10d = await details(page).evaluate((d) => {
+    const css = (el) => getComputedStyle(el)
+    const [picture, side] = d.children
+    const img = picture.querySelector('img')
+    const name = side.querySelector('button span')
+    const pencil = side.querySelector('button svg')
+    const close = side.querySelector(`button[aria-label="${'Close'}"] svg`)
+    const row = side.querySelector('dl > div')
+    const chip = row.querySelector('dd span + span')
+    const struck = side.querySelector('s')
+    const used = side.querySelector('h3')
+    const link = side.querySelector('li a')
+    const [square, project, sections] = link.children
+    const buttons = [...side.querySelectorAll('div.flex-wrap > button, div.flex-wrap > a')]
+    return {
+      box: [d.getBoundingClientRect().width, css(d).borderTopLeftRadius, css(d).flexDirection],
+      picture: [Math.round((picture.getBoundingClientRect().width / side.getBoundingClientRect().width) * 100) / 100, css(picture).backgroundColor, css(picture).paddingTop],
+      img: [Math.round((img.getBoundingClientRect().width / img.getBoundingClientRect().height) * 100) / 100, css(img).borderTopLeftRadius, css(img).boxShadow !== 'none'],
+      side: [css(side).paddingTop, css(side).paddingLeft, css(side).rowGap],
+      name: [css(name).fontSize, css(name).fontWeight, css(name).borderBottomStyle, pencil.getAttribute('width'), close.getAttribute('width')],
+      fact: [css(row).paddingTop, css(row).borderBottomWidth, css(row.querySelector('dt')).fontSize, row.querySelector('dt').getBoundingClientRect().width, css(row.querySelector('dd span')).fontSize, css(row.querySelector('dd span')).fontFamily.includes('Mono')],
+      chip: [css(chip).fontSize, css(chip).color, css(chip).backgroundColor],
+      struck: [css(struck).fontSize, css(struck).textDecorationLine],
+      used: [css(used).fontSize, css(used).textTransform, css(used).fontWeight],
+      row: [css(link).paddingTop, css(link).paddingLeft, square.getBoundingClientRect().width, css(project).fontSize, css(sections).fontSize],
+      buttons: buttons.map((b) => [b.getBoundingClientRect().height, css(b).fontSize, css(b).borderTopLeftRadius, b.querySelector('svg').getAttribute('width')]),
+      danger: css(buttons.at(-1)).borderTopColor,
+    }
+  })
+  expect(s10d).toEqual({
+    box: [820, '16px', 'row'],
+    picture: [s10d.picture[0], 'rgb(237, 234, 230)', '22px'],
+    img: [1.33, '10px', true],
+    side: ['22px', '24px', '14px'],
+    name: ['15px', '600', 'dashed', '12', '16'],
+    fact: ['7px', '1px', '12px', 86, '11.5px', true],
+    chip: ['11px', 'rgb(21, 122, 88)', 'rgb(228, 245, 238)'],
+    struck: ['11px', 'line-through'],
+    used: ['11.5px', 'uppercase', '600'],
+    row: ['8px', '11px', 17, '12.5px', '11px'],
+    buttons: [0, 1, 2, 3].map(() => [34, '12.5px', '10px', '13']),
+    danger: 'rgb(245, 198, 201)',
+  })
+  expect(s10d.picture[0], 'the picture is 1.15 of the details').toBeGreaterThan(1.1)
+  expect(s10d.picture[0]).toBeLessThan(1.2)
+  await page.addScriptTag({ path: AXE })
+  for (const width of [1440, 834, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    expect(await sideways(page), `${width}: nothing sideways`).toBe(0)
+    const box = await details(page).boundingBox()
+    expect(box.x >= 0 && box.x + box.width <= width, `${width}: the window inside it`).toBe(true)
+    if (width < 860) expect(await details(page).evaluate((d) => getComputedStyle(d).flexDirection), `${width}: the picture above`).toBe('column')
+    const found = await page.evaluate(async () => (await window.axe.run(document.querySelector('dialog[open]'), { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] })).violations.map((v) => `${v.id}: ${v.nodes[0]?.html.slice(0, 120)}`))
+    expect(found, `${width}: axe`).toEqual([])
+  }
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.keyboard.press('Escape')
+  // an image from before the migration: no chip, nothing struck; and nowhere used
+  await lookAt(page, world, 0)
+  await expect(factOf(page, W.format)).toHaveText('WebP')
+  await expect(factOf(page, W.size)).toHaveText('300 KB')
+  await expect(details(page).locator('h3')).toHaveText(W.notUsed)
+  await expect(details(page).getByRole('link')).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  // an SVG: no dimensions where it has none
+  await lookAt(page, world, 3)
+  await expect(factOf(page, W.format)).toHaveText('SVG')
+  await expect(details(page).locator('dt', { hasText: W.dimensions })).toHaveCount(0)
+})
+
+test('8.5 while it reads, the window is drawn from the tile with the shapes that are coming; a read that fails says so and every action still works; a check that fails says so', async ({ page }) => {
+  const world = await serve(page)
+  await withImages(page)
+  await open(page)
+  world.library = LIBRARY()
+  const held = holding(world, 'list')
+  await pic(page, 2).focus()
+  await page.keyboard.press('Enter')
+  await expect(details(page)).toHaveCount(1)
+  await expect(factOf(page, W.size)).toHaveText('2.1 MB')
+  await expect(factOf(page, W.dimensions).locator('[aria-hidden]')).toHaveCount(1)
+  world.held = null
+  held.go()
+  await expect(factOf(page, W.dimensions)).toHaveText('2400 × 1600')
+  await page.keyboard.press('Escape')
+  world.answer = (at) => (at === 'list' || at === 'usage' ? 502 : null)
+  await pic(page, 2).focus()
+  await page.keyboard.press('Enter')
+  await expect(details(page).locator('[id$="-read"]')).toHaveText(W.unreadDetails)
+  await expect(details(page).locator('h3')).toHaveText(W.usageUnread)
+  await expect(factOf(page, W.format)).toHaveText('WebP')
+  await expect(details(page).locator('dt', { hasText: W.dimensions })).toHaveCount(0)
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await button(page, W.copyUrl).press('Enter')
+  await expect(inDetails(page)).toHaveText(W.copied(SHARE_LINK_DAYS))
+})
+
+test('8.5 rename: Saving… then the new name in the window, on the tile and said; empty or unchanged sends nothing; Escape takes it back alone; leaving the field saves; 5xx, no connection and signed out keep the typed name and say so', async ({ page }) => {
+  const world = await serve(page)
+  await withImages(page)
+  await open(page)
+  await lookAt(page, world, 2)
+  const field = () => details(page).getByRole('textbox')
+  /** the name pressed, once it has the keyboard's place again (a field that closes gives it back a frame later) */
+  const rename = async (name = 'Hero-shot.jpg') => {
+    await expect(details(page).getByRole('button', { name: W.rename(name) })).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(field()).toBeFocused()
+  }
+  await rename()
+  expect(await field().evaluate((f) => [f.selectionStart, f.selectionEnd, f.value.length])).toEqual([0, 13, 13])
+  // Escape takes back the rename, and only the rename
+  await page.keyboard.type('nope.jpg')
+  await page.keyboard.press('Escape')
+  await expect(details(page)).toHaveCount(1)
+  await expect(field()).toHaveCount(0)
+  await expect(details(page).getByRole('button', { name: W.rename('Hero-shot.jpg') })).toBeFocused()
+  // unchanged, and empty: nothing sent
+  for (const typed of ['Hero-shot.jpg', '   ']) {
+    await rename()
+    await field().fill(typed)
+    await page.keyboard.press('Enter')
+    await expect(field()).toHaveCount(0)
+  }
+  expect(world.renames).toEqual([])
+  // failures keep the typed name, and say why
+  for (const [status, words] of [[502, W.notRenamed], [0, W.notRenamed], [401, W.signedOutRename]]) {
+    world.answer = (at) => (at === 'rename' ? status : null)
+    if ((await field().count()) === 0) await rename()
+    await field().fill('boats.jpg')
+    await page.keyboard.press('Enter')
+    await expect(details(page).locator('[id$="-named"]')).toHaveText(words)
+    await expect(field()).toHaveValue('boats.jpg')
+  }
+  world.answer = () => null
+  const held = holding(world, 'rename')
+  await page.keyboard.press('Enter')
+  await expect(details(page).locator('[id$="-named"]')).toHaveText(W.saving)
+  await expect(field()).toHaveAttribute('aria-busy', 'true')
+  await expect(field()).toHaveAttribute('aria-disabled', 'true')
+  world.held = null
+  held.go()
+  await expect(details(page).locator('[id$="-named"]')).toHaveText(W.renamed('boats.jpg'))
+  await expect(details(page)).toHaveAccessibleName(W.details('boats.jpg'))
+  await expect(details(page).getByRole('button', { name: W.rename('boats.jpg') })).toBeFocused()
+  expect(world.renames.at(-1)).toEqual({ owner: '00000000-0000-4000-8000-0000000000aa', id: F(2), name: 'boats.jpg' })
+  // leaving the field saves too
+  await rename('boats.jpg')
+  await field().fill('quay.jpg')
+  await page.keyboard.press('Tab')
+  await expect(details(page).locator('[id$="-named"]')).toHaveText(W.renamed('quay.jpg'))
+  await page.keyboard.press('Escape')
+  await expect(tile(page, 2).getByText('quay.jpg', { exact: true })).toHaveCount(1)
+  await expect(pic(page, 2)).toHaveAccessibleName(W.details('quay.jpg'))
+})
+
+test('8.5 Download: Preparing… — busy, never disabled — then the file as an attachment and the page stays; signed out and failed say 7.23b\'s sentences', async ({ page }) => {
+  const world = await serve(page)
+  await withImages(page)
+  await open(page)
+  await lookAt(page, world, 2)
+  const held = holding(world, 'download')
+  const arriving = page.waitForEvent('download')
+  await downloadLink(page).press('Enter')
+  await expect(downloadLink(page)).toHaveAttribute('aria-busy', 'true')
+  await expect(downloadLink(page)).toHaveAttribute('aria-disabled', 'true')
+  await expect(action(page, 'copy')).toHaveAttribute('aria-disabled', 'true')
+  world.held = null
+  held.go()
+  expect((await arriving).suggestedFilename()).toBe('harbour.webp')
+  await expect(downloadLink(page)).not.toHaveAttribute('aria-busy', 'true')
+  await expect(page).toHaveURL(new RegExp(`${HARNESS}$`))
+  expect(world.downloads).toEqual([{ owner: '00000000-0000-4000-8000-0000000000aa', id: F(2), accept: 'application/json' }])
+  for (const [status, words] of [[401, SIGNED_WORDS.signedOut], [502, SIGNED_WORDS.failed], [0, SIGNED_WORDS.failed]]) {
+    world.answer = (at) => (at === 'download' ? status : null)
+    await downloadLink(page).press('Enter')
+    await expect(inDetails(page)).toHaveText(words)
+  }
+})
+
+test('8.5 Copy URL (R-329): Copying…, then the link on the clipboard and the 7 days said; a clipboard refused shows the URL selected to copy from; 5xx and signed out say so', async ({ page, context }) => {
+  const world = await serve(page)
+  await withImages(page)
+  await open(page)
+  await lookAt(page, world, 2)
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  const held = holding(world, 'link')
+  await button(page, W.copyUrl).press('Enter')
+  await expect(action(page, 'copy')).toHaveAttribute('aria-busy', 'true')
+  await expect(action(page, 'copy')).toHaveAttribute('aria-disabled', 'true')
+  expect(await action(page, 'copy').evaluate((b) => b.disabled), 'never `disabled`').toBe(false)
+  world.held = null
+  held.go()
+  await expect(inDetails(page)).toHaveText(W.copied(SHARE_LINK_DAYS))
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(new RegExp(`/signed/${F(2)}\\?token=seven-days$`))
+  // a clipboard the browser refuses: the URL in a field, selected, and nothing false said
+  await page.evaluate(() => (navigator.clipboard.writeText = () => Promise.reject(new DOMException('refused', 'NotAllowedError'))))
+  await button(page, W.copyUrl).press('Enter')
+  await expect(inDetails(page)).toHaveText(W.copyHere)
+  const field = details(page).getByRole('textbox', { name: W.linkLabel })
+  await expect(field).toBeFocused()
+  expect(await field.evaluate((f) => [f.readOnly, f.selectionEnd - f.selectionStart === f.value.length, f.value.endsWith('?token=seven-days')])).toEqual([true, true, true])
+  for (const [status, words] of [[502, W.notCopied], [0, W.notCopied], [401, W.signedOutCopy]]) {
+    world.answer = (at) => (at === 'link' ? status : null)
+    await button(page, W.copyUrl).press('Enter')
+    await expect(inDetails(page)).toHaveText(words)
+  }
+})
+
+test('8.5 Replace file: Replacing… with Optimizing… and then the bytes under the buttons; then the new picture, its facts and the day it was replaced, the name kept, said — and the tile and the meter move', async ({ page }) => {
+  const world = await serve(page)
+  world.room = room('free', 48 * MB)
+  world.weighs = 300 * KB
+  await withRoom(page, world.room, { 'x-inflozo-harness-images': 'on' })
+  await open(page)
+  await lookAt(page, world, 2)
+  const before = await details(page).locator('img').getAttribute('src')
+  // held at the sign: optimized, nothing sent yet — "Optimizing…" under the buttons, and the button says "Replacing…" (its words, seen and named)
+  const signing = holding(world, 'sign')
+  await replaceWith(page, 'lighthouse.jpg', await picture(page, { w: 1600, h: 1200, seed: 7 }))
+  await expect.poll(() => typeof signing.go, 'the sign reached the server and is held').toBe('function')
+  await expect(details(page).locator('[id$="-progress"]')).toHaveText(W.optimizing)
+  await expect(action(page, 'replace')).toHaveAccessibleName(W.replacing)
+  expect(await action(page, 'replace').evaluate((b) => b.innerText.trim()), 'the words the button shows').toBe(W.replacing)
+  await expect(action(page, 'replace')).toHaveAttribute('aria-busy', 'true')
+  await expect(action(page, 'replace')).toHaveAttribute('aria-disabled', 'true')
+  expect(await action(page, 'replace').evaluate((b) => b.disabled), 'never `disabled`').toBe(false)
+  // …then held at the last call, its files sent: the bytes under the buttons
+  const held = holding(world, 'done')
+  signing.go()
+  await expect.poll(() => typeof held.go, 'the last call reached the server and is held').toBe('function')
+  await expect(details(page).locator('[id$="-progress"]')).toHaveText(/^[\d.]+ [KM]B of [\d.]+ [KM]B$/)
+  await expect(action(page, 'replace')).toHaveAccessibleName(W.replacing)
+  // a replace on its way is waited for: Escape, × and the backdrop
+  await page.keyboard.press('Escape')
+  await page.mouse.click(4, 4)
+  await expect(details(page)).toHaveCount(1)
+  world.held = null
+  held.go()
+  await expect(inDetails(page)).toHaveText(W.replaced('Hero-shot.jpg'))
+  await expect(details(page).locator('[id$="-progress"]')).toHaveCount(0)
+  const call = world.calls.find((c) => c.intent === 'done' && c.replaces === F(2))
+  expect(call.from).toEqual({ mime: 'image/jpeg', bytes: call.from.bytes })
+  expect(world.calls.filter((c) => c.replaces === F(2)).map((c) => c.intent)).toEqual(['sign', 'done'])
+  expect(world.calls.find((c) => c.intent === 'sign' && c.replaces === F(2)).id, 'a fresh folder, of the server\'s naming').toBeUndefined()
+  // the new file, wherever it is drawn: its address carries the new hash
+  await expect(details(page).locator('img')).not.toHaveAttribute('src', before)
+  await expect(details(page).locator('img')).toHaveAttribute('src', new RegExp(`hash=${call.hash.slice(0, 16)}$`))
+  await expect(factOf(page, W.dimensions)).toHaveText('1600 × 1200')
+  await expect(factOf(page, W.uploaded)).toHaveText(`${dayLabel(UPLOADED)} · ${W.replacedOn(dayLabel(new Date().toISOString()))}`)
+  await expect(details(page)).toHaveAccessibleName(W.details('Hero-shot.jpg'))
+  await expect(meter(page)).toHaveAttribute('aria-valuetext', spaceLabel(world.room))
+  await page.keyboard.press('Escape')
+  await expect(pic(page, 2).locator('img')).toHaveAttribute('src', new RegExp(`hash=${call.hash.slice(0, 16)}$`))
+  await expect(tile(page, 2).getByText(bytesLabel(240 * KB))).toHaveCount(1)
+})
+
+test('8.5 Replace file refused: a wrong type, too big, its own file, another image\'s file, no room, lost part-way, signed out, too many — each said, nothing swapped; an SVG whose code parts went still replaces, and says so', async ({ page }) => {
+  const world = await serve(page)
+  world.room = room('free', 100 * MB - 50 * KB)
+  world.weighs = 50 * KB
+  await withRoom(page, world.room, { 'x-inflozo-harness-images': 'on' })
+  await open(page)
+  await lookAt(page, world, 4)
+  const jpg = await picture(page, { w: 600, h: 400, seed: 3 })
+  const expectSaid = async (name, buffer, words, type) => {
+    await replaceWith(page, name, buffer, type)
+    await expect(inDetails(page)).toHaveText(words)
+    await expect(action(page, 'replace')).not.toHaveAttribute('aria-busy', 'true')
+  }
+  await expectSaid('notes.pdf', Buffer.from('%PDF'), W.wrongType('notes.pdf'), 'application/pdf')
+  await expectSaid('huge.jpg', Buffer.alloc(11 * MB), W.tooBig('huge.jpg', 11 * MB, 10))
+  for (const [at, status, words] of [['sign', 401, W.signedOutReplace], ['sign', 429, W.tooMany], ['done', 502, W.notReplaced('img2.jpg')], ['put', 0, W.notReplaced('img2.jpg')]]) {
+    world.answer = (where) => (where === at ? status : null)
+    await expectSaid('quay.jpg', jpg, words)
+  }
+  world.answer = () => null
+  world.already = { id: F(5), display_name: 'a hero.webp', bytes: 1, mime: 'image/webp', hash: '05'.repeat(32) }
+  await expectSaid('quay.jpg', jpg, W.alreadyAs('quay.jpg', 'a hero.webp'))
+  world.already = undefined
+  // what it adds is more than is left: 413 with the growth, which the line says rounded up beside what is left rounded down
+  const big = await picture(page, { w: 2400, h: 1600, seed: 4 })
+  const growth = (b) => b - LIBRARY()[4].stored
+  await replaceWith(page, 'wide.jpg', big)
+  await expect(inDetails(page)).toHaveText(/^wide\.jpg needs [\d.]+ [KM]B more, and you have 50 KB left\.$/)
+  const sign = world.calls.filter((c) => c.intent === 'sign' && c.replaces === F(4)).at(-1)
+  await expect(inDetails(page)).toHaveText(W.noRoomMore('wide.jpg', growth(sign.bytes), 50 * KB))
+  expect(world.library.find((i) => i.id === F(4)).hash, 'the image as it was').toBe('04'.repeat(32))
+  // it replaces once; then the same file again is the file it has
+  world.room = room('free', 3 * MB)
+  await expectSaid('quay.jpg', jpg, W.replaced('img2.jpg'))
+  const sends = world.sent.length
+  await expectSaid('quay-again.jpg', jpg, W.same('quay-again.jpg'))
+  expect(world.sent.length, 'nothing sent').toBe(sends)
+  // an SVG that lost a drawn part to the cleaning still replaces, with 8.1's sentence
+  const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="40" height="40"><defs><rect id="r" width="9" height="9"/></defs><use href="#r"/><circle cx="20" cy="20" r="8"/></svg>')
+  await expectSaid('mark.svg', svg, W.lost('mark.svg'), 'image/svg+xml')
+})
+
+test('8.5 gone meanwhile: Copy URL, Download, Replace file or the rename answered 404 — the window closes, the tile goes, and it is said', async ({ page }) => {
+  const world = await serve(page)
+  await withImages(page)
+  await open(page)
+  const steps = [
+    async () => button(page, W.copyUrl).press('Enter'),
+    async () => downloadLink(page).press('Enter'),
+    async () => replaceWith(page, 'quay.jpg', await picture(page, { w: 300, h: 200, seed: 9 })),
+    async () => {
+      await page.keyboard.press('Enter')
+      await expect(details(page).getByRole('textbox')).toBeFocused()
+      await details(page).getByRole('textbox').fill('gone.jpg')
+      await page.keyboard.press('Enter')
+    },
+  ]
+  for (const [k, step] of steps.entries()) {
+    const n = [0, 1, 4, 5][k]
+    await lookAt(page, world, n)
+    world.answer = (at) => (['link', 'download', 'rename'].includes(at) ? 404 : null)
+    // another tab deleted it: the replace's sign finds no row
+    if (k === 2) world.library = world.library.filter((i) => i.id !== F(n))
+    await step()
+    await expect(details(page)).toHaveCount(0)
+    await expect(pic(page, n)).toHaveCount(0)
+    await expect(said(page)).toHaveText(W.gone(LIBRARY()[n].display_name))
+    world.answer = () => null
+  }
+  // opened on one deleted before it was read: it closes the same way
+  world.library = LIBRARY().filter((i) => i.id !== F(2))
+  await pic(page, 2).focus()
+  await page.keyboard.press('Enter')
+  await expect(said(page)).toHaveText(W.gone('Hero-shot.jpg'))
+  await expect(pic(page, 2)).toHaveCount(0)
+})
+
+test('8.5 Delete from S10d: 8.4\'s window over it, focus on Cancel; Cancel gives the keyboard back to Delete; deleted, both close and the keyboard\'s place is the next image', async ({ page }) => {
+  const world = await serve(page)
+  await withImages(page)
+  await open(page)
+  await lookAt(page, world, 1)
+  await button(page, W.delete).press('Enter')
+  await expect(window_(page)).toContainText(W.unused)
+  await expect(window_(page).getByRole('button', { name: W.cancel })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(window_(page)).toHaveCount(0)
+  await expect(details(page)).toHaveCount(1)
+  await expect(button(page, W.delete)).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(window_(page)).toContainText(W.unused)
+  await deleteButton(page).press('Enter')
+  await expect(window_(page)).toHaveCount(0)
+  await expect(details(page)).toHaveCount(0)
+  await expect(pic(page, 1)).toHaveCount(0)
+  await expect(said(page)).toHaveText(W.deleted('old-logo.png'))
+  await expect(pic(page, 2)).toBeFocused()
+})
+
+test('8.5 an open editor: an image replaced or renamed elsewhere is learned when the tab is next looked at — the canvas draws the new file, the slot\'s row the new name; one unchanged repaints nothing; a read that fails changes nothing', async ({ page }) => {
+  const world = await serve(page)
+  await page.setExtraHTTPHeaders({ 'x-inflozo-harness-image': 'read' })
+  await openEditor(page)
+  expect(await drawn(page)).toBe(SAVED.id)
+  expect(await drawnHash(page)).toBe(SAVED.hash.slice(0, 16))
+  // unchanged: the same picture element stays
+  world.library = [{ ...SAVED }]
+  await canvas(page).locator('.cx__picture').evaluate((img) => (img.dataset.kept = 'yes'))
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await expect.poll(() => world.lists.length).toBe(1)
+  await page.waitForTimeout(300)
+  expect(await canvas(page).locator('.cx__picture').getAttribute('data-kept'), 'one known unchanged repaints nothing').toBe('yes')
+  // replaced and renamed in another tab, looked at while the library cannot be read: nothing changes
+  world.library = [{ ...SAVED, hash: 'c3'.repeat(32), display_name: 'lighthouse.jpg', bytes: 240 * KB }]
+  world.answer = (at) => (at === 'list' ? 502 : null)
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await expect.poll(() => world.lists.length).toBe(2)
+  await page.waitForTimeout(300)
+  expect(await drawnHash(page)).toBe(SAVED.hash.slice(0, 16))
+  world.answer = () => null
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await expect.poll(() => drawnHash(page)).toBe('c3'.repeat(8))
+  expect(await drawn(page)).toBe(SAVED.id)
+  expect(await rowSays(page)).toEqual(['lighthouse.jpg', '240 KB · WebP', W.replace])
+})
+
+/* ───────── STORY 8.5 — the picker in the same tab as S10d (`harness/assets` with `x-inflozo-harness-picker: on`, its slot holding
+   Hero-shot.jpg): what S10d renames or replaces reaches the picker's row, its last read and the queue's `added` through `revised`. */
+
+const withPicker = (page) => page.setExtraHTTPHeaders({ 'x-inflozo-harness-images': 'on', 'x-inflozo-harness-picker': 'on' })
+const pickerTrigger = (page) => page.locator('#harness-picture')
+const pickedRow = async (page) => (await pickerTrigger(page).locator('..').innerText()).split('\n').map((t) => t.trim()).filter(Boolean)
+const pickedSrc = (page) => pickerTrigger(page).locator('..').locator('img').getAttribute('src')
+async function openHarnessPicker(page) {
+  await pickerTrigger(page).press('Enter')
+  await expect(dialog(page).getByRole('searchbox')).toBeFocused()
+}
+/** …and closed, its cells gone: they carry the page's tile ids (`tileId`), which the harness alone draws twice */
+async function closeHarnessPicker(page) {
+  await page.keyboard.press('Escape')
+  await expect(page.locator('[data-cell]')).toHaveCount(0)
+}
+/** S10d's rename, from the name focused to the window closed */
+async function renameIn(page, from, to) {
+  await expect(details(page).getByRole('button', { name: W.rename(from) })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(details(page).getByRole('textbox')).toBeFocused()
+  await details(page).getByRole('textbox').fill(to)
+  await page.keyboard.press('Enter')
+  await expect(details(page).locator('[id$="-named"]')).toHaveText(W.renamed(to))
+  await page.keyboard.press('Escape')
+  await expect(details(page)).toHaveCount(0)
+}
+
+test('8.5 a rename reaches the picker in the same tab: its row says the new name (`mine` prefers the revised tile), its last read shown while it reads again says it (`heldBy`), and an upload of this tab\'s, renamed, is renamed in the queue\'s `added`', async ({ page }) => {
+  const world = await serve(page)
+  await withPicker(page)
+  await open(page)
+  world.library = LIBRARY()
+  // the slot's image as the page read it (`known`, the editor's server read), and then the picker's own read of the library
+  await expect.poll(() => pickedRow(page)).toEqual(['Hero-shot.jpg', '2.1 MB · WebP', W.replace])
+  await openHarnessPicker(page)
+  await expect(cells(page)).toHaveCount(6)
+  await closeHarnessPicker(page)
+  await expect.poll(() => pickedRow(page)).toEqual(['Hero-shot.jpg', '2.1 MB · WebP', W.replace])
+  // one uploaded in this tab: in the queue's `added`, and not in what the picker last read
+  await choose(page, ['quay.jpg', await picture(page, { w: 300, h: 200, seed: 31 })])
+  await expect(toast(page)).toBeVisible()
+  const quay = world.calls.find((c) => c.intent === 'done').id
+  // both renamed in S10d
+  await lookAt(page, world, 2)
+  await renameIn(page, 'Hero-shot.jpg', 'boats.jpg')
+  await page.locator(`#asset-${quay}`).focus()
+  await page.keyboard.press('Enter')
+  await expect(details(page)).toHaveCount(1)
+  await renameIn(page, 'quay.jpg', 'pier.jpg')
+  // the slot's row, with no read since
+  await expect.poll(() => pickedRow(page)).toEqual(['boats.jpg', '2.1 MB · WebP', W.replace])
+  // the picker again, its read held: what it shows meanwhile is its last read as renamed since, and `added` as renamed since
+  const lists = world.lists.length
+  const held = holding(world, 'list')
+  await openHarnessPicker(page)
+  // `next dev`'s StrictMode opens the picker's read twice: any read held will do
+  await expect.poll(() => world.lists.length).toBeGreaterThan(lists)
+  expect(await names(page), 'while it reads').toEqual(['pier.jpg', 'img10.jpg', 'old-logo.png', 'boats.jpg', 'mark.svg', 'img2.jpg', 'a hero.webp'])
+  world.held = null
+  held.go()
+  await closeHarnessPicker(page)
+})
+
+test('8.5 a replace reaches the picker in the same tab: its row\'s thumbnail and its last read\'s carry the new hash, before any read again', async ({ page }) => {
+  const world = await serve(page)
+  await withPicker(page)
+  await open(page)
+  world.library = LIBRARY()
+  await openHarnessPicker(page)
+  await expect(cells(page)).toHaveCount(6)
+  await closeHarnessPicker(page)
+  await expect.poll(() => pickedSrc(page)).toBe(`/app/canvas?image=${F(2)}&w=400&hash=${'02'.repeat(8)}`)
+  await lookAt(page, world, 2)
+  await replaceWith(page, 'lighthouse.jpg', await picture(page, { w: 900, h: 600, seed: 12 }))
+  await expect(inDetails(page)).toHaveText(W.replaced('Hero-shot.jpg'))
+  const hash = world.calls.find((c) => c.intent === 'done' && c.replaces === F(2)).hash.slice(0, 16)
+  await page.keyboard.press('Escape')
+  await expect(details(page)).toHaveCount(0)
+  await expect.poll(() => pickedSrc(page), 'the slot\'s row').toBe(`/app/canvas?image=${F(2)}&w=400&hash=${hash}`)
+  const held = holding(world, 'list')
+  await openHarnessPicker(page)
+  await expect(dialog(page).locator(`#asset-${F(2)} img`), 'its last read, while it reads again').toHaveAttribute('src', `/app/canvas?image=${F(2)}&w=400&hash=${hash}`)
+  world.held = null
+  held.go()
+  await closeHarnessPicker(page)
 })

@@ -138,7 +138,8 @@ try {
   check('the meter reads the planted total, over the limit', said === spaceLabel({ plan: 'free', used: OVER }), said)
   check('Upload is greyed', (await page.locator('button:visible', { hasText: W.upload }).getAttribute('aria-disabled')) === 'true')
   const chips = {}
-  for (const name of PHOTOS) chips[name] = await page.locator(`#asset-${idOf(name)}`).getByText(/^Used in/).allTextContents()
+  // Story 8.5: `#asset-<id>` is the tile's picture (the button that opens S10d); the chip is in the tile around it
+  for (const name of PHOTOS) chips[name] = await page.locator(`li:has(> #asset-${idOf(name)})`).getByText(/^Used in/).allTextContents()
   check('the chips: harbour in 2 projects, street in 1, the portrait none', JSON.stringify(chips) === JSON.stringify({ 'harbour.jpg': [W.used(2)], 'street.jpg': [W.used(1)], 'portrait.jpg': [] }), chips)
   await page.screenshot({ path: join(process.env.OUT_DIR || tmpdir(), 'plant-used-84.png') })
   await c.close()

@@ -11,7 +11,7 @@ import { greyedProps, reason, ring, type Greyed } from './greyed'
    `Button` has no `disabled` (a compile error, like an unreasoned grey); a control another
    control switched off is greyed with its reason, and that lives on the controls. */
 
-type Variant = 'coral' | 'primary' | 'secondary' | 'ghost' | 'coral-outline' | 'quiet' | 'danger' | 'danger-outline' | 'marigold'
+type Variant = 'coral' | 'primary' | 'secondary' | 'ghost' | 'coral-outline' | 'quiet' | 'danger' | 'danger-outline' | 'danger-soft' | 'marigold'
 /* STORY 7.16a — a fourth height, a frame's: the sheets' footers in S9c/S9e (`S9 Routes.dc.html:226-227`, `:268-269`) and S7c
    draw 38 high at radius 10 and 13px, the primary 0 20 across. Said HERE, as the weight is, so no caller overrides a
    height through `className` and loses to the stylesheet's order. */
@@ -22,7 +22,9 @@ type Variant = 'coral' | 'primary' | 'secondary' | 'ghost' | 'coral-outline' | '
    across (`D2 Deploy History Completed.dc.html:89`, `:98`, `:199`; `S8 Deploy.dc.html:313`, `:321`). */
 /* STORY 7.23b — and 28, D2a's Restore original (`D2 Deploy History Completed.dc.html:69`, D2c `:250`): 28 high at radius 10, 12px and
    11 across, the secondary's surface and hairline. */
-type Size = 44 | 42 | 40 | 38 | 36 | 32 | 28 | 26
+/* STORY 8.5 — and 34, S10d's four (`S10 Assets.dc.html`, the image details' Copy URL, Download, Replace and Delete): 34 high at radius
+   10, 12.5px and 13 across, drawn at weight 500. */
+type Size = 44 | 42 | 40 | 38 | 36 | 34 | 32 | 28 | 26
 /* The Kit's own weight is 600. A FRAME MAY DRAW A DIFFERENT ONE, and it must be said HERE rather
    than passed through `className`: both are plain utilities in the same `@layer utilities`, so the
    class attribute's order is irrelevant and the stylesheet's decides — Tailwind emits font-weights
@@ -42,6 +44,9 @@ export const variants: Record<Variant, string> = {
   quiet: 'border border-line bg-surface text-ink-soft hover:border-coral hover:text-coral-deep',
   danger: 'bg-danger-text text-surface hover:bg-danger-text-hover',
   'danger-outline': 'border border-danger bg-surface text-danger-text hover:bg-danger-tint',
+  /* STORY 8.5 — S10d's Delete (`S10 Assets.dc.html`): danger words inside the soft danger hairline (`danger-line`), the tint under the
+     pointer — a door to the confirm, not the destructive act itself */
+  'danger-soft': 'border border-danger-line bg-surface text-danger-text hover:bg-danger-tint',
   /* STORY 7.3 — A NOTICE, NOT DANGER: the gold fill D4b's Go Pro and D5f's Delete section draw. The frames' resting gold fails
      AA under white, so the fill is `marigold-solid` and the hover `marigold-text` (the owner's ruling for D4b, 2026-09-06);
      spelled here once, and D4b's link takes it from here at its own 38px */
@@ -54,6 +59,7 @@ const sizes: Record<Size, string> = {
   40: 'h-10 px-[22px] text-ui rounded',
   38: 'h-[38px] px-5 text-ui-dense rounded-thumb',
   36: 'h-9 px-4 text-ui-dense rounded',
+  34: 'h-[34px] px-[13px] text-[12.5px] rounded-thumb',
   32: 'h-8 px-[13px] text-control-label rounded-thumb',
   28: 'h-7 px-[11px] text-[12px] rounded-thumb',
   26: 'h-[26px] px-[11px] text-[12px] rounded-thumb',
