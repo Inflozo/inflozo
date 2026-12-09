@@ -5480,6 +5480,9 @@ of one that is deleted; and the Assets page and the Image Picker both draw what 
 image is gone says "No image" and has no **Remove image**, which "until resolved" above will need. And from Story 8.3's Create, the same day: a deleted image gives its room back at
 once, so the meter moves with no reload and a full library takes uploads again; the customer's own session no longer reaches the `assets` bucket, so the server deletes the files, through
 `server/asset-io.ts`; and 8.3's card says nothing of deleting to make room, which from this story it can.)*
+*(This story's Create, 2026-12-09: no migration, since `asset_usages` exists; it is rewritten by the server after every save of a project's pages, and counts hidden sections too. The tile's ⋯
+holds Delete until 8.5 adds the rest; every delete confirms, an unused image's too, and Delete is offered only once this browser's own copies are read as well. An open editor learns of a
+deleted image the next time its tab is looked at. No real project can place an image before Story 9.1, so the hand test of the empty spot and the blocked Pre-flight waits on its Question 1.)*
 
 **FRs:** FR-K4. · **Frame:** `S10 Assets.dc.html` S10c. · **Owner test:** yes.
 
