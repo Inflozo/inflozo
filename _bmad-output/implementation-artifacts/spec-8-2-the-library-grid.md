@@ -227,6 +227,18 @@ opening, with what is known shown meanwhile.
 
 **A known limit, left:** after the page is reloaded on a search, going Back past that reload reads the page again, so with no connection it is lost, and its failed lines with it.
 
+**Deploy (2026-12-09):**
+
+**Deployment: `dpl_8bBjMJPVHFPpHZTFEKv8XWN5FLc4`** (`inflozo-dkh43w1hq-umangkagathara.vercel.app`), READY, target production, built from `c5c1e9ee` (the Review's commit), and what `app.inflozo.com` and
+`inflozo.com` both serve.
+- Read with `VERCEL_TOKEN`, `VERCEL_TEAM_ID` and `VERCEL_PROJECT`, none printed. Signed out, `https://app.inflozo.com/assets` and `/controls` answer 307 to `/sign-in`, and `/assets/list` 401; `/sign-in` and
+  `https://inflozo.com/` answer 200.
+- **CI on `c5c1e9ee`, green** (`GITHUB_TOKEN`, read only): run 48212844633 (`check`, `rls`, `deploy`) and the Render matrix 48212844621. The Review's last commit, `9f3347d0`, changes no app code; its own CI was
+  still running.
+- **Schema:** none. The story has no migration.
+- **The walks were not run again:** both are green on this same deployment (the Review's results, 179 and 116 PASS).
+- **The owner's two new test files** are in `~/Downloads/inflozo-images/`: `harbour.jpg` (boats tied up) and `lighthouse.jpg`, stock photos from picsum.photos, 1.3 MB and 861 KB.
+
 **Real infrastructure (R-82):** Supabase's Auth, database and Storage (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`). Vercel serves it from the Dev push. Resend, Dodo and T1 are not touched.
 
 ## Questions for the owner
@@ -247,14 +259,14 @@ name and its type: a photo file (JPG, PNG or WebP), or an SVG, which is the draw
 
 ## Owner's manual test
 
-**Before you start:** sign in with your own account, where the four images of your last test still are. Two new files will be in the same folder on this computer, `~/Downloads/inflozo-images/`:
-`harbour.jpg` and `lighthouse.jpg` (Deploy puts them there).
+**Before you start:** sign in with your own account, where the four images of your last test still are. Two new files are in the same folder on this computer, `~/Downloads/inflozo-images/`:
+`harbour.jpg` (boats) and `lighthouse.jpg`. If you have uploaded other images since, the numbers below are higher.
 
 1. **URL:** `https://app.inflozo.com/assets`. **Screen:** Assets. **See:** a search box at the top, "Search assets…"; under it "All · 4", "Photos" and "Logos"; at the right, "Newest".
 2. **URL:** `https://app.inflozo.com/assets`. **Do:** press **Logos**, then **Photos**, then **All**. **See:** the logo alone, then the three photos, then all four.
 3. **URL:** `https://app.inflozo.com/assets`. **Do:** press **Newest** and choose **Name**. **See:** logo, photo, portrait, street. **Do:** press it again and choose **Size**. **See:** move the mouse over each
    image: the sizes go down from left to right.
-4. **URL:** `https://app.inflozo.com/assets`. **Do:** type `port` in the search box and press Enter. **See:** the portrait alone. **Do:** type `zebra` and press Enter. **See:** "No images match “zebra”." Press
+4. **URL:** `https://app.inflozo.com/assets`. **Do:** type `port` in the search box and press Enter. **See:** the portrait alone. **Do:** change it to `zebra` and press Enter. **See:** "No images match “zebra”." Press
    **Clear search**: all four are back.
 5. **URL:** `https://app.inflozo.com/assets`. **Do:** press **Logos**, then **Upload**, and pick `harbour.jpg`. **See:** the "Optimized" note at the bottom, and still only the logo, because the harbour is not
    one. Press **View** in the note: every image is back, and the harbour has a ring around it.
@@ -262,4 +274,4 @@ name and its type: a photo file (JPG, PNG or WebP), or an SVG, which is the draw
    in the panel on the right, press **Content** to open it, then at **Picture** press **Replace**. **See:** your own images, newest first, with a search box. **Do:** press the harbour. **See:** it becomes the section's picture at once, and the
    row says `harbour.jpg` and its size.
 7. **URL:** `https://app.inflozo.com/controls`. **Do:** press **Replace** again and drag `lighthouse.jpg` from the folder onto the box. **See:** its line counts up, then the lighthouse becomes the section's
-   picture. Open Assets: it is the first image there too.
+   picture. **URL:** `https://app.inflozo.com/assets`. **See:** it is the first image there too.
