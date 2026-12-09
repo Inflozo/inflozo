@@ -1,0 +1,322 @@
+---
+title: 'Story 8.5 — Replace, copy URL, download'
+type: 'feature'
+created: '2026-12-09'
+status: 'ready-for-dev'
+owner_test: pending
+review_loop_iteration: 0
+context: ['{project-root}/_bmad-output/implementation-artifacts/epic-8-context.md']
+---
+
+## In plain English
+
+Clicking an image on the Assets page now opens its details. You see a large preview, its type and how much smaller Inflozo made it ("WebP, optimized from JPG", 380 KB with 4.2 MB crossed out), its size in pixels, when it was uploaded, and every project that uses it.
+From there you can rename it, download it, copy a link to it, or replace its file, and after a replace every project that uses the image shows the new one, with your live sites following at their next ship.
+
+<frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
+
+## Intent
+
+**Problem:** an image can be uploaded, found and deleted, but nobody can look at it closely, rename it, take a copy out, or swap its file. A customer who updates their logo has to upload it again and choose it again in every section, in every project.
+
+**Approach:** S10d, the image's details window, opens from its tile, from the ⋯ menu and from the upload toast's View. It shows what the row and the usage index know, and holds Rename, Copy URL, Download, Replace and Delete. Replace runs the upload's own path into a fresh folder, then swaps the row's files in one locked step that checks the space. The image keeps its id, so every page that names it gets the new file. A canvas address carries the image's hash, so no browser keeps the old picture. An open editor learns of a replace or a rename the next time its tab is looked at, as it learns of a delete. A migration keeps the customer's file type and size for S10d, adds the swap, and makes `path` always the original's name (DW-439).
+
+## Boundaries & Constraints
+
+**Always:**
+- **Replace is an upload into a new folder.** The same optimisation, the same SVG cleaning and the same hash (`prepareImage`) run, and so does the same check of what arrived. The new files go into `{userId}/{newId}/`, because a stored object is never written twice. The row keeps its `id`, `display_name`, `user_id` and `created_at`. It takes the new `path`, `renditions`, `hash`, `mime`, `w`, `h`, `bytes`, `stored_bytes`, `source_mime` and `source_bytes`, puts `renditions_version` back to its default, and stamps `replaced_at`. `asset_usages` is untouched, because the image is the same image.
+- **A replace needs room for what it adds, and no more.** It fits when the total minus the old `stored_bytes` plus the new is within the plan. This is decided by `replace_asset` under the same per-account lock `add_asset` takes, so a replace and an upload at the same moment cannot both take the last of the room. The answer carries the new total (8.3).
+- **The old files are left to the nightly pass.** Once the row no longer names them, they count against nothing, and `uncounted_asset_objects` takes them a day after they were made, as the epic says. A ship that read the row a moment before can still download them.
+- **Every read is on the caller's own session, and every file is the caller's own.** Rename is an update of `display_name` alone (the column grant and RLS). Download and Copy URL read the row on the session, keep its `original` to the caller's folder (`inFolder`), and sign it through `server/asset-io.ts` (AD-32). Another account's id is no row, so it gets a 404.
+- **Nothing large crosses a function** (AD-13). Download is a 60-second signed URL named as a download. Copy URL is a signed URL with the life Question 1 rules.
+- **One list of words** (R-170): `ASSET_WORDS`. The Format chip, the Size row and the toast read the same numbers.
+- **Every control that starts work says so** (R-98): Rename's save, Copy URL, Download ("Preparing…", 7.23b's) and Replace are each `aria-busy` and `aria-disabled`, never `disabled`.
+
+**Ask First:**
+- Any change to the migration beyond the one below; any new package; anything that makes a bucket or an image public beyond what Question 1 rules.
+
+**Never:**
+- Overwriting an object in place, or reusing an upload's folder.
+- Inflozo editing a customer's page: a replace changes the image, never a doc.
+- Undoing a replace, or keeping the old file for one.
+- Changing several images at once.
+- Telling another device at the moment of a replace: it learns the next time its tab is looked at, or when it reloads.
+
+## I/O & Edge-Case Matrix
+
+| Scenario | Input / State | Expected Output / Behavior | Error Handling |
+|---|---|---|---|
+| Open | a tile pressed, or Enter on it; ⋯ → **Details**; the toast's **View** | S10d for that image, read again (`listImages(owner, [id])`), drawn from the tile in hand meanwhile | read fails: drawn from the tile, with "We couldn't load this image's details just now." Its actions still work |
+| Facts | `harbour.jpg` uploaded as a 1.3 MB JPG | Format "WebP" with "optimized from JPG"; Size "310 KB" with "1.3 MB" struck; Dimensions "2400 × 1600"; Uploaded "Dec 9, 2026" | a row from before the migration has no source: no chip, nothing struck. SVG: "SVG", and Dimensions only where `w` and `h` exist |
+| Used in | the index plus this browser's own copies (8.4's `usageOf` and `localUses`) | "Used in 2 projects", then each project with its square and its sections; a row opens that project's editor | none: "Not used in any project yet." Check failed: "We couldn't check where this image is used just now." |
+| Rename | the name pressed, `boats.jpg` typed, Enter or leaving the field | "Saving…", then the title, the tile, the picker and the queue's `added` all say `boats.jpg`; "Renamed to boats.jpg." announced | empty or unchanged: nothing sent. Escape: back as it was. 5xx or offline: the field keeps the typed name with "We couldn't rename this image just now. Try again in a moment." 401: "You're signed out. Sign in again to rename images." |
+| Download | **Download** | "Preparing…", then `harbour.webp` (the name's stem plus the stored type) as an attachment, and the page stays | 7.23b's `SIGNED_WORDS`: gone, signed out, failed |
+| Copy URL | **Copy URL** (Question 1, option 1) | "Copying…", then the URL is on the clipboard: "Copied. Anyone with this URL can see the image for 7 days." | clipboard refused: the URL is shown selected in a read-only field, "Copy the URL from here." 5xx: "We couldn't make a URL for this image just now. Try again in a moment." 401: the rename's sentence, for copying |
+| Replace | **Replace file** (Question 2) → `lighthouse.jpg` | "Replacing…", with "Optimizing…" and then "240 KB of 610 KB" under the buttons. Then the new picture, facts and "· replaced Dec 9, 2026", and "harbour.jpg is replaced. Your projects show the new image now, and your live sites after their next ship." The tile, the picker and the meter move | refusals as 8.1's lines (`wrongType`, `tooBig`, `damaged`, `unoptimized`); an SVG whose code parts were taken out still replaces, with 8.1's `lost` sentence |
+| The same file | its own hash | "lighthouse.jpg is the file this image already has, so nothing changed." Nothing is sent | N/A |
+| Held by another image | another row's hash | "lighthouse.jpg is already in your library, as street.jpg." Nothing is sent | N/A |
+| No room | the growth is more than is left | "lighthouse.jpg needs 120 KB more, and you have 50 KB left." Nothing is sent | a full library can still replace with a smaller file |
+| Lost part-way | offline, 5xx, a stalled PUT | "We couldn't replace harbour.jpg just now. Try again in a moment."; the row is as it was | its files stay for the nightly pass. 401: "You're signed out. Sign in again to replace images." 429: 8.1's `tooMany` |
+| Gone meanwhile | deleted in another tab | any action answers 404: the window closes, the tile goes (`forget`), and "harbour.jpg was deleted." is announced | N/A |
+| Done twice | `done` sent again after a lost answer | 200 with the same tile (its `path` is already in this upload's folder) | N/A |
+| An open editor | the image on its page, replaced or renamed elsewhere | at the tab's next focus or return to view, the canvas draws the new file (the address's `hash` moved) and the slot row the new name | the read fails: nothing changes |
+| Pre-flight | a project placing a replaced image | the checked theme is stale (`inputsHash` reads `hash`), so Ship it compiles again with the new files | a ship that read the row just before: its download still finds the old files (nightly pass, a day) |
+| Escape, ×, backdrop | | closed, focus back where it was opened from (the tile, its ⋯, or the tile View went to) | Escape inside the rename field cancels the rename only |
+
+</frozen-after-approval>
+
+## Code Map
+
+`{A}` is `apps/web/app/(app)/app/(authed)`.
+
+**The Schema phase (R-99), pushed first and alone:**
+- `supabase/migrations/20261209120200_asset_replace.sql` (new; it must sort after `20261209120100`). It does four things:
+  - `assets` gains `source_mime text` (the four accepted types, checked) and `source_bytes bigint` (`> 0`), both nullable for the rows already there, and `replaced_at timestamptz`.
+  - It adds `assets_path_is_original check (renditions ->> 'original' = path)`. That is DW-439's second form: `path` can then never name a file the nightly pass may take. The pass itself is unchanged.
+  - `add_asset` also inserts `source_mime` and `source_bytes`.
+  - `replace_asset(p_id uuid, p_row jsonb, p_cap bigint) returns jsonb` (new): `add_asset`'s lock key, then the row `for update` where `id = p_id and user_id = p_row.user_id`. With none it answers `{"gone": true}`. Over the plan it answers `{"replaced": false, "used"}`, counting the old row out and the new in. Otherwise it updates the columns listed under Boundaries and answers `{"replaced": true, "used"}`. A duplicate hash still raises 23505. SECURITY INVOKER and the service role's alone, as `add_asset` is. Header and comments outside the body, as 8.3's.
+- `SCHEMA.sql`, `RLS-TEST.sql` (architecture) and their `supabase/tests/` copies are mirrored as `20261209120000_asset_quota.sql` was.
+- The read Dev needs on production first, read-only and on the owner's go in that session (`SUPABASE_DB_POOLER_URL`): every row has `renditions ->> 'original' = path`, or the check cannot be added. 8.3's Review read 6 of 6; 8.4's Dev counted 7 rows.
+
+**Change:**
+- `apps/web/lib/assets.ts`:
+  - The words (Design Notes), and `SHARE_LINK_DAYS` (Question 1).
+  - `SOURCE_MIMES` and `sourceMime(file)`, from `ACCEPTED`/`BY_NAME` (`:39-40`).
+  - `sourceLabel` ("JPG"), and `downloadName(display_name, mime)` (`harbour.jpg` + WebP → `harbour.webp`).
+- `apps/web/server/asset-upload.ts`:
+  - `TILE` (`:25`) and `Tile` (`:28`) gain `hash`.
+  - `AssetCall` (`:35`): `done` gains `from: { mime, bytes }`, the customer's file. Both intents gain an optional `replaces: uuid`.
+  - `sign` (`:105`) with `replaces` reads that row on the session:
+    - none: 404;
+    - its own hash: `{ same }`;
+    - another row's hash: `{ already }` (as today);
+    - room: `bytes − row.stored_bytes > roomLeft` gives 413.
+    It signs into a fresh `{userId}/{newId}/`.
+  - `done` (`:129`) with `replaces`:
+    - is idempotent when the row's `path` is already in `{userId}/{id}/`;
+    - runs the same list, stale and exactness checks;
+    - calls `replace`, where `gone` gives 404, `replaced: false` gives 413 after emptying the folder, and 23505 gives `{ already }` after emptying it.
+  - `tooMany` (`:93`) also counts rows whose `replaced_at` is within the hour.
+  - The upload's row carries `source_mime` and `source_bytes`: this is "one line in 8.1's upload".
+- `apps/web/server/asset-io.ts` — `replaceAsset(id, row, limit)` (`rpc('replace_asset')`), and the signing Download and Copy URL ask for. `server-wiring.test.ts:934-955` is widened, with its reason written.
+- `{A}/assets/download/route.ts` (new) — `GET ?owner&id`: the row on the session, then `inFolder`, then a 60 s sign with `download: downloadName(…)`, answered with `signedAnswer` / `signInAnswer` (`lib/signed-download.ts`). A missing row or object is a 404, never a 502.
+- `{A}/assets/link/route.ts` (new) — `POST { owner, id }`. It answers `{ url }`, signed for `SHARE_LINK_DAYS` (Question 1), or 401, 404 or 502.
+- `{A}/assets/rename/route.ts` (new) — `POST { owner, id, name }` (trimmed, 1 to 255). It runs `update({ display_name })` on the session, `.select(TILE)`, and answers `{ asset }`, or 401, 404 or 502.
+- `apps/web/server/asset-list.ts` — `COLUMNS` (`:19`) gains `hash, h, source_mime, source_bytes, replaced_at`, and `LibraryImage` carries them.
+- `apps/web/lib/canvas.ts` — `OwnImage` (`:224`) and `ownImages` gain `hash`. `canvasAssets` (`:244`) appends `&hash=<first 16>`. Not `v` (the document's version) and not `h` (a font's hash): the canvas route already reads both. A replaced image therefore has a new address, and the 300 s the route lets a browser keep its redirect (`canvas/route.ts`, `OWN_IMAGE_KEEP_S`) never shows the old file.
+- `apps/web/lib/upload-queue.ts`:
+  - `replaceImage`: the `upload` path (`:174`) with `replaces`, its own status sentences, and no line in the queue.
+  - `renameImage`, `linkOf`.
+  - `revise(tile)`: like `forget` (`:74`). The newest tile per id goes into `added` and into a `revised` map that the picker's `heldBy` and the page read.
+  - The upload's `done` call (`:213`) carries `from`.
+- `{A}/assets/uploader.tsx`:
+  - `ImageTile` (`:290`): the picture becomes a button that opens S10d. Keep the ⋯ beside it, never inside it (`nested-interactive`). Its `src` (`:301`) carries the hash.
+  - The menu (`:325`) is **Details**, then **Delete**.
+  - `Library` (`:39`): the open window, the `revised` overlay on `tiles`, and View (`:130`) opening the details.
+  - The comment at `assets/page.tsx:16` changes with it.
+- `components/assets/image-details.tsx` (new) is S10d. Its Delete opens 8.4's `DeleteImage` over it. Its usage list is 8.4's check. `components/kit/dialog.ts` gains `detailsSheet`, named once.
+- `components/controls/image-picker.tsx` — `pictureOf` (`:49`) carries the hash, and `mine` (`:71`) prefers a revised tile.
+- `{A}/projects/[id]/(editor)/editor.tsx` — the 8.4 look (`:4759-4773`) also hands the rows it got back to `learnImages` (`:1696`). That function keeps only an image whose `hash`, `display_name`, `w` or `bytes` changed, and repaints when the page names one. One known unchanged repaints nothing.
+
+**Reuse:**
+- `prepareImage` (`lib/prepare-image.ts`), `put` and `post` (`upload-queue.ts`).
+- 8.4's `usageOf`, `localUses`, `DeleteImage` and the project square (`placeholderFor`, `initialOf`).
+- `SignedDownload` (`components/signed-download.tsx`); `tellRoom`; `useSaid`.
+- `openOnCancel` and `closeOnBackdrop`; `Submit`/`BusyLabel`.
+- The clipboard's honest failure (`components/controls/placeholder-menu.tsx:76-92`).
+- `tools/keyboard/assets.spec.mjs`'s `serve` (`:33`) and the harness at `/app/harness/assets`.
+- `tools/probe/run-verify-assets.mjs`, and `plant-assets-84.mjs`'s `account`, `rows` and `saveNaming`.
+
+**Facts:**
+- `path` always equals `renditions.original`, because one map writes both (`asset-upload.ts:173-176`). `uncounted_asset_objects` reads `renditions` alone (`asset_quota.sql:51-60`).
+- `authenticated` holds `select, delete` on `assets` and `update (display_name)` (`complete_schema.sql:1083`, `:1243`). `add_asset` inserts only (`asset_quota.sql:31-49`).
+- `inputsHash` reads each picture's `hash` (`project-input.ts:165`), so a replace already makes a checked theme stale. Bundled names come from the hash (`compile.ts:217-228`).
+- The editor holds no hash today, and its look discards the rows it reads (`editor.tsx:4764`). So a replace would go unseen until a reload.
+- Hypotheses, each executed at Dev before anything relies on it:
+  - Storage signs a 7-day URL whose token's `exp − iat` is 604800, and the URL serves the file to a client with no session.
+  - `download` names the attachment: `curl -I` reads `Content-Disposition`.
+  - A session's update of `display_name` succeeds on production, and an update of `hash` is refused (42501).
+
+## Tasks & Acceptance
+
+**Execution — the Schema phase, pushed first and alone (R-99):**
+- [ ] `supabase/migrations/20261209120200_asset_replace.sql`, `SCHEMA.sql`, `RLS-TEST.sql` and their copies. The RLS-TEST rows:
+  - `replace_asset` at the cap and one byte over, counting the old row out;
+  - another account's id `gone`; `authenticated` refused the function;
+  - the check refusing a row whose `path` is not its original;
+  - `add_asset` keeping the source;
+  - a session updating `display_name` on its own row but not `hash`, and not another account's row.
+  The production read above comes first. The apply goes through the pooler, on the owner's go.
+
+**Execution — Dev:**
+- [ ] `lib/assets.ts`, `assets.test.ts` — the words, `sourceMime`, `sourceLabel` and `downloadName`.
+- [ ] `server/asset-upload.ts`, `server/asset-io.ts`, `asset-upload.test.ts`, `server-wiring.test.ts` — every Replace row of the matrix over the fake, and the source on an upload.
+- [ ] The three new routes; `asset-details.test.ts` (new) — 401, another account's id (404), 502, the download's name, the link's life, the rename's bounds. Add them to `app-routes.test.ts` if it lists routes.
+- [ ] `server/asset-list.ts`, `lib/canvas.ts` and their tests — the hash in every canvas address.
+- [ ] `lib/upload-queue.ts`, `kit/dialog.ts`, `components/assets/image-details.tsx`, `{A}/assets/uploader.tsx`, `controls/image-picker.tsx` — S10d in each of its states.
+- [ ] `editor.tsx` — the look learns a replace and a rename.
+- [ ] `deploy-input.test.ts` — a replaced row moves `reads.pictures`, and so the inputs hash.
+- [ ] `tools/keyboard/assets.spec.mjs` and the harness pages: every matrix row a browser can show, each new journey seen red under a planted reversion.
+- [ ] `tools/probe/run-verify-assets.mjs` — the walk (Verification).
+- [ ] `tools/probe/plant-assets-85.mjs` (new, with its catalogue row) — the owner's plant.
+- [ ] Propagate, dated:
+  - AD-32: a replace's order, and its old files left to the nightly pass. AD-13: Download and Copy URL.
+  - EXPERIENCE: the Assets rows, built.
+  - The epic context. `assets/page.tsx:16`'s comment.
+  - DW-439, closed by the check. DW-440: a replace counts once per image in the hour, so one image replaced again and again is its to bound.
+
+**Acceptance Criteria:**
+- **Matches the frame.** Given `S10 Assets.dc.html` S10d at 1440, the window is an 820px box with a 16px corner, the scrim behind, and two columns:
+  - **The picture:** 1.15 of the width, the sunk paper, 22px padding, the image at 4:3 with a 10px corner and its shadow.
+  - **The details:** 22px by 24px of padding, 14px between parts.
+  - **The name:** 15px semibold with a dashed underline and the 12px pencil, and the 16px × at the right.
+  - **The four facts:** rows 7px high above and below, with hairlines, each a 12px label in an 86px column and a mono 11.5px value. "optimized from JPG" is the 11px success pill, and the size before is struck.
+  - **The list:** the 11.5px uppercase "Used in N projects", then rows of 8px by 11px, each with its 17px square, the 12.5px name, the 11px sections at the right and a chevron.
+  - **The buttons:** Copy URL, Download, Replace and Delete, 34px high, 12.5px, a 10px corner and 13px icons. Delete is the danger outline.
+  - **Undrawn, so extrapolated (R-74):** the menu's Details; the rename field; Replace's busy state and its line; Copy URL's line and field; the window while it reads; an image used nowhere; and 834 and 390, where the picture sits above the details at full width and the window scrolls inside.
+  - "· by Maya" is left out: an account is one person.
+- Given S10d opened, then focus is on its first control. Tab reaches rename, ×, each project and the four buttons. Escape, × and the backdrop close it, and focus returns to what opened it.
+- Given any control that starts work, when pressed, then it says so and is `aria-busy` and `aria-disabled`, never `disabled`, until the answer (R-98). `busy.test.ts` passes.
+- Given every outcome in the matrix, then it is announced.
+- Given 390, 834 or 1440 with S10d open, then nothing scrolls sideways, and axe finds nothing.
+- Given the walk on the real services, then a replace reaches both projects that use the image. Each project's canvas address for it carries the new hash and redirects to a file in the new folder. `readPictures` reads the new hash for both. `asset_usages` still holds both rows (the Epic's exit).
+
+## Spec Change Log
+
+## Design Notes
+
+**Why a fresh folder and the same id.** Pages name an image by id, so keeping the id is what makes "every usage updates" true with no page touched. Objects are never written twice (`put`'s year-long cache says so), and `done`'s exact-folder check is the guard that already works. So the new files get a folder of their own, and only the row moves.
+
+**Why the old files are left to the nightly pass.** No row names them once the swap commits, so they count against nothing. `uncounted_asset_objects` takes them a day after they were made, which is what the epic asked for. Removing them in the route would add a failure path, and it would open a race with a ship that read the row a moment before. `ponytail:` the pass takes 200 a night (DW-440 owns more).
+
+**Why the hash is in the address.** The canvas route lets a browser keep its redirect for 300 s, and an `<img>` whose `src` does not change is not fetched again. With the hash in the address, the tile, the picker's thumbnail and the canvas all change address with the file, and nothing else needs to be told.
+
+**Routine calls, each in one line:**
+- The name stays the image's own on a replace, and Rename is beside it.
+- Replace asks no confirm: the file window is the deliberate act, and S10d lists the projects right above the button.
+- The menu holds Details and Delete; every other action lives in S10d.
+- The details are read again on open, so a change from another tab shows.
+- A WebP that stays WebP shows no chip.
+
+**The words** (`ASSET_WORDS`; `SIGNED_WORDS` for Download):
+
+| | |
+|---|---|
+| the tile, for a keyboard | Details of {name} |
+| the menu | Details · Delete |
+| the facts | Format · Size · Dimensions · Uploaded · optimized from {JPG} · {date} · replaced {date} |
+| reading failed | We couldn't load this image's details just now. |
+| the list | Used in 1 project · Used in {n} projects · Not used in any project yet. · We couldn't check where this image is used just now. |
+| rename | Rename {name} · Saving… · Renamed to {name}. · We couldn't rename this image just now. Try again in a moment. · You're signed out. Sign in again to rename images. |
+| the buttons | Copy URL · Download · Replace file (Question 2) · Delete · Close |
+| copy | Copying… · Copied. Anyone with this URL can see the image for {7} days. · Copy the URL from here. · We couldn't make a URL for this image just now. Try again in a moment. |
+| replace | Replacing… · {name} is replaced. Your projects show the new image now, and your live sites after their next ship. · {file} is the file this image already has, so nothing changed. · {file} is already in your library, as {other}. · {file} needs {n} more, and you have {m} left. · We couldn't replace {name} just now. Try again in a moment. · You're signed out. Sign in again to replace images. |
+| gone | {name} was deleted. |
+
+## Verification
+
+**Dev gate:** Questions 1 and 2 must be ruled before Dev, because each changes what Dev builds. Question 3 changes only where a hand test lives. The Schema phase comes first, and it needs the owner's go in that session for the production read and the apply, as the walk does.
+
+**Commands** (Node 24):
+- `bash supabase/tests/run-rls-gate.sh` -- expected: exit 0, and red with the migration withheld
+- `pnpm check` and `pnpm build` -- expected: exit 0, with `/app/assets/download`, `/app/assets/link` and `/app/assets/rename` among the routes
+- `pnpm keyboard` -- expected: every journey passes, the new ones seen red under a planted reversion
+- `node tools/probe/run-verify-assets.mjs`, on the real Supabase: at Dev against a local production build, at Review against `app.inflozo.com` -- expected: every line PASS, and its accounts, rows and files gone afterwards. **It makes throwaway accounts, so it needs the owner's go in that session.** New in it:
+  - **Upload and the facts:** an upload keeps `source_mime` and `source_bytes`, and S10d draws them.
+  - **Replace:**
+    - Two projects saved through `/sync` name an image, and it is replaced through the app.
+    - Afterwards the row has the new folder's files and hash, `replaced_at`, and the same id and name.
+    - Both `asset_usages` rows stay.
+    - The meter moves by the difference, matching `assets_used()`.
+    - The old files are still in Storage, named by no row.
+    - `canvas?image=<id>&hash=<new>` redirects into the new folder.
+    - `readPictures` with the fixture library reads the new hash for both projects.
+    - The same file gives "nothing changed"; another image's file gives "already"; a growth past the limit gives 413 and the row as it was.
+  - **Rename:** done through the app, and the page and `/assets/list` both say the new name.
+  - **Download:** its `Content-Disposition` names `{stem}.webp`, and the bytes are the original's.
+  - **Copy URL:** fetched with no session it is 200 with the original's bytes, and its token lives `SHARE_LINK_DAYS`.
+  - **Other accounts and signed out:** another account's id is a 404 on all three routes and on a replace, and that account's row is untouched. Each route signed out answers 401.
+  - **Looks:** axe at 1440, 834 and 390 with S10d open, and the photograph beside S10d.
+- `python3 tools/doc-audit.py --check`, twice -- expected: PASS
+
+**Manual checks:** the photograph beside S10d at 1440.
+
+**Real infrastructure (R-82):**
+- Supabase Auth, the database and Storage (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`; `SUPABASE_DB_POOLER_URL` for the read and the apply). Vercel serves it.
+- Resend, Dodo and T1 are not touched: no real project can place an image before Story 9.1 (Question 3), so the theme's half is proven by `readPictures` on the real database and by `deploy-input.test.ts`.
+
+## Questions for the owner
+
+### Question 1 — What should Copy URL copy?
+
+Your images are private. Today only you, signed in, can see one, and every address Inflozo makes for an image stops working within minutes. So there is no lasting address to copy, and Copy URL needs your choice.
+
+**Example:** you press Copy URL on `harbour.jpg` and paste it into a message to your designer. With option 1 they open it for the next 7 days. With option 2 they see a sign-in page.
+
+1. **A link anyone can open for 7 days, after which it stops working. (RECOMMENDED)** The message after copying says so. Your images stay private unless you share one, and the link points at that exact file, so a replace makes it stop within a day.
+2. **A link to the image inside Inflozo.** Only you, signed in, can open it, and it always shows the current file.
+3. **A permanent public link.** Anyone with it can see the image for good, and it always shows the current file. Inflozo then serves your images to whoever holds the link, which we avoid for live sites: those carry their images inside the theme.
+4. **Leave Copy URL out**, and keep Download.
+
+**Ruled:** _(awaiting the owner)_
+
+### Question 2 — Two buttons named "Replace" do different things
+
+In the editor, an image row's **Replace** picks a different image for that one spot. In an image's details on the Assets page, the design also says **Replace**, but that one swaps the file inside the image, so every project using it changes. You asked for one name per thing (R-170). This is the same word for two things.
+
+**Example:** on the Assets page you press Replace on your logo, expecting to change it on one site, and it changes on all three.
+
+1. **The details button says "Replace file"; the editor keeps "Replace". (RECOMMENDED)**
+2. **Keep "Replace" in both places**, as the designs draw them.
+3. **The editor's becomes "Change"**, and the details keep "Replace".
+
+**Ruled:** _(awaiting the owner)_
+
+### Question 3 — Where do you test that a replaced image shows up in every project?
+
+No section you can add to a real project takes one of your own images until the header logo in Story 9.1. That is the same reason the delete test moved there (R-328). This story proves the replace by automatic tests. In your own test you will see the image keep its projects and change its file.
+
+**Example:** in Story 9.1 you put your logo in the header of two projects. You replace the logo's file on the Assets page, and both editors show the new logo. After Ship it, so does the live site.
+
+1. **Move that hand test to Story 9.1, word for word, next to the two already there (R-309, R-328). (RECOMMENDED)** The table below would go into its card and Epic 9's list.
+2. **Keep it here**, and build a test-only section that takes an image, for planted projects only.
+3. **Don't hand-test it.** The automatic tests are enough.
+
+**Ruled:** _(awaiting the owner)_
+
+## The hand test that would move to Story 9.1 (Question 3, option 1)
+
+It runs on a header from Story 9.1 that shows its own logo, on the real site after that story's Deploy, on a laptop at full width:
+
+| # | URL | Screen | What to do | Dummy data | What you should see |
+|---|-----|--------|------------|------------|---------------------|
+| 1 | `https://app.inflozo.com/projects/<project A's id>`, then project B's | Editor | In two projects, click a header from Story 9.1 that shows its own logo, and choose the same uploaded image as its **Logo**. | `harbour.jpg` | Both canvases show the harbour. |
+| 2 | `https://app.inflozo.com/assets` | Assets | In another tab, click the harbour. Press **Replace file** and pick another image. | `lighthouse.jpg` | The details list both projects. The picture becomes the lighthouse. |
+| 3 | each editor's tab | Editor | Click back into each tab. | — | Both logos are the lighthouse. |
+| 4 | project A | Deploy | Press **Deploy**, choose `ghost6.inflozo.com`, then **Run checks** and **Ship it**. Open the live site. | — | The live site's logo is the lighthouse. |
+
+## Owner's manual test
+
+**Before you start:** these steps use a test account that Deploy plants on your go: `umngkmr+replace85@gmail.com`. Its sign-in email comes to your own inbox. It holds `harbour.jpg` and `street.jpg`, both uploaded through the app, and two projects, **Orbit Weekly** and **Field Notes**, whose pages use `harbour.jpg`. The files to pick are in `~/Downloads/inflozo-images/` on this computer. The story is live at `https://app.inflozo.com` (`<deployment, filled at Deploy>`). The steps assume the recommended answer to each question; a different ruling changes the words in steps 4 and 6.
+
+1. **URL:** `https://app.inflozo.com/sign-in`. **Do:** sign out of your own account first (your name at the bottom of the side menu → **Sign out**). Then sign in and open the link that arrives. **Type:** `umngkmr+replace85@gmail.com`. Then go to
+   `https://app.inflozo.com/assets`. **See:** two photos. Moving the mouse over the harbour (boats) shows "Used in 2 projects".
+2. **URL:** `https://app.inflozo.com/assets`. **Do:** click the harbour. **See:** a window with the photo on the left. On the right:
+   - "harbour.jpg" with a pencil;
+   - Format "WebP" with a green "optimized from JPG";
+   - a size in KB, with "1.3 MB" crossed out;
+   - Dimensions, and Uploaded with today's date;
+   - "USED IN 2 PROJECTS", listing **Orbit Weekly** and **Field Notes**;
+   - the buttons **Copy URL**, **Download**, **Replace file** and **Delete**.
+3. **Screen:** the same window. **Do:** press **Download**. **See:** "Preparing…" for a moment, then `harbour.webp` in your Downloads folder. It opens as the boats.
+4. **Screen:** the same window. **Do:** press **Copy URL**. **See:** "Copied. Anyone with this URL can see the image for 7 days." **Do:** open a private window, paste the URL into the address bar and press Enter. **See:** the boats, with no sign-in.
+5. **Screen:** the same window. **Do:** click the name, select it all, type the new name, and press Enter. **Type:** `boats.jpg`. **See:** the window's title says `boats.jpg`. Press **×**: the tile says `boats.jpg` too.
+6. **Screen:** Assets. **Do:** click the boats again and press **Replace file**. **Pick:** `lighthouse.jpg`. **See:**
+   - "Replacing…", then the picture is the lighthouse;
+   - the size and dimensions change, and Uploaded adds "· replaced" with today's date;
+   - the name is still `boats.jpg`, and the list still shows both projects;
+   - the sentence "boats.jpg is replaced. Your projects show the new image now, and your live sites after their next ship."
+   Close the window: the tile is the lighthouse and still says "Used in 2 projects", and the number under Assets in the side menu has moved a little.
+7. **Screen:** Assets. **Do:** click the street photo and press **Replace file**. **Pick:** `lighthouse.jpg` again. **See:** "lighthouse.jpg is already in your library, as boats.jpg." The street photo stays as it was.
+8. **Screen:** the boats' window. **Do:** click **Orbit Weekly** in its list. **See:** Orbit Weekly's editor opens.
+9. **URL:** `https://app.inflozo.com/assets`. **Do:** press **Upload** and pick `photo.jpg`. When "Optimized: 4.2 MB → …" appears at the bottom, press **View**. **See:** photo.jpg's window, with "optimized from JPG" and "4.2 MB" crossed out, as in the design.
