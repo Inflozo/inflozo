@@ -5515,7 +5515,10 @@ image's hash, so no browser keeps the old picture, and an open editor learns of 
 renames, as its pencil draws. The owner ruled all three questions option 1 (2026-12-09):
 - Copy URL copies a link anyone can open for 7 days (**R-329**);
 - S10d's button says **Replace file** while the editor's keeps **Replace** (**R-330**);
-- the hand test of a replace reaching every project's canvas and the live site moved to Story 9.1, word for word (**R-331**).)*
+- the hand test of a replace reaching every project's canvas and the live site moved to Story 9.1, word for word (**R-331**).
+
+At the Review the same day, Question 4, option 1: a library over its space still swaps an image's file for one no bigger, which frees room and never takes
+it (**R-332**, `replace_asset`'s test, migration `20261209120300`).)*
 
 **FRs:** FR-K6. · **Frame:** `S10 Assets.dc.html` S10d. · **Owner test:** yes.
 

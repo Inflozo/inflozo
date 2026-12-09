@@ -190,6 +190,9 @@ Five layers: four read the code and the spec, and the fifth ran on the real serv
 - [x] [Review][Decision] Medium: a library already OVER its space (after a downgrade) can upload a smaller replacement, and is then refused with "needs
   -50 KB more". `sign` lets a file no bigger than the old one through, while `replace_asset` still refuses any total over the plan. The spec's own two rules
   disagree here ("room for what it adds, and no more" against "the total … within the plan") → Question 4. A library at exactly its space is unaffected.
+  **Ruled option 1 (R-332):** `replace_asset` now fits a file no bigger than the old one at any total (migration `20261209120300`, applied to production
+  first, R-99). The RLS gate's block (10) covers it: smaller, then the same weight, over the cap, then one byte bigger refused. It aborted with the
+  migration withheld.
 - [x] [Review][Patch] Medium: pressing Escape twice closed S10d in the middle of a replace, and 8.4's delete window in the middle of a delete. A page may
   refuse only one Escape per real press (Chromium's close watcher), so the second closed the window, and how it ended was never said. A window doing work
   now reopens itself. Two journeys press Escape twice while the work is held [`image-details.tsx`, `delete-image.tsx`, `assets.spec.mjs`]
@@ -483,6 +486,17 @@ What run 3's 8.5 lines returned:
       `content-security-policy: default-src 'none'; sandbox`, `x-content-type-options: nosniff`. Storage itself serves it as a download, under a policy
       that runs nothing. The blind reviewer's concern, that code inside an SVG could run from a shared link, is closed by that header. It also means a
       shared logo downloads rather than displays (AD-32 says so).
+- **R-332's Schema** (Question 4, option 1, ruled in the session), pushed alone, before anything that relies on it (R-99):
+  - `bash supabase/tests/run-rls-gate.sh` with `20261209120300_asset_replace_shrinks.sql`: exit 0, and block (10) prints `PASS (8.5, R-332)`. That block
+    replaces with a smaller file and then one of the same weight at 201 against a cap of 100 (both `{"replaced": true, "used": 170}`), and refuses one byte
+    bigger, moving nothing.
+  - **The control:** with the migration withheld, and the committed SCHEMA.sql as the architecture so the schema comparison still matches, the gate exits 3
+    at that block: `a smaller file over the cap answered {"used": 201, "replaced": false}`.
+  - **The apply, on the owner's go in the session,** through `SUPABASE_DB_POOLER_URL` in one transaction (the key read inside the process). Before it,
+    production's `replace_asset` lacked the new test. Afterwards:
+    - its `prosrc` equals the file's body; it is not a definer; EXECUTE belongs to `postgres` and `service_role` alone;
+    - still 7 of 7 rows hold `renditions ->> 'original' = path`;
+    - an anonymous PostgREST call by name, with `SUPABASE_PUBLISHABLE_KEY`, gets 401 `42501`, so the schema cache knows the function.
 - **Not touched:** Resend, Dodo and T1. No real project can place an image before Story 9.1 (Question 3, R-331).
 
 ## Questions for the owner
@@ -539,7 +553,8 @@ replace one."
    small database change, pushed and applied first (R-99), and then the code. A bigger file is still refused while over.
 2. **Over its space, nothing is replaced until images are deleted.** The refusal comes before anything is sent, with the sentence above. Code only.
 
-**Ruled:** _(awaiting the owner)_
+**Ruled: option 1 (owner, 2026-12-09).** R-332: a file no bigger than the one it replaces always goes through, even over the space; a bigger one is
+refused while over. `replace_asset`'s test changes (migration `20261209120300`, applied first, R-99); `sign` already lets such a file through.
 
 ## The hand test that moved to Story 9.1 (Question 3, R-331)
 

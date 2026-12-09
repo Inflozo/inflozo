@@ -2130,14 +2130,15 @@ grant  execute on function public.uncounted_asset_objects(timestamptz, int) to s
 --
 -- `replace_asset(p_id, p_row, p_cap)`: a replace's one write, in `add_asset`'s shape and under ITS lock key, so a replace and an
 -- upload at the same moment cannot both take the last of the room. The row `for update` where the id is `p_id` and the owner is
--- `p_row.user_id`, or {"gone": true}. It fits when the total minus the old row's `stored_bytes` plus the new one's is within the
--- cap (exactly the cap fits), or {"replaced": false, "used"}, the total as it stands. Then the files' columns move,
+-- `p_row.user_id`, or {"gone": true}. It fits when the new files weigh no more than the old (R-332, Story 8.5's Review: a library
+-- over its cap still swaps a file for one no bigger, which frees room), or when the total minus the old row's `stored_bytes` plus
+-- the new one's is within the cap (exactly the cap fits); otherwise {"replaced": false, "used"}, the total as it stands. Then the files' columns move,
 -- `renditions_version` goes back to its default and `replaced_at` is stamped: {"replaced": true, "used"}. The id, name, owner and
 -- `created_at` stay, and `asset_usages` is not touched, because the image is the same image. A hash another of the account's
 -- images holds is 23505. The old files are the nightly pass's: no row names them any more (AD-32). Since 8.5 `add_asset` (§16)
 -- also inserts `source_mime` and `source_bytes`.
 --
--- Mirrors `supabase/migrations/20261209120200_asset_replace.sql`.
+-- Mirrors `supabase/migrations/20261209120200_asset_replace.sql`, and `20261209120300_asset_replace_shrinks.sql` (R-332).
 create or replace function public.replace_asset(p_id uuid, p_row jsonb, p_cap bigint)
 returns jsonb
 language plpgsql security invoker set search_path = public as $$
@@ -2154,7 +2155,7 @@ begin
   end if;
 
   select coalesce(sum(stored_bytes), 0) into v_used from public.assets where user_id = v_row.user_id;
-  if (v_used - v_old.stored_bytes + v_row.stored_bytes <= p_cap) is not true then
+  if (v_row.stored_bytes <= v_old.stored_bytes or v_used - v_old.stored_bytes + v_row.stored_bytes <= p_cap) is not true then
     return jsonb_build_object('replaced', false, 'used', v_used);
   end if;
 

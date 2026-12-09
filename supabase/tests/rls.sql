@@ -4014,4 +4014,30 @@ do $$ begin
     raise exception 'FAIL (8.5): replace_asset no longer takes the account''s lock before it adds up'; end if;
   raise notice 'PASS (8.5): the rename landed alone; replace_asset is the service role''s, an invoker, and locks before it adds up';
 end $$;
+
+-- (10) R-332 (Story 8.5's Review): a library OVER its cap still swaps an image's file for one no bigger, which frees room and never takes
+-- it; one byte bigger is refused and moves nothing. A's two images weigh 151 + 50 = 201, against a cap of 100. With 20261209120300
+-- withheld the first call answers {"replaced": false} and this block ABORTS.
+set role service_role;
+do $$
+declare
+  a constant uuid = '85858585-8500-0000-0000-000000000001';
+  one constant uuid = '85858585-8501-0000-0000-000000000001';
+  file jsonb = jsonb_build_object('user_id', a, 'bytes', 90, 'mime', 'image/webp', 'w', 900, 'h', 600, 'source_mime', 'image/jpeg', 'source_bytes', 300);
+  r jsonb;
+begin
+  r = public.replace_asset(p_id => one, p_row => file || jsonb_build_object('stored_bytes', 120, 'hash', 'h85a', 'path', a || '/10/original.webp',
+        'renditions', jsonb_build_object('original', a || '/10/original.webp')), p_cap => 100);
+  if r is distinct from '{"replaced": true, "used": 170}'::jsonb then raise exception 'FAIL (8.5, R-332): a smaller file over the cap answered %', r; end if;
+  r = public.replace_asset(one, file || jsonb_build_object('stored_bytes', 120, 'hash', 'h85b', 'path', a || '/11/original.webp',
+        'renditions', jsonb_build_object('original', a || '/11/original.webp')), 100);
+  if r is distinct from '{"replaced": true, "used": 170}'::jsonb then raise exception 'FAIL (8.5, R-332): a file of the same weight over the cap answered %', r; end if;
+  r = public.replace_asset(one, file || jsonb_build_object('stored_bytes', 121, 'hash', 'h85c', 'path', a || '/12/original.webp',
+        'renditions', jsonb_build_object('original', a || '/12/original.webp')), 100);
+  if r is distinct from '{"replaced": false, "used": 170}'::jsonb then raise exception 'FAIL (8.5, R-332): a bigger file over the cap answered %', r; end if;
+  if not exists (select 1 from public.assets where id = one and hash = 'h85b' and stored_bytes = 120 and path = a || '/11/original.webp') then
+    raise exception 'FAIL (8.5, R-332): a refused replace over the cap moved the row'; end if;
+  raise notice 'PASS (8.5, R-332): over the cap, a file no bigger replaces and frees room; one byte bigger is refused and moves nothing';
+end $$;
+reset role;
 delete from auth.users where id in ('85858585-8500-0000-0000-000000000001','85858585-8500-0000-0000-000000000002');

@@ -7026,7 +7026,9 @@ and the link points at that exact file, so a replace makes it stop within a day.
 - **Why it was a question.** FR-K6 asks for Copy URL. But no bucket is public, and every browser read is a short-lived signed URL (AD-32, AD-13), so no image
   has a lasting address to copy.
 - **The rule.** Copy URL signs the image's `original` for `SHARE_LINK_DAYS` (7) days, only when the customer presses it. The message says who can open it and for
-  how long. A replace or a delete ends the link, because the link names that file. This is the one signed URL that is not short-lived.
+  how long. A replace or a delete ends the link, because the link names that file. This is the one signed URL that is not short-lived. *(Story 8.5's
+  Review, executed on production: a delete ends it within a minute, because Storage's CDN serves its copy for a few seconds more (31 s, as run); a replace
+  ends it within a day, when the nightly pass takes the old file.)*
 - **Declined.** Option 2, a link only its signed-in owner opens. Option 3, a permanent public link, which would have Inflozo serving images to whoever holds the
   link. Option 4, no Copy URL.
 - Targets:
@@ -7065,6 +7067,23 @@ Epic 9's list. (RECOMMENDED)"*
   - ✅ Story 8.5's spec (Question 3's Ruled line, the moved table);
   - ✅ `epics.md`: Story 8.5's card, Story 9.1's card (the hand test word for word), Epic 9's preamble list;
   - ✅ `epic-8-context.md`.
+
+**R-332 — Over its space, a library still swaps an image's file for one no bigger.** Story 8.5's Review, Question 4, ruled **option 1** (owner, 2026-12-09,
+in his words *"1"*): *"A file no bigger than the one it replaces always goes through, even over the space. (RECOMMENDED) It can only free space, never take it."*
+
+- **Why it was a question.** A library can be over its space, after a downgrade, because Inflozo never deletes for the customer (FR-K3). Story 8.5's spec said
+  both "a replace needs room for what it adds, and no more" and "it fits when the total minus the old plus the new is within the plan", and those two disagree
+  once a library is over. As built, `sign` let a smaller file through, `replace_asset` then refused it, and the customer read "needs -50 KB more".
+- **The rule.** `replace_asset` fits a replace when the new files weigh no more than the old (`stored_bytes`), or when the total minus the old plus the new is
+  within the plan. A bigger file is refused while that sum passes the plan, as before. Uploads over the space stay refused (FR-K3).
+- **Declined.** Option 2, nothing replaced over the space until images are deleted.
+- Targets:
+  - ✅ this entry;
+  - ✅ Story 8.5's spec (Question 4's Ruled line, the Review Findings);
+  - ✅ `supabase/migrations/20261209120300_asset_replace_shrinks.sql`, applied to production through the pooler on the owner's go and read back; `SCHEMA.sql`
+    §17; `RLS-TEST.sql` block (10) and its copy;
+  - ✅ `epics.md`: Story 8.5's card; `prd.md` FR-K3, a dated note; `epic-8-context.md`;
+  - ☐ `asset-upload.test.ts`' fake `replace_asset` and its test, and the walk's step — Story 8.5's Review, the commit after this one.
 
 ## B · Approved decisions superseded by this session
 
