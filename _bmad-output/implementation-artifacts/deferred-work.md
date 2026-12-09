@@ -11666,7 +11666,7 @@ reason: the token block is one emitter line that moves every design's photograph
 
 plain: If you close the tab half-way through an upload, the part already sent stays in our storage but not in your library, so it does not count against
   your storage limit and you cannot delete it. Someone technical could also do it on purpose, to store files for free.
-status: open
+status: done 2026-12-09 (Story 8.3)
 severity: medium
 origin: Story 8.1's Create (2026-12-08). The objects are written before the row (AD-32, the bytes never crossing a function), and the `assets_owner` Storage
   policy lets a signed-in owner write to their own folder with no row at all; FR-K3's meter counts `assets.stored_bytes` alone.
@@ -11683,8 +11683,11 @@ resolution: Story 8.3's Dev (2026-12-09), its five ways by name (the spec's Desi
   by a hand-made call: ACCEPTED — what is stored is what is counted (`stored_bytes`, from Storage's own listing), the type is checked before
   the row, and it reaches only its sender's own theme. (4) The 300 an hour, counted by rows their owner may delete: ACCEPTED — the space is
   the limit that matters now, decided where the row is written (`add_asset`). (5) A token whose session was ended: CLOSED with (2) — it
-  reaches nothing in Storage, and the app's routes ask Supabase (`currentUser()`). Open until the Review applies the drop and the walk
-  proves (2) and (5) on production.
+  reaches nothing in Storage, and the app's routes ask Supabase (`currentUser()`). PROVEN ON PRODUCTION at the Review (2026-12-09): the drop applied
+  through the pooler once the Review's own deployment was READY (`cb929a6f`), read back (`storage.objects` holds `suggestion-images`' two policies alone),
+  then `run-verify-assets.mjs` with `AFTER_DROP=1` on `app.inflozo.com`, 215 PASS 0 FAIL: the account's own live token was refused a write, an overwrite,
+  a list, a read and a delete in its own folder, the app's own upload landed and its tile opened (the control), and signed out everywhere its old token
+  was 401 at `/assets/upload`, a redirect to sign-in at `/canvas`, and reached nothing in Storage. What (3) and (4) leave is DW-440's.
 reason: nobody but the owner has an account before launch, deleting an account empties its folder, and what counts as room used is 8.3's to decide.
 
 ## Deferred from: spec-8-1-upload-optimise-and-sanitise's owner test (2026-12-08)

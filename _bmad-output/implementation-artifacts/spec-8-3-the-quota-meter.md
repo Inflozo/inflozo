@@ -272,7 +272,7 @@ nightly job. Resend, Dodo and T1 are not touched.
   the page to settle, twelve of twelve passed; the control without it passed twelve of twelve that time too, so the force is weak evidence and CI is the proof.
 - **Supabase, production, read-only through `SUPABASE_DB_POOLER_URL` on the owner's go in the session:** the three functions are there with Schema's grants
   (`add_asset` and `uncounted_asset_objects` the service role's, `assets_used` `authenticated`'s; only `uncounted_asset_objects` a definer); `assets_owner` is still
-  there (all, `authenticated`), with `suggestion-images`' two; the bucket is private; 6 rows, 21 files, 1 file a day old no row names. All 6 rows have
+  there before the Review's apply (all, `authenticated`), with `suggestion-images`' two; the bucket is private; 6 rows, 21 files, 1 file a day old no row names. All 6 rows have
   `renditions ->> 'original' = path` (DW-439).
 - **Supabase Storage, production:** a link the service role signed for an upload carries a token whose `exp − iat` is 7200 s, two hours, as `STALE_UPLOAD_MS`'s
   comment says; signing wrote nothing (the folder lists empty, the control).
@@ -281,8 +281,23 @@ nightly job. Resend, Dodo and T1 are not touched.
   token reads its own asset folder`). `asset-upload.test.ts`'s two new lines red against the Dev code, and the Pro line red with Free's limit planted; the
   wiring test red with the layout's lenient plan planted; the new picker journey red with its refocus taken out. `pnpm check` exit 0, `pnpm build` exit 0,
   `assets.spec.mjs` whole 33 passed; `doc-audit.py --check` twice, PASS.
-- **Held for the Review's own deployment, on the owner's go in the session:** `20261209120100` applied through the pooler and read back, then `run-verify-assets.mjs`
-  with `AFTER_DROP=1` on `app.inflozo.com` — results in the next Review commit.
+- **The Review's own deployment** (`cb929a6f`, `dpl_367rJaga7TV7DRhVoXfRp1oQsPVQ`): CI run 48239787281 green (`check`, `rls`, `deploy`), READY 06:27:03Z on
+  `app.inflozo.com`, `inflozo.com` and `www.inflozo.com` (Vercel's own record, `VERCEL_TOKEN`). The Dev head `267391bd` was never deployed.
+- **`20261209120100_assets_server_only.sql`, applied to production after that, at about 06:28Z, through `SUPABASE_DB_POOLER_URL` on the owner's go in the session.**
+  Read back: `storage.objects` holds `suggestion_images_owner_manage` and `suggestion_images_owner_write` alone; `assets_owner` is gone; the bucket is private.
+- **`run-verify-assets.mjs` with `AFTER_DROP=1`, on `app.inflozo.com` and the hosted Supabase (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`,
+  read inside the launcher's process): 215 PASS, 0 FAIL, first run.** Users 29 before and after, its two accounts' rows and files gone. New at the Review:
+  - its own live token, in its own folder: write and overwrite "new row violates row-level security policy", list 0, read and signed read "Object not found",
+    delete 0 — and the counted file still there, unchanged (the service role's listing, the control);
+  - the control: the app's own upload landed and its tile opened;
+  - signed out everywhere: its old token 401 at `/assets/upload`, 303 to `/sign-in` at `/canvas`, and nothing listed in Storage.
+  - and on this version, again: the meter against `assets_used()` on `/assets`, `/sites` and `/`; "wide.jpg needs 80 KB, and you have 20 KB left.", nothing
+    sent; "99.9 MB of 100 MB" after the smaller one; "312 MB of 100 MB" over; axe at 1440, 834 and 390 with nothing found and nothing off the side. The
+    photographs (`full-1440.png`): the greyed Upload in sunk paper and faint ink beside D4b's card.
+- **The real-infra layer, read-only, alongside it:** the three functions' bodies match the migration and their grants hold (as `anon` each is `42501`, against
+  `404 PGRST202` for a name that does not exist); the `assets` bucket lists nothing and serves nothing to no session; `POST /assets/upload` signed out 401,
+  `/canvas` signed out 303 to sign-in, `/api/cron/prune-artifacts` with no secret or a wrong one 401 (a path that is not a job, 404). 14 rows then, all with
+  `original` = `path`. The one file a day old that no row names is a 0-byte `.emptyFolderPlaceholder` of 2026-09-05: the nightly pass's first, at 06:50Z.
 
 ## Owner's manual test
 
