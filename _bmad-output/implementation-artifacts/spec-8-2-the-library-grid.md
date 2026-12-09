@@ -2,9 +2,9 @@
 title: 'Story 8.2 — The library grid'
 type: 'feature'
 created: '2026-12-08'
-status: 'in-review'
+status: 'done'
 baseline_commit: '89f99c1088014c2492773d5ce7840e6554b37e84'
-owner_test: pending
+owner_test: passed
 review_loop_iteration: 0
 context: ['{project-root}/_bmad-output/implementation-artifacts/epic-8-context.md']
 ---
@@ -275,3 +275,17 @@ name and its type: a photo file (JPG, PNG or WebP), or an SVG, which is the draw
    row says `harbour.jpg` and its size.
 7. **URL:** `https://app.inflozo.com/controls`. **Do:** press **Replace** again and drag `lighthouse.jpg` from the folder onto the box. **See:** its line counts up, then the lighthouse becomes the section's
    picture. **URL:** `https://app.inflozo.com/assets`. **See:** it is the first image there too.
+
+## Owner's test findings
+
+**Owner's test (owner, 2026-12-09): passed.** The owner replied *"passed"* on the deployed site, `https://app.inflozo.com`. No findings.
+
+**What Vercel's request rows showed before the record** (`VERCEL_TOKEN`, `VERCEL_TEAM_ID`, read only; times UTC, 2026-12-09; desktop Chrome), all on `dpl_8bBjMJPVHFPpHZTFEKv8XWN5FLc4`:
+- **Step 1:** on `/assets` at 03:15:22, then the four images' own tiles.
+- **Steps 2 to 4:** nothing sent, which is how the filter, the sort and the search are built, so they are recorded on the owner's word.
+- **Step 5:** one upload at 03:16:31, two `POST /assets/upload`, both 200. The harbour's tile is first asked for at 03:16:41.
+- **Step 6:** `/controls` at 03:17:00; the picker reads the library at 03:17:32; the harbour is drawn in the section at 03:17:42.
+- **Step 7:** the picker reads it again at 03:17:56; the lighthouse's upload at 03:18:00, both `POST`s 200, drawn in the section at 03:18:04; `/assets` at 03:18:16.
+- The words on screen are recorded on the owner's word.
+
+His six images stay in his library, and deleting comes with Story 8.4. Nothing to clean up.
