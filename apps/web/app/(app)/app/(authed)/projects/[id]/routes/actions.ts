@@ -381,8 +381,8 @@ export async function deleteTemplate(_previous: RoutesResult | null, formData: F
     // the doc goes back first: a template that stays keeps its design
     if (held) {
       const back = await sb.from('project_templates').upsert({ project_id: id, user_id: user.id, template_key: key, doc }, { onConflict: 'project_id,template_key' })
+      // the rewrite scheduled when the doc was dropped runs after the answer, so it reads what this put back (8.4's Review)
       if (back.error) console.error('projects/routes: the template\'s doc could not be put back', { code: back.error.code })
-      else reindex(sb, id)
     }
     return failed('template delete failed', error?.code)
   }

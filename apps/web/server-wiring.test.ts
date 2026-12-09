@@ -985,4 +985,9 @@ test('Story 8.4: every file that writes `project_templates`, or sends `sync_proj
   const sync = code(readFileSync(SYNC, 'utf8'))
   assert.ok(writes(sync) && reindexes(sync))
   assert.equal(reindexes(sync.replace(/after\(\(\) => rewriteUsages\([^)]*\)\)/, 'void 0')), false, 'control: the rule does not fire with the call removed')
+  // 8.4's Review: and only after a save that wrote docs, on the answer's own path — a flipped guard, or the call moved past the answer,
+  // is red here, since no test runs the route itself (the walk does, on the hosted project, R-82)
+  const guarded = /if \(answer\.applied && written\.length > 0\) after\(\(\) => rewriteUsages\(supabase, projectId\)\)\s*return json\(answer\.applied \? 200 : 409/
+  assert.match(sync, guarded)
+  assert.doesNotMatch(sync.replace('if (answer.applied && written', 'if (!answer.applied && written'), guarded, 'the control: a flipped guard is red')
 })

@@ -5710,6 +5710,9 @@ logo header with an owner's asset id over a fake `assets` table and bucket. It a
 moves `inputsHash`, that `tooBig` is the guard's verdict over the budget, and that after `loadPictures` the compile ships the
 `assets/images/…` files. Each assertion is red under its planted reversion.
 
+**And** *(given an owner by Story 8.4's Review, 2026-12-09)* an open editor whose page shows the customer's logo asks whether its images still
+exist only when the tab or window is come back to — once per return — and never when focus merely moves between the canvas and the panel (DW-441).
+
 *(For this story's Create, from Story 8.2's Review, 2026-12-09: `/pilots` hands its panel no image library, so a design's image field is not drawn there; hand it one, as
 `/controls` does. And in a list, the panel knows an item by its place: an image uploaded into one while an undo moves the items would land in another, so the first design with an image
 in a list keys the item.)*

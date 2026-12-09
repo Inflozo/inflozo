@@ -3,7 +3,6 @@ import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
 import { NextRequest } from 'next/server.js'
 import { IDS_AT_ONCE } from './lib/assets.ts'
-import { storageBytes } from './lib/plan.ts'
 
 /* STORY 8.4 — THE USAGE INDEX AND THE DELETE, over a fake Supabase that holds EVERY account's rows and files and hides none of them from
    the service role, while a session sees its own alone (RLS) — so a call that forgot whose it is would reach another's. The real code
@@ -111,8 +110,10 @@ const client = (who: string | null) => ({
         remove: async (paths: string[]) => {
           log.push(`storage:remove ${[...paths].sort().join(' ')}`)
           if (failing.has('storage:remove')) return { data: null, error: { name: 'StorageUnknownError', message: 'boom' } }
-          // a name Storage does not hold, said as some Storage versions say it
-          if (failing.has('storage:missing')) return { data: null, error: { name: 'StorageApiError', message: 'Object not found', statusCode: '404' } }
+          // names Storage does not hold, answered as the hosted project answered them at 8.4's Dev: no error, nothing removed
+          if (failing.has('storage:missing')) return { data: [], error: null }
+          // any error is a failure, a "not found" one too (8.4's Review): "Bucket not found" is no delete
+          if (failing.has('storage:nobucket')) return { data: null, error: { name: 'StorageApiError', message: 'Bucket not found', statusCode: '404' } }
           for (const p of paths) files.delete(p)
           return { data: paths.map((name) => ({ name })), error: null }
         },
@@ -230,12 +231,11 @@ test('the window’s check: the index’s projects, and those this browser names
   assert.equal((await quietly(() => answerUsage(session(A), PIC, []))).status, 502)
 })
 
-const FREE = storageBytes('free')
 const world = (who: string, remove = removeFiles) => ({ db: session(who), userId: who, plan: async () => 'free' as const, remove })
 
 test('the delete: every file its row names, then the row and its index rows, then the space as it stands', async () => {
   reset()
-  save(P1, A, { home: doc(instance('Hero', { picture: PIC })) })
+  save(P1, A, { home: doc(instance('Hero', { picture: PIC }), instance('Post Header', { picture: STREET })) })
   await rewriteUsages(session(A), P1)
   log = []
   const done = await answerDelete(world(A), PIC)
@@ -243,8 +243,9 @@ test('the delete: every file its row names, then the row and its index rows, the
   assert.deepEqual(log, [`storage:remove ${[`${A}/${PIC}/400.webp`, `${A}/${PIC}/800.webp`, `${A}/${PIC}/original.webp`].join(' ')}`, 'assets:delete'], 'the files before the row (AD-32)')
   assert.ok(!db.assets.some((r) => r.id === PIC))
   assert.ok(![...files.keys()].some((f) => f.includes(PIC)))
-  // the cascade is Postgres'; here, that nothing else of the index is touched
-  assert.ok(FREE > 100)
+  // the cascade to its index rows is Postgres' (the walk reads them gone on the hosted project); the log above is every write, so here
+  // nothing else of the index was touched — and another image's row is still there
+  assert.ok(db.asset_usages.some((r) => r.asset_id === STREET && r.project_id === P1), 'another image\'s row in the same project is untouched')
 })
 
 test('the folder guard: a file its row names outside the caller’s own folder is never removed', async () => {
@@ -276,7 +277,10 @@ test('a delete that fails: the files refused keep the row; files removed and the
   failing = new Set(['assets:delete'])
   assert.equal((await quietly(() => answerDelete(world(A), PIC))).status, 502)
   assert.ok(db.assets.some((r) => r.id === PIC) && ![...files.keys()].some((f) => f.includes(PIC)), 'the files went, the row did not')
-  // the second press: Storage no longer holds them, and says so — which is done, not a failure
+  // the second press: Storage no longer holds them, and says so with no error — which is done, not a failure
+  failing = new Set(['storage:nobucket'])
+  assert.equal((await quietly(() => answerDelete(world(A), PIC))).status, 502, 'the control: an error that says "not found" is still a failure')
+  assert.ok(db.assets.some((r) => r.id === PIC), 'and the row stays')
   failing = new Set(['storage:missing'])
   assert.equal((await answerDelete(world(A), PIC)).status, 200)
   assert.ok(!db.assets.some((r) => r.id === PIC))

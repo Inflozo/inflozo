@@ -435,7 +435,7 @@ const OTHER = '6f1c2b0a-0000-4000-8000-00000000c0de'
 const PICTURED = { id: 'a4/77', contentSchema: { hero: { type: 'image', label: 'Hero' }, 'logos[].src': { type: 'image', label: 'Logo' }, title: { type: 'text', label: 'Title' } } } as unknown as SectionRegistryEntry
 const pictureDoc = (content: Record<string, unknown>, over: Record<string, unknown> = {}) => ({ schemaVersion: 1, instances: [{ instanceId: `pic-${++n}-x9q`, layerName: 'P', designId: 'a4/77', content, controls: {}, data: {}, darkOverrides: {}, hidden: false, ...over }] }) as never
 
-test('7.29 pictureIdsIn: the image props\' ids of the VISIBLE sections, each with the file that first places it — an array item\'s too; a hidden section, a pool picture, a text that looks like an id, an uppercase id and an unknown design are never read', () => {
+test('7.29 pictureIdsIn: the image props\' ids of the VISIBLE sections, each with every file that places it (8.4\'s Review) — an array item\'s too; a hidden section, a pool picture, a text that looks like an id, an uppercase id and an unknown design are never read', () => {
   const ids = pictureIdsIn([
     { key: 'site', doc: pictureDoc({ hero: PIC }) },
     { key: 'home', doc: pictureDoc({ hero: PIC, logos: [{ src: OTHER }, { src: 'feature-03' }] }) },
@@ -443,7 +443,7 @@ test('7.29 pictureIdsIn: the image props\' ids of the VISIBLE sections, each wit
     { key: 'tag-paged', doc: pictureDoc({ title: THEIRS, hero: PIC.toUpperCase() }) },
     { key: 'home', doc: pictureDoc({ hero: THEIRS }, { designId: 'a4/99' }) },
   ], (id) => (id === 'a4/77' ? PICTURED : undefined))
-  assert.deepEqual([...ids], [[PIC, 'default.hbs'], [OTHER, 'home.hbs']])
+  assert.deepEqual([...ids], [[PIC, ['default.hbs', 'home.hbs']], [OTHER, ['home.hbs']]])
 })
 
 /** the `assets` table as Postgres answers the service role scoped by `user_id`: only that owner's rows, of the ids asked */
@@ -487,7 +487,7 @@ const ALL_OBJECTS: Record<string, Uint8Array | null> = Object.fromEntries(['h-40
 test('7.29 readPictures: the owner\'s rows only — a stranger\'s id is never read nor downloaded; the fixed set\'s objects come down byte for byte, an extra key ignored, and only when `download` is asked (the Review); no id, no query', async () => {
   const log: string[] = []
   const theirs = row({ id: THEIRS, user_id: STRANGER, renditions: { original: `${STRANGER}/t.webp` } })
-  const read = await readPictures(assetsDb([row(), theirs], ALL_OBJECTS, log), { userId: OWNER, ids: new Map([[PIC, 'home.hbs'], [THEIRS, 'home.hbs']]) })
+  const read = await readPictures(assetsDb([row(), theirs], ALL_OBJECTS, log), { userId: OWNER, ids: new Map([[PIC, ['home.hbs']], [THEIRS, ['home.hbs']]]) })
   assert.deepEqual(log.filter((l) => l.startsWith('assets:')), [`assets: user_id=${OWNER} ids=${PIC},${THEIRS}`], 'one read, scoped to the owner')
   assert.deepEqual(Object.keys(read.pictures), [PIC], 'the stranger\'s id is no row, so it is unset')
   // Story 8.4 — and it is missing, with its file: the run blocks on it rather than ship the spot empty
@@ -509,19 +509,19 @@ test('7.29 readPictures: the owner\'s rows only — a stranger\'s id is never re
 test('7.29 the guard (R-311): the originals over the zip\'s budget → tooBig, naming the image and the file that places it, and NOTHING downloaded; the control one byte under downloads', async () => {
   const log: string[] = []
   const big = row({ display_name: 'Huge logo', bytes: THEME_BUDGET.zip + 1, stored_bytes: THEME_BUDGET.zip * 2 })
-  const read = await readPictures(assetsDb([big], ALL_OBJECTS, log), { userId: OWNER, ids: new Map([[PIC, 'default.hbs']]) })
+  const read = await readPictures(assetsDb([big], ALL_OBJECTS, log), { userId: OWNER, ids: new Map([[PIC, ['default.hbs']]]) })
   assert.deepEqual(read.tooBig, { over: 'zip', size: THEME_BUDGET.zip + 1, limit: THEME_BUDGET.zip, top: [{ kind: 'image', bytes: THEME_BUDGET.zip + 1, name: 'Huge logo', file: 'default.hbs' }] })
   assert.equal((await read.download()).size, 0, 'over the budget, even an asked download moves nothing')
   assert.ok(!log.some((l) => l.startsWith('download:')), 'nothing downloaded')
   assert.deepEqual(Object.keys(read.pictures), [PIC], 'the rows are still read, for reads')
-  const at = await readPictures(assetsDb([row({ bytes: THEME_BUDGET.zip })], ALL_OBJECTS, log), { userId: OWNER, ids: new Map([[PIC, 'default.hbs']]) })
+  const at = await readPictures(assetsDb([row({ bytes: THEME_BUDGET.zip })], ALL_OBJECTS, log), { userId: OWNER, ids: new Map([[PIC, ['default.hbs']]]) })
   assert.equal(at.tooBig, null)
   await at.download()
   assert.ok(log.some((l) => l.startsWith('download:')))
 })
 
 test('7.29 a contract break is ours (thrown plain, never retried); a missing object is infrastructure (retried by the run\'s `twice`), logged with the asset id', async () => {
-  const read = (r: AssetRow, objects = ALL_OBJECTS) => readPictures(assetsDb([r], objects, []), { userId: OWNER, ids: new Map([[PIC, 'home.hbs']]) })
+  const read = (r: AssetRow, objects = ALL_OBJECTS) => readPictures(assetsDb([r], objects, []), { userId: OWNER, ids: new Map([[PIC, ['home.hbs']]]) })
   for (const [what, r] of [
     ['an uppercase hash', row({ hash: '0123456789ABCDEF' })],
     ['a short hash', row({ hash: '0123456789abcde' })],
@@ -547,7 +547,7 @@ test('7.29 a contract break is ours (thrown plain, never retried); a missing obj
 })
 
 test('7.29 a picture replaced under its id makes the artefact stale: the rows read move inputsHash — its hash, or its renditions — and an unchanged read does not', async () => {
-  const reads = async (r: AssetRow) => (await readPictures(assetsDb([r], ALL_OBJECTS, []), { userId: OWNER, ids: new Map([[PIC, 'home.hbs']]) })).reads
+  const reads = async (r: AssetRow) => (await readPictures(assetsDb([r], ALL_OBJECTS, []), { userId: OWNER, ids: new Map([[PIC, ['home.hbs']]]) })).reads
   const base = { project: { id: P } }
   const hash = async (r: AssetRow) => inputsHash({ ...base, pictures: await reads(r) }, 'r1')
   const first = await hash(row())
@@ -558,7 +558,7 @@ test('7.29 a picture replaced under its id makes the artefact stale: the rows re
 })
 
 test('7.29 the guard weighs only what every placed picture sends (R-311, owner, 2026-12-01): four sizes stored over the budget with their originals under it pass on; two rows of one hash weigh their one file once; two pictures\' originals over it stop', async () => {
-  const ids = (...pairs: string[]) => new Map(pairs.map((id) => [id, 'home.hbs']))
+  const ids = (...pairs: string[]) => new Map(pairs.map((id) => [id, ['home.hbs']]))
   // Question 3's example in small: the four sizes together are over the budget, the originals are not — the exact weigh decides
   const half = Math.floor(THEME_BUDGET.zip / 2)
   const fits = await readPictures(assetsDb([row({ bytes: half, stored_bytes: THEME_BUDGET.zip })], ALL_OBJECTS, []), { userId: OWNER, ids: ids(PIC) })
@@ -587,16 +587,18 @@ test('8.4 with the fixture library: a visible section\'s deleted image is missin
     { key: 'post', doc: { schemaVersion: 1, instances: [at('controls/2', LATER), at('controls/1', GONE)] } as never },
   ]
   const ids = pictureIdsIn(docs, (id) => library.get(id))
-  assert.deepEqual([...ids], [[GONE, 'home.hbs'], [PIC, 'home.hbs'], [LATER, 'post.hbs']], 'a hidden section is never read')
+  assert.deepEqual([...ids], [[GONE, ['home.hbs', 'post.hbs']], [PIC, ['home.hbs']], [LATER, ['post.hbs']]], 'a hidden section is never read')
   const log: string[] = []
   const read = await readPictures(assetsDb([row()], ALL_OBJECTS, log), { userId: OWNER, ids })
-  assert.deepEqual(read.missing, [{ id: GONE, file: 'home.hbs' }, { id: LATER, file: 'post.hbs' }])
+  assert.deepEqual(read.missing, [{ id: GONE, file: 'home.hbs' }, { id: GONE, file: 'post.hbs' }, { id: LATER, file: 'post.hbs' }])
   assert.deepEqual(Object.keys(read.pictures), [PIC], 'the image that still exists is read as ever')
   assert.ok(!log.some((l) => l.startsWith('download:')), 'nothing downloaded by the read')
-  // the finding: one image or several, the pages by their labels, Fix in editor on the first file
+  // the finding: one image or several, counted once each; the pages by their labels, Fix in editor on the first file
   const finding = imageGoneFinding(read.missing)
   assert.deepEqual(finding, { code: 'image-deleted', message: DEPLOY_WORDS.imageGone(2), detail: 'Choose another image, or remove it, on Home and Post. Then run the checks again.', level: 'error', fatal: false, refs: ['home.hbs'] })
-  assert.equal(imageGoneFinding([{ id: GONE, file: 'home.hbs' }]).message, 'An image your site uses was deleted from your library.')
+  // 8.4's Review: ONE deleted image on two pages names both, so fixing Home is not followed by a second block on Post
+  const one = await readPictures(assetsDb([row(), row({ id: LATER })], ALL_OBJECTS, []), { userId: OWNER, ids })
+  assert.deepEqual(imageGoneFinding(one.missing), { code: 'image-deleted', message: 'An image your site uses was deleted from your library.', detail: 'Choose another image, or remove it, on Home and Post. Then run the checks again.', level: 'error', fatal: false, refs: ['home.hbs'] })
   assert.equal(DEPLOY_WORDS.imageGone(2), '2 images your site uses were deleted from your library.')
   // resolved: the customer removed it (Remove image leaves no value) or chose another that exists — the next run reads nothing missing
   const fixed = [
@@ -605,5 +607,5 @@ test('8.4 with the fixture library: a visible section\'s deleted image is missin
   ]
   assert.deepEqual((await readPictures(assetsDb([row()], ALL_OBJECTS, []), { userId: OWNER, ids: pictureIdsIn(fixed, (id) => library.get(id)) })).missing, [])
   // the control: none missing when every id has its row
-  assert.deepEqual((await readPictures(assetsDb([row()], ALL_OBJECTS, []), { userId: OWNER, ids: new Map([[PIC, 'home.hbs']]) })).missing, [])
+  assert.deepEqual((await readPictures(assetsDb([row()], ALL_OBJECTS, []), { userId: OWNER, ids: new Map([[PIC, ['home.hbs']]]) })).missing, [])
 })

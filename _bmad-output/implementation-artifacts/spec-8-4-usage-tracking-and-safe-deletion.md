@@ -2,7 +2,7 @@
 title: 'Story 8.4 — Usage tracking and safe deletion'
 type: 'feature'
 created: '2026-12-09'
-status: 'in-progress'
+status: 'in-review'
 owner_test: pending
 review_loop_iteration: 0
 baseline_commit: '5ad68f37cbd29a3dd0fe66fdc626b541e12d6f41'
@@ -150,6 +150,44 @@ its tab is looked at. Pre-flight and the export refuse a theme whose pages still
 - Given a keyboard, then the ⋯ is reached by Tab from its tile, the menu is walked with the arrows, and every outcome of a delete is announced.
 - Given 390, 834 or 1440, with the window open in use and unused, then nothing scrolls sideways and axe finds nothing.
 
+### Review Findings
+
+Five layers: four read the code, and the fifth ran on the real services (Verification). No decision for the owner. One routine call, made here and said in
+one line: this browser's own check still counts nothing when its storage cannot be opened or read (as the sign-out's `owedRecords` does, R-214), because a
+browser whose storage fails puts its editor on the send-at-once fallback, so the server's index already knows.
+
+- [x] [Review][Patch] Medium: pressing Cancel, or the backdrop, while "Deleting…" showed closed the window, so a delete that then failed was never said, and one
+  that succeeded removed the tile after Cancel. Only Escape waited. All three wait now, and Cancel reads as unavailable until the answer. A journey presses all
+  three during a held failing delete and sees the window stay and the failure said, red with the guard taken out [`delete-image.tsx`, `assets.spec.mjs`]
+- [x] [Review][Patch] Medium: Pre-flight's red row named only the first page a deleted image sits on. An image on Home and Post said "on Home"; fixed there, the
+  next run would block again on Post. The read now keeps every page that places it, and the sentence still counts images, not pages. A test with one image on
+  two pages, red with the first-page-only read planted [`project-input.ts` `pictureIdsIn`/`readPictures`, `lib/deploy.ts` `imageGoneFinding`, `deploy-input.test.ts`]
+- [x] [Review][Patch] Medium: a delete took any Storage error that said "not found", or 404, as done. Nobody had seen Storage answer that way (Dev executed
+  `error: null, data: []` for names it does not hold), and it would also have taken "Bucket not found" for a delete. Only no error is done now; a test with
+  "Bucket not found" as the control keeps the row, red with the old match planted [`asset-io.ts` `removeFiles`, `asset-usage.test.ts`]
+- [x] [Review][Patch] Low: that the editor's save rewrites the index only after a save that wrote docs was held by "the call exists in the file". A flipped
+  guard, or the call moved past the answer, stayed green. The wiring test pins the guard and its place, with a flipped guard as its control [`server-wiring.test.ts`]
+- [x] [Review][Patch] Low: `forget` taking a deleted image out of the queue and its toast was never exercised: every journey deleted a planted image. A journey
+  uploads one in the tab, deletes it and sees the toast go [`assets.spec.mjs`]
+- [x] [Review][Patch] Low: a test asserted `FREE > 100` under "nothing else of the index is touched". It now plants a second image's row in the same project and
+  sees it survive the delete [`asset-usage.test.ts`]
+- [x] [Review][Patch] Low: deleting a template whose doc was then put back scheduled two rewrites of the index; one runs after the answer and reads the put-back,
+  so the second is gone [`routes/actions.ts` `deleteTemplate`]
+- [x] [Review][Patch] Low: `writeUsages`' comment said a foreign key never refuses a deleted image. One deleted in the milliseconds between its read and its
+  upsert does, and that save's new rows wait for the next save. The comment says so, with the upgrade (retry once on `23503`) [`asset-io.ts`]
+- [x] [Review][Defer] An open editor asks about its images again when focus comes back from the canvas to the panel, and twice on a return to the tab — DW-441,
+  Story 9.1's card. No real project names an image before 9.1, so nothing is asked today.
+
+Dismissed, each read in the code or on production: this browser's check failing soft (the call above); a delete's answer with no space when the plan could not be
+read (8.3's own pattern, the row is gone and a plan is never guessed); a row delete that RLS silently refuses (`assets_owner` is `ALL` for its owner on production,
+and the walk deletes through it); the index lagging after a failed rewrite or a doc that does not parse (the spec's "the next save rewrites it"); the wiring test
+judging files, not write sites, and its `>= 3` floor (the spec says "every file"; the floor is the control that the scan sees writers); an image id held outside
+the docs (Ghost's image settings and a site's brand are Ghost's own uploads, never a library id; `sync_project_doc` is the only SQL writer of docs); a row left
+whose files are gone (the spec's Design Notes: a second press finishes); the editor's effect closing over its first render (everything it reads is a ref); the two
+routes validating differently (harmless: Postgres compares a uuid in any case); no Origin check on `POST /assets/delete` (the session cookie is `SameSite=Lax`,
+read in `@supabase/ssr`'s source, as for every JSON route of the app); the list's literal `aria-label` (the page's own grid is named the same way); S10c's buttons
+drawn at the Kit's measures (the AC asks 38px high, and the Kit's Button is the house button); and test-only niceties in the walk and the journeys.
+
 ## Spec Change Log
 
 ## Design Notes
@@ -285,6 +323,20 @@ What the new steps returned (run 2):
 - In `routes/actions.ts`' `syncDocs`, the rewrite is scheduled before the RPC loop, because `routes.test.ts` pins that branch's source. It runs in `after()`, so it reads what the write left.
 - The sentence for one project reads "This image is used in 1 project." (singular).
 - `Tile.used` is optional: an upload's answer carries none.
+
+### Review — what ran (2026-12-09)
+
+- **CI on the Dev head (`c11945cb`), read with `GITHUB_TOKEN`:** run 48271775155, `rls` green, `check` still running its keyboard gate when the Review was pushed;
+  the Render matrix green. Vercel's production list (`VERCEL_TOKEN`) had no deployment of it yet, so the walk waits for the Review's own deployment (below).
+- **Supabase, production, read-only through `SUPABASE_DB_POOLER_URL` (R-99), on the owner's go in the session, in a `read only` transaction:** `asset_usages` has
+  `asset_id`, `project_id`, `user_id` and `updated_at`, its primary key is `(asset_id, project_id)` (the upsert's `onConflict`), and its three foreign keys cascade
+  (to `assets`, `projects` and `auth.users`); `authenticated` holds `SELECT` alone and `service_role` all four; RLS is on, with `asset_usages_owner_read` (select,
+  own rows) and `assets_owner` (all, own rows) — the delete's route. `add_asset`, `assets_used` and `sync_project_doc` are there. 0 index rows, 7 images. The
+  control: a column the code never names reads absent by the same query. No migration, and nothing the code writes is missing.
+- **On this computer (Node 24):** `pnpm check` exit 0 (`apps/web` and every package; the patched tests among them). `tools/keyboard/assets.spec.mjs` whole:
+  42 passed, the two new journeys among them. Each new check red under its planted reversion: the failed-delete journey with the Cancel and backdrop guard taken
+  out; the toast journey with `forget`'s `set` taken out; `asset-usage.test.ts` with the old "not found" match put back; `deploy-input.test.ts` with the
+  first-page-only read put back (2 red); the wiring pin by its own flipped-guard control. `doc-audit.py --check` twice, PASS.
 
 ## Questions for the owner
 

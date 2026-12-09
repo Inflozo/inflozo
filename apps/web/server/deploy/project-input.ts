@@ -82,20 +82,20 @@ export type ProjectRead = {
   /** STORY 7.29 — the guard's verdict: the pictures' stored bytes are over the theme-size budget, so nothing was downloaded and the
    *  run blocks before the compile (`budgetFinding`); null otherwise */
   tooBig: BudgetVerdict | null
-  /** STORY 8.4 — the visible sections' image ids that have no row (deleted, or another account's), each with the template file that
-   *  first places it: the run blocks before the compile (`imageGoneFinding`); empty otherwise */
+  /** STORY 8.4 — the visible sections' image ids that have no row (deleted, or another account's), once for each template file that
+   *  places it: the run blocks before the compile (`imageGoneFinding`); empty otherwise */
   missing: { id: string; file: string }[]
   /** STORY 7.29 (the Review) — downloads the pictures' objects into `input.pictureBytes`, called by a run just before its compile and
    *  never by a read that compiles nothing; a failed download is infrastructure, logged with the asset's id */
   loadPictures: () => Promise<void>
 }
 
-/** STORY 7.29 — the image props' asset ids in the VISIBLE sections of `docs`, each with the template file that first places it, in
- *  the docs' order: each design's content schema says which props are images (an authored array's `items[].picture` included). Only
+/** STORY 7.29 — the image props' asset ids in the VISIBLE sections of `docs`, each with the template files that place it (8.4's
+ *  Review: every one, so a deleted image's block names every page to fix, not only the first), in the docs' order: each design's content schema says which props are images (an authored array's `items[].picture` included). Only
  *  an id an upload makes counts — a lowercase UUID — so Orbit Weekly's sample pictures (`feature-03`) are never read, and stay
  *  unset in the theme as before. A hidden section is never read */
-export function pictureIdsIn(docs: readonly { key: string; doc: ProjectDoc }[], library: (id: string) => SectionRegistryEntry | undefined): Map<string, string> {
-  const out = new Map<string, string>()
+export function pictureIdsIn(docs: readonly { key: string; doc: ProjectDoc }[], library: (id: string) => SectionRegistryEntry | undefined): Map<string, string[]> {
+  const out = new Map<string, string[]>()
   const at = (o: unknown, path: string): unknown => path.split('.').reduce<unknown>((a, k) => (a !== null && typeof a === 'object' && Object.hasOwn(a, k) ? (a as Record<string, unknown>)[k] : undefined), o)
   const values = (o: unknown, path: string): unknown[] => {
     const cut = path.indexOf('[].')
@@ -108,7 +108,11 @@ export function pictureIdsIn(docs: readonly { key: string; doc: ProjectDoc }[], 
       if (instance.hidden) continue
       for (const [path, def] of Object.entries(library(instance.designId)?.contentSchema ?? {})) {
         if (def.type !== 'image') continue
-        for (const v of values(instance.content, path)) if (isImageId(v) && !out.has(v)) out.set(v, fileOfKey(key))
+        for (const v of values(instance.content, path)) {
+          if (!isImageId(v)) continue
+          const files = out.get(v) ?? []
+          if (!files.includes(fileOfKey(key))) out.set(v, [...files, fileOfKey(key)])
+        }
       }
     }
   }
@@ -133,7 +137,7 @@ export type PictureRead = { pictures: Record<string, CompilePicture>; reads: unk
  *  and two rows of one hash ship one file); the exact weigh after the zip judges the rest; then, through `download` and only when a compile follows, each object of the fixed set (`400`, `800`, `1600`,
  *  `original` — any other key is ignored), whose failed read is infrastructure, logged with the asset's id, and retried once (AD-20,
  *  `run.ts`' `twice`). The bytes never leave the function (AD-13) */
-export async function readPictures(db: SupabaseClient, a: { userId: string; ids: ReadonlyMap<string, string> }): Promise<PictureRead> {
+export async function readPictures(db: SupabaseClient, a: { userId: string; ids: ReadonlyMap<string, readonly string[]> }): Promise<PictureRead> {
   if (a.ids.size === 0) return { pictures: {}, reads: [], tooBig: null, missing: [], download: async () => new Map() }
   const rows = (must(
     await db.from('assets').select('id, display_name, mime, w, hash, renditions, renditions_version, bytes').eq('user_id', a.userId).in('id', [...a.ids.keys()]).order('id'),
@@ -156,8 +160,8 @@ export async function readPictures(db: SupabaseClient, a: { userId: string; ids:
     if (renditions['original'] === undefined) throw broken('its renditions name no original')
     pictures[r.id] = { name: r.display_name, mime: r.mime, w: typeof r.w === 'number' ? r.w : null, hash: r.hash, renditions }
   }
-  // Story 8.4 — what a page places and the library no longer holds, in the order the docs place them
-  const missing = [...a.ids].filter(([id]) => !rows.some((r) => r.id === id)).map(([id, file]) => ({ id, file }))
+  // Story 8.4 — what a page places and the library no longer holds, in the order the docs place them: once per file that places it
+  const missing = [...a.ids].filter(([id]) => !rows.some((r) => r.id === id)).flatMap(([id, files]) => files.map((file) => ({ id, file })))
   // what a replaced picture moves: `inputsHash` reads these
   const reads = rows.map((r) => ({ id: r.id, hash: r.hash, renditions_version: r.renditions_version, renditions: r.renditions, mime: r.mime, w: r.w }))
   // R-311 — each original once per bundled name (`images/{hash16}.{ext}`): the first row by id that names it carries its bytes
@@ -169,7 +173,7 @@ export async function readPictures(db: SupabaseClient, a: { userId: string; ids:
     return { r, bytes: fresh ? Number(r.bytes) : 0 }
   })
   const tooBig = themeBudget({}, originals.reduce((n, o) => n + o.bytes, 0), {
-    pictures: Object.fromEntries(originals.map(({ r, bytes }) => [r.id, { name: r.display_name, files: [], bytes, templates: [a.ids.get(r.id) as string] }])),
+    pictures: Object.fromEntries(originals.map(({ r, bytes }) => [r.id, { name: r.display_name, files: [], bytes, templates: [...(a.ids.get(r.id) ?? [])] }])),
     iconBytes: 0,
   })
   // over the budget nothing is downloaded, whoever asks

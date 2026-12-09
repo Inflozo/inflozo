@@ -1304,6 +1304,22 @@ test('a delete that fails stays open and says so — the server, no connection, 
   await open(page)
   await askToDelete(page, 4)
   await expect(window_(page)).toContainText(W.unused)
+  // 8.4's Review: while it deletes, Cancel, Escape and the backdrop all wait for it — the window stays and says how it ended
+  const held = holding(world, 'delete')
+  world.answer = (at) => (at === 'delete' ? 502 : null)
+  await deleteButton(page).press('Enter')
+  await expect(window_(page).getByRole('button', { name: W.deleting })).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(window_(page).getByRole('button', { name: W.cancel })).toBeFocused()
+  await expect(window_(page).getByRole('button', { name: W.cancel })).toHaveAttribute('aria-disabled', 'true')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Escape')
+  await page.mouse.click(4, 4)
+  await expect(window_(page)).toHaveCount(1)
+  world.held = null
+  held.go()
+  await expect(window_(page).getByRole('alert')).toHaveText(W.notDeleted('img2.jpg'))
+  await expect(window_(page).getByRole('button', { name: W.cancel })).not.toHaveAttribute('aria-disabled', 'true')
   for (const [status, words] of [[502, W.notDeleted('img2.jpg')], [0, W.notDeleted('img2.jpg')], [401, W.signedOutDelete]]) {
     world.answer = (at) => (at === 'delete' ? status : null)
     await deleteButton(page).press('Enter')
@@ -1316,7 +1332,26 @@ test('a delete that fails stays open and says so — the server, no connection, 
   await deleteButton(page).press('Enter')
   await expect(window_(page)).toHaveCount(0)
   await expect(tile(page, 4)).toHaveCount(0)
-  expect(world.deletes.length).toBe(4)
+  expect(world.deletes.length).toBe(5)
+})
+
+test('an image this tab uploaded, then deleted: its toast goes with it, for its View has nowhere left to go (`forget`)', async ({ page }) => {
+  const world = await serve(page)
+  await open(page)
+  await choose(page, ['fresh.jpg', await picture(page, { w: 300, h: 200 })])
+  await expect(toast(page)).toBeVisible()
+  const id = world.calls.find((c) => c.intent === 'done').id
+  await page.locator(`#asset-${id}`).focus()
+  await page.keyboard.press('Tab')
+  await expect(page.locator(`#asset-more-${id}`)).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.locator(`#asset-menu-${id}`).getByRole('button', { name: W.delete })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(window_(page)).toContainText(W.unused)
+  await deleteButton(page).press('Enter')
+  await expect(window_(page)).toHaveCount(0)
+  await expect(said(page)).toHaveText(W.deleted('fresh.jpg'))
+  await expect(toast(page)).toHaveCount(0)
 })
 
 test('an open editor: an image deleted elsewhere is let go when the tab is next looked at — the spot unset, its row “No image”, the picker offering Remove image; a read that fails changes nothing', async ({ page }) => {

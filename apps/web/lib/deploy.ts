@@ -726,13 +726,14 @@ export const THEME_TOO_BIG = 'theme-too-big'
 
 /** STORY 8.4 — A PAGE STILL NAMES AN IMAGE THE LIBRARY NO LONGER HOLDS (`ProjectRead.missing`): Pre-flight, Ship it's re-make and the
  *  export block on it before any download, as `budgetFinding` does — an error in the quality verdict, so Ship it is greyed. Inflozo never
- *  edits the page: the customer chooses another image or removes it. `refs[0]` is the template file that first places one, so the row's
- *  Fix in editor opens that canvas; the detail names every canvas that places one. Only a visible section's declared image prop is read
- *  (`pictureIdsIn`), so a hidden section's never blocks. */
+ *  edits the page: the customer chooses another image or removes it. `missing` holds an image once for each file that places it; the
+ *  sentence counts the images, `refs[0]` is the template file that first places one, so the row's Fix in editor opens that canvas, and
+ *  the detail names every canvas that places one. Only a visible section's declared image prop is read (`pictureIdsIn`), so a hidden
+ *  section's never blocks. */
 export function imageGoneFinding(missing: readonly { id: string; file: string }[], names: Readonly<Record<string, string>> = {}): Finding {
   const pages = [...new Set(missing.flatMap((m) => fileLabel(m.file, names) ?? []))]
   const first = missing[0]?.file
-  return { code: IMAGE_DELETED, message: DEPLOY_WORDS.imageGone(missing.length), detail: DEPLOY_WORDS.imageGoneDetail(pages), level: 'error', fatal: false, refs: first === undefined ? [] : [first] }
+  return { code: IMAGE_DELETED, message: DEPLOY_WORDS.imageGone(new Set(missing.map((m) => m.id)).size), detail: DEPLOY_WORDS.imageGoneDetail(pages), level: 'error', fatal: false, refs: first === undefined ? [] : [first] }
 }
 /** STORY 8.4 — its code, one spelling */
 export const IMAGE_DELETED = 'image-deleted'

@@ -69,8 +69,8 @@ export function DeleteImage({ owner, tile, back, onDeleted, onClose }: { owner: 
   return (
     <dialog
       ref={dialog}
-      onClick={closeOnBackdrop}
-      // a delete on its way is waited for: the window says how it ended
+      // a delete on its way is waited for — by Escape, Cancel and the backdrop alike: the window says how it ended (8.4's Review)
+      onClick={(event) => deleting || closeOnBackdrop(event)}
       onCancel={(event) => deleting && event.preventDefault()}
       onClose={() => {
         document.getElementById(back)?.focus()
@@ -112,7 +112,7 @@ export function DeleteImage({ owner, tile, back, onDeleted, onClose }: { owner: 
         </p>
       )}
       <div className="flex justify-end gap-[10px]">
-        <Button type="button" variant="secondary" size={38} weight="font-medium" data-cancel onClick={() => dialog.current?.close()}>
+        <Button type="button" variant="secondary" size={38} weight="font-medium" data-cancel aria-disabled={deleting || undefined} onClick={() => deleting || dialog.current?.close()}>
           {W.cancel}
         </Button>
         {/* `aria-disabled`, never `disabled` (R-98): greyed while it checks or could not, with the sentence as its reason, and busy while

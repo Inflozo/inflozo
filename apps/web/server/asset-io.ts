@@ -28,9 +28,11 @@ const chunks = <T>(all: readonly T[]): T[][] => Array.from({ length: Math.ceil(a
 /**
  * STORY 8.4 — ONE PROJECT'S ROWS OF THE INDEX, REWRITTEN: the owner's own images among `ids` are kept, those rows upserted, and only then
  * the project's other rows deleted — in that order no row that should be there is ever missing, and a foreign key never refuses a gone
- * id (an id of another account's, or one deleted meanwhile, is simply not kept). `userId` is the project's owner, as the caller's
+ * id (an id of another account's, or one deleted before the read, is simply not kept). `userId` is the project's owner, as the caller's
  * session proved by reading its docs. False where any step failed: the index is then as it was, or fuller, never emptier.
  * ponytail: two rewrites of one project can finish in the wrong order; the later save's rewrite corrects it. Lock per project if seen.
+ * ponytail (8.4's Review): an image deleted in the few milliseconds between the read and the upsert makes the foreign key refuse the
+ * whole upsert, so this save's new rows wait for the project's next save. Retry once on `23503` if that is ever seen.
  */
 export async function writeUsages(userId: string, projectId: string, ids: readonly string[]): Promise<boolean> {
   const db = supabaseAdmin()
@@ -56,12 +58,13 @@ export async function writeUsages(userId: string, projectId: string, ids: readon
 }
 
 /** STORY 8.4 — a delete's files, which the caller has already held to its own folder (`inFolder`). A name Storage does not hold is
- *  already gone, which is what was asked: an answer that says so is no failure, whichever way Storage says it. */
+ *  already gone, which is what was asked — and Storage says so with no error at all (executed at 8.4's Dev on the hosted project:
+ *  `error: null, data: []`), so a second press after a half-done delete finishes. Any error is a failure: 8.4's Review dropped a
+ *  "not found" match nobody had seen Storage answer, which would also have taken "Bucket not found" for done. */
 export async function removeFiles(paths: readonly string[]): Promise<boolean> {
   if (paths.length === 0) return true
   const { error } = await assetBucket().remove([...paths])
-  if (error === null || /not.?found|\b404\b/i.test(`${error.message} ${(error as { statusCode?: string }).statusCode ?? ''}`)) return true
-  return failed('the files could not be removed', { code: error.name })
+  return error === null || failed('the files could not be removed', { code: error.name })
 }
 
 /** Logged by its code, never the message or an id: logs carry no user content */

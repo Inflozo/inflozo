@@ -11733,3 +11733,21 @@ owner: Story 15.8 (the Test → Live cutover), where accounts that are not the o
 location: `apps/web/server/asset-upload.ts` (`sign`) · `apps/web/lib/artifact-sweep.ts` (pass 5) · the `assets` bucket's settings
 reason: nobody but the owner has an account before launch; the fixes (a per-object size limit on the bucket, counting what is signed, more than one
   batch a night) are a Storage change or a migration, which 8.3's spec puts under "Ask First".
+
+## Deferred from: code review of spec-8-4-usage-tracking-and-safe-deletion (2026-12-09)
+
+### DW-441: an open editor re-checks its images on ordinary clicks, not only when the tab comes back
+
+plain: When you come back to an editor tab, Inflozo checks whether any image on the page was deleted meanwhile. That check also runs when you
+  simply click from the page into the side panel, and twice when you switch back to the tab, so a project with images makes a small extra
+  request on many clicks. Nothing is wrong on screen; it is wasted traffic.
+status: open
+severity: low
+origin: Story 8.4's Review (2026-12-09), the blind and acceptance reviewers. `editor.tsx`'s look listens to the window's `focus` and to
+  `visibilitychange`: a return to the tab fires both, and focus coming back from the canvas's iframe to the panel fires `focus` too. Only a
+  project whose docs name one of the owner's images asks anything, and none can before Story 9.1 (A1's logo).
+owner: Story 9.1, the first design that places a customer's image, whose card carries it with its id (R-195).
+location: `apps/web/app/(app)/app/(authed)/projects/[id]/(editor)/editor.tsx` (the Story 8.4 `look` effect) · `tools/keyboard/assets.spec.mjs` (the open-editor journey)
+reason: no real project names an image yet, so no request is made today; telling "came back from another window" from "came back from the
+  canvas" needs `document.hasFocus()` read after the window's `blur`, which the journey's synthetic events cannot show — worth building where
+  a real logo makes the traffic real.

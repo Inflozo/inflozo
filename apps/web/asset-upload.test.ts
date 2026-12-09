@@ -129,7 +129,7 @@ test('done: the row says what Storage holds, in the shape Story 7.29’s compile
     id, user_id: OWNER, path: `${OWNER}/${id}/original.webp`, display_name: 'photo.jpg', bytes: 380, stored_bytes: 690, mime: 'image/webp', w: 2400, h: 1800, hash: HASH,
     renditions: { original: `${OWNER}/${id}/original.webp`, 1600: `${OWNER}/${id}/1600.webp`, 800: `${OWNER}/${id}/800.webp`, 400: `${OWNER}/${id}/400.webp` },
   })
-  const read = await readPictures(w.db, { userId: OWNER, ids: new Map([[id, 'home.hbs']]) })
+  const read = await readPictures(w.db, { userId: OWNER, ids: new Map([[id, ['home.hbs']]]) })
   assert.deepEqual(read.pictures[id], { name: 'photo.jpg', mime: 'image/webp', w: 2400, hash: HASH, renditions: row.renditions })
   assert.equal((await read.download()).size, 4)
 })
@@ -141,7 +141,7 @@ test('done: a logo is one object, of a size nobody knows', async () => {
   assert.equal((await w.ask(done(id, { ...logo, w: null, h: null, name: 'logo.svg' }))).status, 200)
   const [row] = w.rows as [Row]
   assert.deepEqual([row.w, row.h, row.bytes, row.stored_bytes, row.renditions], [null, null, 12, 12, { original: `${OWNER}/${id}/original.svg` }])
-  assert.deepEqual(Object.keys((await readPictures(w.db, { userId: OWNER, ids: new Map([[id, 'home.hbs']]) })).pictures), [id])
+  assert.deepEqual(Object.keys((await readPictures(w.db, { userId: OWNER, ids: new Map([[id, ['home.hbs']]]) })).pictures), [id])
 })
 
 test('not what was promised: no row, and the folder emptied', async () => {
