@@ -2,8 +2,8 @@
 title: "Story 7.35 — The E4/E7 joint compile gate, E7's closing story"
 type: 'chore'
 created: '2026-12-08'
-status: 'in-review'
-owner_test: pending
+status: 'done'
+owner_test: passed
 review_loop_iteration: 0
 baseline_commit: 2dd44d3f6e7571209bb5d6c6ff44caaf5dc8484e
 context: ['{project-root}/_bmad-output/implementation-artifacts/epic-7-context.md', '{project-root}/tools/probe/RESET-PROTOCOL.md']
@@ -183,7 +183,9 @@ photographs would be thrown away. Story 15.2's card names them.
 - **Read apart, read only:** the owner's 28, 5 and 33 as T1 counts them; no migration owed (R-99): `deploys.content_manifest` is `jsonb`; controls, a wrong Content key 401 and the
   deleted gate theme's download refused.
 
-**Still to read (DW-433):** `fidelity.yml`'s first nightly, event `schedule`: green and Casper read back, or its cause. Due 16:23 UTC on 2026-12-08, often hours late, so it was not
+**Read at Done (DW-433, 2026-12-09):** run 48209028618, event `schedule`, started 01:56 UTC (more than nine hours late), success on `c849b83f`: the control caught, A1 #1, A4 #13, A17 #1, A22 #1 and
+A24 #1 all `ok`, "T1 wears casper, read back". T1 read apart after it (`GHOST6_STAFF_ACCESS_TOKEN`): `casper` on, `routes.yaml` Ghost's default. What stood here until then:
+ `fidelity.yml`'s first nightly, event `schedule`: green and Casper read back, or its cause. Due 16:23 UTC on 2026-12-08, often hours late, so it was not
 due at the Review's push either. The owner gave it to the Review ("1", in Dev's session); whichever phase comes first after the run reads it, and Done waits for it. The Deploy
 (12:57 UTC) came before it too, so **Done reads it**.
 
@@ -240,7 +242,7 @@ account.
 ## Owner's test findings
 
 **Owner's test (owner, 2026-12-08): passed.** The owner replied *"passed"* on the deployed site (`dpl_7pbxwcxEMnZhEKG72rxEYABEb3JR`, `https://app.inflozo.com`). No findings.
-`owner_test` stays `pending` until the first nightly run is read (DW-433), because the board reads `passed` as Done and Done waits for that run.
+Done waited for Fidelity's first nightly run (DW-433), read on 2026-12-09: green (§ Verification). Epics 4 and 7 are done with it.
 
 **What production and the test site showed before the record** (GET only; `SUPABASE_SECRET_KEY` and `GHOST6_STAFF_ACCESS_TOKEN`, read in process; times UTC, 2026-12-08):
 - **Step 1:** the sign-in at 13:05:29.

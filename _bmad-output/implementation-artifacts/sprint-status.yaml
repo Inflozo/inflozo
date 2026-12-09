@@ -71,7 +71,7 @@ development_status:
   3-9-the-deferred-work-sweep-at-the-end-of-epic-3: done
   epic-3-retrospective: optional
 
-  epic-4: in-progress
+  epic-4: done
   4-1-the-registry-format-and-the-annotated-html-authoring-vocabul: done
   4-2-the-section-runtime-one-source-two-emitters-proven-to-agree: done
   4-3-the-ghost-helper-shim-and-its-contract-tests-against-recorde: done
@@ -128,7 +128,7 @@ development_status:
   6-6-auto-branding-seeds-the-pack: done
   epic-6-retrospective: optional
 
-  epic-7: in-progress
+  epic-7: done
   7-1-theme-assembly-the-mechanism-and-the-formatting-contract: done
   7-2-package-json-emission: done
   7-3-synthesis-defaults-and-the-emptying-rules: done
@@ -172,7 +172,7 @@ development_status:
   7-32-partial-success-uploaded-not-activated: done
   7-33-compile-ci-synthetic-themes-over-the-whole-library: done
   7-34-the-canvas-vs-real-ghost-comparison-harness: done
-  7-35-the-e4-e7-joint-compile-gate-e7-s-closing-story: in-progress
+  7-35-the-e4-e7-joint-compile-gate-e7-s-closing-story: done
   epic-7-retrospective: optional
 
   epic-8: in-progress

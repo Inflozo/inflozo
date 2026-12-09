@@ -11612,7 +11612,9 @@ reason: each story walks its own steps in a cut copy, so nothing is blocked, and
 
 plain: The new nightly check on your test site had not run by the time it was reviewed, because GitHub starts nightly jobs late. Someone has
   to look once and confirm that it runs on its own and puts your site's theme back.
-status: open
+status: done 2026-12-09 (Story 7.35)
+resolution: Story 7.35's Done (2026-12-09): run 48209028618, event `schedule`, started by GitHub at 01:56 UTC, more than nine hours late. Green: the control caught, the five pilots `ok`,
+  Casper read back by the run and again apart from it.
 severity: low
 origin: Story 7.34's Review (2026-12-08). No `schedule` run of `fidelity.yml` by 09:39 UTC, first due 16:23 UTC. The one run by hand is green.
 owner: Story 7.35's Review, whose card and spec carry it with its id (R-195). Story 7.34's Deploy (10:20 UTC), Story 7.35's Create (10:27 UTC) and its Dev (11:30 UTC) all came
