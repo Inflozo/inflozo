@@ -9,6 +9,7 @@ import { themeBudget, type BudgetVerdict } from '@inflozo/theme-compiler/budget'
 import { editsHash, nextVersion, themeNameFor, versionNumber, versionOf } from '../../lib/deploy.ts'
 import { creditShown, planFor, type EntitlementState } from '../../lib/plan.ts'
 import { inFolder, isImageId } from '../../lib/assets.ts'
+import { menuMajor } from '../../lib/connect-rule.ts'
 import { canvasOfPageTwoKey, fileOf, fileOfKey, isRouteKey, routeCanvasOf, templateKeyOf } from '../../lib/editor.ts'
 import { docRefusal, pilot, pilotIds, resolveDoc } from '../../lib/pilots.ts'
 import { templatesOf } from '../../lib/routes.ts'
@@ -385,6 +386,7 @@ export async function compileInputOf(a: { projectId: string; siteId: string | nu
   const n = siteId === null ? nextVersion((must(exported, 'the exports') ?? []) as { version: string }[]) : nextVersion(uploads)
   const themeName = themeNameFor({ slug: p.slug, bound, held })
   const lists = config === null ? {} : Object.fromEntries([...listsOf(config)].map(([file, ls]) => [file, ls.map((l) => l.context)]))
+  const menu = menuMajor(s?.ghost_version)
   const input: CompileInput = {
     templates: docs,
     pageTwo,
@@ -400,8 +402,8 @@ export async function compileInputOf(a: { projectId: string; siteId: string | nu
       return bytes
     },
     strings: resolveStrings(Object.fromEntries(overrideRows.map((r) => [r.catalog_key, r.value]))),
-    // Story 9.1a — the site's major decides whether the menu partial nests Ghost's `+`/`-` prefixes (Ghost 6's `split`)
-    ...(/^6\./.test(s?.ghost_version ?? '') ? { ghostMajor: '6' as const } : /^5\./.test(s?.ghost_version ?? '') ? { ghostMajor: '5' as const } : {}),
+    // Story 9.1a — the site's version decides whether the menu partial nests Ghost's `+`/`-` prefixes (`split`, 6.5 on: `menuMajor`)
+    ...(menu === undefined ? {} : { ghostMajor: menu }),
     language: p.language,
     postsPerPage: p.posts_per_page,
     theme: { name: themeName, version: versionOf(n), description: p.name },

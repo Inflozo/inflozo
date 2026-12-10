@@ -44,12 +44,12 @@
       {{/if}}
     {{/is}}
     <nav class="a1-1__nav" data-module="accordion" aria-label="{{t "a11y.main_navigation"}}">
-      <button class="a1-1__search a1-1__search--row" type="button" data-ghost-search=""><svg class="a1-1__glyph" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"></circle><path d="M21 21l-6-6"></path></svg><span class="a1-1__search-words">{{t "search.trigger_label"}}</span></button>
       <div class="a1-1__items">{{navigation}}</div>
       <details class="a1-1__more">
         <summary class="a1-1__more-trigger">{{t "nav.more"}}</summary>
         <div class="a1-1__panel">{{navigation}}</div>
       </details>
+      <button class="a1-1__search a1-1__search--row" type="button" data-ghost-search=""><svg class="a1-1__glyph" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"></circle><path d="M21 21l-6-6"></path></svg>{{#if @site.title}}<span class="a1-1__search-words">{{t "nav.search_site" site=@site.title}}</span>{{else}}<span class="a1-1__search-words">{{t "search.trigger_label"}}</span>{{/if}}</button>
       <button class="a1-1__mode a1-1__mode--row" type="button" aria-pressed="false" data-module="mode-toggle"><span class="a1-1__mode-words">{{t "nav.dark_mode"}}</span></button>
     </nav>
     <div class="a1-1__actions">
@@ -77,6 +77,6 @@
         <a class="a1-1__signin" href="#" data-portal="account">{{t "member.account"}}</a>
       {{/if}}
     </div>
-    <button class="a1-1__menu" type="button" aria-expanded="false" aria-label="{{t "a11y.open_menu"}}"><span class="a1-1__menu-bar"></span><span class="a1-1__menu-bar"></span></button>
+    <button class="a1-1__menu" type="button" aria-expanded="false"><span class="a1-1__menu-bar"></span><span class="a1-1__menu-bar"></span><span class="a1-1__menu-name">{{t "a11y.open_menu"}}</span><span class="a1-1__menu-name a1-1__menu-name--close">{{t "a11y.close_menu"}}</span></button>
   </div>
 </header>

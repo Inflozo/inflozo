@@ -14122,14 +14122,33 @@ async function siteWithMenu(page, site, navigation = PREFIXED) {
   await page.route('**/ghost/api/content/settings/**', (route) =>
     route.request().method() === 'OPTIONS' ? route.fulfill({ status: 204, headers: cors }) : route.fulfill({ json: { settings: { ...SAMPLE.site, navigation } }, headers: cors }))
 }
+/* THE MENU'S FIRST FRAME HELD, then let go (the review of 9.1a): CI's gate went red on 40ca9c1f when a menu's opening frame
+   (`openMenu`, and the Kit Select's `openPopover`) landed AFTER the journey had focused a row and took focus back to the first
+   row or the row in force, so Enter chose the wrong one. Held until the row is focused, every time, the slow machine's order is
+   the one these journeys always walk. */
+const holdFrames = (page) => page.evaluate(() => {
+  const raf = window.requestAnimationFrame.bind(window)
+  const held = []
+  window.requestAnimationFrame = (cb) => (held.push(cb), 0)
+  window.__releaseFrames = () => new Promise((done) => {
+    window.requestAnimationFrame = raf
+    for (const cb of held) raf(cb)
+    raf(() => raf(() => done()))
+  })
+})
+const releaseFrames = (page) => page.evaluate(() => window.__releaseFrames())
 /** Nav children set from the keyboard: the Data group's select, its menu, the row by its words */
 async function navSource(page, words) {
   const select = page.locator('#editor-controls button[popovertarget$="-children-menu"]')
   await select.focus()
+  await holdFrames(page)
   await page.keyboard.press('Enter')
   const menu = page.locator(`[id="${await select.getAttribute('popovertarget')}"]`)
   await expect(menu).toBeVisible()
-  await menu.locator('button', { hasText: words }).focus()
+  const row = menu.locator('button', { hasText: words })
+  await row.focus()
+  await releaseFrames(page)
+  await expect(row, 'the late frame leaves the focus where it was put').toBeFocused()
   await page.keyboard.press('Enter')
   await expect(select).toContainText(words)
 }
@@ -14146,7 +14165,7 @@ test('9.1a (P0·4): members off in Ghost — each card is one Label and one Link
   await openEveryGroup(page)
   for (const name of ['signIn', 'subscribe']) {
     const off = page.locator(`#editor-controls [data-member-action="${name}"]`)
-    await expect(off.getByText('Members are switched off in Ghost, so every reader sees one version of this action.', { exact: true }), `${name}: its sentence`).toBeVisible()
+    await expect(off.getByText('Members are switched off in Ghost, so this button is hidden on your site. What you set here shows again once members are switched on.', { exact: true }), `${name}: its sentence`).toBeVisible()
     await expect(off.locator('[role="tablist"]'), `${name}: no audiences`).toHaveCount(0)
     await expect(off.getByLabel('Label', { exact: true }), `${name}: one Label`).toHaveCount(1)
     await expect(off.getByText('Link', { exact: true }), `${name}: one Link`).toHaveCount(1)
@@ -14196,7 +14215,10 @@ test('9.1a: Nav children from Ghost on a Ghost 5 site — the panel says the men
   await openEveryGroup(page)
   await expect(page.locator('#editor-controls [data-nav-authored]'), 'the control: the site\'s own menu is in hand').toContainText('+Topics')
   await navSource(page, 'From Ghost navigation')
-  await expect(page.locator('#editor-controls [data-nav-ghost]').getByText('This site runs Ghost 5, so its menu prints Ghost\'s own list as it stands, with the + and - in the words.', { exact: true })).toBeVisible()
+  await expect(page.locator('#editor-controls [data-nav-ghost]').getByText('This site runs Ghost 5.130, so its menu prints Ghost\'s own list as it stands, with the + and - in the words.', { exact: true })).toBeVisible()
+  // the review of 9.1a: and its rows are Ghost's words as they stand — no role a theme with no `split` cannot draw
+  expect(await page.locator('#editor-controls [data-nav-ghost] li').evaluateAll((lis) => lis.map((li) => [...li.querySelectorAll('span')].map((s) => s.textContent.trim()))), 'no + parent, no - child')
+    .toEqual(PREFIXED.map((i) => [i.label]))
   // and the canvas says the same (Ghost 5 has no `split`): no drop-down, the words as Ghost holds them — Ghost 6's nesting above the control
   const items = canvas.locator('#canvas header [class$="__items"]')
   await expect(items.locator('details')).toHaveCount(0)
@@ -14211,15 +14233,20 @@ test('9.1a (P0·3, R-12): the nested list\'s Remove never greys — under a page
   const authored = page.locator('#editor-controls [data-nav-authored]')
   await expect(authored, 'the site\'s own menu, with Topics pointing nowhere (#)').toContainText('+Topics')
   const add = (n) => authored.locator(`button[id$="-nav-add-${n}"]`)
+  // THE MENU'S FIRST FRAME LANDS LATE ON PURPOSE (`holdFrames`): CI's gate went red on 40ca9c1f here when `openMenu`'s frame came
+  // after the test had focused Remove and took focus back to Duplicate, so Enter duplicated and no floor was said
   const remove = async () => {
     const more = authored.getByRole('button', { name: 'More for New link', exact: true })
     await more.focus()
+    await holdFrames(page)
     await page.keyboard.press('Enter')
     const menu = page.locator(`[id="${await more.getAttribute('popovertarget')}"]`)
     await expect(menu).toBeVisible()
     const row = menu.locator('button', { hasText: 'Remove' })
     await expect(row, 'Remove is never greyed').not.toHaveAttribute('aria-disabled', /.+/)
     await row.focus()
+    await releaseFrames(page)
+    await expect(row, 'the late frame leaves the focus where it was put').toBeFocused()
     await page.keyboard.press('Enter')
   }
   const FLOOR = A1_CONTENT.props.children.atMin
@@ -14278,4 +14305,287 @@ test('9.1a (R-344): a dark override only REMEMBERED for another design — no ro
   await page.keyboard.press('Enter')
   await expect(ask).not.toBeVisible()
   expect(await ring(page, canvas), 'emptied: `]` brings no Surface back').not.toBe('surface')
+})
+
+/* ── Story 9.1a's review — the patches' own rows. Each reads its control first, and each was run red against the code before the
+   patch (or a planted reversion of it). ─────────────────────────────────────────────────────────────────────────────────── */
+
+/** View as moved to this visitor from the keyboard: the trigger, its menu, the row by its visitor */
+async function viewAsTo(page, visitor) {
+  await page.locator('#editor-view-as').focus()
+  await page.keyboard.press('Enter')
+  const menu = page.locator('#editor-view-as-menu')
+  await expect(menu).toBeVisible()
+  // the menu opens on its checked row a frame later (`openMenu`): arrows before that would be lost
+  await expect(menu.locator('[data-visitor][aria-current="true"]')).toBeFocused()
+  for (let n = 0; n < 4 && (await page.evaluate(() => document.activeElement?.getAttribute('data-visitor'))) !== visitor; n++) await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(menu).toBeHidden()
+}
+/** the authored Nav children list, and a row's ⋯ menu item pressed from the keyboard (the first row of those words) */
+const authoredList = (page) => page.locator('#editor-controls [data-nav-authored]')
+async function rowMenu(page, words, item) {
+  const more = authoredList(page).getByRole('button', { name: `More for ${words}`, exact: true }).first()
+  await more.focus()
+  await holdFrames(page)
+  await page.keyboard.press('Enter')
+  const menu = page.locator(`[id="${await more.getAttribute('popovertarget')}"]`)
+  await expect(menu).toBeVisible()
+  const row = menu.locator('button', { hasText: item })
+  await row.focus()
+  await releaseFrames(page)
+  await expect(row).toBeFocused()
+  await page.keyboard.press('Enter')
+}
+/** a child added under About (the sample's last item), opened, and given its words */
+async function addChild(page, words) {
+  const authored = authoredList(page)
+  await authored.getByRole('button', { name: '+ Add child under About', exact: true }).focus()
+  await page.keyboard.press('Enter')
+  const fresh = authored.locator('[data-nav-row] button[aria-expanded]', { hasText: 'New link' }).last()
+  await fresh.focus()
+  await page.keyboard.press('Enter')
+  await authored.locator('[data-nav-row] > [role="group"][aria-label="New link"] input[id$="-label"]').fill(words)
+  await expect(authored.locator('[data-nav-row] > [role="group"]')).toHaveAttribute('aria-label', words)
+}
+
+test('9.1a (the review): Nav children from Ghost on Ghost 6.4 — no `split` there, so the panel lists Ghost\'s words as they stand, names Ghost 6.4, and the canvas prints the flat list; Ghost 6.58 nests (the control)', async ({ page }) => {
+  await siteWithMenu(page, 'ghost-6')
+  await open(page)
+  await selectHeader(page)
+  await openEveryGroup(page)
+  await navSource(page, 'From Ghost navigation')
+  await expect(page.locator('#editor-controls [data-nav-ghost]').getByText('+ parent', { exact: true }), 'the control: Ghost 6.58 nests, so the roles are drawn').toHaveCount(1)
+  await siteWithMenu(page, 'ghost-6.4')
+  const canvas = await open(page)
+  await selectHeader(page)
+  await openEveryGroup(page)
+  await navSource(page, 'From Ghost navigation')
+  const ghost = page.locator('#editor-controls [data-nav-ghost]')
+  await expect(ghost.getByText('This site runs Ghost 6.4, so its menu prints Ghost\'s own list as it stands, with the + and - in the words.', { exact: true })).toBeVisible()
+  expect(await ghost.locator('li').evaluateAll((lis) => lis.map((li) => [...li.querySelectorAll('span')].map((s) => s.textContent.trim()))), 'Ghost\'s words, no roles')
+    .toEqual(PREFIXED.map((i) => [i.label]))
+  const items = canvas.locator('#canvas header [class$="__items"]')
+  await expect(items.locator('details'), 'the canvas prints the flat list, as the theme for this site does').toHaveCount(0)
+  expect(await items.locator('a').evaluateAll((as) => as.map((a) => a.textContent.trim()))).toEqual(PREFIXED.map((i) => i.label))
+})
+
+test('9.1a (R-344, the review): a live dark key the design does not put in force — no moon, yet the panel\'s Clear is offered, its confirm counts it, and Clear empties it', async ({ page }) => {
+  await page.setExtraHTTPHeaders({ 'x-inflozo-harness-override': 'idle' })
+  await open(page)
+  await selectHeader(page)
+  await openEveryGroup(page)
+  await expect(page.locator('#editor-controls [title="Dark override"]'), 'the control: nothing of it is in force, so no moon').toHaveCount(0)
+  const clear = page.locator('#editor-controls button', { hasText: 'Clear dark overrides' })
+  const nothing = page.locator('#editor-controls').getByText('Nothing to clear: this section\'s dark version already follows its light one.')
+  await clear.focus()
+  await page.keyboard.press('Enter')
+  const ask = page.locator('dialog[aria-labelledby="editor-cleardark-title"]')
+  await expect(ask, 'offered: the confirm opens').toBeVisible()
+  await expect(ask.locator('#editor-cleardark-body'), 'counting the one key Clear removes').toContainText('1 setting in all')
+  await expect(nothing).toHaveCount(0)
+  await ask.locator('button', { hasText: 'Clear dark overrides' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(ask).not.toBeVisible()
+  await clear.focus()
+  await page.keyboard.press('Enter')
+  await expect(nothing, 'emptied: the next press has nothing to clear').toBeVisible()
+  await expect(ask).not.toBeVisible()
+})
+
+test('9.1a (the review): a Light-only project stamps a stored Dark mode switch off on every path — the paint, and a control changed in place; Light + Dark keeps it on (the control)', async ({ page }) => {
+  const searchOnce = async () => {
+    const checked = page.locator('#editor-controls [id$="-control-search"] [role="radio"][aria-checked="true"]')
+    const was = await checked.innerText()
+    await checked.focus()
+    await page.keyboard.press('ArrowRight')
+    await expect(checked).not.toHaveText(was)
+  }
+  for (const [dark, want] of [['on', 'on'], ['off', 'off']]) {
+    await page.setExtraHTTPHeaders({ 'x-inflozo-harness-dark-toggle': 'on', 'x-inflozo-harness-dark': dark })
+    const canvas = await open(page)
+    await selectHeader(page)
+    await openEveryGroup(page)
+    await expect(header(canvas), `${dark === 'on' ? 'the control: Light + Dark' : 'Light only'}, painted`).toHaveAttribute('data-dark-toggle', want)
+    // a control change stamps the root in place (`slice`), never a repaint
+    await searchOnce()
+    await expect(header(canvas), 'and stamped in place').toHaveAttribute('data-dark-toggle', want)
+  }
+})
+
+test('9.1a (P0·4, the review): the tab being edited while the canvas shows another visitor carries View as\'s dot and its word, until View as shows it', async ({ page }) => {
+  await open(page)
+  await selectHeader(page)
+  await openEveryGroup(page)
+  const card = page.locator('#editor-controls [data-member-action="subscribe"]')
+  const tabs = card.locator('[role="tab"]')
+  await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true')
+  await expect(card.locator('[data-not-viewed]'), 'the control: Logged out is the visitor the canvas shows — no dot').toHaveCount(0)
+  await tabs.nth(0).focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true')
+  await expect(tabs.nth(1).locator('[data-not-viewed]'), 'Free, which the canvas is not showing, carries the dot').toHaveCount(1)
+  await expect(tabs.nth(1), 'and its word, for a screen reader').toHaveAccessibleName(/Not viewed/)
+  await viewAsTo(page, 'free')
+  await expect(tabs.nth(1), 'the card is still on Free').toHaveAttribute('aria-selected', 'true')
+  await expect(card.locator('[data-not-viewed]'), 'viewed: the dot goes').toHaveCount(0)
+})
+
+test('9.1a (P0·4a, the review): the Actions group is the bordered card A1-1\'s panel draws, its name in mono at its head', async ({ page }) => {
+  await open(page)
+  await selectHeader(page)
+  await openEveryGroup(page)
+  const set = page.locator('#editor-controls [role="group"][aria-label="Actions"]')
+  for (const name of ['Sign in', 'Subscribe']) await expect(set.getByRole('switch', { name, exact: true }), `the control: the group holds ${name}`).toHaveCount(1)
+  expect(await set.evaluate((el) => { const c = getComputedStyle(el); return [c.borderTopWidth, c.borderTopStyle, c.borderTopLeftRadius, c.paddingTop] }))
+    .toEqual(['1px', 'solid', '8px', '10px'])
+})
+
+test('9.1a (P0·3, the review): an open child keeps its own fields when one before it is duplicated or removed', async ({ page }) => {
+  await open(page)
+  await selectHeader(page)
+  await openEveryGroup(page)
+  const authored = authoredList(page)
+  await addChild(page, 'First')
+  await addChild(page, 'Second')
+  const open_ = authored.locator('[data-nav-row] > [role="group"]')
+  await expect(open_, 'the control: Second is the open one').toHaveAttribute('aria-label', 'Second')
+  await rowMenu(page, 'First', 'Duplicate')
+  await expect(authored.locator('[data-nav-row]')).toHaveCount(3)
+  await expect(open_, 'a child duplicated before it: Second keeps its fields').toHaveAttribute('aria-label', 'Second')
+  await expect(open_.locator('input[id$="-label"]')).toHaveValue('Second')
+  await rowMenu(page, 'First', 'Remove')
+  await expect(authored.locator('[data-nav-row]')).toHaveCount(2)
+  await expect(open_, 'one removed before it: still Second\'s').toHaveAttribute('aria-label', 'Second')
+  await expect(open_.locator('input[id$="-label"]')).toHaveValue('Second')
+})
+
+test('9.1a (P0·3, the review): a grandchild\'s row is its fields, with no disclosure that does nothing; its child\'s row keeps its own (the control)', async ({ page }) => {
+  await open(page)
+  await selectHeader(page)
+  await openEveryGroup(page)
+  const authored = authoredList(page)
+  await addChild(page, 'Team')
+  await authored.getByRole('button', { name: '+ Add link under Team', exact: true }).focus()
+  await page.keyboard.press('Enter')
+  const grand = authored.locator('[data-nav-row] [data-nav-row]')
+  await expect(grand).toHaveCount(1)
+  await expect(authored.locator('[data-nav-row] button[aria-expanded]', { hasText: 'Team' }), 'the control: the child opens and shuts').toHaveCount(1)
+  await expect(grand.locator('button[aria-expanded]'), 'the grandchild: no button that does nothing').toHaveCount(0)
+  await expect(grand.locator('input[id$="-label"]'), 'its words are there to edit').toHaveCount(1)
+})
+
+test('9.1a (P0·3, the review): a stored child whose Ghost item has left the navigation is named by the item\'s words; one under an item still there is a row (the control)', async ({ page }) => {
+  await page.setExtraHTTPHeaders({ 'x-inflozo-harness-nav': 'orphan' })
+  await open(page)
+  await selectHeader(page)
+  await openEveryGroup(page)
+  const authored = authoredList(page)
+  await expect(authored.locator('[data-nav-row]', { hasText: 'Team' }), 'the control: under About, a row').toHaveCount(1)
+  await expect(authored.getByText('Field Notes is no longer in your Ghost navigation, so its 1 child is not shown.', { exact: true })).toBeVisible()
+  await expect(authored.locator('[data-nav-row]', { hasText: 'Kept' }), 'and not drawn').toHaveCount(0)
+  await expect(authored.getByText(/About is no longer/)).toHaveCount(0)
+})
+
+test('9.1a (P0·3, the review): two of Ghost\'s items at one address (two `#` drop-downs) each keep their own list — no key shared', async ({ page }) => {
+  const twin = [{ label: 'Home', url: '/' }, { label: 'Topics', url: '#' }, { label: 'More', url: '#' }]
+  const shared = []
+  page.on('console', (m) => { if (m.type() === 'error' && /same key/i.test(m.text())) shared.push(m.text()) })
+  await siteWithMenu(page, 'ghost-6', twin)
+  await open(page)
+  await selectHeader(page)
+  await openEveryGroup(page)
+  const authored = authoredList(page)
+  await expect(authored, 'the control: the site\'s menu is in hand').toContainText('More')
+  expect(await authored.locator('button[id*="-nav-add-"]').count(), 'every item has its Add').toBe(twin.length)
+  expect(shared, 'React was never handed one key twice').toEqual([])
+})
+
+test('9.1a (P0·3, the review): at A1\'s ceiling per parent Add greys with its sentence and the range line says so; below it, Add adds (the control)', async ({ page }) => {
+  const { max, atMax } = A1_CONTENT.props.children
+  expect(max, 'A1 declares its ceiling per parent (A1 spec §1, "≤ 8 per parent")').toBeGreaterThan(0)
+  await open(page)
+  await selectHeader(page)
+  await openEveryGroup(page)
+  const authored = authoredList(page)
+  const add = authored.getByRole('button', { name: '+ Add child under About', exact: true })
+  for (let n = 0; n < max; n++) {
+    await expect(add, `the control: below the ceiling (${n} of ${max}) Add is live`).not.toHaveAttribute('aria-disabled', 'true')
+    await add.focus()
+    await page.keyboard.press('Enter')
+  }
+  await expect(authored.locator('[data-nav-row]')).toHaveCount(max)
+  await expect(add, 'at the ceiling Add greys').toHaveAttribute('aria-disabled', 'true')
+  await expect(authored.getByText(atMax, { exact: true }), 'with A1\'s sentence').toBeVisible()
+  await expect(authored.getByText(`0–${max} · ${max} used`, { exact: true }), 'and the range line').toBeVisible()
+  await add.focus()
+  await page.keyboard.press('Enter')
+  await expect(authored.locator('[data-nav-row]'), 'a press adds nothing').toHaveCount(max)
+})
+
+test('9.1a (the review): the panel offers the items the canvas draws — the site\'s while the site shows, the sample\'s once Sample content is chosen', async ({ page }) => {
+  await siteWithMenu(page, 'ghost-6')
+  await open(page)
+  await expect(page.locator('iframe[title$="canvas"]'), 'the control: the page is drawn from the site').toHaveAttribute('data-source', 'site')
+  await selectHeader(page)
+  await openEveryGroup(page)
+  await expect(authoredList(page), 'the control: the site\'s own menu').toContainText('+Topics')
+  await page.locator('#editor-source').focus()
+  await page.keyboard.press('Enter')
+  await page.locator('#editor-source-menu:popover-open').waitFor()
+  for (let n = 0; n < 8 && (await page.evaluate(() => document.activeElement?.getAttribute('data-source-row'))) !== 'sample'; n++) await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('iframe[title$="canvas"]')).toHaveAttribute('data-source', 'sample')
+  await expect(authoredList(page), 'the sample\'s menu, as the canvas draws it').toContainText('Newsletters')
+  await expect(authoredList(page)).not.toContainText('+Topics')
+})
+
+test('9.1a (the review): the dark partner of an image has its own row beside it — Logo, then Logo on dark', async ({ page }) => {
+  await open(page)
+  await selectHeader(page)
+  await openEveryGroup(page)
+  const logo = page.locator('#editor-controls button[id$="-prop-logo"]')
+  const dark = page.locator('#editor-controls button[id$="-prop-logoLight"]')
+  await expect(logo, 'the control: the Logo row').toHaveCount(1)
+  await expect(dark, A1_CONTENT.props.logoLight.label).toHaveCount(1)
+  expect(await logo.evaluate((a, b) => !!(a.compareDocumentPosition(document.querySelector(b)) & Node.DOCUMENT_POSITION_FOLLOWING), '#editor-controls button[id$="-prop-logoLight"]'), 'directly after it').toBe(true)
+})
+
+test('9.1a (R-192, the review): reading along, the header\'s drop-downs and member cards are read and not edited — the panel dimmed, a child\'s opener, the card\'s fold and its tabs live, every editing control disabled', async ({ page }) => {
+  await page.setExtraHTTPHeaders({ 'x-inflozo-harness-lock': 'reader', 'x-inflozo-harness-nav': 'orphan' })
+  await open(page)
+  await expect(page.locator('#editor-add-section'), 'the control: this window really is reading along').toBeDisabled()
+  await selectHeader(page)
+  await expect(page.locator('#editor-controls'), 'B5a\'s treatment: the panel dims to 55%').toHaveCSS('opacity', '0.55')
+  // the panel's own groups still open (R-192: reading is not editing)
+  for (const id of await page.locator('#editor-controls button[id*="-group-"][aria-expanded="false"]').evaluateAll((els) => els.map((e) => e.id))) {
+    await page.locator(`[id="${id}"]`).focus()
+    await page.keyboard.press('Enter')
+  }
+  // what only VIEWS stays live: the card's fold and its audience tabs, and a child's opener
+  const card = page.locator('#editor-controls [data-member-action="subscribe"]')
+  const fold = card.locator('button[id$="-edit"]')
+  await fold.focus()
+  await page.keyboard.press('Enter')
+  await expect(fold, 'the card opens to be read').toHaveAttribute('aria-expanded', 'true')
+  const tabs = card.locator('[role="tab"]')
+  await tabs.nth(0).focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(tabs.nth(1), 'its tabs move').toHaveAttribute('aria-selected', 'true')
+  const authored = authoredList(page)
+  const team = authored.locator('button[id$="-open"]', { hasText: 'Team' })
+  await team.focus()
+  await page.keyboard.press('Enter')
+  await expect(team, 'a child opens to be read').toHaveAttribute('aria-expanded', 'true')
+  // and what edits is disabled, the Link picker's trigger included — each one there to be checked
+  for (const el of [card.getByRole('switch'), card.locator('input[id$="-label"]'), card.locator('button[id$="-link"]'),
+    authored.locator('[data-nav-row] > [role="group"] input[id$="-label"]'), authored.locator('[data-nav-row] > [role="group"] button[id$="-url"]'),
+    authored.getByRole('button', { name: 'More for Team', exact: true }), authored.getByRole('button', { name: '+ Add child under About', exact: true })]) {
+    await expect(el).toBeDisabled()
+  }
+  const live = await page.locator('#editor-controls [data-nav-authored], #editor-controls [data-member-action]').evaluateAll((roots) => roots.flatMap((root) =>
+    [...root.querySelectorAll('button, input, textarea, select, [role="switch"]')]
+      .filter((el) => !el.matches(':disabled, [id$="-open"], [id$="-edit"], [role="tab"]') && el.getAttribute('aria-disabled') !== 'true')
+      .map((el) => el.id || el.outerHTML.slice(0, 80))))
+  expect(live, 'nothing that edits is live').toEqual([])
 })

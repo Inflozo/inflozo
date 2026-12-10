@@ -2,9 +2,9 @@
 title: 'Story 9.1a — A1 Headers: the content model, the stylesheet, and the two free headers, Rail and Centre Nav'
 type: 'feature'
 created: '2026-12-10'
-status: 'in-progress'
+status: 'in-review'
 owner_test: pending
-review_loop_iteration: 0
+review_loop_iteration: 1
 baseline_commit: '315ea0dffc68e7ba93437aeb5d8b9c01570641d9'
 context: ['{project-root}/_bmad-output/implementation-artifacts/epic-9-context.md', '{project-root}/docs/section-authoring.md']
 ---
@@ -299,6 +299,10 @@ Write the four behaviour modules the two designs declare beside them. Ship the w
 - **2026-12-10 (Dev) — the canvas draws Ghost's `+`/`-` menu by the linked site's major.** Writing the I/O audit's checks found the editor's canvas printing a Ghost 6 site's prefixed menu flat while the compiled theme nests it. `lib/canvas.ts` now hands the linked site's major to the menu (`site.major`): Ghost 6 nests, Ghost 5 or an unknown version stays flat, as the theme does.
 - **2026-12-10 (Dev) — a departure from the Design Notes' partial.** Ghost's `concat` returns a SafeString, so the note's `{{concat (split …)}}` would print a label's markup unescaped; the shipped partial prints each `split` piece with `{{this}}` (MEASUREMENTS §100 records it rendered on T1). A `+` item with no `-` after it is an empty drop-down; a `-` first item is plain.
 - **2026-12-10 (Dev) — the PAUSED chip follows On scroll.** A Static Rail moves nothing, so `header-scroll`'s registry row carries `stillWhen: {"data-on-scroll": "static"}` and the chip and its said line drop there (R-175's sentence would otherwise be false). A routine judgement, not a question.
+- **2026-12-10 (Review) — Ghost's `+`/`-` menu nests from Ghost 6.5, not from 6.0.** `split` is absent from the npm tarballs of ghost 6.0.0 and 6.4.0 and present in 6.5.0 (read 2026-12-10), so a 6.0–6.4 site would have shipped a partial calling a helper it lacks. One function, `menuMajor` (`apps/web/lib/connect-rule.ts`), answers the menu's major from the site's version for the deploy and the editor alike: 6.5 and later nest, Ghost 5 and 6.0–6.4 print the flat list and the panel's caption names the version, an unknown version or Ghost 7 prints flat until a release is recorded (DW-445). Where the Boundaries say "`reads.major`", read "the site's version, 6.5 and later".
+- **2026-12-10 (Review) — the phone bar and drawer follow the 390 frames.** At ≤767 with scripts on, the closed bar is the logo, Subscribe (`ctaLabelShort` where set) and the menu button; search is a "Search {site}" row after the items for every form, as A1-13's 390 frame draws it, where A1 spec §0 puts Bar's row at the drawer's head (the drawn frame decides, DW-111's rule); Sign in (Account for members) and Subscribe are the drawer's foot, in reading order so focus follows sight (the frames stack Subscribe first; WCAG 2.4.3); the toggle crosses into × and is named "Close menu"; the drawer slides in over 160 ms, at once under reduced motion. Rail's frames draw no search at all, so Rail's drawer is Centre Nav's, the nearest drawn. Every menu item is listed at ≤767, scripts on or off: the phone rule had lost to the fold's specificity. No script is unchanged.
+- **2026-12-10 (Review) — the menu partial marks the current page and leaves Ghost's second menu alone.** `aria-current="page"` rides `link_class`'s `nav-current` on both emitters (A1-13's accessibility frame), and the partial prints Ghost's own default markup when `isSecondary` is set — both majors' `navigation` helper runs one template for both menus (`helpers/navigation.js`, read in 6.58.0 and 5.130.6) — so A3's footers find Ghost's secondary menu as it was. Re-recorded on T1 at this Review (MEASUREMENTS §100).
+- **2026-12-10 (Review) — routine calls in the panel.** The P0·4 cards keep the titles "Sign in" and "Subscribe" where P0-4's frame says "Ghost action" and "Primary action" (R-170: one name per thing); the Actions group is P0·4a's bordered card; the selected tab carries View as's dot and "Not viewed" while View as shows another visitor. In a read-only editor a card's fold and tabs and a child's opener stay live and only the editing controls are disabled (R-192, EXPERIENCE.md). A drop-down holds eight children ("≤ 8 per parent"), Add greyed at the cap with "A dropdown holds eight links. Remove one to add another.", the pattern of the strip's own sentence.
 - **2026-12-10 (Dev) — the Actions caption is not drawn.** A1-1's frame annotates its Actions group "Each is a P0·4 member-aware card. Both off is the old None…", a builder's note naming a primitive and a retired option; P0-4's own sidebar frame, the authority for the piece, draws the group with no caption.
 
 ## Design Notes
@@ -387,12 +391,12 @@ The real partial guards the close so that it runs only inside a group. `split` d
 | Actions (error) | members off → one Label + Link with its sentence; self-signup off → no Sign in or Subscribe, Account still | journey "9.1a (P0·4): members off in Ghost…"; `headers.spec.mjs` "9.1a Actions…" | members on → the tabs; self-signup on → both asks |
 | Logo | the canvas draws it; none → `@site.logo`, then the wordmark, never a broken image; the theme ships it | `headers.spec.mjs` "9.1a Logo…"; `apps/web/headers-theme.test.ts`; `deploy-input.test.ts` (DW-422) | Ghost's logo set → its picture |
 | Logo (error) | deleted → "No image" and Pre-flight blocks; a dark ground → `logoLight`, else the site's Dark logo | `assets.spec.mjs` "an open editor: an image deleted elsewhere…"; `agreement.test.ts` "the authored logo on a dark ground…"; `tokens.test.ts` | — |
-| Search | Icon · Button · Bar open Ghost's search; Off leaves no gap; on a phone a 44 px target, Bar the drawer's head row | `headers.spec.mjs` "9.1a Search…", "9.1a Search on a phone" | each form leads, the parts packed |
+| Search | Icon · Button · Bar open Ghost's search; Off leaves no gap; on a phone the drawer's "Search {site}" row after the items, for every form (Review: A1-13's 390 frame) | `headers.spec.mjs` "9.1a Search…", "9.1a Search on a phone", "9.1a The phone bar and drawer are the frames'" | each form leads, the parts packed |
 | Dark switch | 38 px, `aria-pressed`, named "Dark mode", the drawer row in sync; R-342 before paint; R-343; R-239 | `headers.spec.mjs` "9.1a Dark switch: On…", "9.1a Dark switch (R-342)…"; `compile.test.ts` "9.1a (R-342)…"; `mode-toggle.test.mjs` | Off → no switch; no head script where the switch is off or the project Light only |
-| Dark switch (error) | Light-only → the row absent; no script → `prefers-color-scheme`; the canvas switch changes neither the editor's mode nor its storage | journey "9.1a: a Light-only project draws no Dark mode toggle row…"; `headers.spec.mjs` "9.1a Dark switch, scripts off…"; `floor.spec.mjs` "9.1a: a press on the canvas's Dark mode switch…" | Light + Dark → the row |
+| Dark switch (error) | Light-only → the row absent, and a stored On stamps Off on both emitters (Review); a pinned page draws no switch, bar or drawer (Review: the design's display rule had beaten `[hidden]`); no script → `prefers-color-scheme`; the canvas switch changes neither the editor's mode nor its storage | journey "9.1a: a Light-only project draws no Dark mode toggle row…"; `headers.spec.mjs` "9.1a Dark switch: On…" (the pinned rows); `mode-toggle.test.mjs`; `deploy-input.test.ts` (Light-only stamps Off); `headers.spec.mjs` "9.1a Dark switch, scripts off…"; `floor.spec.mjs` "9.1a: a press on the canvas's Dark mode switch…" | Light + Dark → the row |
 | Scroll | sticky; past 80 px 76 → 56 | `headers.spec.mjs` "9.1a Scroll…"; `header-scroll.test.mjs` | — |
 | Scroll (error) | while editing, the resting bar; no script, the resting bar, sticky; reduced motion, the shrink at once (R-347); Static carries no PAUSED chip | journey "R-174 · FR-G7(4)…"; `headers.spec.mjs` "9.1a Scroll…"; journey "9.1a: a Static Rail carries no PAUSED chip…" | scripts on → the bar shrinks; Shrink → the chip |
-| Phone | the drawer: trap, inert page, focus returned; Subscribe in the bar with `ctaLabelShort`; one row | journey "9.1a: on a phone in Preview the menu button opens the drawer…"; `nav-drawer.test.mjs`; `headers.spec.mjs` "9.1a Phone…", "9.1a The bar holds together" | 1440 → the full words; a planted wrap |
+| Phone | the drawer: trap, inert page, focus returned; Subscribe in the bar with `ctaLabelShort`; one row; every item listed past the fold, scripts on or off; Sign in (Account for members) and Subscribe at the drawer's foot; the × named "Close menu" (Review) | journey "9.1a: on a phone in Preview the menu button opens the drawer…"; `nav-drawer.test.mjs`; `headers.spec.mjs` "9.1a Phone…", "9.1a The bar holds together" | 1440 → the full words; a planted wrap |
 | Phone (error) | no script → stacked under the wordmark, no hamburger | `headers.spec.mjs` "9.1a Phone…" (`javaScriptEnabled: false`) | scripted 390 → the menu button |
 | Ring | `]` Centre Nav with everything carried, the 180 ms settle; `[` back exactly | journey "9.1a (DW-214): `]` on Rail is Centre Nav…" | Rail before |
 | Home | `<h1>` on Home, a link elsewhere; the skip link first, landing on `#site-main` | `headers.spec.mjs` "9.1a Home…"; `agreement.test.ts` / `ad36.test.ts` `data-is` cases | Tab without the skip link stays in the header |
@@ -400,9 +404,73 @@ The real partial guards the close so that it runs only inside a group. `split` d
 | AC Accessibility | one `<header>`, one `<nav aria-label>` (drawer open too); the 2 px accent ring at 2 px; axe zero | `headers.spec.mjs` "9.1a Accessibility…"; the render matrix | unfocused → no ring |
 | R-344 | both Clears offered when the count > 0, remembered included; they empty every record; the moon only on what is in force | journey "9.1a (R-344)…"; `dark-mode.test.ts`; `doc-edit.test.ts` "darkOverrideTally…" | left alone, `]` restores Surface and its moon |
 
+
+**Review (2026-12-10), on the tree the Review commit pushes.** Five layers ran: a blind hunter, an edge-case hunter, a verification-gap reviewer, an acceptance auditor against this spec and the export, and a real-infrastructure verifier, read-only on T1. Triage: the patches below, five deferred with named owners (DW-443 to DW-447), two asked and ruled (Questions 9 and 10), and the rest dismissed with reasons. The patches:
+- **Bugs a visitor would have met:**
+  - the Dark mode switch stayed drawn, dead, on a page whose owner pinned the colour scheme (`.js-enabled`'s `display` beat `[hidden]`), so the module now returns its mount to the no-JS branch;
+  - at ≤767 every menu item past the fold vanished, scripts on or off (the phone rule lost to the fold's specificity);
+  - Sign in and Account vanished on a phone with scripts on, never reaching the drawer;
+  - a Ghost 6.0–6.4 site's "From Ghost navigation" theme called `split`, which arrives in 6.5.0;
+  - hover-opened drop-downs closed on the click that followed and could not be dismissed with Escape (WCAG 1.4.13);
+  - a click inside an open panel closed it;
+  - the drawer's Shift+Tab skipped its last stop, its width query disagreed with the stylesheet's, and Ghost's search opened behind its inert page;
+  - the logo could not shrink at ≤767;
+  - the caret glyph was read aloud.
+- **Frames:** the phone bar and drawer (Spec Change Log), `aria-current="page"`, Centre Nav's Centring caption, the Shrink logo 26 → 22, P0·3's child cap of eight and its range line, P0·4a's bordered Actions card, and P0·4's dot.
+- **The editor:**
+  - the canvas's in-place restamp now hands `bothModes`;
+  - R-344's Clear could offer itself and then do nothing, and the tally misnamed a live override "kept";
+  - DW-441 missed a return from inside the canvas's frame and from a tab first opened behind;
+  - nested children's open row jumped on Remove, Move or Duplicate, and two items with one URL collided;
+  - the Ghost-source list showed roles on a flat site;
+  - `logoLight` had no row;
+  - the panel offered the site's menu while the canvas drew the sample's;
+  - R-192 had disabled the card's fold and tabs;
+  - Question 9's sentence.
+- **CI's red on the Dev head** (`journey.spec.mjs` "the nested list's Remove…", so 40ca9c1f never deployed): `openMenu`, and the Kit Select's twin, moved focus to the first row a frame late. On a slow machine that frame landed after the journey had focused Remove, so Enter pressed Duplicate. Each opener now leaves focus that is already inside its menu. The journey holds that frame to walk the slow order every time: red before, 5 of 5 after.
+- **Partial:** the menu partial prints Ghost's own default for `{{navigation type="secondary"}}` (`isSecondary`, read in 6.58.0 and 5.130.6).
+- **Gaps closed:** `asksIn`'s two R-346 rules pinned; the deploy's `ghostMajor` pinned through `compileInputOf` (6.58.0 and 6.5.0 nest; 6.4.0, 6.0.0 and 5.130.6 do not).
+
+Every new check went red against the code before it, or a planted reversion, then green. Dismissed, with reasons:
+- the stepper's "holds four" sentence against its 3–6 (the frame's own);
+- a `+` item with no `-` after it (the Dev's recorded choice);
+- Search defaulting to Icon (the frame's);
+- Upgrade's payment gate (Story 5.20's Portal-ask gate already holds it, `agreement.test.ts`);
+- Centre Nav's 1024 (A1-13's stated range);
+- Account dropping in the Shrink bar (the frame's "the ghost action drops");
+- paid members' Account link (P0·4's per-audience records);
+- the nav's name "Main navigation" (the catalog's existing word);
+- Ghost 7 printing flat until recorded (DW-445);
+- the remaining tooling, style and speculative notes.
+
+**Review gates (2026-12-10), Node 24, main session:**
+- `pnpm check`: exit 0. library 339, ghost-shim 47, section-runtime 456, theme-compiler 264, apps/web 1521 passing, 0 failing; the vocabulary sweep's 33 checks pass; `check-catalog` PASS; `check-library-release` PASS, the library equals **release 4** (`design update` for a1, a1/1, a1/13 and the modules; `catalog key` for `nav.menu` and `nav.close`, now props).
+- `pnpm keyboard`, the whole gate: 546 passed, 1 failed (58.6 min). The one, `journey.spec.mjs` "choosing a Layers row scrolls the canvas…" (2026-09-20's), failed in `open()`: the canvas was not drawn in time, the cold start the Dev also met. Run alone, `--repeat-each 3`: 3 of 3 passed. Both runs stated plainly.
+- The implementers' own runs:
+  - `pnpm themes a1`: 0 errors / 0 warnings on gscan 4.49.7 and 6.4.2; the heaviest `main.js` 6141 B gzipped.
+  - `derive-module-reach --check`: PASS. `check-snapshots` (a1/1 and a1/13 re-taken with `--update`): PASS.
+  - `MATRIX_DESIGNS=a1` matrix: 160 passed, 26 failed before the update (a1/13 at 1440, the drawn caret about 1 px); after `--update`, 186 passed, 0 axe violations, 0 of 184 cases scrolling sideways. All 184 A1 photographs changed, approved by the owner by sample (Question 10).
+
+**Real infrastructure at Review (R-82; T1 only, R-238).**
+- **The real-infrastructure verifier, read-only.**
+  - T1 answered 6.58.0 (`GET admin/config/`, `GHOST6_ADMIN_API_KEY`).
+  - `casper` active and no probe theme (`GET admin/themes/`, `GHOST6_STAFF_ACCESS_TOKEN`).
+  - The navigation put back (`GET admin/settings/`; the Content API's `settings/` with `GHOST6_CONTENT_API_KEY`).
+  - Negative controls: a forged token and a wrong key both 401.
+  - MEASUREMENTS §100's uploaded partials equal the Dev head's compile, with a mutated block unequal as the control.
+  - Every Ghost helper claim §100 makes was read in ghost 6.58.0's npm tarball: `split` drops empty pieces; `match` `~^` is `startsWith`; `concat` returns a SafeString; `foreach`'s `@number` is the index plus one; `_urlParentMatch` reads only the last path part.
+  - No migration in the diff (R-99 holds without a query).
+  - Production still served 315ea0df: CI's `check` had failed, see above.
+- **T1, `tools/probe/record-navigation-partial.py`, on the owner's in-session go** (the Review changed the partial: `aria-current`, the `isSecondary` branch).
+  - `LOCAL_ONLY=1` first: every tree passes both gscans, the Ghost 5 tree carries no `split`.
+  - Then the T1 run: PASS on the first run. The control printed Ghost's flat list; AUTHORED and GHOST equalled the canvas, node for node, on all four pages.
+  - T1 put back and read back: `casper` active, every probe theme deleted, the navigation the original.
+  - MEASUREMENTS §100 rewritten in place. Keys by name: `GHOST6_URL`, `GHOST6_STAFF_ACCESS_TOKEN`, `GHOST6_CONTENT_API_KEY`.
+- **The deployed walks** (`run-verify-editor.cjs` steps 1–5 and 135 with `T1_WRITES=1` on the owner's go, `run-verify-pilots.cjs`, `run-verify-live-content.cjs` with `MAJORS=6 NO_429=1`) run on the Review's deployment, and their results follow in a second Review commit.
+
 ## Questions for the owner
 
-Questions 1–6 were ruled option 1 by the owner on 2026-12-10 at the Create, in his words *"1, 1, 1, 1, 1, 1 - All option 1 for all 6 ques"*; Question 7 was asked and ruled at Dev. The spec builds each ruling.
+Questions 1–6 were ruled option 1 by the owner on 2026-12-10 at the Create, in his words *"1, 1, 1, 1, 1, 1 - All option 1 for all 6 ques"*; Questions 7 and 8 were asked and ruled at Dev, and 9 and 10 at Review. The spec builds each ruling.
 
 ### Question 1 — This story is three stories. May I split it?
 
@@ -513,6 +581,29 @@ Rail and Centre Nav are the first pair where you can do this.
 
 **Ruled: option 1 (owner, 2026-12-10).** The baselines are committed on their own, after the Dev commit (`docs/render-matrix.md` § The rebaseline rule).
 
+### Question 9 — What the Sign in and Subscribe cards say when members are switched off in Ghost (asked at Review)
+
+**In plain English.** When a site switches members off in Ghost, Rail and Centre Nav hide both buttons: nobody sees Sign in, Subscribe, Account or Upgrade. The design notes say so ("Members off in Ghost → both actions hidden"). The editor's cards then collapse to one Label and one Link, as designed, but their sentence reads "Members are switched off in Ghost, so every reader sees one version of this action." For a header that is not true, because no reader sees the button at all. The design export asks for "a sentence saying why" and gives no words, so the words are yours. Only headers carry these cards today.
+
+**An example.** Your site has members switched off in Ghost. You open Rail's Subscribe card. It says every reader sees one version of it, but your live header shows no Subscribe button.
+
+1. **(RECOMMENDED)** "Members are switched off in Ghost, so this button is hidden on your site. What you set here shows again once members are switched on."
+2. "Members are switched off in Ghost, so this button is hidden on your site." (the first sentence only)
+3. Keep today's sentence.
+
+**Ruled: option 1 (owner, 2026-12-10).** The card reads "Members are switched off in Ghost, so this button is hidden on your site. What you set here shows again once members are switched on."
+
+### Question 10 — The new test photographs after the review's fixes (asked at Review)
+
+**In plain English.** The review moved the phone's search into the menu drawer, as Centre Nav's frame draws it, so at 390 px the closed bar is the logo, Subscribe and the menu button. On desktop and tablet only the small triangle beside More is redrawn (drawn, not a typed character, so a screen reader no longer reads it aloud). Every A1 photograph changes, 184 in all; a sheet of before and after went to the owner in the session.
+
+**An example.** If a later story puts the search icon back in the phone bar by mistake, the matrix goes red against these photographs.
+
+1. **(RECOMMENDED) Approve.** Commit every changed A1 photograph as the baselines, in their own commit beside the review.
+2. **Reject.** Say what looks wrong; it is fixed and shown again before anything is committed.
+
+**Ruled: option 1 (owner, 2026-12-10).** The baselines are committed on their own, beside the Review commit (`docs/render-matrix.md` § The rebaseline rule).
+
 ## Owner's manual test
 
 **Before you start.** Deploy fills in this paragraph:
@@ -566,7 +657,7 @@ Use a laptop at full width unless a step says otherwise. Steps 11–13 change th
       - **Search** opens Ghost's own search;
       - the sun-and-moon switches the page between dark and light; pressing it back to the mode your computer shows makes the site follow your computer again (R-343);
       - scrolling down, the header stays at the top and gets slimmer;
-      - narrowing the window to phone width turns the menu into a button that opens a drawer, and **Esc** closes it.
+      - narrowing the window to phone width turns the menu into a button that opens a drawer listing every menu item, with **Search** after them and **Sign in** and **Subscribe** at its foot; the button becomes an ×, and **Esc** closes it.
 11. **URL:** `https://ghost6.inflozo.com/ghost/#/settings/navigation`. **Screen:** Ghost Admin, Navigation.
     - **Do:** add three items at the end and save.
     - **Type:** `+Topics` (link `#`), `-Craft` (link `/tag/craft/`), `-Tooling` (link `/tag/tooling/`).

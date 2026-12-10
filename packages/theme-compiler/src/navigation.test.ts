@@ -27,8 +27,11 @@ function ghost(): typeof Handlebars {
     const items = Array.isArray(list) ? list : []
     return items.map((item, i) => options.fn(item, { data: { ...options.data, index: i, number: i + 1, first: i === 0, last: i === items.length - 1 } })).join('')
   })
-  hb.registerHelper('match', function (this: unknown, ...args: unknown[]) {
-    const options = args.pop() as Handlebars.HelperOptions
+  hb.registerHelper('match', function (this: unknown, ...raw: unknown[]) {
+    const options = raw.pop() as Handlebars.HelperOptions
+    // Ghost's `match` turns a SafeString argument back into its string first (`helpers/match.js`), so a subexpression such as
+    // `(link_class for=(url))` compares as the words it prints
+    const args = raw.map((a) => (a instanceof hb.SafeString ? String(a) : a))
     const [data, op, value] = args.length === 2 ? [args[0], '=', args[1]] : args
     const yes = op === '~^' ? typeof data === 'string' && typeof value === 'string' && data.startsWith(value) : data === value
     return yes ? options.fn(this) : options.inverse(this)
@@ -62,15 +65,17 @@ const tidy = (html: string): string => {
   return doc.body.innerHTML
 }
 
-/** What the theme prints: `{{navigation}}` — nothing for an empty list — over the partial this description compiles to. */
-function theme(items: readonly Item[], desc: MenuDescription, major: '5' | '6', at: string): string {
+/** What the theme prints: `{{navigation}}` — nothing for an empty list — over the partial this description compiles to.
+ *  `isSecondary` is what Ghost's helper merges into the partial's context (`helpers/navigation.js`): true for
+ *  `{{navigation type="secondary"}}`, false otherwise. `raw` keeps the bytes as printed. */
+function theme(items: readonly Item[], desc: MenuDescription, major: '5' | '6', at: string, o: { isSecondary?: boolean; raw?: boolean; template?: string } = {}): string {
   if (items.length === 0) return ''
   const hb = ghost()
-  const out = hb.compile(navigationPartial(desc, major))(
-    { navigation: items.map((i) => ({ ...i, slug: navSlug(i.label), current: false })) },
+  const out = hb.compile(o.template ?? navigationPartial(desc, major))(
+    { navigation: items.map((i) => ({ ...i, slug: navSlug(i.label), current: false })), isSecondary: o.isSecondary ?? false },
     { data: { root: { relativeUrl: at } } },
   )
-  return tidy(out)
+  return o.raw === true ? out : tidy(out)
 }
 
 function canvas(items: readonly Item[], desc: MenuDescription, major: '5' | '6', at: string): string {
@@ -168,4 +173,38 @@ test('the partial uses split only where the theme is for Ghost 6 (gscan\'s v5 sp
   assert.doesNotMatch(navigationPartial(describe({}, 'ghost'), '5'), /split/)
   assert.match(navigationPartial(describe({}, 'ghost'), '6'), /\{\{#split label separator="\+"\}\}/)
   assert.doesNotMatch(navigationPartial(describe({}, 'authored'), '6'), /split/)
+})
+
+// ── the review's two (9.1a): the secondary menu, and the current page named ─────────────────────────────────────────────
+
+/** Ghost's own `core/frontend/helpers/tpl/navigation.hbs`, byte for byte — identical in 6.58.0 (T1's) and 5.130.6, read from
+ *  their npm tarballs on 2026-12-10. Both majors' `helpers/navigation.js` run this ONE template for the primary and the
+ *  secondary menu and merge `isSecondary` into its context (`!!(type === 'secondary')`). */
+const GHOST_DEFAULT = '<ul class="nav">\n    {{#foreach navigation}}\n    <li class="{{link_class for=(url) class=(concat "nav-" slug)}}"><a href="{{url absolute="true"}}">{{label}}</a></li>\n    {{/foreach}}\n</ul>\n'
+
+test('{{navigation type="secondary"}} prints Ghost\'s own default markup, byte for byte, through Inflozo\'s partial — prefixes kept, no authored children', () => {
+  const items = [{ label: '+Topics', url: '#' }, { label: '-Craft', url: '/tag/craft/' }, { label: 'About', url: '/about/' }]
+  const authored = describe({ children: [{ parent: '/about/', label: 'Team', url: '/team/' }] })
+  for (const [desc, major] of [[describe({}, 'ghost'), '6'], [authored, '6'], [authored, '5'], [describe({}, 'ghost'), '5']] as const) {
+    // the control: the primary menu through the same partial is Inflozo's own — nested, or with its authored drop-down
+    const primary = theme(items, desc, major, '/about/', { raw: true })
+    assert.notEqual(primary, theme(items, desc, major, '/about/', { raw: true, template: GHOST_DEFAULT }), `${desc.source} ${major}: the control — the primary menu is Inflozo's`)
+    const secondary = theme(items, desc, major, '/about/', { raw: true, isSecondary: true })
+    assert.equal(secondary, theme(items, desc, major, '/about/', { raw: true, isSecondary: true, template: GHOST_DEFAULT }), `${desc.source} ${major}: the secondary menu is Ghost's default, byte for byte`)
+    assert.match(secondary, />\+Topics</)
+    assert.doesNotMatch(secondary, /details|Team|aria-current/)
+  }
+})
+
+test('the current page\'s link carries aria-current="page" beside nav-current, on both emitters; no other link does (A1-13\'s accessibility frame)', () => {
+  const items = [{ label: 'Home', url: '/' }, { label: '+Topics', url: '#' }, { label: '-Craft', url: '/tag/craft/' }, { label: 'About', url: '/about/' }]
+  for (const [desc, major] of [[describe({}, 'ghost'), '6'], [describe({}, 'ghost'), '5'], [describe({ children: [{ parent: '/about/', label: 'Team', url: '/team/' }] }), '6']] as const) {
+    const off = agree(items, desc, major, '/nowhere/')
+    assert.doesNotMatch(off, /aria-current/, 'the control: on a page no item names, no link is current')
+    const out = agree(items, desc, major, '/tag/craft/')
+    assert.equal(out.match(/aria-current="page"/g)?.length, 1, `${desc.source} ${major}: one current link`)
+    assert.match(out, /<li class="nav-craft nav-current"><a href="https:\/\/site\.example\/tag\/craft\/" aria-current="page">/)
+  }
+  // a parent (nav-current-parent) is not the page
+  assert.doesNotMatch(agree([{ label: 'Craft', url: '/tag/craft/' }], describe({}, 'authored'), '6', '/tag/craft/page/2/'), /aria-current/)
 })

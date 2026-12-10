@@ -131,3 +131,13 @@ test('9.1a: a child whose Ghost item has left the navigation is named by the ite
   assert.equal(orphanSentence('About', 1), 'About is no longer in your Ghost navigation, so its 1 child is not shown.')
   assert.equal(orphanSentence('About', 2), 'About is no longer in your Ghost navigation, so its 2 children are not shown.')
 })
+
+// `node --test` cannot load `.tsx`, so the file is read (the Toggle's precedent in greyed.test.ts)
+test('9.1a (the review): a drop-down link\'s words take their limit from the prop\'s own maxChars — no number is written into the list', () => {
+  const list = readFileSync('components/controls/nav-children.tsx', 'utf8')
+  assert.match(list, /maxLength=\{max\}/, 'the control: the Label is limited, by what it is handed')
+  assert.doesNotMatch(list, /maxLength=\{\d/, 'and never by a number of its own')
+  const panel = readFileSync('components/controls/sidebar.tsx', 'utf8')
+  assert.match(panel, /maxOf\('labelMax', `\$\{childrenPath\}\[\]\.label`\)/, 'the child\'s from `children[].label`')
+  assert.match(panel, /maxOf\('grandLabelMax', `\$\{childrenPath\}\[\]\.children\[\]\.label`\)/, 'the grandchild\'s from `children[].children[].label`')
+})

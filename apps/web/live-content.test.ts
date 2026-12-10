@@ -742,6 +742,12 @@ test('Story 5.21: the site as the editor is handed it — the snapshot Ghost\'s 
   assert.equal(siteWith(readable, settings, '5.130.6')?.major, '5')
   assert.equal(siteWith(readable, settings, '6.58.0')?.major, '6')
   for (const unknown of [null, undefined, '', 'nonsense', '4.48.0', '7.0.0']) assert.equal(siteWith(readable, settings, unknown)?.major, undefined, String(unknown))
+  // Story 9.1a's review: the menu's major is its own — a 6.0–6.4 site prints Ghost's flat list (no `split`) while its Paywall
+  // box stays Ghost 6's; the panel names the version it says so of
+  const early = siteWith(readable, settings, '6.4.2')
+  assert.deepEqual([early?.major, early?.menuMajor, early?.versionLabel], ['6', '5', 'Ghost 6.4'])
+  assert.deepEqual([siteWith(readable, settings, '6.58.0')?.menuMajor, siteWith(readable, settings, '5.130.6')?.menuMajor], ['6', '5'])
+  assert.equal(siteWith(readable, settings, '7.0.0')?.menuMajor, undefined, 'a Ghost past the one recorded draws flat')
 })
 
 test('the panel\'s note: a list that cannot fill the section says so — zero included — and a short page 2 is ordinary pagination', () => {

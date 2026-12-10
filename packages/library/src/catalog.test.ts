@@ -74,10 +74,10 @@ test('V2 and V4 — each refusal with its own reason', () => {
 test('S6 — a catalog-linked prop is text, names a live prop key, and carries no default', () => {
   assert.equal(catalogPropRefusal('submitLabel', { type: 'text', label: 'Button text', catalog: 'member.signup_cta' } as never), null)
   assert.match(catalogPropRefusal('p', { type: 'richtext', catalog: 'member.signup_cta' })?.message ?? '', /only a text prop/)
-  assert.match(catalogPropRefusal('p', { type: 'text', catalog: 'nav.menu' })?.message ?? '', /does not mark prop/)
+  assert.match(catalogPropRefusal('p', { type: 'text', catalog: 'pagination.newer' })?.message ?? '', /does not mark prop/)
   assert.match(catalogPropRefusal('p', { type: 'text', catalog: 'nope.key' })?.message ?? '', /not a live catalog key/)
   assert.match(catalogPropRefusal('p', { type: 'text', catalog: 'member.signup_cta', default: 'Join' })?.message ?? '', /default beside/)
-  assert.equal(catalogPropRefusal('p', { type: 'text', catalog: 'nav.menu' })?.code, 'catalog-prop')
+  assert.equal(catalogPropRefusal('p', { type: 'text', catalog: 'pagination.newer' })?.code, 'catalog-prop')
   assert.equal(catalogPropRefusal('p', { type: 'text' }), null)
   assert.equal(jsKeyRefusal('countdown.days'), null)
   assert.match(jsKeyRefusal('nav.menu') ?? '', /not a js key/)

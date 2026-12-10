@@ -142,6 +142,9 @@ function classOf(label: unknown, url: unknown, opts: { currentUrl?: string; site
 type Doc = { createElement(tag: string): El; createTextNode(text: string): unknown }
 type El = { setAttribute(k: string, v: string): void; append(...n: unknown[]): void }
 
+/** The page's own item: the one `link_class` marks `nav-current` — so the attribute names exactly what the underline marks. */
+const current = (className: string): boolean => className.split(' ').includes('nav-current')
+
 /** The nodes as the partial's markup: `<ul class="nav">`, or nothing for an empty navigation — Ghost's helper prints nothing
  *  when the site has no items (`helpers/navigation.js`). Every Ghost value and every authored word is a TEXT NODE (NFR-3). */
 export function menuDom(doc: Doc, nodes: readonly MenuNode[]): El | null {
@@ -155,7 +158,7 @@ export function menuDom(doc: Doc, nodes: readonly MenuNode[]): El | null {
   const text = (s: string) => doc.createTextNode(s)
   const leaf = (l: MenuLeaf): El => el('li', {}, el('a', l.attrs, text(l.label)))
   const node = (n: MenuNode): El => {
-    if (n.kind === 'link') return el('li', { class: n.className }, el('a', { href: n.href }, text(n.label)))
+    if (n.kind === 'link') return el('li', { class: n.className }, el('a', { href: n.href, ...(current(n.className) ? { 'aria-current': 'page' } : {}) }, text(n.label)))
     if (n.kind === 'child') {
       const li = leaf(n.leaf)
       if (n.children.length > 0) li.append(el('ul', {}, ...n.children.map(leaf)))
@@ -168,8 +171,16 @@ export function menuDom(doc: Doc, nodes: readonly MenuNode[]): El | null {
 
 // ─── the theme ────────────────────────────────────────────────────────────────
 
-/** Ghost's own `<li>` for a navigation item, byte for byte (`helpers/tpl/navigation.hbs`, both majors). */
-const GHOST_LI = '<li class="{{link_class for=(url) class=(concat "nav-" slug)}}"><a href="{{url absolute="true"}}">{{label}}</a></li>'
+/** Ghost's own `helpers/tpl/navigation.hbs`, byte for byte — identical in 6.58.0 and 5.130.6. Both majors' helper runs this ONE
+ *  template for `{{navigation}}` and `{{navigation type="secondary"}}`, merging `isSecondary` into its context; so Inflozo's
+ *  partial, which replaces it, prints exactly this for the secondary menu (A3's footers, a later A1 design). */
+const GHOST_DEFAULT = '<ul class="nav">\n    {{#foreach navigation}}\n    <li class="{{link_class for=(url) class=(concat "nav-" slug)}}"><a href="{{url absolute="true"}}">{{label}}</a></li>\n    {{/foreach}}\n</ul>\n'
+/** A link of Inflozo's menu: Ghost's own `<a>`, and `aria-current="page"` on the item `link_class` marks `nav-current` — the
+ *  current page, beside its underline (A1-13's accessibility frame). `match` reads the SafeString `link_class` returns as its
+ *  words (`helpers/match.js`); with no `class=` it prints `nav-current`, `nav-current-parent` or nothing. */
+const A_OPEN = '<a href="{{url absolute="true"}}"{{#match (link_class for=(url)) "nav-current"}} aria-current="page"{{/match}}>'
+/** Ghost's `<li>` for a navigation item (`helpers/tpl/navigation.hbs`), with that `<a>`. */
+const GHOST_LI = `<li class="{{link_class for=(url) class=(concat "nav-" slug)}}">${A_OPEN}{{label}}</a></li>`
 const LI_OPEN = '<li class="{{link_class for=(url) class=(concat "nav-" slug)}}">'
 /** The next item's label: `@number` is this item's 1-based position, so it indexes the next one; past the end `lookup` answers
  *  undefined, and `match` reads undefined as no match. */
@@ -194,7 +205,8 @@ export function navigationPartial(desc: MenuDescription, major: '5' | '6', put: 
   const leafHbs = (l: MenuLeaf): string => `<li><a${attrText(l.attrs)}>${put(l.label, 'text')}</a>`
   const childHbs = (c: MenuChild): string =>
     `${leafHbs(c)}${c.children.length === 0 ? '' : `<ul>${c.children.map((g) => `${leafHbs(g)}</li>`).join('')}</ul>`}</li>`
-  const lines: string[] = ['<ul class="nav">', '  {{#foreach navigation}}']
+  // the secondary menu is Ghost's own, as it was before this partial existed (`isSecondary`, merged by both majors' helper)
+  const lines: string[] = ['{{#if isSecondary}}', GHOST_DEFAULT.trimEnd(), '{{else}}', '<ul class="nav">', '  {{#foreach navigation}}']
   if (desc.source === 'authored') {
     const groups = [...desc.byParent].filter(([, children]) => children.length > 0)
     if (groups.length === 0) {
@@ -222,7 +234,7 @@ export function navigationPartial(desc: MenuDescription, major: '5' | '6', put: 
       '      {{#if @first}}',
       ...plainOrOpen('        '),
       '      {{else}}',
-      `        ${LI_OPEN}<a href="{{url absolute="true"}}">${strippedHbs('-')}</a></li>${CLOSE_UNLESS_NEXT_IS_CHILD}`,
+      `        ${LI_OPEN}${A_OPEN}${strippedHbs('-')}</a></li>${CLOSE_UNLESS_NEXT_IS_CHILD}`,
       '      {{/if}}',
       '    {{else}}',
       ...plainOrOpen('      '),
@@ -231,6 +243,6 @@ export function navigationPartial(desc: MenuDescription, major: '5' | '6', put: 
   } else {
     lines.push(`    ${GHOST_LI}`)
   }
-  lines.push('  {{/foreach}}', '</ul>')
+  lines.push('  {{/foreach}}', '</ul>', '{{/if}}')
   return `${lines.join('\n')}\n`
 }

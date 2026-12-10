@@ -56,8 +56,10 @@ const MAIN_JS = (() => {
 /** The canvas document with the section in it and `<main id="site-main">` after it, as `default.hbs` orders them. `styled`
  *  false withholds the designs' stylesheet (a control); `script` appends `main.js`; `head` goes before `</head>`. The inline
  *  `data-ran` script is the no-script control. */
-function documentOf(id, markup, { styled = true, script = false, head = '', mode = null, first = '' } = {}) {
+function documentOf(id, markup, { styled = true, script = false, head = '', mode = null, first = '', bodyClass = null } = {}) {
   let html = CASES.pilotsCanvasDocument(id).replace(' data-mode="light"', mode === null ? '' : ` data-mode="${mode}"`)
+  // the owner's pinned colour scheme, as the theme's `default.hbs` writes it on <body> (R-239)
+  if (bodyClass !== null) html = html.replace('</head><body>', `</head><body class="${bodyClass}">`)
   if (!styled) html = html.replace(/<style data-order="3-pilots">[\s\S]*?<\/style>/, '<style data-order="3-pilots"></style>')
   // the section straight in <body>, as `default.hbs` places a site section — never in a wrapper, which would end its stickiness
   return html.replace('</head>', `${head}</head>`).replace('<div id="canvas"></div>',
@@ -243,6 +245,25 @@ test('9.1a Dark switch: On, the 38 px button named "Dark mode" carries aria-pres
     await expect(button, `${id} — a press sets it`).toHaveAttribute('aria-pressed', 'true')
     await expect(row, `${id} — and the drawer's row follows`).toHaveAttribute('aria-pressed', 'true')
     await shut(page)
+    // R-239 (review): a page whose owner pinned the scheme draws NO switch — not in the bar, not in the open drawer — though the
+    // control is On and scripts run; the unpinned page, the same in every other way, is the control
+    const switches = async (bodyClass) => {
+      const out = {}
+      for (const width of [1440, 390]) {
+        const pg = await open(browser, documentOf(id, render(id, { controls: { 'dark-toggle': 'on' } }), { script: true, bodyClass }), { js: true, width })
+        if (width === 390) {
+          await pg.locator(`${p}__menu`).focus()
+          await pg.keyboard.press('Enter')
+          await expect(pg.locator(`${p}__menu`)).toHaveAttribute('aria-expanded', 'true')
+        }
+        // at 1440 the bar's button; at 390, in the open drawer, its row
+        out[width] = await pg.locator(width === 390 ? `${p}__mode--row` : `${p}__actions ${p}__mode`).evaluateAll((els) => els.filter((e) => e.getClientRects().length > 0).map((e) => (e.className.includes('--row') ? 'row' : 'bar')))
+        await shut(pg)
+      }
+      return out
+    }
+    expect(await switches(null), `${id} — the control: unpinned, the bar's switch at 1440 and the drawer's row at 390`).toEqual({ 1440: ['bar'], 390: ['row'] })
+    for (const pin of ['scheme-light', 'scheme-dark']) expect(await switches(pin), `${id} — ${pin} on <body>: no switch drawn anywhere`).toEqual({ 1440: [], 390: [] })
   }
 })
 
@@ -291,6 +312,8 @@ test('9.1a Scroll: scripts off, the resting bar, still sticky; reduced motion, t
     const read = async (js, reducedMotion = 'no-preference') => {
       const page = await open(browser, documentOf(id, render(id, { controls: { 'on-scroll': 'shrink' } }), { script: js }), { js, reducedMotion })
       const rest = await page.locator(`${p}__bar`).evaluate((b) => b.getBoundingClientRect().height)
+      const logoAt = () => page.locator(`${p}__brand img`).first().evaluate((i) => Math.round(i.getBoundingClientRect().height))
+      const logoRest = await logoAt()
       await page.locator('body').focus().catch(() => {})
       for (let n = 0; n < 3; n++) await page.keyboard.press('PageDown')
       await page.waitForTimeout(400)
@@ -298,11 +321,14 @@ test('9.1a Scroll: scripts off, the resting bar, still sticky; reduced motion, t
         const r = document.querySelector(p)
         return { y: scrollY > 80, top: Math.round(r.getBoundingClientRect().top), position: getComputedStyle(r).position, scrolled: r.className.includes('--scrolled'), height: document.querySelector(`${p}__bar`).getBoundingClientRect().height, transition: getComputedStyle(document.querySelector(`${p}__bar`)).transitionDuration }
       }, p)
+      const logo = [logoRest, await logoAt()]
       await shut(page)
-      return { rest, ...out }
+      return { rest, logo, ...out }
     }
     const moved = await read(true)
     expect(moved.y && moved.scrolled && moved.height < moved.rest, `${id} — the control: with scripts on, past 80 px the bar shrinks (${moved.rest} → ${moved.height})`).toBe(true)
+    // the logo with it, as the lockup's mark goes 26 → 22 (A1 spec §1): 44 → 37
+    expect(moved.logo, `${id} — the logo shrinks with the bar`).toEqual([44, 37])
     const off = await read(false)
     expect(off.y, `${id} — the page did scroll past 80 px`).toBe(true)
     expect({ position: off.position, top: off.top, scrolled: off.scrolled, height: off.height }, `${id} — scripts off: stuck at the top, the resting bar`).toEqual({ position: 'sticky', top: 0, scrolled: false, height: off.rest })
@@ -337,6 +363,100 @@ test('9.1a Phone: at 390 Subscribe stays in the bar, in ctaLabelShort\'s words w
     }, p)
     await shut(page)
     expect(plain, `${id} — scripts off at 390: the items listed under the wordmark, and no menu button`).toEqual({ menu: false, nav: true, stacked: true })
+    // EVERY ITEM IS LISTED ON A PHONE (review): seven of Ghost's items with the fold at 4 — scripts off, all seven stacked; scripts
+    // on, all seven in the open drawer; More in neither, so nothing is listed twice. At 1440 the fold is the control. Fit to width
+    // On too: its own fold measures the bar, which a phone's stacked list is not
+    for (const fit of ['off', 'on']) {
+      const listed = async (js, width) => {
+        const pg = await open(browser, documentOf(id, render(id, { nav: NAV(7), controls: { 'nav-before-more': '4', 'fit-to-width': fit } }), { script: js }), { js, width })
+        if (js && width === 390) {
+          await pg.locator(`${p}__menu`).focus()
+          await pg.keyboard.press('Enter')
+          await expect(pg.locator(`${p}__menu`)).toHaveAttribute('aria-expanded', 'true')
+        }
+        const out = await pg.evaluate((p) => ({
+          items: [...document.querySelectorAll(`${p}__items > ul > li`)].filter((e) => e.getClientRects().length > 0).length,
+          more: document.querySelector(`${p}__more`).getClientRects().length > 0,
+        }), p)
+        await shut(pg)
+        return out
+      }
+      if (fit === 'off') expect(await listed(false, 1440), `${id} — the control: at 1440, four in the bar and More`).toEqual({ items: 4, more: true })
+      expect(await listed(false, 390), `${id} — Fit to width ${fit}, scripts off at 390: all seven stacked, no More`).toEqual({ items: 7, more: false })
+      expect(await listed(true, 390), `${id} — Fit to width ${fit}, scripts on at 390: all seven in the open drawer, no More`).toEqual({ items: 7, more: false })
+    }
+  }
+})
+
+// ─── The drawer, as the 390 frames draw it ─────────────────────────────────────────────────────────────────────────────
+
+test('9.1a The phone bar and drawer are the frames\' (A1-1 and A1-13 at 390): closed, the logo, Subscribe and the menu button named "Open menu"; open, a close button named "Close menu", the items in the heading face, "Search {site}" after them, and Sign in and Subscribe as full-width buttons at the foot, in the Tab round; scripts off, nothing moves', async ({ browser }) => {
+  // each frame's own drawer type: A1-1 draws its items at 24 px, A1-13 at 22 (A1 spec §0's Drawer: 22–26)
+  const SIZE = { 'a1/1': '24px', 'a1/13': '22px' }
+  for (const id of DESIGNS) {
+    const p = root(id)
+    const phone = async (o = {}, { js = true, reducedMotion } = {}) => open(browser, documentOf(id, render(id, o), { script: js }), { js, width: 390, height: 844, reducedMotion })
+    const visible = (pg, sel) => pg.locator(sel).evaluateAll((els) => els.filter((e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden').map((e) => e.className.split(' ')[0].replace(/^.*__/, '')))
+    // closed
+    const page = await phone({ content: { ctaLabelShort: 'Join' } })
+    const menu = page.getByRole('button', { name: 'Open menu', exact: true })
+    await expect(menu, `${id} — closed, the menu button is named "Open menu"`).toHaveCount(1)
+    expect(await visible(page, `${p}__actions > *, ${p}__actions ${p}__ask > *`), `${id} — closed, the bar holds Subscribe alone (A1-13: "Join"); Search and Sign in wait in the drawer`).toEqual(['cta'])
+    await menu.focus()
+    await page.keyboard.press('Enter')
+    const close = page.getByRole('button', { name: 'Close menu', exact: true })
+    await expect(close, `${id} — open, the same button is named "Close menu"`).toHaveAttribute('aria-expanded', 'true')
+    const open_ = await page.evaluate(([p]) => {
+      const box = (e) => e.getBoundingClientRect()
+      const items = [...document.querySelectorAll(`${p}__items > ul > li > a, ${p}__items > ul > li > details > summary`)].filter((e) => e.getClientRects().length > 0)
+      const row = document.querySelector(`${p}__search--row`)
+      const foot = [...document.querySelectorAll(`${p}__actions a`)].filter((e) => e.getClientRects().length > 0)
+      const bar = document.querySelector(`${p}__bar`)
+      const cs = getComputedStyle(items[0])
+      const probe = document.querySelector(p).appendChild(document.createElement('i'))
+      probe.style.fontFamily = 'var(--font-heading)'
+      const heading = getComputedStyle(probe).fontFamily
+      probe.remove()
+      const lines = [...document.querySelectorAll(`${p}__menu-bar`)].map((b) => getComputedStyle(b).transform)
+      return {
+        type: { family: cs.fontFamily === heading, weight: cs.fontWeight, size: cs.fontSize },
+        row: row.getClientRects().length > 0 ? { words: row.innerText.trim(), afterItems: box(row).top >= box(items.at(-1)).bottom - 1 } : null,
+        foot: foot.map((a) => ({ words: a.innerText.trim(), full: box(a).width >= innerWidth - 2 * parseFloat(getComputedStyle(bar).paddingLeft || '0') - 48, below: box(a).top >= box(items.at(-1)).bottom, inView: box(a).bottom <= innerHeight })),
+        cross: lines.every((t) => t !== 'none'),
+        animation: getComputedStyle(document.querySelector(`${p}__nav`)).animationName,
+      }
+    }, [p])
+    expect(open_.type, `${id} — the drawer's items in the heading face, bold, at its frame's size`).toEqual({ family: true, weight: '700', size: SIZE[id] })
+    expect(open_.row, `${id} — "Search {site}" after the items (A1-13's 390 frame)`).toEqual({ words: 'Search Orbit Weekly', afterItems: true })
+    expect(open_.foot.map((f) => f.words), `${id} — Sign in and Subscribe at the drawer's foot, Subscribe in its full words`).toEqual(['Sign in', 'Subscribe'])
+    expect(open_.foot.every((f) => f.full && f.below && f.inView), `${id} — full-width buttons below the items, in view (${JSON.stringify(open_.foot)})`).toBe(true)
+    expect(open_.cross, `${id} — the button's two lines cross into its close glyph`).toBe(true)
+    expect(open_.animation, `${id} — the drawer arrives by a translate (A1 spec §0 Motion)`).not.toBe('none')
+    // the Tab round reaches the foot and comes back to the button
+    const seen = []
+    for (let n = 0; n < 30 && !seen.includes('menu'); n++) {
+      await page.keyboard.press('Tab')
+      seen.push(await page.evaluate((p) => document.activeElement?.className.split(' ')[0].replace(/^.*__/, '') ?? '', p))
+    }
+    expect(seen.slice(-3), `${id} — Tab goes round the items, the search row, Sign in, Subscribe and back to the button (${seen.join(' ')})`).toEqual(['signin', 'cta', 'menu'])
+    await shut(page)
+    // a free member: Account at the foot (the same slot)
+    const free = await phone({ member: 'free' })
+    await free.locator(`${p}__menu`).focus()
+    await free.keyboard.press('Enter')
+    expect(await free.locator(`${p}__actions a`).evaluateAll((els) => els.filter((e) => e.getClientRects().length > 0).map((e) => e.innerText.trim())), `${id} — a free member's Account at the foot`).toContain('Account')
+    await shut(free)
+    // reduced motion: the same states, nothing moving
+    const still = await phone({}, { reducedMotion: 'reduce' })
+    await still.locator(`${p}__menu`).focus()
+    await still.keyboard.press('Enter')
+    expect(await still.locator(`${p}__nav`).evaluate((n) => getComputedStyle(n).animationName), `${id} — reduced motion: no translate`).toBe('none')
+    await shut(still)
+    // scripts off: the bar keeps Sign in, no menu button, one Sign in on the page
+    const plain = await phone({}, { js: false })
+    expect(await visible(plain, `${p}__actions > *, ${p}__actions ${p}__ask > *`), `${id} — scripts off: Search, Sign in and Subscribe stay in the bar`).toEqual(['search', 'signin', 'cta'])
+    expect(await plain.locator('[data-portal="signin"]').evaluateAll((els) => els.filter((e) => e.getClientRects().length > 0).length), `${id} — scripts off: one Sign in`).toBe(1)
+    await shut(plain)
   }
 })
 
@@ -392,6 +512,10 @@ test('9.1a No script: every drop-down and More opens as a <details> from the key
       toggled.push([await s.innerText(), await s.evaluate((e) => e.parentElement.open)])
     }
     expect(toggled, `${id} — every drop-down on screen opens from the keyboard: Essays in the bar, About in More`).toEqual([['Essays', true], ['About', true]])
+    // the caret is drawn, never a character (review): a drop-down's name is its words alone — the caret is there to see
+    const caret = await page.locator(`${p}__items summary`).first().evaluate((s) => { const a = getComputedStyle(s, '::after'); return { content: a.content, drawn: parseFloat(a.width) > 0 && a.backgroundColor !== 'rgba(0, 0, 0, 0)' } })
+    expect(caret, `${id} — the caret: drawn, with no text to read`).toEqual({ content: '""', drawn: true })
+    await expect(page.locator(`${p}__items summary`).first(), `${id} — so the summary's name is its words`).toHaveAccessibleName('Essays')
     const before = page.url()
     const search = page.locator(`${p}__actions [data-ghost-search]`)
     await expect(search, `${id} — the Search trigger renders`).toBeVisible()
@@ -488,6 +612,17 @@ test('9.1a The bar holds together: at 1440, 834 and 390, on the matrix\'s seed a
         const read = await barFaults(page, p)
         expect(read.parts.length, `${id} · ${content} · ${width} — the control: the bar has its parts (${read.parts.join(', ')})`).toBeGreaterThanOrEqual(width === 390 ? 3 : 4)
         expect(read.faults, `${id} · ${content} · ${width}: ${read.parts.join(', ')}`).toEqual([])
+        if (width === 390 && content === 'the seed') {
+          // the logo SCALES with the brand (review): at 360 a Subscribe in its longest words leaves the brand less than the
+          // logo's 150 px, and the logo gives way rather than meeting it
+          const narrow = await open(browser, documentOf(id, render(id, { content: { ctaLabel: 'Subscribe for free' } }), { script: true }), { js: true, width: 360 })
+          const squeezed = await barFaults(narrow, p)
+          const sizes = await narrow.evaluate((p) => ({ logo: Math.round(document.querySelector(`${p}__brand img`)?.getBoundingClientRect().width ?? 0), brand: Math.round(document.querySelector(`${p}__brand`).getBoundingClientRect().width) }), p)
+          await shut(narrow)
+          expect(sizes.brand, `${id} · 360 — the control: the brand is narrower than the logo's 150 px cap (${JSON.stringify(sizes)})`).toBeLessThan(150)
+          expect(squeezed.faults, `${id} · 360 with "Subscribe for free": ${squeezed.parts.join(', ')} (${JSON.stringify(sizes)})`).toEqual([])
+          expect(sizes.logo, `${id} · 360 — the logo picture stays inside the brand, never past it into Subscribe`).toBeLessThanOrEqual(sizes.brand)
+        }
         if (width !== 1440 && content === 'the seed') {
           // THE CONTROLS: the same reader sees an overlap and a wrap that are planted
           await page.addStyleTag({ content: `${p}__actions { margin-inline-start: -30rem !important }` })
@@ -501,26 +636,29 @@ test('9.1a The bar holds together: at 1440, 834 and 390, on the matrix\'s seed a
   }
 })
 
-test('9.1a Search on a phone: Icon is the 44 px target with a 20 px glyph in the bar; Bar is the labelled row at the head of the drawer instead — Icon\'s bar trigger the control', async ({ browser }) => {
+test('9.1a Search on a phone: scripts off, Icon is the 44 px target with a 20 px glyph in the bar and Bar the labelled row of the stacked list; scripts on, every form is the drawer\'s "Search {site}" row (A1-13\'s 390 frame) and the closed bar has no trigger; Off, none', async ({ browser }) => {
   for (const id of DESIGNS) {
     const p = root(id)
-    const read = async (search) => {
-      const page = await open(browser, documentOf(id, render(id, { controls: { search } }), { script: true }), { js: true, width: 390 })
+    const read = async (search, js) => {
+      const page = await open(browser, documentOf(id, render(id, { controls: { search } }), { script: js }), { js, width: 390 })
       const inBar = page.locator(`${p}__actions [data-ghost-search]`)
       const bar = (await inBar.isVisible()) ? await inBar.evaluate((b) => { const r = b.getBoundingClientRect(); const g = b.querySelector('svg').getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), Math.round(g.width)] }) : null
-      const menu = page.locator(`${p}__menu`)
-      await menu.focus()
-      await page.keyboard.press('Enter')
-      await expect(menu).toHaveAttribute('aria-expanded', 'true')
+      if (js) {
+        const menu = page.locator(`${p}__menu`)
+        await menu.focus()
+        await page.keyboard.press('Enter')
+        await expect(menu).toHaveAttribute('aria-expanded', 'true')
+      }
       const row = await page.evaluate((p) => {
-        const nav = document.querySelector(`${p}__nav`)
-        const first = [...nav.querySelectorAll('a[href], button, summary')].find((e) => e.getClientRects().length > 0)
-        return first?.hasAttribute('data-ghost-search') ? first.textContent.trim() : null
+        const r = document.querySelector(`${p}__nav [data-ghost-search]`)
+        return r !== null && r.getClientRects().length > 0 ? [r.textContent.trim(), Math.round(r.getBoundingClientRect().height)] : null
       }, p)
       await shut(page)
       return { bar, row }
     }
-    expect(await read('icon'), `${id} — the control: Icon, the 44 px trigger with its 20 px glyph in the bar, and no row in the drawer`).toEqual({ bar: [44, 44, 20], row: null })
-    expect(await read('bar'), `${id} — Bar: no trigger in the bar, and "Search" heads the drawer`).toEqual({ bar: null, row: 'Search' })
+    expect(await read('icon', false), `${id} — the control: scripts off, Icon is the 44 px trigger with its 20 px glyph in the bar, and no row`).toEqual({ bar: [44, 44, 20], row: null })
+    expect(await read('bar', false), `${id} — scripts off, Bar: the labelled row, no trigger in the bar`).toEqual({ bar: null, row: ['Search Orbit Weekly', 44] })
+    for (const search of ['icon', 'button', 'bar']) expect(await read(search, true), `${id} — scripts on, ${search}: the drawer's row, a 44 px target, and nothing in the closed bar`).toEqual({ bar: null, row: ['Search Orbit Weekly', 44] })
+    expect(await read('off', true), `${id} — Off: no trigger anywhere`).toEqual({ bar: null, row: null })
   }
 })

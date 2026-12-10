@@ -12,8 +12,8 @@ export function modeToggle(el, ctx) {
   const html = doc.documentElement
   const key = 'site-mode'
   if (doc.body.classList.contains('scheme-light') || doc.body.classList.contains('scheme-dark')) {
-    el.hidden = true
-    ctx.signal.addEventListener('abort', () => { el.hidden = false })
+    // the pin: the mount back in its no-JS branch, where no switch is drawn (`hidden` loses to a design's display)
+    el.classList.remove('js-enabled')
     return
   }
   const device = win.matchMedia('(prefers-color-scheme: dark)')

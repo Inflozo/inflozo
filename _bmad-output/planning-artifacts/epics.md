@@ -5778,6 +5778,7 @@ So that I can choose more widely within Headers on my own site.
 **And** #3 Stacked Masthead's date prints written out in the site's language as its frame draws it ('Thursday, 19 August'), by one rule both emitters share with the site's locale and timezone handed in (AD-1), never the stored YYYY-MM-DD (DW-106).
 **And** #4 Overlay asks whether the section BELOW it carries a loadable image through a below-facing `ADJACENCY_NEEDS` value this story adds, answered by AD-37's compiler from the placement list (R-8, DW-110).
 **And** if either design greys a control by its Background or another mode-scoped control (`disabledBy.control` naming one), its Create asks the owner how the editor's Dark preview and a visitor's dark page must agree before it is built (R-83) *(DW-330's second half, moved from Story 9.1a's Dev, 2026-12-10: no 9.1a design wants it)*.
+**And** with Nav children set to From Ghost navigation, a child read from Ghost's `-` items can still carry grandchildren authored in Inflozo — A1 spec §0·5: "One child level only — grandchildren remain Inflozo-authored in either mode" — on both emitters, the changed partial recorded on T1 before it ships (R-111) *(DW-443, from Story 9.1a's Review, 2026-12-10)*.
 
 **FRs:** FR-G1, FR-G4, FR-G5, FR-G6 (for A1); FR-F1 (button icons and the Icon Picker's canvas entry, R-121). · **Frame:** `A1-3 Stacked Masthead.dc.html` · `A1-4 Overlay.dc.html` · `A1-0 Category Proof.dc.html` · `P0-2 Icon Slot and Picker.dc.html` (the icon slot and button icons, as R-104 reshapes the picker). · **Owner test:** yes. · **Verification:** deployed and rendered on T1 (R-82; T1 only by R-238, the Ghost 5 half DW-326's).
 
@@ -5806,6 +5807,7 @@ edit since its last ship — its card says **Compatibility fix ready** with **Re
 Updates step and names the fix on its first screen, a second tab's Ship it opens that window without taking over, and the shipped
 row's kind is `compat_redeploy`; this story's Review runs the compatibility redeploy end to end on production and T1 (R-82). If no
 real compatibility fix exists by this story's owner test, its Create says so and asks the owner where the test goes (R-83).
+**And** the watch knows a helper a design calls only from a Ghost version on: A1's `split`, which nests the menu's `+`/`-` prefixes, is called only on Ghost 6.5.0 and later, while both designs' `ghostCompat` reads `minVersion: "5.62.0"` *(DW-445, from Story 9.1a's Review, 2026-12-10)*.
 
 **FRs:** FR-C5 (the compatibility watch), FR-P2's compatibility carve-out (the one email that watch may send), FR-B7 (the `ghost_compat` rows). · **Frame:** none drawn — the compatibility notice is a transactional send and an in-app row; `S3 Dashboard.dc.html` S3e + `B Missing Surfaces.dc.html` B21 are Story 13.4's reader over it. · **Owner test:** yes. · **Verification:** a real Resend send for the broadcast, and the compatibility redeploy end to end on production and T1 (R-82, R-304).
 #### Story 9.2: A1 — designs #5–8
@@ -5833,6 +5835,8 @@ column's count is a picker rather than a named set (R-18, R-30), its cap is decl
 **And** each design **matches its frame** — `A1-<n> <Name>.dc.html` — and the category's `A1-0 Category Proof.dc.html` tokenisation proof, stress frame and roster
 **And** #6 Drawer-First's and #8 Utility + Nav's social rows read the site's social `@site` keys, which Ghost ships from 6.36.0 (MEASUREMENTS §41e; `matrix.json`), not the 6.38.0 of A1's spec §0·8, which is the `{{#social_accounts}}` helper's (DW-123).
 **And** #6's takeover and #7's panel are designed in the editor's resting no-JS state, or the owner is asked to pin them open while their contents are selected (DW-150).
+**And** its Create asks the owner (R-83) for the panel's words — or a change to the model — wherever an authored drop-down child is kept but never drawn: two Ghost items sharing one link, a link outside the parent grammar, a child emptied or pointed at a Portal or search action, and children whose Ghost item has gone, which the panel names but cannot remove *(DW-444, from Story 9.1a's Review, 2026-12-10)*.
+**And** every A1 drawer opens below the bar at the bar's own height, so a site title wrapping to two lines at ≤767 never puts the open drawer over the bar *(DW-447, from Story 9.1a's Review, 2026-12-10)*.
 
 **FRs:** FR-G1, FR-G4, FR-G5, FR-G6 (for A1). · **Frame:** `A1-<n> <Name>.dc.html` · `A1-0 Category Proof.dc.html`. · **Owner test:** yes. · **Verification:** deployed and rendered on T1 and T3 (R-82).
 
@@ -10510,6 +10514,7 @@ saves — "Saving…", then the stored value flipped and read back (DW-420)
 predate Ship it and History are re-expected, and it reads a server action's answer in the page, never by `response.text()` (DW-432)
 **And** *(given an owner by Story 8.1's owner test, 2026-12-08)* a photo is uploaded on `/assets` in a real Safari, on a Mac or an iPad, and comes
 out as WebP with its smaller sizes: until then the fallback encoder has run in Chromium alone (DW-438)
+**And** *(given an owner by Story 9.1a's Review, 2026-12-10)* in the same real Safari, A1's drop-downs show one triangle beside their name, not two; if Safari draws its own as well, the owner is asked (R-83) whether the prefix rule takes an exception for `::-webkit-details-marker` (DW-446)
 
 **Owner test:** none (automated). · **Verification:** production stack, T1–T3 (R-82).
 

@@ -1328,7 +1328,15 @@ drawn by the canvas (`menuNodes`, `menuDom`) and written for the theme (`navigat
 - **A label's words are printed escaped**: Ghost's through `{{label}}` and `split`'s pieces one by one, never through `concat`,
   whose SafeString would print markup raw; an authored one through the compile's `UserText`, so V1 tells it from typed English.
 - **The current page** is Ghost's `link_class` — `nav-current`, and `nav-current-parent` by Ghost's own quirk (only the item's
-  last path part is compared) — which the shim's `linkState` and `navigationItems` draw exactly.
+  last path part is compared) — which the shim's `linkState` and `navigationItems` draw exactly. The link `link_class` marks
+  `nav-current` also carries `aria-current="page"` (A1-13's accessibility frame), on both emitters from that one condition: the
+  theme reads it as `{{#match (link_class for=(url)) "nav-current"}}` *(the review, 2026-12-10)*.
+- **The secondary menu stays Ghost's.** Ghost runs ONE `navigation` template for `{{navigation}}` and `{{navigation
+  type="secondary"}}`, merging `isSecondary` into its context (`helpers/navigation.js`, 6.58.0 and 5.130.6 alike), so the partial
+  prints Ghost's own default markup, byte for byte, when `isSecondary` is true *(the review, 2026-12-10)*.
+- **The children list counts per parent.** `navigation.children` is one array keyed by `children[].parent`, so its `max`/`atMax`
+  and `atMin` are each drop-down's: A1's is eight per parent (A1-1's content fields), and the panel greys Add at a parent's
+  ceiling with `atMax`.
 - A design with no `navigation` keeps Ghost's own default markup on both emitters, as before.
 
 **A section never writes `{{#post}}`.** The template opens it once around every section, because FR-J5's

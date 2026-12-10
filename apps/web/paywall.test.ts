@@ -196,6 +196,11 @@ test('7.18b: asksIn reads a placed section\'s link props and inline links too �
   assert.equal(askStopped(invite, hero, pointed), false)
   // A1 #1's Subscribe starts at Portal's sign-up too (its Sign in and Account links ask nobody)
   assert.deepEqual(asksIn(pilot('a1/1'), { content: defaultContent(pilot('a1/1').contentSchema) }).map((a) => a.ask), ['free'])
+  // Story 9.1a's review (R-346), each half of `quiet` pinned: the free member's Upgrade (Portal's plans) shown is still no ask —
+  // only members see it — and the visitor's Subscribe with its Show off renders nothing, so it asks nothing
+  const rail = (over: Record<string, unknown>) => asksIn(pilot('a1/1'), { content: { ...defaultContent(pilot('a1/1').contentSchema), ...over } }).map((a) => a.ask)
+  assert.deepEqual(rail({ ctaFreeShow: true }), ['free'], 'an Upgrade only members see asks no stranger to pay')
+  assert.deepEqual(rail({ ctaShow: false }), [], 'a Subscribe whose Show is off asks nobody')
   // an inline link a customer pointed at Portal's upgrade is a paid ask; one to an address is none
   const sub = { ...placed.content, sub: { text: 'Go paid today', marks: [{ start: 0, end: 7, mark: 'a', portal: 'account/plans' }] } }
   assert.ok(asksIn(hero, { content: sub }).some((a) => a.ask === 'paid'))

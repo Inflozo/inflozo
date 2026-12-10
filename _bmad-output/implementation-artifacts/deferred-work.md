@@ -11816,6 +11816,11 @@ status: done 2026-12-10 (Story 9.1a)
 story-9-1a: The editor's image look (`editor.tsx`) runs once per return: a blur counts as leaving only when focus is in no frame of the page
   (`document.hasFocus()`), or the tab is hidden; focus moving between the canvas and the panel never looks. No automated row holds it
   yet — the keyboard gate's journey is Story 9.1a's Review's.
+story-9-1a-review: (2026-12-10) the Review found two returns the fix missed and closed them: with focus inside the canvas's frame,
+  switching to another app blurs only the frame's window, so the look now also listens there (and again on each of its loads); and an
+  editor opened in a hidden or unfocused tab starts away, so its first showing looks. `tools/keyboard/assets.spec.mjs` holds it: one
+  look for a blur then focus from the panel, one from inside the canvas, none for focus moving between the canvas and the panel, and
+  the first showing of a tab opened behind — each red on the code before.
 severity: low
 origin: Story 8.4's Review (2026-12-09), the blind and acceptance reviewers. `editor.tsx`'s look listens to the window's `focus` and to
   `visibilitychange`: a return to the tab fires both, and focus coming back from the canvas's iframe to the panel fires `focus` too. Only a
@@ -11847,3 +11852,84 @@ location: `apps/web/components/controls/sidebar.tsx` (the Dark mode toggle row) 
 reason: what a visitor sees is already right — the module draws nothing on a page whose body carries `scheme-light` or
   `scheme-dark` (R-239) — and reading Ghost's Admin API from the editor is a new read with its own failure states, which is
   not Story 9.1's to add unasked.
+  *(Story 9.1a's Review, 2026-12-10: it was not right yet — core puts `js-enabled` on the mount first and A1's `display` rule beat
+  `[hidden]`, so a dead switch stayed drawn on a pinned page; the module now returns its mount to the no-JS branch, held by
+  `mode-toggle.test.mjs` and `headers.spec.mjs`.)*
+
+## Deferred from: code review of spec-9-1a-a1-the-content-model-the-stylesheet-and-designs-1-and-13 (2026-12-10)
+
+### DW-443: with Nav children read from Ghost, a child cannot carry grandchildren authored in Inflozo
+
+plain: A header's drop-downs can come from Inflozo or from Ghost's own `+` and `-` menu items. The design says that in the
+  Ghost case you can still add a second level under a child here in Inflozo. Story 9.1a draws the Ghost case one level deep
+  only, and its panel offers no Add there.
+status: open
+severity: medium
+origin: Story 9.1a's Review (2026-12-10), the acceptance auditor, against `A1 Headers - Spec.md` §0·5 ("One child level only —
+  grandchildren remain Inflozo-authored in either mode"). `menuNodes` and `navigationPartial` read no authored description when
+  the source is `ghost`, and `NavChildren` draws only the read-only card in that mode.
+owner: Story 9.1b, straight after, which builds on the same menu partial (its criteria carry it, word for word).
+location: `packages/section-runtime/src/menu.ts` (`menuNodes`, `navigationPartial`'s Ghost 6 branch) · `apps/web/components/controls/nav-children.tsx`
+reason: a change to the partial is recorded on T1 before it ships (R-111, AD-23); 9.1a's recording and its owner test cover the
+  two sources as built, and the second level under a Ghost child is a feature, not a repair.
+
+### DW-444: authored drop-down children the menu never draws, with no word in the panel
+
+plain: In a few cases a drop-down child you add in the panel is kept but never appears on your site, and the panel does not
+  say so: two menu items in Ghost with the same link share one set of children; a menu item whose link Ghost stores in an
+  unusual form takes children that are never drawn; a child whose words or link are emptied, or whose link is a Portal or
+  search action, quietly leaves the menu; and children whose Ghost item has gone can be read about but not removed.
+status: open
+severity: low
+origin: Story 9.1a's Review (2026-12-10), the blind and edge-case reviewers. Children are keyed by their parent's URL (the spec's
+  model), so two `#` items share one list; `NAV_PARENT_RE` refuses a URL outside its grammar on both emitters; `leafOf` drops an
+  empty label or a non-`href` link; the orphan notice names the children but offers no Remove. The review fixed the panel's own
+  key collision for two items with one URL (rows keyed by position).
+owner: Story 9.2 (A1 — designs #5–8), the next story to place an authored drop-down, whose Create asks the owner (R-83) for the
+  panel's words for each case, or whether the model keys children by position instead.
+location: `packages/section-runtime/src/menu.ts` (`NAV_PARENT_RE`, `leafOf`, `menuDescription`) · `apps/web/components/controls/nav-children.tsx`
+reason: each case needs words the owner has not given (R-83, R-170), and the first two need a choice about the model the spec
+  fixed ("A child's parent is keyed by the Ghost item's URL").
+
+### DW-445: the release watch must know A1's `split` is called only from Ghost 6.5 on
+
+plain: Rail and Centre Nav list the Ghost features they use, so the coming release watch can check each new Ghost against
+  them. One of them, `split`, exists only from Ghost 6.5, and Inflozo calls it only for such a site; the list does not say so.
+status: open
+severity: low
+origin: Story 9.1a's Review (2026-12-10). `split` is absent from the npm tarballs of ghost 6.0.0 and 6.4.0 and present in 6.5.0
+  (read 2026-12-10); the review made the menu nest Ghost's `+`/`-` prefixes only on 6.5.0 and later. Both designs'
+  `ghostCompat` reads `minVersion: "5.62.0"` with `split` among its `helpers`.
+owner: Story 9.1c (the Ghost release watch, FR-C5), whose Create decides how `ghostCompat` says a helper is called only from a
+  version on (its criteria carry it, word for word).
+location: `packages/library/designs/a1/{1,13}/design.json` (`ghostCompat`) · `apps/web/lib/connect-rule.ts` (the menu's major)
+reason: `ghostCompat` has no shape for a conditional helper, and the watch that reads it is 9.1c's to design.
+
+### DW-446: whether Safari draws its own triangle beside A1's drop-downs is unknown
+
+plain: Rail and Centre Nav draw a small triangle beside a drop-down's name. Safari may also draw its own triangle there, so a
+  Safari visitor could see two. Nobody has looked in a real Safari, and the usual fix is a Safari-only style rule this project's
+  checks refuse.
+status: open
+severity: low
+origin: Story 9.1a's Review (2026-12-10), the blind reviewer. Both stylesheets hide the marker with `list-style: none` on a
+  `<summary>` drawn `inline-block`; WebKit's own marker is `::-webkit-details-marker`, which `pnpm lint` refuses
+  (`selector-pseudo-element-disallowed-list`, research §6.6's prefix rule). No WebKit browser is installed on the build machine.
+owner: Story 15.1 (the E2E suite), beside DW-438's real-Safari pass: it looks in Safari first, and only if a second triangle shows
+  asks the owner (R-83) whether the prefix rule takes an exception for this one pseudo-element.
+location: `packages/library/designs/a1/{1,13}/style.css` (the `summary` rules) · the stylelint config's prefix rule
+reason: it cannot be executed here, and the fix is a ruling on the project's prefix rule, not a patch.
+
+### DW-447: on a phone, the open menu drawer assumes a one-line bar
+
+plain: On a phone, Rail's and Centre Nav's menu drawer opens just below a bar it assumes is 64 px tall. A site title long
+  enough to wrap onto two lines makes the bar taller, so the open drawer overlaps the bottom of the bar.
+status: open
+severity: low
+origin: Story 9.1a's Review (2026-12-10), the edge-case reviewer: the open drawer is `position: fixed; inset: 4rem 0 0`, while at
+  ≤767 the wordmark may wrap to two lines and the bar grows to fit (A1 spec §1, A1-0's stress frame).
+owner: Story 9.2 (A1 — designs #5–8), whose #6 Drawer-First is the category's drawer design; it positions every A1 drawer from the
+  bar's own height (its criteria carry it, word for word).
+location: `packages/library/designs/a1/{1,13}/style.css` (the ≤767 block's open drawer)
+reason: the seed's and T1's titles fit one line; a drawer measured from the bar needs the bar's height without a script on the
+  scripted path, which is the drawer design's own work.

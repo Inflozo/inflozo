@@ -501,6 +501,47 @@ check('R-113 — every built design\'s settings print their frame\'s titles (R-7
   const categories = new Set(rendered.map((r) => r.id.split('/')[0]))
   return `${categories.size} categor${categories.size === 1 ? 'y' : 'ies'} · ${rendered.reduce((t, r) => t + r.entry.controlSchema.length, 0)} settings, every one drawn in its frame, filed and held to the register`
 })
+// Story 9.1a (review) — A SETTING'S CAPTION IS ITS FRAME'S WORDS. A frame draws a sentence under some rows (Search's "All three
+// forms…", Centring's "True centre holds…"); the control carries it as its `note`, word for word (`**` for the frame's bold), and
+// every note is the first caption its row draws. Held over the categories whose designs carry a note — the vocabulary arrived with
+// A1, and an older category's captions are its own story's. Two captions under a row are something else and are read as such: a
+// greyed control's reason (`disabledBy.reason`, P0·0) and a labelled group's caption, which A1's Spec Change Log leaves undrawn.
+const CAPTION = /<span style="font-size:1(?:0\.5|1)px;color:#6E6A64;line-height:1\.(?:45|5)">((?:[^<]|<\/?strong[^>]*>)*)<\/span>/g
+const captionsOf = (body) => [...body.split('<sc-if')[0].matchAll(CAPTION)].map((m) => decode(m[1].replace(/<\/?strong[^>]*>/g, '**')))
+const noteFailures = (id, controlSchema) => {
+  const [category, n] = id.split('/')
+  const drawn = frameRows(category, n)
+  if (drawn === null) return [`${id}: no ${category.toUpperCase()}-${n} frame in the design export to read its captions from (R-74)`]
+  return controlSchema.flatMap((c) => {
+    const row = drawn.rows.find((r) => r.title === titleKey(drawnTitle(category, n, c.label)))
+    const first = row === undefined ? undefined : captionsOf(row.body)[0]
+    if (c.note !== undefined) return first === c.note ? [] : [`${id}: "${c.label}"'s note is "${c.note}", and ${drawn.frame} draws ${first === undefined ? 'no caption under that row' : `"${first}"`}`]
+    if (first === undefined || c.set !== undefined || (c.disabledBy?.reason !== undefined && first.startsWith(c.disabledBy.reason))) return []
+    return [`${id}: ${drawn.frame} draws "${first}" under "${c.label}", and the control carries no note — a frame's caption is the setting's (R-74)`]
+  })
+}
+const noted = () => {
+  const categories = new Set(rendered.filter((r) => r.entry.controlSchema.some((c) => c.note !== undefined)).map((r) => r.id.split('/')[0]))
+  return rendered.filter((r) => categories.has(r.id.split('/')[0]))
+}
+check('control — Story 9.1a (review): a note that is not its frame\'s caption, and a caption carried as no note, are each named', () => {
+  const r = noted().find((x) => x.entry.controlSchema.some((c) => c.note !== undefined))
+  if (r === undefined) return 'no design carries a note'
+  const c = r.entry.controlSchema.find((x) => x.note !== undefined)
+  const swap = (over) => ({ ...r.entry, controlSchema: r.entry.controlSchema.map((x) => (x.name === c.name ? over(x) : x)) })
+  const wrong = noteFailures(r.id, swap((x) => ({ ...x, note: `${x.note} Indeed.` })).controlSchema)
+  const { note: _gone, ...bare } = c
+  const dropped = noteFailures(r.id, swap(() => bare).controlSchema)
+  if (wrong.length !== 1 || dropped.length !== 1) throw new Error(`not caught on ${r.id} "${c.label}" — ${JSON.stringify({ wrong, dropped })}`)
+  return `${r.id} "${c.label}": both named`
+})
+check('Story 9.1a (review) — every caption a built design\'s frame draws under a setting is that setting\'s note, word for word', () => {
+  const designs = noted()
+  const failures = designs.flatMap((r) => noteFailures(r.id, r.entry.controlSchema))
+  if (failures.length > 0) throw new Error(failures.join('\n'))
+  return `${designs.length} design(s), ${designs.reduce((t, r) => t + r.entry.controlSchema.filter((c) => c.note !== undefined).length, 0)} note(s)`
+})
+
 check('DW-121 — the controls sample renders through both emitters at each of its targets', () => {
   const root = join(REPO, 'packages/library/fixtures')
   const entry = assemble(loadDesign({ category: 'controls', n: '1' }, root))
@@ -607,6 +648,21 @@ check('A1 #1 and A22 #1 — the member arms on the canvas: Sign in and Subscribe
   if (closed.includes(`>${signin}<`) || closed.includes(`>${subscribe}<`)) throw new Error('self-signup off still asks')
   if (!at(rail, 'default.hbs', { ghost: off, member: 'paid' }).includes(`>${account}<`)) throw new Error('self-signup off hid Account from a member')
   if (at(row, 'home.hbs', { ghost: off, member: 'anonymous' }).includes('data-members-form')) throw new Error('self-signup off still draws the form')
+})
+
+// Story 9.1a (review) — a header's drop-down holds as many links as its frame says: A1-1's content fields state "≤ N per parent",
+// and the menu's list (`navigation.children`) declares that ceiling with the sentence Add greys with (P0-3). The list is ONE array
+// keyed by parent (`children[].parent`), so its bounds count per parent, as its floor already does (`atMin`) — the panel's half.
+check('Story 9.1a (review) — A1\'s drop-down links stop at the number per parent its frame states, with the sentence Add greys with (P0-3)', () => {
+  const rail = byId('a1/1')
+  const list = rail.design.navigation?.children
+  const def = list === undefined ? undefined : rail.content.props[list]
+  if (def === undefined) throw new Error('a1/1 declares no menu list (navigation.children)')
+  const frame = readdirSync(EXPORT).find((f) => f.startsWith('A1-1 ') && f.endsWith('.dc.html'))
+  const stated = /navItem\.children \(link list, opt, ≤ (\d+) per parent/.exec(readFileSync(join(EXPORT, frame), 'utf8'))
+  if (stated === null) throw new Error(`${frame} states no per-parent cap for navItem.children — read it again before changing this check`)
+  if (def.max !== Number(stated[1]) || typeof def.atMax !== 'string' || def.atMax.trim() === '') throw new Error(`"${list}" declares max ${JSON.stringify(def.max)} and atMax ${JSON.stringify(def.atMax)}; ${frame} states ≤ ${stated[1]} per parent`)
+  return `${list}: ≤ ${def.max} per parent — "${def.atMax}"`
 })
 
 // ── Story 7.1 — theme assembly's library-wide halves, each with its control first ─────────────────────────────────────

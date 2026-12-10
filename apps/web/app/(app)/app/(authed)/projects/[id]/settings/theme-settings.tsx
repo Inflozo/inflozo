@@ -720,7 +720,7 @@ function ControlRow({ c }: { c: Promotable }) {
    kept, not discarded (FR-D7, AD-17). The Pro label D6a carries is not drawn: dark-mode authoring is a FREE capability
    (`EXPERIENCE.md:715`, `:859`). The Credits row below it carries no badge either: D6a and D6b draw none on that row (Story 7.28).
 
-   THE COUNT IS DERIVED by walking the project's docs (`darkOverrideCount`), never stored — standing rule 4.
+   THE COUNT IS DERIVED by walking the project's docs (`darkOverrideTally`, remembered overrides included, R-344), never stored — standing rule 4.
 
    IT ASKS FIRST (R-134, owner 2026-09-19, Review's Question 4), in the app's ONE dialog vocabulary and exactly as the
    per-section clear does: the count named, focus opening on Cancel (R-115, UX-DR14). It is the widest destructive act

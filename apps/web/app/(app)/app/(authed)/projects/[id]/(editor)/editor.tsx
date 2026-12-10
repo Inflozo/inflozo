@@ -1405,9 +1405,11 @@ function EditorShell({
   /** the time zone the panel names under a date: the source's own */
   const zoneNow = livePage?.zone ?? timezone
   /** Story 9.1a — the panel's menu items, memoised as `linksNow` is: a fresh array per render redrew the Controls panel
-   *  on every hover (5.23b's journeys) */
+   *  on every hover (5.23b's journeys). The items the CANVAS draws: the site's only while the site's page is painted
+   *  (`livePage`), else the sample's — a site read in hand while the sample shows (chosen, or a stopped read) would key
+   *  children to items the canvas does not draw (the review of 9.1a) */
   const navNow = useMemo(
-    () => navItemsOf(reads.current?.peek(SETTINGS)?.rows[0]?.['navigation'] ?? orbitWeekly.site().navigation),
+    () => navItemsOf((livePage === null ? undefined : reads.current?.peek(SETTINGS)?.rows[0]?.['navigation']) ?? orbitWeekly.site().navigation),
     [livePage, liveTick],
   )
   /* ─── Story 5.14 — FR-D16's "LOOKED AT" RECORD, and the nudge that names what I have not looked at ──────────────
@@ -3026,12 +3028,13 @@ function EditorShell({
   /** The stored slice each root's attributes come from, in the mode being shown — `stampControls`' single door,
    *  handed a different slice. This is the whole of the dark render (AD-30). Story 6.5: and the section's hook while a dark
    *  override of it is in force, so a re-stamp carries `data-instance` exactly as the theme's markup does, and drops it
-   *  the moment the override is cleared. */
+   *  the moment the override is cleared. Story 9.1a's review: and the project's modes, as the paint hands them, so a restamp
+   *  of a Light-only project resolves a both-modes control (the visitor's Dark mode switch) to its default as the theme does. */
   const slice = (placed: Placed, state: ControlState = placed) => {
     const design = entries[placed.designId]
     return design === undefined
       ? undefined
-      : { controlSchema: design.controlSchema, universals: design.universals, controls: storedFor(design, state, latest.current.mode), instance: themeHook(design, state, placed) }
+      : { controlSchema: design.controlSchema, universals: design.universals, controls: storedFor(design, state, latest.current.mode), instance: themeHook(design, state, placed), bothModes: darkEnabled }
   }
 
   /** Every root re-stamped for the mode now showing. NEVER A REPAINT: nothing in the DOM is replaced, so the caret,
@@ -3858,9 +3861,11 @@ function EditorShell({
           target: i.target, rows: own, feed, url, page: pageNumber, member: now.viewAs, visibility: i.memberVisibility, instance: themeHook(entry, i, i),
           assets, icons: lookup, editing: true, subject: sampleSubject, perPage: postsPerPage, visitor: now.viewAs, strings, lists: routeLists, listed,
           // Story 9.1a — a Light-only project never draws a both-modes control (the visitor's Dark mode switch); and the
-          // linked site's major, so a header's menu nests Ghost's + and - on the canvas as the theme's partial does on Ghost 6
+          // linked site's menu major, so a header's menu nests Ghost's + and - on the canvas as the theme's partial does from
+          // Ghost 6.5 (`menuMajor`). The runtime's one `major` is read by `{{total_members}}` too, whose two majors print the
+          // same digits below 100,000 (ghost-shim's `totalMembers`), so a 6.0–6.4 site drawn as 5 there changes no character
           bothModes: darkEnabled,
-          ...(site?.major === undefined ? {} : { major: site.major }),
+          ...(site?.menuMajor === undefined ? {} : { major: site.menuMajor }),
           live: live === null ? undefined : { context: live.contexts[i.target] as RenderContext, rows: own },
           secondary: secondary === undefined ? undefined : { query: secondary, rows: rowsFor(secondary, own?.[FEED_KEY]) },
         })
@@ -4794,9 +4799,16 @@ function EditorShell({
     /* STORY 9.1a (DW-441) — ONCE PER RETURN to the tab or the window, never as focus moves between the canvas and the panel: the
        canvas is a frame of this page, so a click into it blurs this window and a click back focuses it, with the page never left.
        The page counts as left only when, after a blur, focus is in no frame of it (`hasFocus` is true while it is in the canvas),
-       or when the tab is hidden; the next return then looks once. */
-    let away = false
-    const leave = () => { window.setTimeout(() => { if (!document.hasFocus()) away = true }, 0) }
+       or when the tab is hidden; the next return then looks once. The review of 9.1a: an app switched to with focus IN the canvas
+       blurs the canvas's window and not this one, and the return focuses it, so the canvas's window is listened to as well (same
+       origin; again on each of its loads, which give it a new window). And an editor first opened in a tab not in front starts
+       away, so its first return looks. */
+    let away = document.visibilityState !== 'visible' || !document.hasFocus()
+    let timer: number | undefined
+    const leave = () => {
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => { if (!document.hasFocus()) away = true }, 0)
+    }
     const back = () => {
       if (!away || document.visibilityState !== 'visible') return
       away = false
@@ -4806,10 +4818,25 @@ function EditorShell({
       if (document.visibilityState !== 'visible') away = true
       else back()
     }
+    const el = frame.current
+    let inner: Window | null = null
+    const watch = () => {
+      inner?.removeEventListener('blur', leave)
+      inner?.removeEventListener('focus', back)
+      inner = el?.contentWindow ?? null
+      inner?.addEventListener('blur', leave)
+      inner?.addEventListener('focus', back)
+    }
+    watch()
+    el?.addEventListener('load', watch)
     window.addEventListener('blur', leave)
     window.addEventListener('focus', back)
     document.addEventListener('visibilitychange', shown)
     return () => {
+      window.clearTimeout(timer)
+      el?.removeEventListener('load', watch)
+      inner?.removeEventListener('blur', leave)
+      inner?.removeEventListener('focus', back)
       window.removeEventListener('blur', leave)
       window.removeEventListener('focus', back)
       document.removeEventListener('visibilitychange', shown)
@@ -5533,10 +5560,10 @@ function EditorShell({
   const clearDark = useRef<HTMLDialogElement>(null)
   const askClearDark = (row: Pick & { layerName: string }) => {
     const placed = latest.current.stack.find((i) => same(i, row))
-    const entry_ = placed ? entries[placed.designId] : undefined
-    // R-344 (Story 9.1a): the settings in force, and every one this section keeps for a design it has left — Clear empties both
+    // R-344 (Story 9.1a): what Clear removes — every live key, in force or not, and every one this section keeps for a design it
+    // has left — so the count is never 0 where the panel offers it (`holdsDarkOverride`)
     const kept = placed ? Object.values(placed.parkedControls).reduce((n, r) => n + Object.keys(r.darkOverrides).length, 0) : 0
-    const count = (placed && entry_ ? darkOverridesInForce(entry_, placed).length : 0) + kept
+    const count = (placed ? Object.keys(placed.darkOverrides).length : 0) + kept
     if (count === 0) return
     setAskDark({ pick: { doc: row.doc, instanceId: row.instanceId }, name: row.layerName, count })
     requestAnimationFrame(() => openOnCancel(clearDark.current))
@@ -6858,11 +6885,13 @@ function EditorShell({
               note={shortfallNote}
               images={imageSource}
               // Story 9.1a — a header's drop-downs hang under Ghost's own menu items: the site's navigation once read, the
-              // sample's until then; its major decides whether Ghost's + and - nest (Ghost 6); its Admin holds the menu
+              // sample's until then; its menu major decides whether Ghost's + and - nest (Ghost 6.5 on); its Admin holds the menu
               bothModes={darkEnabled}
               membersOff={members?.signup_access === 'none'}
+              viewing={viewAs}
               navItems={navNow}
-              {...(site?.major === undefined ? {} : { ghostMajor: site.major })}
+              {...(site?.menuMajor === undefined ? {} : { ghostMajor: site.menuMajor })}
+              {...(site?.versionLabel === undefined ? {} : { ghostVersion: site.versionLabel })}
               {...(site !== null && 'origin' in site ? { navAdminHref: `${site.origin}/ghost/#/settings/navigation` } : {})}
               sourceRows={chosenRows}
               // Story 5.19 — what P0·5's tag, writer and post pickers offer: the source in force's own rows

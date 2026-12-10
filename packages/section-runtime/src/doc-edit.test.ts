@@ -388,4 +388,9 @@ test('Story 9.1a (R-344) — darkOverrideTally counts a section that only REMEMB
   // and a Clear empties every record's dark map, so nothing is counted after it
   const cleared = ok(clearDarkOverrides(home, 'rail'))
   assert.deepEqual(darkOverrideTally([cleared], design), { carrying: 1, kept: 0 })
+  // the review of 9.1a: a LIVE key this design does not put in force, with nothing remembered, is carried (a Clear removes it)
+  // but is not "kept for another design" — no record holds it
+  const idle = { ...(instance('band') as Record<string, unknown>), darkOverrides: { bg: 'no-such-value' } }
+  assert.deepEqual(darkOverrideTally([doc(idle as never)], design), { carrying: 1, kept: 0 })
+  assert.equal(darkOverrideCount([doc(idle as never)], design), 0, 'the control: nothing of it is in force')
 })

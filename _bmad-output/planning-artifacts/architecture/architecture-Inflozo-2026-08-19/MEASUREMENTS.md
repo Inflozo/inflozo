@@ -9402,20 +9402,35 @@ T1's navigation for the run: `[{"label": "Home", "url": "/"}, {"label": "+Topics
 `authored`:
 
 ```hbs
+{{#if isSecondary}}
+<ul class="nav">
+    {{#foreach navigation}}
+    <li class="{{link_class for=(url) class=(concat "nav-" slug)}}"><a href="{{url absolute="true"}}">{{label}}</a></li>
+    {{/foreach}}
+</ul>
+{{else}}
 <ul class="nav">
   {{#foreach navigation}}
     {{#match url "=" "/about/"}}
       <li class="{{link_class for=(url) class=(concat "nav-" slug)}}"><details><summary>{{label}}</summary><ul><li><a href="/team/">Team</a><ul><li><a href="/alumni/">Alumni</a></li></ul></li><li><a href="/hostile/">&lt;b&gt;bold&lt;/b&gt; &#123;&#123;@site.title&#125;&#125;</a></li></ul></details></li>
     {{else}}
-      <li class="{{link_class for=(url) class=(concat "nav-" slug)}}"><a href="{{url absolute="true"}}">{{label}}</a></li>
+      <li class="{{link_class for=(url) class=(concat "nav-" slug)}}"><a href="{{url absolute="true"}}"{{#match (link_class for=(url)) "nav-current"}} aria-current="page"{{/match}}>{{label}}</a></li>
     {{/match}}
   {{/foreach}}
 </ul>
+{{/if}}
 ```
 
 `ghost`:
 
 ```hbs
+{{#if isSecondary}}
+<ul class="nav">
+    {{#foreach navigation}}
+    <li class="{{link_class for=(url) class=(concat "nav-" slug)}}"><a href="{{url absolute="true"}}">{{label}}</a></li>
+    {{/foreach}}
+</ul>
+{{else}}
 <ul class="nav">
   {{#foreach navigation}}
     {{#match label "~^" "+"}}
@@ -9425,18 +9440,19 @@ T1's navigation for the run: `[{"label": "Home", "url": "/"}, {"label": "+Topics
         {{#match (lookup (lookup ../navigation @number) "label") "~^" "-"}}
           <li class="{{link_class for=(url) class=(concat "nav-" slug)}}"><details><summary>{{label}}</summary><ul>
         {{else}}
-          <li class="{{link_class for=(url) class=(concat "nav-" slug)}}"><a href="{{url absolute="true"}}">{{label}}</a></li>
+          <li class="{{link_class for=(url) class=(concat "nav-" slug)}}"><a href="{{url absolute="true"}}"{{#match (link_class for=(url)) "nav-current"}} aria-current="page"{{/match}}>{{label}}</a></li>
         {{/match}}
       {{else}}
-        <li class="{{link_class for=(url) class=(concat "nav-" slug)}}"><a href="{{url absolute="true"}}">{{#split label separator="-"}}{{#foreach this}}{{#if @first}}{{else}}-{{/if}}{{this}}{{/foreach}}{{/split}}</a></li>{{#match (lookup (lookup ../navigation @number) "label") "~^" "-"}}{{else}}</ul></details></li>{{/match}}
+        <li class="{{link_class for=(url) class=(concat "nav-" slug)}}"><a href="{{url absolute="true"}}"{{#match (link_class for=(url)) "nav-current"}} aria-current="page"{{/match}}>{{#split label separator="-"}}{{#foreach this}}{{#if @first}}{{else}}-{{/if}}{{this}}{{/foreach}}{{/split}}</a></li>{{#match (lookup (lookup ../navigation @number) "label") "~^" "-"}}{{else}}</ul></details></li>{{/match}}
       {{/if}}
     {{else}}
       {{#match (lookup (lookup ../navigation @number) "label") "~^" "-"}}
         <li class="{{link_class for=(url) class=(concat "nav-" slug)}}"><details><summary>{{label}}</summary><ul>
       {{else}}
-        <li class="{{link_class for=(url) class=(concat "nav-" slug)}}"><a href="{{url absolute="true"}}">{{label}}</a></li>
+        <li class="{{link_class for=(url) class=(concat "nav-" slug)}}"><a href="{{url absolute="true"}}"{{#match (link_class for=(url)) "nav-current"}} aria-current="page"{{/match}}>{{label}}</a></li>
       {{/match}}
     {{/match}}
   {{/foreach}}
 </ul>
+{{/if}}
 ```

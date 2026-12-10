@@ -74,7 +74,9 @@ export function openPopover(pop: HTMLElement, trigger: HTMLElement, placement: P
     else if (placement.side === 'up' && box.top < 0) anchorTo(pop, trigger, { ...placement, side: 'down' })
     keepInside()
     resized.observe(pop)
-    ;(focus ?? pop.querySelector<HTMLElement>('input, a[href], button:not([tabindex="-1"])'))?.focus({ preventScroll: true })
+    // Story 9.1a's review — never out from under a row already focused in it: a frame landing late took focus back to the row in
+    // force, so the Enter meant for another row chose that one (the Nav children select in the keyboard gate; `openMenu`'s twin)
+    if (!pop.contains(document.activeElement)) (focus ?? pop.querySelector<HTMLElement>('input, a[href], button:not([tabindex="-1"])'))?.focus({ preventScroll: true })
     if (pop.matches(':popover-open')) window.addEventListener('scroll', onScroll, { capture: true, passive: true })
   })
 }

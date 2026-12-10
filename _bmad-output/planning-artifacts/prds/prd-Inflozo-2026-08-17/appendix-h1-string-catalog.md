@@ -329,12 +329,12 @@ A29 archive headers (`tag.hbs` / `author.hbs`), **the main feed's empty state** 
 
 Header, announcement bar and footer chrome (A1–A3). The nav *items* are `@site.navigation` data and the header CTA is a text prop — neither is chrome.
 
-*Story 9.1a (A1 spec §0·7, R-170, 2026-12-10):* `member.signin_cta`, `member.account` and `nav.more` are marked **prop** — the header's Sign in, Account and More are text props whose start is the catalog's — and A1's own chrome joins: the mode toggle's name "Dark mode", the drawer's three group labels, and its search line with the site's title as `{site}`.
+*Story 9.1a (A1 spec §0·7, R-170, 2026-12-10):* `member.signin_cta`, `member.account` and `nav.more` are marked **prop** — the header's Sign in, Account and More are text props whose start is the catalog's — and A1's own chrome joins: the mode toggle's name "Dark mode", the drawer's three group labels, and its search line with the site's title as `{site}`. Its review marks `nav.menu` and `nav.close` **prop** too: A1·6's toggle words are the text props `menuLabel` and `closeLabel` (A1 spec §0·7), whose start is the catalog's.
 
 | Key | English default | |
 |---|---|---|
-| `nav.menu` | Menu | |
-| `nav.close` | Close | |
+| `nav.menu` | Menu | prop |
+| `nav.close` | Close | prop |
 | `nav.more` | More | prop |
 | `nav.announcement_dismiss` | Dismiss | JS, a11y |
 | `nav.dark_mode` | Dark mode | |

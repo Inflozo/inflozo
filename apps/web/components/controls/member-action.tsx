@@ -2,7 +2,8 @@
 
 /* STORY 9.1a — P0·4's member-aware action card (`P0-4 Member Action Editor.dc.html`), mounted under its Actions toggle and
    never redrawn: one action, three audiences. The tab row switches which state is EDITED, never what the canvas shows —
-   the canvas follows the top bar's View as. Each state carries Show (a switch), Label (plain text: the P0·1 toolbar never
+   the canvas follows the top bar's View as, and a tab edited while the canvas shows another visitor carries P0·4's dot ("editing
+   a state the canvas isn't showing marks the tab with a dot until viewed") — View as's own coral dot and word (R-169). Each state carries Show (a switch), Label (plain text: the P0·1 toolbar never
    appears on an action label) and Link (the Link Picker, Portal actions first). Collapsed, the card summarises the three
    states in three lines, a hidden one in placeholder grey. Every per-audience action renders on the server
    (`data-members`), so nothing here reaches a visitor's browser to swap.
@@ -13,12 +14,13 @@
 import { useId, useState } from 'react'
 import type { ActionModel, PropRow } from '@inflozo/section-runtime'
 import { PORTAL_ACTIONS } from '@inflozo/library'
-import { ring } from '@/components/kit/greyed'
+import { ReadOnly, ring } from '@/components/kit/greyed'
 import { HelperCaption } from '@/components/kit/labels'
 import { Toggle } from '@/components/kit/toggle'
 import { ChevronDown, InfoCircle } from '@/components/kit/icons'
 import { TextInput } from '@/components/kit/input'
 import { LinkPicker, type LinkResources } from './link-picker'
+import { NOT_VIEWED, type Visitor } from '@/lib/view-as'
 
 type Audience = keyof ActionModel['states']
 const TABS: readonly { value: Audience; label: string; state: string }[] = [
@@ -48,9 +50,11 @@ export type MemberActionProps = {
   /** Members switched off in the connected Ghost: one Label + Link, and why */
   membersOff?: boolean
   readOnly?: boolean
+  /** the visitor the canvas previews (View as); absent, no tab is marked */
+  viewing?: Visitor
 }
 
-export function MemberAction({ id, action, links, onLabel, onLink, wordsOf, onShow, membersOff = false, readOnly = false }: MemberActionProps) {
+export function MemberAction({ id, action, links, onLabel, onLink, wordsOf, onShow, membersOff = false, readOnly = false, viewing }: MemberActionProps) {
   const base = useId()
   const [open, setOpen] = useState(false)
   const [tab, setTab] = useState<Audience>('anonymous')
@@ -87,14 +91,14 @@ export function MemberAction({ id, action, links, onLabel, onLink, wordsOf, onSh
       <div id={`${base}-body`} className="flex flex-col gap-3 px-[13px] pb-[12px] pt-[10px]">
         {membersOff ? (
           <>
-            <HelperCaption>Members are switched off in Ghost, so every reader sees one version of this action.</HelperCaption>
-            {open ? <>{labelField(action.states.anonymous.label, `${id}-anonymous`)}{linkField(action.states.anonymous.link, `${id}-anonymous`)}</> : null}
+            <HelperCaption>Members are switched off in Ghost, so this button is hidden on your site. What you set here shows again once members are switched on.</HelperCaption>
+            {open ? <ReadOnly on={readOnly}>{labelField(action.states.anonymous.label, `${id}-anonymous`)}{linkField(action.states.anonymous.link, `${id}-anonymous`)}</ReadOnly> : null}
           </>
         ) : !open ? (
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-[2px] text-[12px]">
             {TABS.map((t) => (
               <div key={t.value} className="contents">
-                <dt className="text-ink-soft">{t.state === 'Logged out' ? 'Logged out' : t.label}</dt>
+                <dt className="text-ink-soft">{t.label}</dt>
                 <dd className={`m-0 truncate text-right ${shown(action.states[t.value].show) ? 'text-ink' : 'text-ink-faint'}`}>{summary(t.value)}</dd>
               </div>
             ))}
@@ -120,17 +124,27 @@ export function MemberAction({ id, action, links, onLabel, onLink, wordsOf, onSh
                     setTab(to.value)
                     document.getElementById(`${base}-tab-${to.value}`)?.focus()
                   }}
-                  className={`flex-1 whitespace-nowrap rounded-pill px-2 py-[5px] text-[12px] ${tab === t.value ? 'bg-surface font-semibold text-ink shadow-sm' : 'text-ink-soft'} ${ring}`}
+                  className={`inline-flex flex-1 items-center justify-center gap-[5px] whitespace-nowrap rounded-pill px-2 py-[5px] text-[12px] ${tab === t.value ? 'bg-surface font-semibold text-ink shadow-sm' : 'text-ink-soft'} ${ring}`}
                 >
-                  {t.label === 'Logged out' ? 'Logged out' : t.label}
+                  {t.label}
+                  {tab === t.value && viewing !== undefined && viewing !== t.value ? (
+                    <>
+                      {/* View as's dot (R-169): its word is the dot's hover title and the tab's `sr-only` text */}
+                      <span aria-hidden data-not-viewed title={NOT_VIEWED} className="size-2 shrink-0 rounded-full bg-coral-deep" />
+                      <span className="sr-only">{NOT_VIEWED}</span>
+                    </>
+                  ) : null}
                 </button>
               ))}
             </div>
             <div role="tabpanel" id={`${base}-panel`} aria-labelledby={`${base}-tab-${tab}`} className="flex flex-col gap-3">
               <h4 className="sr-only">{audienceWords(tab)} state</h4>
-              <Toggle id={`${id}-${tab}-show`} label={state.show.label} checked={shown(state.show)} onToggle={(on) => { if (!readOnly) onShow(state.show, on) }} />
-              {labelField(state.label, `${id}-${tab}`)}
-              {linkField(state.link, `${id}-${tab}`)}
+              {/* R-192: the fold and the tabs are views and stay live while reading along; what edits is disabled */}
+              <ReadOnly on={readOnly}>
+                <Toggle id={`${id}-${tab}-show`} label={state.show.label} checked={shown(state.show)} onToggle={(on) => { if (!readOnly) onShow(state.show, on) }} />
+                {labelField(state.label, `${id}-${tab}`)}
+                {linkField(state.link, `${id}-${tab}`)}
+              </ReadOnly>
             </div>
           </>
         )}

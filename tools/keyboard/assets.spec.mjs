@@ -1472,6 +1472,67 @@ test('an open editor: an image deleted elsewhere is let go when the tab is next 
   await expect(dialog(page).getByRole('button', { name: W.remove }), 'removed, nothing left to remove').toHaveCount(0)
 })
 
+/* Story 9.1a's review (DW-441) — THE RETURN SAID BY BLUR AND FOCUS, as a window says it when another app is switched to and back
+   with the tab left in front: `hasFocus()` false between the two, which no headless browser does by itself, so it is said for it.
+   From the panel's document, and from inside the canvas's, whose window blurs and focuses in this one's place; and the control,
+   focus traded between the two documents with the page never left. */
+const awayAndBack = (page, from) => page.evaluate(async (inFrame) => {
+  const win = inFrame ? document.querySelector('iframe[title$="canvas"]').contentWindow : window
+  document.hasFocus = () => false
+  win.dispatchEvent(new Event('blur'))
+  await new Promise((done) => setTimeout(done, 50))
+  delete document.hasFocus
+  win.dispatchEvent(new Event('focus'))
+}, from === 'canvas')
+const tradeFocus = (page) => page.evaluate(async () => {
+  const inner = document.querySelector('iframe[title$="canvas"]').contentWindow
+  window.dispatchEvent(new Event('blur'))
+  inner.dispatchEvent(new Event('focus'))
+  await new Promise((done) => setTimeout(done, 50))
+  inner.dispatchEvent(new Event('blur'))
+  window.dispatchEvent(new Event('focus'))
+  await new Promise((done) => setTimeout(done, 50))
+})
+
+test('9.1a (DW-441, the review): one look per return — a window blur then focus, from the panel or from inside the canvas, each asks once; focus traded between the canvas and the panel asks nothing', async ({ page }) => {
+  const world = await serve(page)
+  await page.setExtraHTTPHeaders({ 'x-inflozo-harness-image': 'read' })
+  await openEditor(page)
+  world.library = [SAVED]
+  expect(await page.evaluate(() => document.hasFocus()), 'the control: the page has the focus, as a tab in front does').toBe(true)
+  await tradeFocus(page)
+  await page.waitForTimeout(300)
+  expect(world.lists, 'focus moving between the canvas and the panel asks for nothing').toEqual([])
+  await awayAndBack(page, 'panel')
+  await expect.poll(() => world.lists, { message: 'left from the panel: one look on the return' }).toEqual([SAVED.id])
+  await awayAndBack(page, 'canvas')
+  await expect.poll(() => world.lists, { message: 'left from inside the canvas: one look on the return' }).toEqual([SAVED.id, SAVED.id])
+  await page.waitForTimeout(300)
+  expect(world.lists, 'and exactly one each').toEqual([SAVED.id, SAVED.id])
+})
+
+test('9.1a (DW-441, the review): an editor first opened in a tab not in front looks once when it is first shown; one opened in front does not (the control)', async ({ page }) => {
+  const world = await serve(page)
+  await page.setExtraHTTPHeaders({ 'x-inflozo-harness-image': 'read' })
+  world.library = [SAVED]
+  await openEditor(page)
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await page.waitForTimeout(300)
+  expect(world.lists, 'the control: opened in front, shown again with no hiding before it, asks nothing').toEqual([])
+  // opened behind: the page reads hidden from its first script on, and is shown later
+  await page.addInitScript(() => {
+    if (window === window.top) Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+  })
+  await openEditor(page)
+  await page.waitForTimeout(300)
+  expect(world.lists, 'nothing is asked while it is behind').toEqual([])
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await expect.poll(() => world.lists, { message: 'first shown: one look' }).toEqual([SAVED.id])
+})
+
 /* ───────── STORY 8.5 — S10d, an image's details, in each of its states; and an open editor learning a replace and a rename. */
 
 const KB = 1024

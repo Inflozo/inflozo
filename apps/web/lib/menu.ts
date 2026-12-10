@@ -149,8 +149,11 @@ export function openMenu(menu: HTMLElement, trigger: Element, placement: Placeme
     // the listener armed below ignores; a menu with no row in force opens on its first item, as before.
     // Story 5.22 — never onto a row that cannot take focus: R-192 greys an editing row while reading along, and
     // `focus()` on a disabled button is a no-op that would leave focus outside the menu and the arrows with nothing
+    // Story 9.1a's review — AND NEVER OUT FROM UNDER A ROW ALREADY FOCUSED IN IT: on a slow machine this frame lands after focus
+    // has moved into the menu, and took it back to the first row, so the Enter meant for Remove pressed Duplicate (CI's red
+    // keyboard gate on 40ca9c1f, the nested list's Remove; forced in that journey by holding this frame)
     const current = menu.querySelector<HTMLElement>('[aria-current="true"]')
-    ;(current ?? menu.querySelector<HTMLElement>(ROWS))?.focus({ preventScroll: true })
+    if (!menu.contains(document.activeElement)) (current ?? menu.querySelector<HTMLElement>(ROWS))?.focus({ preventScroll: true })
     current?.scrollIntoView({ block: 'nearest' })
     // `closed`: a menu shut and reopened inside this one frame must not arm the listener of the open that already
     // left — nothing would ever remove it now that `once` is gone (review, 2026-09-21)

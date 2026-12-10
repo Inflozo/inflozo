@@ -136,6 +136,17 @@ export function versionVerdict(version: string | null | undefined): VersionVerdi
   return { ok: true, major, minor }
 }
 
+/** STORY 9.1a — the major a header's menu is compiled and drawn for, which is not the site's major (`siteWith`'s `major`
+ *  stays that, for the Paywall's box): '6' only where Ghost has `split`, which nests Ghost's `+`/`-` prefixes. Ghost 6 did
+ *  not ship it at once — `core/frontend/helpers/split.js` is absent from the npm tarballs of ghost 6.0.0 and 6.4.0 and present
+ *  in 6.5.0 (read 2026-12-10) — so 6.0–6.4 print Ghost's flat list, as Ghost 5 does. Nothing for an unread version or a Ghost
+ *  7+, which print flat (the compiler's default) until a later release is recorded. */
+export function menuMajor(version: string | null | undefined): '5' | '6' | undefined {
+  const v = versionVerdict(version)
+  if (!v.ok || v.major > 6) return undefined
+  return v.major === 6 && v.minor >= 5 ? '6' : '5'
+}
+
 /** S11a's version chip: `6.58.0` -> "Ghost 6.58". Absent while nothing has been read. */
 export function ghostLabel(version: string | null | undefined): string | null {
   const found = /^(\d+)\.(\d+)/.exec((version ?? '').trim())

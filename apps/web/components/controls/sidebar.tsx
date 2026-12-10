@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { memo, Profiler, useId, useRef, useState, type ReactNode } from 'react'
+import { Fragment, memo, Profiler, useId, useRef, useState, type ReactNode } from 'react'
 import {
   boundControl, darkOverridesInForce, editText, GROUP_LABELS, propSettingOf, resetChanges, resetControl, resetSection, setContent, setControl,
   setData, SETTING_WORDS, settingOf, sidebar,
@@ -209,7 +209,7 @@ export type SidebarProps = {
   /** Story 7.16c — Routes & Templates' address, for the same link under a main feed its route's own `limit:` sizes. Absent, no link. */
   routesHref?: string
   /** Story 7.10 — the promote action and the "In Ghost" tag, by row. Absent, neither. */
-promotion?: Promotion
+  promotion?: Promotion
   /** STORY 9.1a — false on a Light-only project: a control offered only where both modes ship (the visitor's Dark mode switch)
    *  is absent, not greyed. Omitted, both modes ship */
   bothModes?: boolean
@@ -217,9 +217,14 @@ promotion?: Promotion
    *  major, and where its navigation settings are in Ghost Admin */
   navItems?: readonly NavItem[]
   ghostMajor?: '5' | '6'
+  /** S11a's chip for the linked site's Ghost ("Ghost 6.4"), which the panel names where the menu prints Ghost's flat list */
+  ghostVersion?: string
   navAdminHref?: string
   /** STORY 9.1a (P0·4) — members switched off in the connected Ghost: each action card is one Label + Link, and says why */
   membersOff?: boolean
+  /** STORY 9.1a (P0·4) — the visitor the canvas previews (View as), so an action card marks a tab the canvas is not showing.
+   *  Absent (`/controls`, `/pilots`), no tab is marked */
+  viewing?: Visitor
 }
 
 const slug = (s: string) => s.replace(/[^a-zA-Z0-9]+/g, '-')
@@ -368,7 +373,7 @@ const AUDIENCE: readonly { value: MemberState; label: string }[] = [
    the section kept by value, every handler of fixed identity — so a hover, a move or another section's edit leaves it
    alone, and a change to THIS section redraws it in the render that commits it (FR-F4). React's `<Profiler>` inside
    counts its renders for the keyboard gate (`lib/renders.ts`). */
-export const Sidebar = memo(function Sidebar({ entry: given, state, onChange, visibility, swatches, timezone, links, images, sourceRows, lists = SAMPLE_LISTS, mode, onClearDark, page, shownPage, siteWide, readOnly = false, note, settingsHref, routesHref, promotion, bothModes, navItems = [], ghostMajor, navAdminHref, membersOff = false }: SidebarProps) {
+export const Sidebar = memo(function Sidebar({ entry: given, state, onChange, visibility, swatches, timezone, links, images, sourceRows, lists = SAMPLE_LISTS, mode, onClearDark, page, shownPage, siteWide, readOnly = false, note, settingsHref, routesHref, promotion, bothModes, navItems = [], ghostMajor, ghostVersion, navAdminHref, membersOff = false, viewing }: SidebarProps) {
   // Story 9.1a — the project's modes reach the engine through the entry, so the panel, its edits and its resets agree
   const entry: ControlEntry = bothModes === undefined ? given : { ...given, bothModes }
   const base = useId()
@@ -413,8 +418,11 @@ export const Sidebar = memo(function Sidebar({ entry: given, state, onChange, vi
     if (key === undefined && (!promotion.offer || row.universal || def === undefined || settingOf(def, def.default) === null)) return null
     return <PromoteAside id={id} label={row.label} settingKey={key} href={promotion.href('control', row.name)} full={promotion.full} readOnly={readOnly} />
   }
+  // R-192: the row guards itself — a P0·4 card's fold and audience tabs are views and stay live while reading along; its card
+  // disables its own editing parts (`MemberAction`'s `readOnly`)
   const control = (row: ControlRow) => (
     <div key={`control-${row.name}`} className="flex flex-col gap-2">
+      <ReadOnly on={readOnly}>
       <ControlField
         // a kind in every id: A22's Blurb setting and its Blurb text field share one name, and now one accordion
         id={`${base}-control-${row.name}`}
@@ -429,6 +437,7 @@ export const Sidebar = memo(function Sidebar({ entry: given, state, onChange, vi
       {row.cap !== undefined ? <HelperCaption>{row.cap}</HelperCaption> : null}
       {/* a word between ** is the frame's bold (the Dark mode toggle's "Site colour scheme **Auto** — …") */}
       {row.note !== undefined ? <HelperCaption>{row.note.split('**').map((part, i) => (i % 2 === 1 ? <strong key={i} className="font-semibold">{part}</strong> : part))}</HelperCaption> : null}
+      </ReadOnly>
       {/* Story 9.1a — P0·4's card, opened by its Actions toggle; off, the slot renders nothing and the card's record is kept */}
       {row.action !== undefined && row.value === 'on' ? (
         <MemberAction
@@ -436,6 +445,7 @@ export const Sidebar = memo(function Sidebar({ entry: given, state, onChange, vi
           action={row.action}
           membersOff={membersOff}
           readOnly={readOnly}
+          {...(viewing === undefined ? {} : { viewing })}
           wordsOf={(p) => textOf(p.value) || (p.def.catalog === undefined ? '' : CATALOG.keys[p.def.catalog]?.en ?? '')}
           onShow={(p, on) => commit(setContent(entry, state, p.path, on), 'content')}
           links={links}
@@ -533,7 +543,18 @@ export const Sidebar = memo(function Sidebar({ entry: given, state, onChange, vi
     const offered = promotion !== undefined && (key !== undefined || (promotion.offer && propSettingOf(row.def, row.value) !== null))
     const aside = offered ? <PromoteAside id={id} label={row.label} settingKey={key} href={promotion.href('prop', row.path)} full={promotion.full} readOnly={readOnly} /> : null
     const lock = key !== undefined && lockable(row.def)
-    return field(row, lock ? locked(row.value as PropValue) : row.value, (value) => commit(setContent(entry, state, row.path, lock ? unlocked(value) : value), 'content'), id, aside)
+    const own = field(row, lock ? locked(row.value as PropValue) : row.value, (value) => commit(setContent(entry, state, row.path, lock ? unlocked(value) : value), 'content'), id, aside)
+    // Story 9.1a's review — an image's dark-ground partner (A1's `logo` → `logoLight`, "Logo on dark") is in no markup, so no
+    // row of its own reaches the panel; it is drawn beside its image's, the one place a customer can set it
+    const dark = row.def.type === 'image' && row.def.dark !== undefined ? entry.contentSchema[row.def.dark] : undefined
+    if (dark === undefined || row.def.dark === undefined) return own
+    const partner: PropRow = { kind: 'prop', path: row.def.dark, label: dark.label, type: dark.type, def: dark, value: state.content?.[row.def.dark] }
+    return (
+      <Fragment key={`prop-${row.path}`}>
+        {own}
+        {field(partner, partner.value, (value) => commit(setContent(entry, state, partner.path, value), 'content'), `${base}-prop-${slug(partner.path)}`)}
+      </Fragment>
+    )
   }
 
   /* STORY 5.19 — P0·5's body, ONE group per query: Source, the tag or writer or picked list, Count and Order. A gesture
@@ -591,22 +612,33 @@ export const Sidebar = memo(function Sidebar({ entry: given, state, onChange, vi
   const navSource = (state.data?.['navigation'] as { children?: unknown } | undefined)?.children === 'ghost' ? 'ghost' : 'authored'
   const childrenPath = entry.navigation?.children
   const childrenDef = childrenPath === undefined ? undefined : entry.contentSchema[childrenPath]
+  /** an item field's own limit, as a prop for the list, or nothing */
+  const maxOf = (as: 'labelMax' | 'grandLabelMax', path: string) => {
+    const max = entry.contentSchema[path]?.maxChars
+    return max === undefined ? {} : { [as]: max }
+  }
+  // R-192: the list guards itself, so a child still OPENS to be read while reading along (`ItemList`'s way)
   const navChildren = childrenPath === undefined || childrenDef === undefined ? null : (
-    <ReadOnly key="nav-children" on={readOnly}>
       <NavChildren
+        key="nav-children"
+        readOnly={readOnly}
         id={`${base}-nav-children`}
         items={navItems}
         source={navSource}
         value={state.content?.[childrenPath]}
         {...(ghostMajor === undefined ? {} : { major: ghostMajor })}
+        {...(ghostVersion === undefined ? {} : { version: ghostVersion })}
         {...(navAdminHref === undefined ? {} : { adminHref: navAdminHref })}
         links={links}
         {...(childrenDef.atMin === undefined ? {} : { floorSentence: childrenDef.atMin })}
+        {...(childrenDef.max === undefined ? {} : { max: childrenDef.max })}
+        {...(childrenDef.atMax === undefined ? {} : { atMax: childrenDef.atMax })}
+        {...maxOf('labelMax', `${childrenPath}[].label`)}
+        {...maxOf('grandLabelMax', `${childrenPath}[].children[].label`)}
         floor={floor?.path === childrenPath ? floor.sentence : null}
         onFloor={(sentence) => setFloor({ path: childrenPath, sentence })}
         onChange={(next) => commit(setContent(entry, state, childrenPath, next), 'content')}
       />
-    </ReadOnly>
   )
 
   // Section Settings is drawn for that one row even where the design declares nothing else for it, first, as
@@ -643,7 +675,7 @@ export const Sidebar = memo(function Sidebar({ entry: given, state, onChange, vi
             // DW-282 (Story 5.24e): each key carries its KIND, as the field ids do — a22/1 declares a `blurb` prop AND a
             // `blurb` control, and `read-blurb` twice was React's duplicate-key warning and a row it could drop
             r.kind === 'prop' ? (r.list !== undefined ? content(r) : <ReadOnly key={`read-prop-${r.path}`} on={readOnly}>{content(r)}</ReadOnly>)
-            : r.kind === 'control' ? <ReadOnly key={`read-control-${r.name}`} on={readOnly}>{control(r)}</ReadOnly>
+            : r.kind === 'control' ? control(r)
             : null
           return (
             <Accordion
@@ -657,9 +689,10 @@ export const Sidebar = memo(function Sidebar({ entry: given, state, onChange, vi
                 {group.id === 'settings' ? <ReadOnly on={readOnly}>{audience}</ReadOnly> : null}
                 {group.id === 'content' ? navChildren : null}
                 {inSets(rows).map((part) => (Array.isArray(part) ? (
-                  // Story 9.1a (P0·4a, A1 spec §0·9) — a labelled group: its name above its switches, one decision with parts
-                  <div key={`set-${(part[0] as ControlRow).set}`} role="group" aria-label={(part[0] as ControlRow).set} className="flex flex-col gap-2">
-                    <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-ink-soft">{(part[0] as ControlRow).set}</span>
+                  // Story 9.1a (P0·4a, A1 spec §0·9) — a labelled group: its name above its switches, one decision with parts, in
+                  // the bordered card A1-1's panel draws it in (its mono head, 8 px corners, 10 px in)
+                  <div key={`set-${(part[0] as ControlRow).set}`} role="group" aria-label={(part[0] as ControlRow).set} data-control-set className="flex flex-col gap-[7px] rounded-[8px] border border-line-faint bg-paper-raised p-[10px]">
+                    <span className="font-mono text-[9.5px] uppercase tracking-[0.06em] text-ink-soft">{(part[0] as ControlRow).set}</span>
                     {part.map(draw)}
                   </div>
                 ) : draw(part)))}

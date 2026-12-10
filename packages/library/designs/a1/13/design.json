@@ -13,6 +13,7 @@
       "type": "named-select",
       "label": "Centring",
       "group": "layout",
+      "note": "True centre holds when the CTA label changes",
       "values": [
         "true-centre",
         "optical",

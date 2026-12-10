@@ -22,6 +22,7 @@ import {
   KEY_FIELDS,
   KEYS,
   keysFieldOf,
+  menuMajor,
   MIN_GHOST_MAJOR,
   ORPHAN_SNAPSHOT_DAYS,
   keysPopupPath,
@@ -68,6 +69,16 @@ test('the version floor: 5 and 6 in, 4 out, and no version at all is not a Ghost
   // The floor is a named constant and the branch is really at it, not one either side.
   assert.equal(versionVerdict(`${MIN_GHOST_MAJOR}.0.0`).ok, true)
   assert.equal(versionVerdict(`${MIN_GHOST_MAJOR - 1}.99.9`).ok, false)
+})
+
+test('9.1a (the review): menuMajor — Ghost\'s `split` arrived in 6.5.0, so a header\'s menu nests from there and prints flat before it', () => {
+  // read in ghost's npm tarballs: core/frontend/helpers/split.js absent from 6.0.0 and 6.4.0, present in 6.5.0
+  const cases: [string | null | undefined, '5' | '6' | undefined][] = [
+    ['5.130.6', '5'], ['6.0.0', '5'], ['6.4.9', '5'], ['6.5.0', '6'], ['6.58.0', '6'],
+    // a Ghost past the last one recorded prints flat until one is; nothing read, or a Ghost too old to connect, likewise
+    ['7.0.0', undefined], ['4.48.0', undefined], ['garbage', undefined], ['', undefined], [null, undefined], [undefined, undefined],
+  ]
+  for (const [version, major] of cases) assert.equal(menuMajor(version), major, String(version))
 })
 
 test('the address is normalised to an origin, and a typo is refused rather than guessed at', () => {

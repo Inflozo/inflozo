@@ -22,7 +22,7 @@
 
 import { GHOST_SLUG_RE, PAYWALL_TARGET } from '@inflozo/library'
 import type { DataBinding, orbitWeekly } from '@inflozo/library'
-import { versionVerdict } from './connect-rule.ts'
+import { ghostLabel, menuMajor, versionVerdict } from './connect-rule.ts'
 import { storedMembers, storedSurfaces, type Members, type Surfaces } from './probe-rule.ts'
 
 type Subject = orbitWeekly.Subject
@@ -626,8 +626,11 @@ export type EditorSite =
   // `storedSurfaces`): on every linked site that is NOT disconnected, and absent on one that is — no connection, no shims
   // DW-273 (Story 5.24e) — `major` is the site's Ghost major, read off `sites.ghost_version` through `versionVerdict`: the
   // Paywall's untouched box is Ghost's own and differs by major (§54). Absent where none is read, and then 6's is drawn
-  | { title: string; origin: string; key: string; members?: Members; surfaces?: Surfaces; major?: orbitWeekly.Major }
-  | { title: string; unreadable: Unreadable; members?: Members; surfaces?: Surfaces; major?: orbitWeekly.Major }
+  // STORY 9.1a — `menuMajor` is the major a header's menu is drawn for (`connect-rule.ts`' `menuMajor`: Ghost 6.0–6.4 have no
+  // `split`, so they print the flat list as Ghost 5 does). Absent where none is read, or on a Ghost past the one recorded;
+  // `versionLabel` is S11a's chip ("Ghost 6.4", `ghostLabel`), so the panel can say which Ghost prints that list
+  | { title: string; origin: string; key: string; members?: Members; surfaces?: Surfaces; major?: orbitWeekly.Major; menuMajor?: '5' | '6'; versionLabel?: string }
+  | { title: string; unreadable: Unreadable; members?: Members; surfaces?: Surfaces; major?: orbitWeekly.Major; menuMajor?: '5' | '6'; versionLabel?: string }
   | null
 
 /** A `sites` row → `EditorSite`. Disconnected first (Story 3.5 nulls the key and keeps the link, so that is the reason,
@@ -659,11 +662,15 @@ export function siteWith(read: EditorSite, siteSettings: unknown, version?: unkn
   // DW-273: a major the canvas holds a recording of — 5 or 6 — or none, which draws 6's
   const verdict = versionVerdict(typeof version === 'string' ? version : null)
   const major: orbitWeekly.Major | undefined = verdict.ok && verdict.major === 5 ? '5' : verdict.ok && verdict.major === 6 ? '6' : undefined
+  const menu = menuMajor(typeof version === 'string' ? version : null)
+  const label = ghostLabel(typeof version === 'string' ? version : null)
   return {
     ...read,
     ...(members !== null ? { members } : {}),
     ...(connected ? { surfaces: storedSurfaces(siteSettings) } : {}),
     ...(major !== undefined ? { major } : {}),
+    ...(menu !== undefined ? { menuMajor: menu } : {}),
+    ...(label !== null ? { versionLabel: label } : {}),
   }
 }
 

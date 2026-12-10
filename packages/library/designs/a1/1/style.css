@@ -27,7 +27,7 @@
 .a1-1__brand { display: inline-flex; align-items: center; flex-shrink: 0; margin: 0; color: var(--text-body); font-size: inherit; font-weight: inherit; text-decoration: none; }
 /* a logo is sized to the lockup's height; the owner's own logo wins over Ghost's, and either over the wordmark — a missing
    picture never leaves a broken box, because an unset logo is not drawn at all */
-.a1-1__logo { display: block; max-height: 2.75rem; max-width: 17.5rem; }
+.a1-1__logo { display: block; max-height: 2.75rem; max-width: 17.5rem; transition: max-height 160ms ease-out; }
 .a1-1__brand:has(.a1-1__logo--own) .a1-1__logo--site, .a1-1__brand:has(.a1-1__logo--own) .a1-1__wordmark { display: none; }
 .a1-1__wordmark { max-width: 17.5rem; overflow: hidden; font-family: var(--font-heading); font-size: 1.1875rem; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; text-overflow: ellipsis; transition: font-size 160ms ease-out; }
 
@@ -53,8 +53,9 @@
    never a third */
 .a1-1__nav details { position: relative; }
 .a1-1__nav summary { display: flex; align-items: center; gap: 0.3125rem; list-style: none; cursor: pointer; }
-.a1-1__nav summary::after { content: "\25BE"; font-size: 0.5625rem; line-height: 1; }
-.a1-1__nav details[open] > summary::after { content: "\25B4"; }
+/* the caret is DRAWN — the frames' 9 px triangle — never a character, so a screen reader reads the summary's words alone */
+.a1-1__nav summary::after { content: ""; flex-shrink: 0; width: 0.625em; height: 0.5em; background: currentcolor; clip-path: polygon(0 0, 100% 0, 50% 100%); font-size: 0.5625rem; }
+.a1-1__nav details[open] > summary::after { clip-path: polygon(0 100%, 100% 100%, 50% 0); }
 .a1-1__items details > ul, .a1-1__panel { position: absolute; inset-block-start: calc(100% + 0.875rem); inset-inline-start: 0; z-index: 3; box-sizing: border-box; width: 15.5rem; padding: 0.5rem; background: var(--bg-surface); border: 1px solid var(--border-hairline); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
 .a1-1__items details > ul, .a1-1__panel > ul { display: flex; flex-direction: column; gap: 0.125rem; }
 .a1-1__items details > ul a, .a1-1__panel a, .a1-1__panel summary { display: block; padding: 0.5rem 0.625rem; border-radius: 6px; font-size: 0.875rem; color: var(--text-body); text-decoration: none; }
@@ -112,7 +113,13 @@
 .a1-1[data-dark-toggle="on"] .a1-1__mode--row.js-enabled { display: none; }
 
 .a1-1__menu { display: none; flex-direction: column; align-items: center; justify-content: center; gap: 0.3125rem; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; background: none; color: var(--text-body); cursor: pointer; }
-.a1-1__menu-bar { display: block; width: 1.25rem; height: 1.5px; background: currentcolor; }
+.a1-1__menu-bar { display: block; width: 1.25rem; height: 1.5px; background: currentcolor; transition: transform 160ms ease-out; }
+/* open, its two lines cross into the frames' close glyph, and its name — words a screen reader reads, out of sight — is "Close menu" */
+.a1-1__menu[aria-expanded="true"] .a1-1__menu-bar:first-child { transform: translateY(0.203125rem) rotate(45deg); }
+.a1-1__menu[aria-expanded="true"] .a1-1__menu-bar + .a1-1__menu-bar { transform: translateY(-0.203125rem) rotate(-45deg); }
+.a1-1__menu-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.a1-1__menu-name--close, .a1-1__menu[aria-expanded="true"] .a1-1__menu-name { display: none; }
+.a1-1__menu[aria-expanded="true"] .a1-1__menu-name--close { display: inline; }
 
 .a1-1 a:focus-visible, .a1-1 summary:focus-visible, .a1-1 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
 
@@ -125,11 +132,13 @@
    and the ghost Sign in drops so the primary action survives */
 .a1-1--scrolled[data-on-scroll="shrink"] .a1-1__bar { min-height: 3.5rem; }
 .a1-1--scrolled[data-on-scroll="shrink"] .a1-1__wordmark { font-size: 1rem; }
+/* the logo with it: the lockup's mark goes 26 → 22 as the wordmark goes 19 → 16 (A1 spec §1), so a logo picture scales the same */
+.a1-1--scrolled[data-on-scroll="shrink"] .a1-1__logo { max-height: 2.3125rem; }
 .a1-1--scrolled[data-on-scroll="shrink"] { border-block-end-color: transparent; box-shadow: var(--shadow-card); }
 .a1-1--scrolled[data-on-scroll="shrink"] .a1-1__signin { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .a1-1__bar, .a1-1__wordmark, .a1-1__items > ul > li > a, .a1-1__items summary, .a1-1__more-trigger, .a1-1__signin, .a1-1__search { transition: none; }
+  .a1-1__bar, .a1-1__logo, .a1-1__wordmark, .a1-1__items > ul > li > a, .a1-1__items summary, .a1-1__more-trigger, .a1-1__signin, .a1-1__search, .a1-1__menu-bar { transition: none; }
 }
 
 /* 1023–768: a simple narrowing — nothing leaves the bar */
@@ -142,37 +151,59 @@
   .a1-1__cta { padding: 0.5rem 0.9375rem; font-size: 0.8125rem; }
 }
 
-/* ≤767: with nav-drawer running, the nav and Sign in wait behind the menu button and Subscribe stays in the bar, with its
-   short label when one is set; with JavaScript off, the nav is a plain list below the logo and no menu button is shown */
+/* ≤767: with nav-drawer running, the bar holds the logo, Subscribe (its short label when one is set) and the menu button, and the
+   nav, Search and Sign in wait in the drawer (A1-1's and A1-13's 390 frames). With JavaScript off, the nav is a plain list below
+   the logo with every item in it, Search and Sign in stay in the bar, and no menu button is shown */
 @media (max-width: 767px) {
   .a1-1[data-nav-position] .a1-1__bar { display: flex; flex-wrap: wrap; gap: 0 0.75rem; min-height: 4rem; }
   .a1-1__brand, .a1-1__menu { min-height: 4rem; }
   /* the controls keep one row: the brand alone grows and shrinks (its basis is nothing), so it is the wordmark that wraps — to two
      lines, the bar growing to fit — and the logo that scales, never a control that drops (A1 spec §1, §13, A1-0) */
   .a1-1__brand { flex: 1 1 0; min-width: 0; }
-  .a1-1__logo { max-width: min(9.375rem, 100%); }
-  .a1-1__logo { max-height: 2.4375rem; max-width: 9.375rem; }
+  .a1-1__logo { max-height: 2.4375rem; max-width: min(9.375rem, 100%); }
   .a1-1__wordmark { max-width: 9.375rem; font-size: 1.0625rem; white-space: normal; }
   .a1-1[data-nav-position] .a1-1__actions { gap: 0.5rem; margin-inline-start: auto; }
   .a1-1__cta { padding: 0.4375rem 0.8125rem; }
   .a1-1__cta:has(.a1-1__cta-short) .a1-1__cta-words { display: none; }
   .a1-1__cta-short { display: inline; }
-  /* Search on a phone: a 44 px target with a 20 px glyph in the bar; Bar is the labelled row at the head of the drawer instead */
+  /* Search on a phone: a 44 px target with a 20 px glyph. Bar, and every form once the drawer runs, is the labelled row "Search
+     {site}" after the items (A1-13's 390 frame), and the closed bar has no trigger */
   .a1-1__search { min-width: 2.75rem; height: 2.75rem; }
   .a1-1__search .a1-1__glyph { width: 1.25rem; height: 1.25rem; }
-  .a1-1[data-search="bar"] .a1-1__actions .a1-1__search { display: none; }
-  .a1-1[data-search="bar"] .a1-1__search--row { display: flex; justify-content: flex-start; width: 100%; min-width: 0; height: 2.75rem; margin-block-end: 0.5rem; background: var(--bg-surface); }
-  .a1-1[data-search="bar"] .a1-1__search--row .a1-1__search-words { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+  .a1-1__search--row { justify-content: flex-start; width: 100%; min-width: 0; margin-block-start: 0.75rem; padding-inline: 0.75rem; gap: 0.5625rem; }
+  .a1-1[data-search] .a1-1__search--row .a1-1__search-words { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; }
+  .a1-1[data-search="bar"] .a1-1__actions .a1-1__search, .a1-1__bar.js-enabled .a1-1__actions .a1-1__search { display: none; }
+  .a1-1[data-search="bar"] .a1-1__search--row, .a1-1[data-search="icon"] .a1-1__bar.js-enabled .a1-1__search--row, .a1-1[data-search="button"] .a1-1__bar.js-enabled .a1-1__search--row { display: flex; }
   .a1-1__nav { order: 3; flex-basis: 100%; flex-direction: column; align-items: stretch; padding-block-end: 0.5rem; }
   .a1-1__items > ul { flex-direction: column; align-items: flex-start; gap: 0; }
   .a1-1__items > ul > li > a, .a1-1__items > ul > .nav-current > a, .a1-1__items summary { max-width: none; padding-block: 0.6875rem; border-block-end: 0; }
   .a1-1__items details > ul { position: static; width: auto; border: 0; box-shadow: none; background: none; }
-  .a1-1[data-nav-before-more] .a1-1__items > ul > li { display: list-item; }
+  /* every item is listed on a phone: the fold is the wide bar's. This rule is as specific as the fold's own and comes after them,
+     and Fit to width's nav is no container here, so its measured fold never answers either */
+  .a1-1[data-nav-before-more][data-fit-to-width] .a1-1__items > ul > li { display: list-item; }
+  .a1-1[data-fit-to-width="on"] .a1-1__nav { container-type: normal; }
   .a1-1__more { display: none; }
   .a1-1__bar.js-enabled .a1-1__nav, .a1-1__bar.js-enabled .a1-1__signin { display: none; }
   .a1-1__bar.js-enabled .a1-1__menu { display: flex; }
-  /* the open drawer: the nav below the bar on the surface, the rest of the page inert behind it */
-  .a1-1__bar.js-enabled:has(.a1-1__menu[aria-expanded="true"]) .a1-1__nav { position: fixed; inset: 4rem 0 0; z-index: 4; display: flex; overflow-y: auto; padding: 1rem var(--site-margin); background: var(--bg-surface); }
-  .a1-1__bar.js-enabled:has(.a1-1__menu[aria-expanded="true"]) .a1-1__items > ul > li > a { font-family: var(--font-heading); font-size: 1.375rem; }
+  /* the open drawer (A1 spec §0's Drawer, the 390 frames): the bar keeps the logo and the close button; the nav fills the page below
+     it on the surface, its items in the heading face, bold; the actions are pinned to its foot as full-width buttons — Sign in (or
+     Account) and Subscribe in their full words, in reading order — and the rest of the page is inert */
+  .a1-1__bar.js-enabled:has(.a1-1__menu[aria-expanded="true"]) .a1-1__nav { position: fixed; inset: 4rem 0 0; z-index: 4; display: flex; overflow-y: auto; padding: 1.25rem var(--site-margin) 9rem; background: var(--bg-surface); }
+  .a1-1__bar.js-enabled:has(.a1-1__menu[aria-expanded="true"]) .a1-1__items > ul { align-items: stretch; gap: 0.125rem; }
+  .a1-1__bar.js-enabled:has(.a1-1__menu[aria-expanded="true"]) .a1-1__items > ul > li > a, .a1-1__bar.js-enabled:has(.a1-1__menu[aria-expanded="true"]) .a1-1__items > ul > li > details > summary { padding-block: 0.6875rem; font-family: var(--font-heading); font-size: 1.5rem; font-weight: 700; color: var(--text-body); }
+  .a1-1__bar.js-enabled:has(.a1-1__menu[aria-expanded="true"]) .a1-1__items > ul > li > details > summary { justify-content: space-between; }
+  .a1-1__bar.js-enabled:has(.a1-1__menu[aria-expanded="true"]) .a1-1__items > ul > li > details > summary::after { color: var(--text-muted); font-size: 0.75rem; }
+  .a1-1__bar.js-enabled:has(.a1-1__menu[aria-expanded="true"]) .a1-1__actions { position: fixed; inset: auto 0 0; z-index: 5; justify-self: stretch; flex-direction: column; align-items: stretch; gap: 0.625rem; margin: 0; padding: 0 var(--site-margin) 1.25rem; background: var(--bg-surface); }
+  .a1-1__bar.js-enabled:has(.a1-1__menu[aria-expanded="true"]) .a1-1__actions .a1-1__mode { display: none; }
+  .a1-1[data-sign-in="on"] .a1-1__bar.js-enabled:has(.a1-1__menu[aria-expanded="true"]) .a1-1__signin, .a1-1[data-subscribe="on"] .a1-1__bar.js-enabled:has(.a1-1__menu[aria-expanded="true"]) .a1-1__cta { display: block; padding: 0.8125rem; border-radius: var(--button-radius); font-size: 0.9375rem; text-align: center; }
+  .a1-1__bar.js-enabled:has(.a1-1__menu[aria-expanded="true"]) .a1-1__signin { border: 1px solid var(--border-hairline); color: var(--text-body); font-weight: 500; }
+  .a1-1__bar.js-enabled:has(.a1-1__menu[aria-expanded="true"]) .a1-1__cta-words { display: inline; }
+  .a1-1__bar.js-enabled:has(.a1-1__menu[aria-expanded="true"]) .a1-1__cta-short { display: none; }
   .a1-1[data-dark-toggle="on"] .a1-1__mode--row.js-enabled { display: flex; justify-content: space-between; width: 100%; margin-block-start: 1rem; padding: 0.75rem 0; border: 0; border-block-start: 1px solid var(--border-hairline); border-radius: 0; color: var(--text-body); }
 }
+
+/* the drawer arrives by a 160 ms translate, no bounce, and under reduced motion it is simply there (A1 spec §0 Motion) */
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  .a1-1__bar.js-enabled:has(.a1-1__menu[aria-expanded="true"]) .a1-1__nav, .a1-1__bar.js-enabled:has(.a1-1__menu[aria-expanded="true"]) .a1-1__actions { animation: a1-1-drawer 160ms ease-out; }
+}
+@keyframes a1-1-drawer { from { transform: translateX(100%); } }

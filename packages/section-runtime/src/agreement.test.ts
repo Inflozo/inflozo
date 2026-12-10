@@ -1248,7 +1248,7 @@ test("Story 4.9 — S6: an untouched catalog-linked prop is the catalog string, 
   assert.ok(typed.canvas.includes('>Join {{us}}<'), typed.canvas)
   assert.ok(typed.theme.includes('>Join &#123;&#123;us&#125;&#125;<') && !typed.theme.includes('{{t'), typed.theme)
   // a declaration the validator would refuse is refused here too
-  assert.throws(() => renderCanvas(doc(), src, { schema: { submitLabel: { type: 'text', label: 'x', catalog: 'nav.menu' } } }), /S6/)
+  assert.throws(() => renderCanvas(doc(), src, { schema: { submitLabel: { type: 'text', label: 'x', catalog: 'pagination.newer' } } }), /S6/)
   // review 4.9: S6 through data-prop-attr, into a text attribute only
   const attr = '<section class="s"><input class="b" type="submit" data-prop-attr="title:submitLabel"></section>'
   const a = agree(attr, { schema, content: {}, target: 'index.hbs' })

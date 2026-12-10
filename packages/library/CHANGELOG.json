@@ -99,6 +99,43 @@
         "strings": "f6fbb98b6e82e97c10a6584ecf109581e658d0546aed07dbba3f2cf9ebb5630e",
         "modules": "61a06da0093198ed3c083a6c49ecd8b8e95b0c5bb86f98e819bf1621ae1dfb81"
       }
+    },
+    {
+      "version": 4,
+      "date": "2026-12-10",
+      "entries": [
+        {
+          "kind": "design update",
+          "ids": [
+            "a1",
+            "a1/1",
+            "a1/13"
+          ],
+          "prose": "On a phone, Rail and Centre Nav now list every menu item, put Search, Sign in and Subscribe in the opened menu the way the designs draw it, and keep a long button from pushing the logo over; the menu button says Close menu once it is open, and a site that fixes its colour scheme no longer shows a light and dark switch that does nothing."
+        },
+        {
+          "kind": "catalog key",
+          "ids": [
+            "nav.menu",
+            "nav.close"
+          ],
+          "prose": "The Menu and Close words a header's menu button can show now start from your site's language and can be reworded."
+        },
+        {
+          "kind": "design update",
+          "ids": [
+            "modules"
+          ],
+          "prose": "A header drop-down opened by hovering now stays open when you click it and closes with Escape wherever you are, the phone menu closes when Search is pressed so Ghost's search opens on top, and Shift+Tab inside it no longer skips its last link."
+        }
+      ],
+      "digests": {
+        "a1": "ed1aafde66ee5f7449d91f4b608bde00c5c546461eadee10641b88d68369bbd1",
+        "a1/1": "fedf5f2ce96f68b224e007880e8c0bb57f44558eb21c364c6404c70c9b64750b",
+        "a1/13": "acd946456cc8abaa0b9f94f580f3c2efabe1c090ba17f7368ac30bc5be316cf9",
+        "strings": "740781553456a3e4e684aaa4497f71dfb47a713141bfe7be7ce7cb2f4e82d6f6",
+        "modules": "5dff5a9f154c5c28d2bd5557d02d6f761f860d490535e7224d25c28656f5a444"
+      }
     }
   ]
 }

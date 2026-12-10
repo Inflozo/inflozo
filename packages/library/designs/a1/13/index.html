@@ -14,12 +14,12 @@
       <span class="a1-13__wordmark" data-else data-bind="@site.title" data-empty="hide">Orbit Weekly</span>
     </a>
     <nav class="a1-13__nav" data-module="accordion" data-t-attr="aria-label:a11y.main_navigation">
-      <button class="a1-13__search a1-13__search--row" type="button" data-ghost-search><svg class="a1-13__glyph" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"></circle><path d="M21 21l-6-6"></path></svg><span class="a1-13__search-words" data-t="search.trigger_label">Search</span></button>
       <div class="a1-13__items" data-helper="navigation"></div>
       <details class="a1-13__more">
         <summary class="a1-13__more-trigger" data-prop="moreLabel">More</summary>
         <div class="a1-13__panel" data-helper="navigation"></div>
       </details>
+      <button class="a1-13__search a1-13__search--row" type="button" data-ghost-search><svg class="a1-13__glyph" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"></circle><path d="M21 21l-6-6"></path></svg><span class="a1-13__search-words" data-if="@site.title" data-t="nav.search_site site=@site.title">Search Orbit Weekly</span><span class="a1-13__search-words" data-else data-t="search.trigger_label">Search</span></button>
       <button class="a1-13__mode a1-13__mode--row" type="button" aria-pressed="false" data-module="mode-toggle"><span class="a1-13__mode-words" data-t="nav.dark_mode">Dark mode</span></button>
     </nav>
     <div class="a1-13__actions">
@@ -34,6 +34,6 @@
       <a class="a1-13__signin" data-members="paid" data-show="accountPaidShow" data-prop="accountPaidLabel" data-prop-attr="href:accountPaidUrl">Account</a>
       <a class="a1-13__cta" data-members="paid" data-show="ctaPaidShow" data-prop="ctaPaidLabel" data-prop-attr="href:ctaPaidUrl">Subscribe</a>
     </div>
-    <button class="a1-13__menu" type="button" aria-expanded="false" data-t-attr="aria-label:a11y.open_menu"><span class="a1-13__menu-bar"></span><span class="a1-13__menu-bar"></span></button>
+    <button class="a1-13__menu" type="button" aria-expanded="false"><span class="a1-13__menu-bar"></span><span class="a1-13__menu-bar"></span><span class="a1-13__menu-name" data-t="a11y.open_menu">Open menu</span><span class="a1-13__menu-name a1-13__menu-name--close" data-t="a11y.close_menu">Close menu</span></button>
   </div>
 </header>

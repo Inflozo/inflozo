@@ -185,7 +185,7 @@ test('S6 — catalog-prop: a text prop names a live prop-marked key and carries 
   const content = (prop: object): CategoryContent => ({ category: 'reference', title: 'Reference', props: { submitLabel: { label: 'Button text', ...prop } as never } })
   assert.deepEqual(codes(validateCategoryContent(content({ type: 'text', catalog: 'member.signup_cta' }))), [])
   assert.deepEqual(codes(validateCategoryContent(content({ type: 'richtext', catalog: 'member.signup_cta' }))), ['catalog-prop'])
-  assert.deepEqual(codes(validateCategoryContent(content({ type: 'text', catalog: 'nav.menu' }))), ['catalog-prop'])
+  assert.deepEqual(codes(validateCategoryContent(content({ type: 'text', catalog: 'pagination.newer' }))), ['catalog-prop'])
   assert.deepEqual(codes(validateCategoryContent(content({ type: 'text', catalog: 'member.signup_cta', default: 'Join' }))), ['catalog-prop'])
 })
 
@@ -1185,6 +1185,20 @@ test('Story 7.11 — nor on the site logo\'s stamp: data-site-logo in a styleshe
   const said = (css: string) => codes(validateDesign({ html: EVERY_DIRECTIVE, design: design({ controlSchema: [align()] }), css })).filter((c) => c === 'site-logo-attribute')
   assert.deepEqual(said('.x [data-site-logo] { content: none }'), ['site-logo-attribute'])
   assert.deepEqual(said('.x [data-align="center"] { color: var(--text-body) }'), [])
+})
+
+test('Story 9.1a (review) — an authored or selected data-logo-dark is refused in its OWN words, never the site logo\'s', () => {
+  const said = (f: Failure[]) => f.filter((x) => x.code === 'site-logo-attribute').map((x) => x.message)
+  // the control: data-site-logo's sentence names data-site-logo
+  assert.match(said(validateMarkup(root('<img data-site-logo alt="" data-bind-attr="src:@site.logo">'), { controls: [] }))[0] ?? '', /data-site-logo/)
+  const markup = said(validateMarkup(root('<img data-logo-dark alt="" data-prop-attr="src:logo">'), { controls: [] }))
+  assert.equal(markup.length, 1)
+  assert.match(markup[0] as string, /data-logo-dark/)
+  assert.doesNotMatch(markup[0] as string, /data-site-logo/)
+  const css = said(validateDesign({ html: EVERY_DIRECTIVE, design: design({ controlSchema: [align()] }), css: '.x [data-logo-dark] { content: none }' }))
+  assert.equal(css.length, 1)
+  assert.match(css[0] as string, /data-logo-dark/)
+  assert.doesNotMatch(css[0] as string, /data-site-logo/)
 })
 
 // ─── Story 7.1 — the three rules the theme assembly rests on ──────────────────

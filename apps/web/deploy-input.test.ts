@@ -665,3 +665,35 @@ test('9.1a (DW-422): compileInputOf over Rail with the owner\'s logo — the row
   assert.ok(shipped.includes('assets/images/0123456789abcdef.webp'), `the original ships: ${shipped.join(', ')}`)
   assert.match(theme.files['partials/sections/site/header.hbs'] as string ?? Object.entries(theme.files).find(([f]) => f.startsWith('partials/sections/'))?.[1] as string, /\{\{asset "images\/0123456789abcdef/, 'the header reads it through {{asset}}')
 })
+
+/** Story 9.1a's review — Rail's site doc on a project and site of these facts, compiled the way a ship compiles it */
+async function railTheme(version: string, over: { data?: Record<string, unknown>; controls?: Record<string, unknown>; dark?: boolean } = {}) {
+  const read = await compileInputOf({ projectId: P, siteId: S, userId: U }, fakeDb({
+    projects: { id: P, name: 'Harbour Notes', slug: 'harbour-notes', dark_enabled: over.dark ?? true, posts_per_page: 9, style_pack: { preset: 'paper' }, language: 'en', rtl_ack_at: null },
+    sites: { id: S, url: 'https://ghost6.inflozo.com', ghost_version: version, capability: 'full', site_settings: { members: true } },
+    project_templates: [{ template_key: 'site', doc: doc(at('a1/1', { data: over.data ?? {}, controls: over.controls ?? {} })) }],
+    custom_settings: [], translation_overrides: [], project_treatments: null, routes_config: null, custom_templates: [], deploys: [], project_site_bindings: null,
+  }, []))
+  assert.ok(read !== null)
+  return compileTheme(new JSDOM('<body></body>').window.document, read.input)
+}
+
+test('9.1a (the review): the menu partial nests Ghost\'s + and - with `split` only where Ghost has it — 6.5 on (`menuMajor`); 6.0–6.4 and Ghost 5 ship the flat list', async () => {
+  const ghost = { data: { navigation: { children: 'ghost' } } }
+  for (const [version, nests] of [['6.58.0', true], ['6.5.0', true], ['6.4.0', false], ['6.0.0', false], ['5.130.6', false]] as const) {
+    const partial = (await railTheme(version, ghost)).files['partials/navigation.hbs']
+    assert.equal(typeof partial, 'string', `${version}: the control — Rail ships Inflozo's own menu partial`)
+    assert.equal(/\bsplit\b/.test(partial as string), nests, `${version}: ${nests ? 'nests with split' : 'no split — Ghost has none here'}`)
+  }
+})
+
+test('9.1a (the review): a Light-only project ships the visitor\'s Dark mode switch off even with it stored on; Light + Dark ships it on (the control)', async () => {
+  const toggle = async (dark: boolean) => {
+    const theme = await railTheme('6.58.0', { controls: { 'dark-toggle': 'on' }, dark })
+    const header = Object.entries(theme.files).find(([f, body]) => f.startsWith('partials/sections/') && typeof body === 'string' && body.includes('a1-1'))?.[1] as string
+    assert.ok(header !== undefined, 'the control: the header ships')
+    return /data-dark-toggle="(\w+)"/.exec(header)?.[1]
+  }
+  assert.equal(await toggle(true), 'on', 'the control: Light + Dark, the stored switch')
+  assert.equal(await toggle(false), 'off', 'Light only: the switch resolves to its default, as the canvas stamps it')
+})

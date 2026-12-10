@@ -49,7 +49,9 @@ export type ControlDef = {
 
 /** STORY 9.1a (R-111, A1 spec §0·5) — a header's menu: its `data-helper="navigation"` draws Inflozo's own navigation partial,
  *  with drop-downs authored in `children` (the category's array prop whose items carry `parent`, `label`, `url` and their own
- *  `children`) or read from Ghost's `+`/`-` prefixes — the Data group's Nav children row, stored as `data.navigation.children`. */
+ *  `children`) or read from Ghost's `+`/`-` prefixes — the Data group's Nav children row, stored as `data.navigation.children`.
+ *  That one array holds every drop-down's children, keyed by `parent`, so its `max`/`atMax` and `atMin` count PER PARENT: the
+ *  panel's nested list greys Add at a parent's ceiling and answers Remove at a parent's floor (A1-1: "≤ 8 per parent"). */
 export type NavDeclaration = { children: string }
 
 /** STORY 9.1a (P0·4) — one audience's state of one action: the `switch` prop its Show is, and the `text` and `url` props its

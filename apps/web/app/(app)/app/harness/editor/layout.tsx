@@ -24,7 +24,7 @@ import { carriesMemberVisibility, pilot, pilotIds, resolveDoc } from '@/lib/pilo
 import { compatOn, updatesFor } from '@/server/library-updates'
 import { harnessAct, harnessAddToken, harnessCheck, harnessConfirm, harnessDecline, harnessHistory, harnessMark, harnessPin, harnessReread, harnessRestore, harnessRoutes, harnessSaw, harnessSwitch, harnessTheme } from './actions'
 import { standIns } from '../stand-ins'
-import { GHOST_5_SITE, GHOST_6_SITE, HARNESS_BINDING_DEPLOY, HARNESS_PROJECT, HARNESS_SITES, MEMBERS_OFF_SITE, SURFACES_LATER_SITE, SURFACES_SITE } from './sites'
+import { GHOST_5_SITE, GHOST_6_EARLY_SITE, GHOST_6_SITE, HARNESS_BINDING_DEPLOY, HARNESS_PROJECT, HARNESS_SITES, MEMBERS_OFF_SITE, SURFACES_LATER_SITE, SURFACES_SITE } from './sites'
 import { bindingOf, type Binding } from '@/lib/template-binding'
 
 /* ────────────────────────────────────────────── Story 5.9 — the keyboard harness (R-146, closing DW-167).
@@ -259,15 +259,17 @@ const instanceOf = (entry: SectionRegistryEntry) => ({
 /** Through AD-27's ONE schema, exactly as `read.ts` and the seed do — so every field a later story defaults is
  *  defaulted here too (`isMainFeed` among them: `designateAll` below is what flags the main feed), and a fixture the real
  *  editor could not have stored throws at the harness rather than in the browser. */
-const docOf = (key: string, entries: SectionRegistryEntry[], override = false, remember?: SectionRegistryEntry): ProjectDoc =>
+const docOf = (key: string, entries: SectionRegistryEntry[], override = false, remember?: SectionRegistryEntry, idle = false): ProjectDoc =>
   // Story 7.4 (review, 2026-10-08) — `x-inflozo-harness-override: on`: the FIRST section opens with a Background set to
   // Contrast in Dark already STORED, so the keyboard gate reads the hook off the paint itself, before any control is
   // touched — and, under `x-inflozo-harness-dark: off` as well, reads that a Light-only project paints none (AD-30).
   // Story 9.1a (R-344) — `x-inflozo-harness-override: remembered`: the FIRST section keeps, for `remember` (another design of
   // its category), a Background in Dark it is not wearing — an override only REMEMBERED, as `[` or `]` leaves one (R-205)
+  // The review of 9.1a — `x-inflozo-harness-override: idle`: the FIRST section holds a LIVE Background in Dark its design does
+  // not offer (Contrast, on Rail), so nothing is in force and nothing is remembered, and Clear still has a key to remove
   parseDoc({ schemaVersion: 1, instances: entries.map((e, n) => ({
     ...instanceOf(e),
-    ...(override && n === 0 ? { darkOverrides: { bg: 'contrast' } } : {}),
+    ...((override || idle) && n === 0 ? { darkOverrides: { bg: 'contrast' } } : {}),
     ...(remember !== undefined && n === 0 ? { parkedControls: { [remember.id]: { controls: {}, darkOverrides: { bg: remember.universals.bg?.values?.at(-1) ?? 'surface' } } } } : {}),
   })) }, key)
 
@@ -293,6 +295,7 @@ export default async function EditorHarness({ children }: { children: ReactNode 
   const standing = asked.get('x-inflozo-harness-stand-ins') === 'on'
   const overriding = asked.get('x-inflozo-harness-override') === 'on'
   const remembering = asked.get('x-inflozo-harness-override') === 'remembered'
+  const idling = asked.get('x-inflozo-harness-override') === 'idle'
 
   const ring = samples()
   const entries = Object.fromEntries([
@@ -342,7 +345,7 @@ export default async function EditorHarness({ children }: { children: ReactNode 
         const site = compiling(SITE.file).filter((e, i, all) => all.findIndex((x) => x.category === e.category) === i)
         // R-344's fixture: the header's ring partner, the design `]` reaches
         const partner = remembering ? compiling(SITE.file).find((e) => e.category === site[0]?.category && e.id !== site[0]?.id) : undefined
-        return docOf(SITE.key, site, false, partner)
+        return docOf(SITE.key, site, false, partner, idling)
       })(),
       [templateKeyOf('home')]: fallen?.doc ?? homeStored,
       // …and, under the same header, a Tag canvas of its own (the designs that compile to `tag.hbs`), so the gate can walk a
@@ -367,6 +370,15 @@ export default async function EditorHarness({ children }: { children: ReactNode 
   // Story 7.10's review — and the site header's Sign in, so the site-wide confirm and a placement that replaces the header
   // meet a promoted setting too
   const header = docs[SITE.key]?.instances.find((i) => i.designId === 'a1/1')
+  // Story 9.1a's review — `x-inflozo-harness-dark-toggle: on`: Rail with the visitor's Dark mode switch STORED on, so a Light-only
+  // project (`x-inflozo-harness-dark: off`) is seen to stamp it off on every path, a restamp in place included. And
+  // `x-inflozo-harness-nav: orphan`: two stored drop-down links, one under About (in the sample's navigation) and one under an
+  // item that has left it, so the panel's orphan sentence is drawn from a real stored child
+  if (header !== undefined && asked.get('x-inflozo-harness-dark-toggle') === 'on') header.controls['dark-toggle'] = 'on'
+  if (header !== undefined && asked.get('x-inflozo-harness-nav') === 'orphan') {
+    const child = (parent: string, parentLabel: string, label: string) => ({ parent, parentLabel, label, url: { href: '/' }, description: '', children: [] })
+    header.content.children = [child('/about/', 'About', 'Team'), child('/gone/', 'Field Notes', 'Kept')]
+  }
   const promotedAsked = asked.get('x-inflozo-harness-promoted')
   const settings = promotedAsked === 'full' ? atCap()
     : promotedAsked === 'on' && ringOnHome !== undefined ? promotedFrom(ringOnHome.instanceId, (choices.find((c) => c.id === 'paper') ?? choices[0]!).record.light.accent, header?.instanceId) : []
@@ -423,6 +435,7 @@ export default async function EditorHarness({ children }: { children: ReactNode 
       : siteAsked === 'ghost-5' ? GHOST_5_SITE
       // Story 9.1a — a site on Ghost 6, whose menu nests Ghost's + and - (R-111); every other harness site names no version
       : siteAsked === 'ghost-6' ? GHOST_6_SITE
+      : siteAsked === 'ghost-6.4' ? GHOST_6_EARLY_SITE
       : null,
     // Story 6.2 — a fresh project's pack, Paper, as `defaultStylePack` writes it; Story 6.3 — or the one the header names;
     // Story 6.4 — or the fixture pack the project made, read as `read.ts` reads the column

@@ -268,8 +268,12 @@ export function validateMarkup(html: string, opts: MarkupOptions = {}): Failure[
       }
       // Story 7.11 — and the site logo's: the emitters stamp it on a picture of `@site.logo`, and the token block's dark
       // logo rule selects it, so an authored one would draw the site's Dark logo over a picture that is not Ghost's logo
-      if (name === 'data-site-logo' || name === 'data-logo-dark') {
+      if (name === 'data-site-logo') {
         push(out, 'site-logo-attribute', `<${tag.name} data-site-logo> — the emitters stamp data-site-logo on a picture whose src binds @site.logo, and the token block draws the site's Dark logo there in dark (Story 7.11). A design never writes one.`)
+        continue
+      }
+      if (name === 'data-logo-dark') {
+        push(out, 'site-logo-attribute', `<${tag.name} data-logo-dark> — the emitters stamp data-logo-dark, with --logo-dark beside it, on a design's own picture whose image prop names a dark-ground picture that is set, and the token block draws that picture there in dark (Story 9.1a). A design never writes one.`)
         continue
       }
 
@@ -1212,8 +1216,12 @@ function validateStylesheet(css: string, controlValues: Readonly<Record<string, 
       continue
     }
     // Story 7.11 — the site logo's stamp is the token block's dark logo rule's alone
-    if (name === 'site-logo' || name === 'logo-dark') {
+    if (name === 'site-logo') {
       push(out, 'site-logo-attribute', `style.css selects on ${text} — data-site-logo is the stamp the emitters write on a picture of @site.logo, and the token block's dark logo rule draws the site's Dark logo there; a design never selects on it.`)
+      continue
+    }
+    if (name === 'logo-dark') {
+      push(out, 'site-logo-attribute', `style.css selects on ${text} — data-logo-dark is the stamp the emitters write on a design's own picture whose dark-ground picture is set, and the token block's dark logo rule draws that picture there; a design never selects on it.`)
       continue
     }
     const offered = Object.hasOwn(controlValues, name) ? controlValues[name] : undefined

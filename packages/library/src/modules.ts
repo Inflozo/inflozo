@@ -318,12 +318,6 @@ export function checkThemeJs(files: Readonly<Record<string, string>>, sources: M
  *  lands in one). The one spelling: the compiler's size and page checks read templates through it too. */
 export const HBS_COMMENT = /\{\{~?!--[^]*?--~?\}\}|\{\{~?![^]*?\}\}/g
 
-/** DW-134 over every `.hbs`, its Handlebars comments removed first: each `<script …>…</script>` is `MAIN_JS_TAG` in
- *  `default.hbs`, exactly once; `CARDS_JS_TAG` in `default.hbs`, exactly once when `assets/js/cards.js` ships and never
- *  otherwise; or, in `default.hbs` alone, a bare `<script>` whose body equals a value of `inline` — a repo source handed in
- *  by name, byte for byte (empty today; R-342, owner, 2026-12-10, opens it for `mode-toggle`'s head script alone, which
- *  Story 9.1a builds; a head script, so the door is the shell's only — review, 2026-10-08). A `<script` that never closes is a sentence.
- *  Returns sentences, each naming the file and the tag. */
 /** STORY 9.1a (R-342, owner, 2026-12-10, DW-328) — THE ONE INLINE SCRIPT a theme may carry, NFR-2 (3)'s one exception: in
  *  `default.hbs`'s head, before anything is drawn, it applies a visitor's saved Light or Dark (`mode-toggle`'s own key) to
  *  `<html data-mode>`, so a page opens in the mode chosen with no flash of the other. The token block makes the owner's pin
@@ -331,6 +325,12 @@ export const HBS_COMMENT = /\{\{~?!--[^]*?--~?\}\}|\{\{~?![^]*?\}\}/g
  *  every other theme carries none. Storage refused or empty, it does nothing. */
 export const MODE_HEAD_SCRIPT = "(function(){try{var m=window.localStorage.getItem('site-mode');if(m==='dark'||m==='light')document.documentElement.setAttribute('data-mode',m)}catch(e){}})()"
 
+/** DW-134 over every `.hbs`, its Handlebars comments removed first: each `<script …>…</script>` is `MAIN_JS_TAG` in
+ *  `default.hbs`, exactly once; `CARDS_JS_TAG` in `default.hbs`, exactly once when `assets/js/cards.js` ships and never
+ *  otherwise; or, in `default.hbs` alone, a bare `<script>` whose body equals a value of `inline` — a repo source handed in
+ *  by name, byte for byte — by default `mode-toggle`'s `MODE_HEAD_SCRIPT` alone (R-342, owner, 2026-12-10; a head script, so
+ *  the door is the shell's only — review, 2026-10-08). A `<script` that never closes is a sentence.
+ *  Returns sentences, each naming the file and the tag. */
 export function checkThemeScripts(files: Readonly<Record<string, string>>, inline: Readonly<Record<string, string>> = { 'mode-toggle': MODE_HEAD_SCRIPT }): string[] {
   const out: string[] = []
   const named = new Set(Object.values(inline).map((src) => `<script>${src}</script>`))
