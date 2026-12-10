@@ -2,8 +2,8 @@
 title: 'Story 8.5 — Replace, copy URL, download'
 type: 'feature'
 created: '2026-12-09'
-status: 'in-review'
-owner_test: pending
+status: 'done'
+owner_test: passed
 review_loop_iteration: 1
 baseline_commit: 'd3f03fa20c5f8b2711362b4773cf7b856b486488'
 context: ['{project-root}/_bmad-output/implementation-artifacts/epic-8-context.md']
@@ -628,3 +628,22 @@ It runs on a header from Story 9.1 that shows its own logo, on the real site aft
 7. **URL:** `https://app.inflozo.com/assets`. **Screen:** Assets. **Do:** click the garden photo and press **Replace file**. **Pick:** `lighthouse.jpg` again. **See:** "lighthouse.jpg is already in your library, as boats.jpg." The garden photo stays as it was.
 8. **URL:** `https://app.inflozo.com/assets`. **Screen:** the boats' window. **Do:** click **Orbit Weekly** in its list. **See:** Orbit Weekly's editor opens.
 9. **URL:** `https://app.inflozo.com/assets`. **Do:** press **Upload** and pick `photo.jpg`. When "Optimized: 4.2 MB → …" appears at the bottom, press **View**. **See:** photo.jpg's window, with "optimized from JPG" and "4.2 MB" crossed out, as in the design.
+
+## Owner's test findings
+
+**Owner's test (owner, 2026-12-10): passed.** The owner replied *"passed"* on the deployed site, `https://app.inflozo.com` (`dpl_3Lv6CLGdr6quJ5rtAs9VWpHvcbRF`). No findings.
+
+**What production showed before the record** (`SUPABASE_URL`, `SUPABASE_SECRET_KEY` through `--env-file`, and Vercel's request-logs endpoint with `VERCEL_TOKEN` and
+`VERCEL_TEAM_ID`, all read only; times UTC, 2026-12-10; the plant at 01:58):
+- **Step 1:** `umngkmr+replace85@gmail.com` signed in at 02:36:43 (`GET /auth/confirm` 303 at 02:36:42).
+- **Steps 3 and 4:** `GET /assets/download` 200 at 02:37:35; `POST /assets/link` 200 at 02:37:47 and 02:38:02. The private window's open goes to Storage, not
+  Vercel, so it is recorded on his word.
+- **Step 5:** `POST /assets/rename` 200 at 02:38:28; the row is `boats.jpg`.
+- **Step 6:** the row `boats.jpg` was replaced at 02:38:52, its source now 881145 bytes (`lighthouse.jpg`'s size), 324412 stored, in a new folder; the usage index
+  still names it in both projects.
+- **Step 7:** `garden.jpg`'s row unchanged (`replaced_at` empty, its own source of 211757 bytes).
+- **Step 8:** Field Notes' editor opened at 02:39:55. The step named Orbit Weekly; either proves the link.
+- **Step 9:** `photo.jpg` landed at 02:39:57 (source 4450616 bytes, 687566 stored). A `street.jpg` uploaded at 02:39:43 is an extra image the steps did not ask for.
+
+**Clean-up, on his in-session go ("Delete it (RECOMMENDED)"):** the account's folder emptied first (20 files, 0 left, the replaced harbour's old files among
+them), then the account deleted through the Auth Admin API; no `assets`, `asset_usages` or `projects` row left; users 30 → 29, his own account untouched.
