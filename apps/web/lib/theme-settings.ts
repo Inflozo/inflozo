@@ -412,6 +412,9 @@ export const conditionWord = (value: string | boolean): string => (value === tru
 
 /** D6a's sentences and the ones this story adds beside them, in one list (R-170). */
 export const THEME_WORDS = {
+  /** D6a's count under Clear dark overrides (R-344, owner, 2026-12-10): a section only REMEMBERING one counts, and is named */
+  darkTally: ({ carrying: n, kept }: { carrying: number; kept: number }): string =>
+    `${n === 0 ? 'No' : n} ${n === 1 ? 'section carries' : 'sections carry'} a dark override${kept === 0 ? '' : ` (${kept} kept for another design)`}`,
   postsPerPage: 'Posts per page',
   postsCaption: 'How many posts your archives show before paginating. Your theme owns this — Ghost has no setting for it.',
   /** at the + end: Ghost 6.58.0 sets no ceiling on an archive's page size, so the 100 is Inflozo's — said where it stops */

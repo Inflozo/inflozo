@@ -56,7 +56,13 @@ test('the design list is the directory, and every pilot on it validates and asse
   const ids = pilotIds()
   assert.ok(ids.length > 0, `no design found under ${DESIGNS_DIR()}`)
   assert.deepEqual(pilots().map((e) => e.id), ids)
-  for (const e of pilots()) assert.equal(e.provisional, true, `${e.id} is not provisional (AD-35)`)
+  // AD-35: a pilot stays provisional until its category's own story re-authors the category, which takes the flag off every
+  // design in it — so a category is all provisional or none (Story 9.1a re-authored A1)
+  for (const e of pilots()) {
+    const kin = pilots().filter((x) => x.category === e.category)
+    assert.ok(kin.every((x) => x.provisional === e.provisional), `${e.category} mixes provisional and built designs (AD-35)`)
+  }
+  assert.ok(pilots().some((e) => e.provisional === true), 'the pilots not yet re-authored stay provisional (AD-35)')
   assert.throws(() => pilot('a99/1'), /is not a design/)
 })
 

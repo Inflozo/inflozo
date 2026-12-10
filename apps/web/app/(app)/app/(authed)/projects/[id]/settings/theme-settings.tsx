@@ -98,8 +98,9 @@ export function ThemeSettings({
 }: {
   projectId: string
   darkEnabled: boolean
-  /** how many sections of this project carry a dark override an emitter could use — derived, never stored */
-  overriddenSections: number
+  /** how many sections of this project hold a dark override, in force or only remembered, and how many only remembered —
+   *  derived, never stored (R-344) */
+  overriddenSections: { carrying: number; kept: number }
   /** `projects.posts_per_page` (FR-Q1) */
   postsPerPage: number
   /** Site basics from the linked site, or null where the project links none */
@@ -741,16 +742,18 @@ const SEGMENT = 'flex min-w-[104px] items-center justify-center rounded-[20px] p
 function ModeBlock({ projectId, darkEnabled, overriddenSections }: {
   projectId: string
   darkEnabled: boolean
-  /** how many sections of this project carry a dark override an emitter could use — derived, never stored */
-  overriddenSections: number
+  /** how many sections of this project hold a dark override, in force or only remembered, and how many only remembered —
+   *  derived, never stored (R-344) */
+  overriddenSections: { carrying: number; kept: number }
 }) {
   const [mode, onMode] = useActionState<SettingsResult | null, FormData>(setProjectMode, null)
   const [cleared, onClear] = useActionState<SettingsResult | null, FormData>(clearProjectDarkOverrides, null)
   const clearForm = useRef<HTMLFormElement>(null)
   const confirm = useRef<HTMLDialogElement>(null)
   const [nothingToClear, setNothingToClear] = useState(false)
-  const n = overriddenSections
-  const carry = `${n === 0 ? 'No' : n} ${n === 1 ? 'section carries' : 'sections carry'} a dark override`
+  const n = overriddenSections.carrying
+  // R-344 (owner, 2026-12-10): "1 section carries a dark override (1 kept for another design)" — a remembered one counts
+  const carry = THEME_WORDS.darkTally(overriddenSections)
 
   return (
     <div data-mode-block className="flex flex-col gap-[9px] border-t border-line-faint pt-[14px]">

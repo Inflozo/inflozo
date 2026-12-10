@@ -1,25 +1,38 @@
-<header class="a1-1" data-bg="base" data-spacing="comfortable" data-divider="none"
-        data-on-scroll="shrink" data-nav-position="beside" data-sign-in="on" data-subscribe="on"
-        data-divider-under="hairline" data-nav-before-more="4">
+<header class="a1-1" data-module="header-scroll" data-bg="base" data-spacing="comfortable" data-divider="none"
+        data-on-scroll="shrink" data-nav-position="beside" data-sign-in="on" data-subscribe="on" data-divider-under="hairline"
+        data-fit-to-width="off" data-nav-before-more="4" data-search="icon" data-dark-toggle="off">
+  <a class="a1-1__skip" href="#site-main" data-t="a11y.skip_to_content">Skip to content</a>
   <div class="a1-1__bar" data-module="nav-drawer">
-    <a class="a1-1__brand" data-bind-attr="href:@site.url">
-      <img class="a1-1__logo" data-if="@site.logo" data-bind-attr="src:@site.logo;alt:@site.title" alt="">
+    <h1 class="a1-1__brand" data-is="home">
+      <img class="a1-1__logo a1-1__logo--own" data-prop-attr="src:logo" data-bind-attr="alt:@site.title" data-empty="hide" alt="">
+      <img class="a1-1__logo a1-1__logo--site" data-if="@site.logo" data-bind-attr="src:@site.logo;alt:@site.title" alt="">
+      <span class="a1-1__wordmark" data-else data-bind="@site.title" data-empty="hide">Orbit Weekly</span>
+    </h1>
+    <a class="a1-1__brand" data-is="not-home" data-bind-attr="href:@site.url">
+      <img class="a1-1__logo a1-1__logo--own" data-prop-attr="src:logo" data-bind-attr="alt:@site.title" data-empty="hide" alt="">
+      <img class="a1-1__logo a1-1__logo--site" data-if="@site.logo" data-bind-attr="src:@site.logo;alt:@site.title" alt="">
       <span class="a1-1__wordmark" data-else data-bind="@site.title" data-empty="hide">Orbit Weekly</span>
     </a>
-    <nav class="a1-1__nav" data-t-attr="aria-label:a11y.main_navigation">
+    <nav class="a1-1__nav" data-module="accordion" data-t-attr="aria-label:a11y.main_navigation">
+      <button class="a1-1__search a1-1__search--row" type="button" data-ghost-search><svg class="a1-1__glyph" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"></circle><path d="M21 21l-6-6"></path></svg><span class="a1-1__search-words" data-t="search.trigger_label">Search</span></button>
       <div class="a1-1__items" data-helper="navigation"></div>
       <details class="a1-1__more">
-        <summary class="a1-1__more-trigger" data-t="nav.more">More</summary>
+        <summary class="a1-1__more-trigger" data-prop="moreLabel">More</summary>
         <div class="a1-1__panel" data-helper="navigation"></div>
       </details>
+      <button class="a1-1__mode a1-1__mode--row" type="button" aria-pressed="false" data-module="mode-toggle"><span class="a1-1__mode-words" data-t="nav.dark_mode">Dark mode</span></button>
     </nav>
     <div class="a1-1__actions">
-      <a class="a1-1__signin" data-members="free" data-t="member.account" data-prop-attr="href:accountUrl">Account</a>
-      <a class="a1-1__signin" data-members="paid" data-t="member.account" data-prop-attr="href:accountUrl">Account</a>
+      <button class="a1-1__search" type="button" data-ghost-search data-t-attr="aria-label:search.trigger_label"><svg class="a1-1__glyph" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"></circle><path d="M21 21l-6-6"></path></svg><span class="a1-1__search-words" data-t="search.trigger_label">Search</span></button>
+      <button class="a1-1__mode" type="button" aria-pressed="false" data-module="mode-toggle" data-t-attr="aria-label:nav.dark_mode"><svg class="a1-1__glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9a9 9 0 1 1 -9 -9"></path></svg></button>
       <span class="a1-1__ask" data-if="@site.allow_self_signup">
-        <a class="a1-1__signin" data-members="anonymous" data-t="member.signin_cta" data-prop-attr="href:signInUrl">Sign in</a>
-        <a class="a1-1__cta" data-members="anonymous" data-prop="ctaLabel" data-prop-attr="href:ctaUrl">Subscribe</a>
+        <a class="a1-1__signin" data-members="anonymous" data-show="signInShow" data-prop="signInLabel" data-prop-attr="href:signInUrl">Sign in</a>
+        <a class="a1-1__cta" data-members="anonymous" data-show="ctaShow" data-prop-attr="href:ctaUrl"><span class="a1-1__cta-words" data-prop="ctaLabel">Subscribe</span><span class="a1-1__cta-short" data-prop="ctaLabelShort">Join</span></a>
       </span>
+      <a class="a1-1__signin" data-members="free" data-show="accountShow" data-prop="accountLabel" data-prop-attr="href:accountUrl">Account</a>
+      <a class="a1-1__cta" data-members="free" data-show="ctaFreeShow" data-prop="ctaFreeLabel" data-prop-attr="href:ctaFreeUrl">Upgrade</a>
+      <a class="a1-1__signin" data-members="paid" data-show="accountPaidShow" data-prop="accountPaidLabel" data-prop-attr="href:accountPaidUrl">Account</a>
+      <a class="a1-1__cta" data-members="paid" data-show="ctaPaidShow" data-prop="ctaPaidLabel" data-prop-attr="href:ctaPaidUrl">Subscribe</a>
     </div>
     <button class="a1-1__menu" type="button" aria-expanded="false" data-t-attr="aria-label:a11y.open_menu"><span class="a1-1__menu-bar"></span><span class="a1-1__menu-bar"></span></button>
   </div>

@@ -39,10 +39,65 @@
       "version": 2,
       "date": "2026-11-30",
       "entries": [
-        { "kind": "design update", "ids": ["a17/1"], "prose": "Author photos now wait until a visitor scrolls near them, so long post grids load faster." }
+        {
+          "kind": "design update",
+          "ids": [
+            "a17/1"
+          ],
+          "prose": "Author photos now wait until a visitor scrolls near them, so long post grids load faster."
+        }
       ],
       "digests": {
         "a17/1": "1d985924f7b35194117dc98948cec7d39bff757c638a1d24dd417874cd3571b1"
+      }
+    },
+    {
+      "version": 3,
+      "date": "2026-12-10",
+      "entries": [
+        {
+          "kind": "new design",
+          "ids": [
+            "a1/13"
+          ],
+          "prose": "Centre Nav is a new header: your logo on the left, your buttons on the right and your menu held in the middle of the page, so it never shifts when a button's words change."
+        },
+        {
+          "kind": "design update",
+          "ids": [
+            "a1",
+            "a1/1"
+          ],
+          "prose": "Rail can now show your own logo, give menu items drop-downs you add here or with + and - in Ghost, show Sign in and Subscribe differently to visitors, free members and paid members, add a search button and a light and dark switch, and fold its menu into a drawer on a phone."
+        },
+        {
+          "kind": "catalog key",
+          "ids": [
+            "member.signin_cta",
+            "member.account",
+            "nav.more",
+            "nav.dark_mode",
+            "nav.group_navigation",
+            "nav.group_follow",
+            "nav.group_preferences",
+            "nav.search_site"
+          ],
+          "prose": "Sign in, Account and More can now be reworded on a header, and the light and dark switch and the phone menu's labels can be translated."
+        },
+        {
+          "kind": "design update",
+          "ids": [
+            "modules"
+          ],
+          "prose": "Header menus now open with the keyboard and close with Escape, the phone menu keeps focus inside it, a header can slim down as the page scrolls, and a visitor's light or dark choice is remembered."
+        }
+      ],
+      "digests": {
+        "a1": "d09f6879e5403718951942889cfb33a3e68bb05092d8527c19b2c26d1f3bb947",
+        "a1/1": "78b8acad695ba036705c75ef9542f76cf9f2b11231f4c7188197c3041b76c3fe",
+        "a1/13": "99c0514520cf27ec199e46352ce370134e6da883bc8fe3746053ccf83a83545d",
+        "strings": "f6fbb98b6e82e97c10a6584ecf109581e658d0546aed07dbba3f2cf9ebb5630e",
+        "modules": "61a06da0093198ed3c083a6c49ecd8b8e95b0c5bb86f98e819bf1621ae1dfb81"
       }
     }
   ]

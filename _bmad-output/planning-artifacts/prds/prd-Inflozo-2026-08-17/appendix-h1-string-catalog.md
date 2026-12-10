@@ -168,7 +168,7 @@ A30 members pages, A32 paywall CTAs, the header/footer member links, and every `
 | `member.name_placeholder` | Your name | |
 | `member.signup_cta` | Subscribe | prop |
 | `member.signup_free_cta` | Sign up free | prop |
-| `member.signin_cta` | Sign in | |
+| `member.signin_cta` | Sign in | prop |
 | `member.continue` | Continue | |
 | `member.sending` | Sending… | JS |
 | `member.signup_success` | You're in. Welcome aboard. | |
@@ -184,7 +184,7 @@ A30 members pages, A32 paywall CTAs, the header/footer member links, and every `
 | `member.error_email_invalid` | That email doesn't look right. | |
 | `member.error_no_account` | We couldn't find an account for that email. | |
 | `member.signed_in_as` | Signed in as {email} | |
-| `member.account` | Account | |
+| `member.account` | Account | prop |
 | `member.sign_out` | Sign out | |
 | `member.manage_billing` | Manage billing | |
 | `member.upgrade` | Upgrade | prop |
@@ -329,12 +329,19 @@ A29 archive headers (`tag.hbs` / `author.hbs`), **the main feed's empty state** 
 
 Header, announcement bar and footer chrome (A1–A3). The nav *items* are `@site.navigation` data and the header CTA is a text prop — neither is chrome.
 
+*Story 9.1a (A1 spec §0·7, R-170, 2026-12-10):* `member.signin_cta`, `member.account` and `nav.more` are marked **prop** — the header's Sign in, Account and More are text props whose start is the catalog's — and A1's own chrome joins: the mode toggle's name "Dark mode", the drawer's three group labels, and its search line with the site's title as `{site}`.
+
 | Key | English default | |
 |---|---|---|
 | `nav.menu` | Menu | |
 | `nav.close` | Close | |
-| `nav.more` | More | |
+| `nav.more` | More | prop |
 | `nav.announcement_dismiss` | Dismiss | JS, a11y |
+| `nav.dark_mode` | Dark mode | |
+| `nav.group_navigation` | Navigation | |
+| `nav.group_follow` | Follow | |
+| `nav.group_preferences` | Preferences | |
+| `nav.search_site` | Search {site} | |
 
 ### 3.12 `a11y.*`
 

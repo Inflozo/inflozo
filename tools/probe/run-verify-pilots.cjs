@@ -226,6 +226,15 @@ async function main() {
       check('step 13 — Latest Post: Show to Paid, viewed signed out, removes the section', (await canvasHtml()).trim() === '')
       await radio('show-to', 'Everyone').click()
     }
+    // ── Story 9.1a (8.2's Review) — /pilots hands its panel the owner's image library, as /controls does: Rail's Logo can be chosen ──
+    if (pilotNames.includes('Rail')) {
+      await at('Rail')
+      const asideRail = page.locator('aside#section-controls')
+      const contentHead = asideRail.getByRole('button', { name: 'Content', exact: true })
+      if ((await contentHead.getAttribute('aria-expanded')) !== 'true') await contentHead.click()
+      const choose = await asideRail.getByRole('button', { name: /^Choose/ }).count()
+      check('9.1a — /pilots: Rail\'s Logo field offers the image library (a Choose button), as /controls\' does', choose >= 1, String(choose))
+    }
     // ── R-113 · R-114 · R-115 — the panel, on every pilot, against its own declaration ──
     const fs = require('node:fs')
     const path = require('node:path')

@@ -18,7 +18,7 @@
  * recording moved — the spec's docs task, "correct either if the recording moves it".
  */
 
-import { memberAsks, portalAsk, type MemberAsk, type PropDef } from '@inflozo/library'
+import { memberAsks, portalAsk, scanTags, type MemberAsk, type PropDef } from '@inflozo/library'
 import { getPath, isRich, linkAttributes, markupProps } from '@inflozo/section-runtime'
 import type { Members } from './probe-rule.ts'
 
@@ -170,9 +170,22 @@ export function asksIn(
 ): { ask: MemberAsk; how: string }[] {
   const out = askOf(entry)
   const schema = entry.contentSchema ?? {}
+  // Story 9.1a (R-346) — a link shown only to MEMBERS asks no stranger to join (Portal's plans page lets a signed-in free member
+  // pay on an invite-only site: 2.69.339 and 2.72.58, read at 9.1's Create), and one whose Show is off (P0·4's `data-show`)
+  // renders nothing at all — so neither is an ask any fact can stop
+  const quiet = new Set<string>()
+  for (const tag of scanTags(entry.html)) {
+    const attr = (k: string) => tag.attrs.find(([n]) => n.toLowerCase() === k)?.[1]
+    const members = attr('data-members')
+    const show = attr('data-show')
+    const shown = show === undefined ? true : (() => { const v = getPath(instance.content ?? {}, show); return typeof v === 'boolean' ? v : schema[show]?.default !== false })()
+    if ((members !== undefined && members !== 'anonymous' && members !== 'everyone') || !shown) {
+      for (const p of [attr('data-prop'), ...(attr('data-prop-attr') ?? '').split(';').map((e) => e.split(':').slice(1).join(':').trim())]) if (p) quiet.add(p)
+    }
+  }
   for (const path of markupProps(entry.html)) {
     const def = schema[path]
-    if (def === undefined || path.includes('[]')) continue
+    if (def === undefined || path.includes('[]') || quiet.has(path)) continue
     const stored = getPath(instance.content ?? {}, path)
     const value = stored === undefined ? def.default : stored
     if (def.type === 'url') {

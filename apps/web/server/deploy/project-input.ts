@@ -400,6 +400,8 @@ export async function compileInputOf(a: { projectId: string; siteId: string | nu
       return bytes
     },
     strings: resolveStrings(Object.fromEntries(overrideRows.map((r) => [r.catalog_key, r.value]))),
+    // Story 9.1a — the site's major decides whether the menu partial nests Ghost's `+`/`-` prefixes (Ghost 6's `split`)
+    ...(/^6\./.test(s?.ghost_version ?? '') ? { ghostMajor: '6' as const } : /^5\./.test(s?.ghost_version ?? '') ? { ghostMajor: '5' as const } : {}),
     language: p.language,
     postsPerPage: p.posts_per_page,
     theme: { name: themeName, version: versionOf(n), description: p.name },

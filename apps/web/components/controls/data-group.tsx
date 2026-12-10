@@ -180,6 +180,20 @@ export function DataGroup({
                 {refusal('order')}
               </div>
             )
+          case 'children':
+            // Story 9.1a (A1 spec §0·5, P0·5) — where a header's drop-downs come from: typed here, or Ghost's + and - labels
+            return (
+              <div key={row.control} className="flex flex-col gap-[5px]">
+                <Select
+                  id={rowId}
+                  label={row.label}
+                  value={row.options?.find((o) => o.value === row.value)?.label ?? ''}
+                  options={(row.options ?? []).map((o) => ({ value: o.value, label: o.label, active: o.value === row.value }))}
+                  onSelect={(value) => set('children', [['children', value]])}
+                />
+                {refusal('children')}
+              </div>
+            )
         }
       })}
     </div>

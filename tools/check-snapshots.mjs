@@ -24,6 +24,7 @@
 //     node tools/check-snapshots.mjs --update   rewrites every snapshot from its design. CI never passes it.
 
 import { createRequire } from 'node:module'
+import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -447,6 +448,42 @@ check('control — R-74: a built setting relabelled to a title its frame does no
   if (frameFailures('a4/9', [style]).length !== 0 || frameFailures('a4/9', [{ ...style, label: 'Button look' }]).length !== 1) throw new Error('the register\'s rename for A4 #9 is not read')
   if (titleKey(decode('Editor&rsquo;s  PICK')) !== "editor's pick") throw new Error('a drawn title is not read as the customer reads it')
   return absent
+})
+
+// Story 9.1a — FR-G5's descriptor, held to the export: each built design's tuple is its category spec's §19 row
+// (`tools/export-roster.py`, which reads the export), slot for slot, and no two designs of one category share one.
+// `tools/tuple-check.py` reads the export alone, so the library's own copies needed this check (A1 is the first category built).
+const tupleOf = (d) => [d.archetype, d.containment, d.ground, d.itemCount, d.mediaPlacement, d.emphasis].join(' · ')
+const descriptorFailures = (designs, roster) => {
+  const out = []
+  const seen = new Map()
+  for (const r of designs) {
+    const [category, n] = r.id.split('/')
+    const row = roster[category.toUpperCase()]?.designs.find((d) => String(d.n) === n)
+    if (row === undefined) out.push(`${r.id}: the export draws no ${category.toUpperCase()} #${n}`)
+    else if (tupleOf(r.entry.descriptor) !== row.tuple) out.push(`${r.id}: its descriptor is "${tupleOf(r.entry.descriptor)}", and the export's §19 row is "${row.tuple}"`)
+    const key = `${category} ${tupleOf(r.entry.descriptor)}`
+    if (seen.has(key)) out.push(`${r.id} and ${seen.get(key)} share one descriptor — no two designs in a category share one (FR-G5)`)
+    seen.set(key, r.id)
+  }
+  return out
+}
+const ROSTER = JSON.parse(execFileSync('python3', [join(REPO, 'tools/export-roster.py')], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })).all
+check('control — Story 9.1a: a descriptor that differs from the export, and two designs sharing one, are each named', () => {
+  const r = rendered.find((x) => x.id === 'a1/1')
+  if (r === undefined) return 'no A1 design built'
+  const off = descriptorFailures([{ id: r.id, entry: { ...r.entry, descriptor: { ...r.entry.descriptor, ground: 'surface' } } }], ROSTER)
+  if (!off.some((f) => f.includes("export's §19 row"))) throw new Error(`a changed ground was not caught: ${off}`)
+  const twice = descriptorFailures([r, { id: 'a1/13', entry: r.entry }], ROSTER)
+  if (!twice.some((f) => f.includes('share one descriptor'))) throw new Error(`a shared tuple was not caught: ${twice}`)
+  return 'both named'
+})
+check('Story 9.1a (FR-G5) — every built design of a built category carries its export §19 tuple, and none shares one in its category', () => {
+  // a provisional pilot's category story has not run: its tuple is the category story's to settle (AD-35)
+  const built = rendered.filter((r) => r.entry.provisional !== true)
+  const failures = descriptorFailures(built, ROSTER)
+  if (failures.length > 0) throw new Error(failures.join('\n'))
+  return `${built.length} design(s) held to the export`
 })
 
 check('R-113 — every built design\'s settings print their frame\'s titles (R-74), are filed in the register and sit where it files them; one control name holds one type, value set and group across the library (R-53); no panel, the controls sample\'s too, prints one title twice, its accordions\' included (R-13)', () => {
@@ -980,11 +1017,15 @@ check(`Story 7.4 (NFR-2) — each template's reachable CSS is within ${pilots.CS
 // The strip's soundness rests on nothing at runtime writing a `data-*` on a root (`strip.ts`'s header): a claim CI reads,
 // not one a comment asserts (review, 2026-10-08). Story 7.5 bundles the modules; this row holds every one of them, read
 // by the one reader the compile is handed them through (`pilots.moduleSources`).
-const MODULE_WRITES_DATA = /\bdataset\b|setAttribute\(\s*['"`]data-/
+// Story 9.1a — one attribute is exempt by name: `data-mode` on <html>, the visitor's own mode, which `mode-toggle` sets and only
+// the token block reads (`MODE_SELECTORS`); `FOREIGN_ATTR_RE` keeps `mode` off every control, so no root, and no strip, ever
+// depends on it
+const MODULE_WRITES_DATA = /\bdataset\b|setAttribute\(\s*['"`]data-(?!mode['"`])/
 const MODULE_SRC = pilots.moduleSources()
 check('control — Story 7.4 (FR-G7): a module source that writes a data-* attribute is caught', () => {
-  for (const line of ['el.dataset.perRow = "two"', 'el.setAttribute("data-bg", "contrast")', "el.setAttribute( 'data-x', 1)"]) if (!MODULE_WRITES_DATA.test(line)) throw new Error(`${line} was not caught`)
-  return 'three shapes caught'
+  for (const line of ['el.dataset.perRow = "two"', 'el.setAttribute("data-bg", "contrast")', "el.setAttribute( 'data-x', 1)", "el.setAttribute('data-modes', 'x')"]) if (!MODULE_WRITES_DATA.test(line)) throw new Error(`${line} was not caught`)
+  if (MODULE_WRITES_DATA.test("html.setAttribute('data-mode', next)")) throw new Error('the visitor\'s own data-mode on <html> was caught')
+  return 'four shapes caught, and the visitor\'s data-mode on <html> let through'
 })
 check('Story 7.4 (FR-G7) — no behaviour module writes a data-* attribute, so the strip\'s proof is the root as compiled', () => {
   const sources = Object.entries(MODULE_SRC)

@@ -24,7 +24,7 @@ import { carriesMemberVisibility, pilot, pilotIds, resolveDoc } from '@/lib/pilo
 import { compatOn, updatesFor } from '@/server/library-updates'
 import { harnessAct, harnessAddToken, harnessCheck, harnessConfirm, harnessDecline, harnessHistory, harnessMark, harnessPin, harnessReread, harnessRestore, harnessRoutes, harnessSaw, harnessSwitch, harnessTheme } from './actions'
 import { standIns } from '../stand-ins'
-import { GHOST_5_SITE, HARNESS_BINDING_DEPLOY, HARNESS_PROJECT, HARNESS_SITES, MEMBERS_OFF_SITE, SURFACES_LATER_SITE, SURFACES_SITE } from './sites'
+import { GHOST_5_SITE, GHOST_6_SITE, HARNESS_BINDING_DEPLOY, HARNESS_PROJECT, HARNESS_SITES, MEMBERS_OFF_SITE, SURFACES_LATER_SITE, SURFACES_SITE } from './sites'
 import { bindingOf, type Binding } from '@/lib/template-binding'
 
 /* ────────────────────────────────────────────── Story 5.9 — the keyboard harness (R-146, closing DW-167).
@@ -259,11 +259,17 @@ const instanceOf = (entry: SectionRegistryEntry) => ({
 /** Through AD-27's ONE schema, exactly as `read.ts` and the seed do — so every field a later story defaults is
  *  defaulted here too (`isMainFeed` among them: `designateAll` below is what flags the main feed), and a fixture the real
  *  editor could not have stored throws at the harness rather than in the browser. */
-const docOf = (key: string, entries: SectionRegistryEntry[], override = false): ProjectDoc =>
+const docOf = (key: string, entries: SectionRegistryEntry[], override = false, remember?: SectionRegistryEntry): ProjectDoc =>
   // Story 7.4 (review, 2026-10-08) — `x-inflozo-harness-override: on`: the FIRST section opens with a Background set to
   // Contrast in Dark already STORED, so the keyboard gate reads the hook off the paint itself, before any control is
-  // touched — and, under `x-inflozo-harness-dark: off` as well, reads that a Light-only project paints none (AD-30)
-  parseDoc({ schemaVersion: 1, instances: entries.map((e, n) => ({ ...instanceOf(e), ...(override && n === 0 ? { darkOverrides: { bg: 'contrast' } } : {}) })) }, key)
+  // touched — and, under `x-inflozo-harness-dark: off` as well, reads that a Light-only project paints none (AD-30).
+  // Story 9.1a (R-344) — `x-inflozo-harness-override: remembered`: the FIRST section keeps, for `remember` (another design of
+  // its category), a Background in Dark it is not wearing — an override only REMEMBERED, as `[` or `]` leaves one (R-205)
+  parseDoc({ schemaVersion: 1, instances: entries.map((e, n) => ({
+    ...instanceOf(e),
+    ...(override && n === 0 ? { darkOverrides: { bg: 'contrast' } } : {}),
+    ...(remember !== undefined && n === 0 ? { parkedControls: { [remember.id]: { controls: {}, darkOverrides: { bg: remember.universals.bg?.values?.at(-1) ?? 'surface' } } } } : {}),
+  })) }, key)
 
 /** Story 8.2 — what `server/asset-list.ts` answers for it */
 const HARNESS_IMAGE = { id: '00000000-0000-4000-8000-00000000e009', display_name: 'saved.jpg', bytes: 1000, mime: 'image/webp', hash: '09'.repeat(32), w: 900, renditions: ['400', '800', 'original'] }
@@ -286,6 +292,7 @@ export default async function EditorHarness({ children }: { children: ReactNode 
   const readingAlong = asked.get('x-inflozo-harness-lock') === 'reader'
   const standing = asked.get('x-inflozo-harness-stand-ins') === 'on'
   const overriding = asked.get('x-inflozo-harness-override') === 'on'
+  const remembering = asked.get('x-inflozo-harness-override') === 'remembered'
 
   const ring = samples()
   const entries = Object.fromEntries([
@@ -329,7 +336,14 @@ export default async function EditorHarness({ children }: { children: ReactNode 
   const routeTemplates = routing === null ? [] : HARNESS_TEMPLATES.map((t) => ({ ...t, canvas: routeCanvasOf(t.file) as RouteCanvas }))
   const docs = designateAll(
     {
-      [SITE.key]: docOf(SITE.key, compiling(SITE.file)),
+      // Story 9.1a — a site has one header: since A1 holds a ring (Rail · Centre Nav), the site doc places each category's FIRST
+      // design alone, and the others are reached by `[` and `]` on it — the swap the journey walks on a shipped category
+      [SITE.key]: (() => {
+        const site = compiling(SITE.file).filter((e, i, all) => all.findIndex((x) => x.category === e.category) === i)
+        // R-344's fixture: the header's ring partner, the design `]` reaches
+        const partner = remembering ? compiling(SITE.file).find((e) => e.category === site[0]?.category && e.id !== site[0]?.id) : undefined
+        return docOf(SITE.key, site, false, partner)
+      })(),
       [templateKeyOf('home')]: fallen?.doc ?? homeStored,
       // …and, under the same header, a Tag canvas of its own (the designs that compile to `tag.hbs`), so the gate can walk a
       // Tag page 2 that FOLLOWS page 1 — the DW-331 defect's own page. Without the header the Tag canvas stays as it was.
@@ -407,6 +421,8 @@ export default async function EditorHarness({ children }: { children: ReactNode 
       : siteAsked === 'surfaces' || siteAsked === 'surfaces-gone' ? SURFACES_SITE
       : siteAsked === 'surfaces-later' ? SURFACES_LATER_SITE
       : siteAsked === 'ghost-5' ? GHOST_5_SITE
+      // Story 9.1a — a site on Ghost 6, whose menu nests Ghost's + and - (R-111); every other harness site names no version
+      : siteAsked === 'ghost-6' ? GHOST_6_SITE
       : null,
     // Story 6.2 — a fresh project's pack, Paper, as `defaultStylePack` writes it; Story 6.3 — or the one the header names;
     // Story 6.4 — or the fixture pack the project made, read as `read.ts` reads the column

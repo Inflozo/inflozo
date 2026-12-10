@@ -26,7 +26,7 @@ import Handlebars from 'handlebars'
 import { JSDOM } from 'jsdom'
 import {
   bundle, bundledNames, CARDS_JS_TAG, CATALOG, englishStrings, resolveStrings, cardsCss, cardsJs, checkThemeJs, excludedChunks, KOENIG_WIDTHS, ownCardsCss, checkThemeScripts, CONSUMED_DIRECTIVE_RE, HBS_COMMENT, i18nAttr, IMAGE_SIZES, MAIN_JS_TAG, moduleFunctionName,
-  MODULES, PAYWALL_TARGET, PORTAL_ACTIONS, PORTAL_PAGE, ROUTE_TEMPLATE_TARGET,
+  MODE_HEAD_SCRIPT, MODULES, PAYWALL_TARGET, PORTAL_ACTIONS, PORTAL_PAGE, ROUTE_TEMPLATE_TARGET,
 } from '@inflozo/library'
 import type { ControlDef, DataBinding, PropDef, SectionRegistryEntry } from '@inflozo/library'
 import { TABLER_LICENSE } from '@inflozo/library/icons'
@@ -2516,4 +2516,25 @@ test('(7.29) the inline icons\' bytes are counted (DW-108): every <svg> an emitt
   assert.equal(iconBytes, svgs.reduce((n, s) => n + new TextEncoder().encode(s).length, 0))
   assert.ok(iconBytes > 0)
   assert.equal(build({ 'home.hbs': docOf(at('a22/9', 'Icons', { content: { icon: '' } })) }, { library: lib }).iconBytes, 0)
+})
+
+// ─── Story 9.1a (R-342) — the head script that applies a visitor's saved mode before the page is drawn ─────────────────
+
+test('9.1a (R-342) — default.hbs carries the head script exactly when a placed header\'s Dark mode toggle is On on a project shipping both modes, in <head>, before the faces', () => {
+  const toggle: ControlDef = { name: 'dark-toggle', type: 'toggle', label: 'Dark mode toggle', group: 'content', modes: 'both', values: ['on', 'off'], default: 'off' } as ControlDef
+  const header = design('a1/1', 'Rail', {
+    compileTarget: ['default.hbs'], js: ['mode-toggle'], controlSchema: [toggle],
+    html: '<header class="a1-1">\n  <button class="a1-1__mode" type="button" aria-pressed="false" data-module="mode-toggle" data-t-attr="aria-label:nav.dark_mode"></button>\n</header>',
+  })
+  const library = (id: string) => (id === 'a1/1' ? header : LIB[id])
+  const site = (controls: Record<string, string>, darkEnabled: boolean) =>
+    compile({ 'default.hbs': docOf(at('a1/1', 'Header', { controls })) }, { library, darkEnabled, modules: { core: CORE, 'mode-toggle': stub('mode-toggle') } })['default.hbs'] as string
+  const SCRIPT = `<script>${MODE_HEAD_SCRIPT}</script>`
+  const on = site({ 'dark-toggle': 'on' }, true)
+  assert.ok(on.includes(SCRIPT), 'On, on a Light + Dark project: the head script')
+  assert.ok(on.indexOf(SCRIPT) < on.indexOf('</head>') && on.indexOf(SCRIPT) < on.indexOf('{{ghost_head}}'), 'in <head>, before Ghost\'s head and the body')
+  // the controls, each the same project with one thing other
+  assert.ok(!site({ 'dark-toggle': 'off' }, true).includes(SCRIPT), 'the switch Off: no script')
+  assert.ok(!site({}, true).includes(SCRIPT), 'the switch at its default (Off): no script')
+  assert.ok(!site({ 'dark-toggle': 'on' }, false).includes(SCRIPT), 'a Light-only project: no script, whatever the stored switch says')
 })

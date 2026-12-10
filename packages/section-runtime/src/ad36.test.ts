@@ -863,3 +863,10 @@ test('AD-36 (7.29) · a bundled picture\'s path is a sink: it reaches {{asset}} 
   }).template
   assert.doesNotMatch(text, /\{\{asset/, text)
 })
+
+test('AD-36 (9.1a) · data-is is a closed word: a value carrying a mustache is refused on both emitters, and home renders', () => {
+  for (const render of [renderCanvas, (d: Parameters<typeof renderCanvas>[0], s: string, i: Parameters<typeof renderCanvas>[2]) => renderTheme(d, s, i).template]) {
+    assert.throws(() => render(doc(), '<p data-is=\'home"}}{{@site.title\'>x</p>', {}), /data-is must be one of home · not-home/)
+  }
+  assert.match(renderTheme(doc(), '<p class="x" data-is="home">x</p>', {}).template, /\{\{#is "home"\}\}/)
+})

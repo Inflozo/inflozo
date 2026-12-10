@@ -1,4 +1,10 @@
 import type { Metadata, Viewport } from 'next'
+import { headers } from 'next/headers'
+import { imagePool } from '@/lib/controls-review'
+import { resolveEntitlement } from '@/lib/entitlement'
+import { PLANS } from '@/lib/plan'
+import { currentUser } from '@/lib/supabase/server'
+import { canvasRouteOn } from '@/routing'
 import { PilotsPage } from './review-page'
 
 /* ────────────────────────────────────────────────────────────────── the pilots review
@@ -20,6 +26,12 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { width: 'device-width', initialScale: 1 }
 
-export default function PilotsReview() {
-  return <PilotsPage />
+export default async function PilotsReview() {
+  const user = await currentUser()
+  // The layout's guard has already redirected anyone without one; this is the type narrowing.
+  if (!user) return null
+  const [{ plan }, sent] = await Promise.all([resolveEntitlement(user.id), headers()])
+  // Story 9.1a (8.2's Review) — the customer's own images behind the Image Picker, as `/controls` hands them: A1's logo is
+  // the first design field that takes one. The keyboard harness's mount hands none, and its panel draws no picture field
+  return <PilotsPage images={{ owner: user.id, capMb: PLANS[plan].uploadMb, pictures: canvasRouteOn(sent.get('host')), samples: imagePool(), known: [] }} />
 }

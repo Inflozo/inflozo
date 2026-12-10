@@ -49,8 +49,16 @@ test('A1 #1 gates by member and draws no Show to: visitor rows only. A4 #13 draw
 })
 
 test('every case is design × pack × mode × viewport × the design\'s own rows, plus a specimen per pairing and the contrast ground — counted from the axes, never stored', () => {
+  // Story 9.1a (DW-330): and every Background value a design offers beyond its default, under Paper, light and dark, at 1440
+  const grounds = (id) => {
+    const bg = pilot(id).universals?.bg
+    const offered = bg?.values ?? lib.BACKGROUND_ROLES
+    const start = bg?.default ?? (offered.includes('base') ? 'base' : offered[0])
+    return offered.filter((v) => v !== start).length
+  }
   const want = pilotIds().reduce((t, id) => t + packs().length * MODES.length * VIEWPORTS.length * rows(id).length, 0) + SPECIMENS().length +
-    pilotIds().filter((id) => onContrast(pilot(id))).length * outlinePacks().length * MODES.length
+    pilotIds().filter((id) => onContrast(pilot(id))).length * outlinePacks().length * MODES.length +
+    pilotIds().reduce((t, id) => t + grounds(id) * MODES.length, 0)
   assert.equal(cases([]).length, want)
   assert.equal(new Set(cases([]).map((c) => c.snapshot.join('/'))).size, want, 'two cases share a baseline file')
   // no file this story adds writes the total down
@@ -64,7 +72,7 @@ test('every case is design × pack × mode × viewport × the design\'s own rows
 
 test('MATRIX_DESIGNS narrows by id or by whole category', () => {
   assert.deepEqual([...new Set(cases(['a17/1']).map((c) => c.id))], ['a17/1'])
-  assert.deepEqual([...new Set(cases(['a1']).map((c) => c.id))], ['a1/1'], 'a1 must not select a17/1')
+  assert.deepEqual([...new Set(cases(['a1']).map((c) => c.id))], pilotIds().filter((id) => id.startsWith('a1/')), 'a1 must not select a17/1')
   assert.throws(() => cases(['zz/1']), /names no design/, 'a selection that matches nothing must fail, not run zero cases')
 })
 
@@ -131,7 +139,8 @@ test('DW-324: each specimen draws every role at both ends of the weights pool.js
 })
 
 test('DW-324 / DW-317: a design whose Background offers contrast and that draws a --button-fill button is photographed on contrast, under every Outline reference pack, light and dark, at 1440', () => {
-  const ground = cases([]).filter((c) => c.row.controls?.bg === 'contrast')
+  // Story 9.1a (DW-330): a design's own Contrast ground under Paper is the grounds axis's (`row.ground`), not this rule's
+  const ground = cases([]).filter((c) => c.row.controls?.bg === 'contrast' && c.row.ground !== true)
   // derived both ways: every such design has its cases, and every case is such a design's
   const designs = pilotIds().filter((id) => onContrast(pilot(id)))
   assert.ok(designs.length > 0, 'the control: some design offers the contrast ground and draws a button, so this case set is not empty')
@@ -151,4 +160,22 @@ test('DW-324 / DW-317: a design whose Background offers contrast and that draws 
     assert.match(html, /data-bg="contrast"/, c.title)
   }
   assert.deepEqual([...new Set(ground.map((c) => c.mode))], MODES)
+})
+
+test('Story 9.1a (DW-330) — every Background value a design offers beyond its default is photographed, under Paper, light and dark, at 1440', () => {
+  for (const id of pilotIds()) {
+    const bg = pilot(id).universals?.bg
+    const offered = bg?.values ?? lib.BACKGROUND_ROLES
+    const start = bg?.default ?? (offered.includes('base') ? 'base' : offered[0])
+    const got = cases([id]).filter((c) => c.row.ground === true)
+    assert.deepEqual([...new Set(got.map((c) => c.row.controls.bg))].sort(), offered.filter((v) => v !== start).sort(), id)
+    for (const c of got) {
+      assert.equal(c.pack, 'paper', c.title)
+      assert.equal(c.viewport.name, VIEWPORTS[0].name, c.title)
+      assert.match(c.snapshot.at(-1), new RegExp(`-bg-${c.row.controls.bg}\\.png$`))
+    }
+    assert.equal(got.length, offered.filter((v) => v !== start).length * MODES.length, id)
+  }
+  // the control: A1's two designs offer Base and Surface, so each draws Surface in both modes
+  assert.deepEqual(cases(['a1/1']).filter((c) => c.row.ground === true).map((c) => `${c.mode}-${c.row.controls.bg}`), MODES.map((m) => `${m}-surface`))
 })

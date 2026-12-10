@@ -2,9 +2,10 @@
 title: 'Story 9.1a — A1 Headers: the content model, the stylesheet, and the two free headers, Rail and Centre Nav'
 type: 'feature'
 created: '2026-12-10'
-status: 'ready-for-dev'
+status: 'in-progress'
 owner_test: pending
 review_loop_iteration: 0
+baseline_commit: '315ea0dffc68e7ba93437aeb5d8b9c01570641d9'
 context: ['{project-root}/_bmad-output/implementation-artifacts/epic-9-context.md', '{project-root}/docs/section-authoring.md']
 ---
 
@@ -93,7 +94,7 @@ Write the four behaviour modules the two designs declare beside them. Ship the w
 | Logo | Content → Logo → an uploaded `harbour.jpg` | The canvas draws it at the lockup's height. The theme ships it under `assets/images/` (7.29) | No logo set: Ghost's `@site.logo`, then the wordmark as text, never a broken image. Image deleted: the slot reads "No image" and Pre-flight blocks (8.4). On a dark ground: `logoLight` where set, else the site's Dark logo (7.11's stamp) |
 | Search | Search: Icon · Button · Bar · Off | Each form opens Ghost's own search (`data-ghost-search`). Off leaves no gap | With no script the trigger renders and does nothing (§0·4) |
 | Dark switch | Project is Light + Dark; Dark mode toggle On | A 38 px button beside search, `aria-pressed`, named "Dark mode", plus a switch row in the drawer, kept in sync. A saved choice applies before the page is drawn (R-342). A press that would save the mode the device already shows forgets the choice instead (R-343) | Light only project: the row is absent, not greyed. On a page whose body carries `scheme-light` or `scheme-dark`, the module draws nothing and keeps a saved choice (R-239). No script: `prefers-color-scheme` drives Auto |
-| Scroll | On scroll: Shrink | It sticks. Past 80 px the bar goes 76 → 56, the wordmark 19 → 16, the hairline becomes a shadow, and Sign in drops | While editing: the resting bar (not edit-safe, R-174). No script, or reduced motion: the resting bar, still sticky |
+| Scroll | On scroll: Shrink | It sticks. Past 80 px the bar goes 76 → 56, the wordmark 19 → 16, the hairline becomes a shadow, and Sign in drops | While editing: the resting bar (not edit-safe, R-174). No script: the resting bar, still sticky. Reduced motion: the same states, changed instantly with nothing transitioning (R-347, owner, 2026-12-10) |
 | Phone | 390 wide | The nav moves to the drawer: focus trapped, page inert, focus returned to the toggle. Subscribe stays in the bar, using `ctaLabelShort` if set | No script: the items stack under the wordmark, with no hamburger |
 | Ring | Rail selected; press `]` | Centre Nav, with every content prop and control value carried, parked or defaulted (FR-D17/D19, R-205), fading in over 180 ms (DW-214) | `[` returns to Rail exactly as it was |
 | Home | The home page | The wordmark is the page's `<h1>`; on every other page it is a link, never a heading. The skip link is first in focus order and lands on `#site-main` | N/A |
@@ -191,7 +192,7 @@ Write the four behaviour modules the two designs declare beside them. Ship the w
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `tools/probe/record-navigation-partial.py` (new; it gets a catalogue row in `tools/doc-audit.py`) — on the owner's in-session go:
+- [x] `tools/probe/record-navigation-partial.py` (new; it gets a catalogue row in `tools/doc-audit.py`) — on the owner's in-session go:
   - upload a probe theme carrying a `partials/navigation.hbs` that nests authored children and Ghost's `+`/`-` prefixes, with `current` and `nav-current-parent`;
   - set T1's navigation to a prefixed list;
   - read Home, a post, a tag page and a tag's page 2, each behind its control (the default partial's flat markup);
@@ -199,7 +200,7 @@ Write the four behaviour modules the two designs declare beside them. Ship the w
   - write MEASUREMENTS §100.
   
   This is the fact everything below is built on (R-111, AD-23).
-- [ ] `packages/library/src/vocabulary.ts`, `registry.ts`, `validate.ts` — add the declaration pieces A1 needs, each refused when malformed and each documented in `docs/section-authoring.md`:
+- [x] `packages/library/src/vocabulary.ts`, `registry.ts`, `validate.ts` — add the declaration pieces A1 needs, each refused when malformed and each documented in `docs/section-authoring.md`:
   - the compiler's own `navigation` partial (a design still never authors `data-partial="navigation"`);
   - a labelled group of toggles, where both off is None;
   - a stepper's cap with its reason;
@@ -209,24 +210,24 @@ Write the four behaviour modules the two designs declare beside them. Ship the w
   - a non-`{{#get}}` Data row (Nav children: Authored · From Ghost navigation);
   - per-audience action records (P0·4: Show · Label · Link for Logged out · Free · Paid);
   - authored children keyed to a Ghost item's URL, two levels deep.
-- [ ] `packages/section-runtime/src/` (core, controls, marks) and `packages/ghost-shim/src/index.ts` — make both emitters render one menu description:
+- [x] `packages/section-runtime/src/` (core, controls, marks) and `packages/ghost-shim/src/index.ts` — make both emitters render one menu description:
   - the canvas draws the partial's markup, the theme invokes the partial;
   - the per-audience actions are server-side member blocks;
   - nested children are allowed under the menu alone;
   - the shim's classes include `nav-current-parent` as recorded.
   
   `agreement.test.ts` and `ad36.test.ts` gain the cases, including a label carrying markup inert in both emitters and an authored child URL through `safeUrl`.
-- [ ] `packages/theme-compiler/src/compile.ts` — write `partials/navigation.hbs` for a theme with an A1 header:
+- [x] `packages/theme-compiler/src/compile.ts` — write `partials/navigation.hbs` for a theme with an A1 header:
   - the authored children are compiled in, keyed by their parent's URL;
   - the `+`/`-` source is nested with `match`/`lookup`/`split`/`concat` on Ghost 6 and printed flat on Ghost 5 (`reads.major`);
   - gscan stays 0 · 0 on both specs (`pnpm themes`).
-- [ ] `packages/library/modules/{nav-drawer,header-scroll,accordion,mode-toggle}.js` and `.test.mjs` — the four modules, written to research §2.1/§7 and A1 spec §0, then imported into `apps/web/lib/behaviours.ts`:
+- [x] `packages/library/modules/{nav-drawer,header-scroll,accordion,mode-toggle}.js` and `.test.mjs` — the four modules, written to research §2.1/§7 and A1 spec §0, then imported into `apps/web/lib/behaviours.ts`:
   - **`header-scroll`**: Sticky and Shrink fire once at 80 px.
   - **`accordion`**: drives `<details>` with `aria-expanded`, Escape, click-outside and hover intent.
   - **`nav-drawer`**: focus trap, inert page, scroll lock, focus returned to the toggle.
   - **`mode-toggle`**: R-239's rule word for word. R-342's inline head script goes through `modules.ts`' door, for exactly that script, and only on a theme whose header has the switch on. R-343's two states: a press that would save the device's own mode forgets the choice.
-- [ ] `packages/library/strings/catalog.json` — mark `member.signin_cta`, `member.account` and `nav.more` as `prop`. Add "Dark mode", the drawer's group labels and its search line ("Search {site}"), in every catalog language the file carries.
-- [ ] `packages/library/designs/a1/content.json` — A1's whole authored field list from spec §18:
+- [x] `packages/library/strings/catalog.json` — mark `member.signin_cta`, `member.account` and `nav.more` as `prop`. Add "Dark mode", the drawer's group labels and its search line ("Search {site}"), in every catalog language the file carries.
+- [x] `packages/library/designs/a1/content.json` — A1's whole authored field list from spec §18:
   - `logo` and `logoLight` (image);
   - `tagline` and `customDate`, for 9.1b's #3;
   - the per-audience action records, `ctaLabelShort`, `moreLabel`, `menuLabel`/`closeLabel`;
@@ -236,11 +237,11 @@ Write the four behaviour modules the two designs declare beside them. Ship the w
   - no social prop: R-345 reads Ghost's social accounts, each with its platform's own glyph.
   
   Every existing prop keeps its type. Ghost-owned lists and the post queries arrive with their designs as `dataBindings`.
-- [ ] `packages/library/designs/a1/1/` (re-authored) and `packages/library/designs/a1/13/` (new):
+- [x] `packages/library/designs/a1/1/` (re-authored) and `packages/library/designs/a1/13/` (new):
   - `index.html`, `style.css` and `design.json` per their frames;
   - each with descriptor, `bindingContext` `["none"]`, `compileTarget` `["default.hbs"]`, `ghostCompat`, derived `darkCapabilities`, and `previewSeed`;
   - `a1/1` gets its `migrations` map for any control renamed or re-valued since release 1, and `"provisional"` drops.
-- [ ] `apps/web/components/controls/` — the panel pieces, as P0 draws them:
+- [x] `apps/web/components/controls/` — the panel pieces, as P0 draws them:
   - the member action card (new);
   - the Actions group;
   - the capped stepper with Fit to width;
@@ -251,24 +252,26 @@ Write the four behaviour modules the two designs declare beside them. Ship the w
   - the Data group's Nav children row.
   
   Also: `/pilots`' `<Sidebar>` gets the image library, as `/controls` has.
-- [ ] `apps/web/…/(editor)/editor.tsx` — the image look runs once per return to the tab or window, never when focus moves between the canvas and the panel (DW-441).
-- [ ] `packages/section-runtime/src/tokens.ts` — a dark page declares `color-scheme: dark` beside the tokens, a light one `light`, on canvas and theme alike (DW-436).
-- [ ] `packages/section-runtime/src/custom-settings.ts` (+ `contract.ts`) — carry `bound_to.controlKey` through the design's map wherever custom settings are read (DW-416), with a red-first test.
-- [ ] `apps/web/components/controls/sidebar.tsx`, `theme-settings.tsx`, `doc-edit.ts` — R-344 (DW-286): count every section holding a dark override, live or remembered (`holdsDarkOverride`); D6a reads "1 section carries a dark override (1 kept for another design)"; both Clears are offered whenever the count is above zero and empty every record's dark map; a control row's moon still marks only what is in force.
+- [x] `apps/web/…/(editor)/editor.tsx` — the image look runs once per return to the tab or window, never when focus moves between the canvas and the panel (DW-441).
+- [x] `packages/section-runtime/src/tokens.ts` — a dark page declares `color-scheme: dark` beside the tokens, a light one `light`, on canvas and theme alike (DW-436).
+- [x] `packages/section-runtime/src/custom-settings.ts` (+ `contract.ts`) — carry `bound_to.controlKey` through the design's map wherever custom settings are read (DW-416), with a red-first test.
+- [x] `apps/web/components/controls/sidebar.tsx`, `theme-settings.tsx`, `doc-edit.ts` — R-344 (DW-286): count every section holding a dark override, live or remembered (`holdsDarkOverride`); D6a reads "1 section carries a dark override (1 kept for another design)"; both Clears are offered whenever the count is above zero and empty every record's dark map; a control row's moon still marks only what is in force.
 - [x] `apps/web/lib/paywall.ts` — R-346 (DW-305): `FACTS` is unchanged, and the comment names Story 10.14 and Portal's evidence. Done at the Create's Record.
-- [ ] `apps/web/deploy-input.test.ts` — DW-422's `compileInputOf` test over Story 9.1's logo header, each assertion red under its planted reversion.
-- [ ] `tools/matrix/cases.mjs` — one case per Background value each design offers (DW-330).
+- [x] `apps/web/deploy-input.test.ts` — DW-422's `compileInputOf` test over Story 9.1's logo header, each assertion red under its planted reversion.
+- [x] `tools/matrix/cases.mjs` — one case per Background value each design offers (DW-330).
   - `a1/13` gets its first baselines with `--update`.
   - `a1/1`'s re-baseline is its own baselines-only commit, after the owner's sampled side-by-side approval (`docs/render-matrix.md` § The rebaseline rule).
   - `tools/fidelity/approved.json` gains only what the owner approves.
-- [ ] `tools/check-snapshots.mjs` — snapshots for `a1/1` and `a1/13` (`--update`). Add a library check that each design's `descriptor` equals the export's tuple and that no two designs in a category share one.
-- [ ] `tools/keyboard/journey.spec.mjs` (and `floor.spec.mjs` for pointer rows) — the drawer's trap and return, a drop-down opened and closed by keyboard, the per-audience card's tabs, the stepper and Fit to width, the ring's `[`/`]` with the 180 ms mark. Each behind a control.
-- [ ] `tools/probe/run-verify-editor.cjs` (new steps from 135), `run-verify-pilots.cjs` and `run-verify-live-content.cjs`:
+- [x] `tools/check-snapshots.mjs` — snapshots for `a1/1` and `a1/13` (`--update`). Add a library check that each design's `descriptor` equals the export's tuple and that no two designs in a category share one.
+- [x] `tools/keyboard/journey.spec.mjs` (and `floor.spec.mjs` for pointer rows) — the drawer's trap and return, a drop-down opened and closed by keyboard, the per-audience card's tabs, the stepper and Fit to width, the ring's `[`/`]` with the 180 ms mark. Each behind a control.
+- [x] `tools/probe/run-verify-editor.cjs` (new steps from 135), `run-verify-pilots.cjs` and `run-verify-live-content.cjs`:
   - the deployed walk places Rail and Centre Nav, sets every new control, ships to T1, and reads the live page (T1 writes on the owner's go);
   - the live-content walk reads a ring tile under a selected A1 section drawing the linked site's own title and menu. DW-251's "newest post" is no A1 9.1 design's; the tile is the same `SectionPreview` handed the same `live`.
   
   Deploy's plant (Owner's manual test) is a `STEP135_PLANT` cut copy.
-- [ ] Documents:
+
+  Written and `node --check`ed at Dev; they run at Review on the deployed sha (`## Verification`), because they need the deployment.
+- [x] Documents:
   - `docs/section-authoring.md` — the menu partial, the action records, standing controls, the absent-by-mode row, nested children;
   - research §2.1 row 29 — corrected with MEASUREMENTS §100;
   - `epic-9-context.md` — sub-bullets;
@@ -291,6 +294,12 @@ Write the four behaviour modules the two designs declare beside them. Ship the w
 - **Owner's test.** Given the deployed story, when the owner runs `## Owner's manual test` on production and T1, then every step shows what it says. That includes the four hand tests moved word for word from Stories 7.10, 7.29, 8.4 and 8.5, and his approval of the ring's 180 ms settle (DW-214).
 
 ## Spec Change Log
+
+- **2026-12-10 (Dev) — the Scroll row, renegotiated by the owner (R-347).** The row read "No script, or reduced motion: the resting bar, still sticky", which contradicted the export's A1 spec §0 *Motion* ("the states still change, instantly") and `header-scroll`'s registry row (`animates: false`). Question 7 put it to the owner, who ruled option 1: under reduced motion the header still shrinks, instantly. The row now says so; no script still rests.
+- **2026-12-10 (Dev) — the canvas draws Ghost's `+`/`-` menu by the linked site's major.** Writing the I/O audit's checks found the editor's canvas printing a Ghost 6 site's prefixed menu flat while the compiled theme nests it. `lib/canvas.ts` now hands the linked site's major to the menu (`site.major`): Ghost 6 nests, Ghost 5 or an unknown version stays flat, as the theme does.
+- **2026-12-10 (Dev) — a departure from the Design Notes' partial.** Ghost's `concat` returns a SafeString, so the note's `{{concat (split …)}}` would print a label's markup unescaped; the shipped partial prints each `split` piece with `{{this}}` (MEASUREMENTS §100 records it rendered on T1). A `+` item with no `-` after it is an empty drop-down; a `-` first item is plain.
+- **2026-12-10 (Dev) — the PAUSED chip follows On scroll.** A Static Rail moves nothing, so `header-scroll`'s registry row carries `stillWhen: {"data-on-scroll": "static"}` and the chip and its said line drop there (R-175's sentence would otherwise be false). A routine judgement, not a question.
+- **2026-12-10 (Dev) — the Actions caption is not drawn.** A1-1's frame annotates its Actions group "Each is a P0·4 member-aware card. Both off is the old None…", a builder's note naming a primitive and a retired option; P0-4's own sidebar frame, the authority for the piece, draws the group with no caption.
 
 ## Design Notes
 
@@ -343,9 +352,57 @@ The real partial guards the close so that it runs only inside a group. `split` d
 - The deployed walk (`run-verify-editor.cjs` steps 135+, `T1_WRITES=1`, owner's go) on `app.inflozo.com` — expected: 0 FAIL, with each ship's theme read on `ghost6.inflozo.com`.
 - `run-verify-pilots.cjs` and `run-verify-live-content.cjs` on production — expected: 0 FAIL, including the ring tile (DW-251).
 
+**Dev results (2026-12-10), on the tree the Dev commit pushes** (Node 24):
+- `pnpm check`: exit 0 — library 332, ghost-shim 47, section-runtime 456, theme-compiler 262, apps/web 1517 passing, 0 failing; the vocabulary sweep's 33 checks pass. Its first run failed one: `dark-image`, a refusal code with no test firing it; `validate.test.ts` now fires it four ways behind a clean control.
+- `node tools/check-library-release.mjs`: PASS — the library equals release 3 (29 units, 6 designs). No control map was needed: release 1's controls are all still offered; `a1/1` is no longer provisional.
+- `python3 tools/verify-design-pass.py`: every structural check passes. `python3 tools/derive-module-reach.py --check`: PASS.
+- `pnpm themes a1`: both designs 0 errors / 0 warnings on gscan 4.49.7 (v5) and 6.4.2 (v6); the heaviest `main.js`, `a1/1`'s, 5621 B gzipped.
+- The render matrix: `--update` in the image, then the gate: 686 passed, 0 axe violations, 0 of 504 drawn cases scrolling sideways. A first `--update` showed three layout defects against the frames (the search button over More at 834, the menu button wrapping to a second row at 390, a chevron for the frames' 9 px triangle); fixed, with `headers.spec.mjs`' "9.1a The bar holds together" red under each planted overlap and wrap. Baselines: `a1/1` 90 changed and 2 new, `a1/13` 92 new, 16 new Background cases (`a4/13`, `a17/1`, `a22/1`, `a24/1`, 4 each), `a22/1` two Neon dark photographs one pixel apart (DW-436). The owner approved them (Question 8).
+- `pnpm keyboard`, the whole gate, run by the main session on the final tree: 528 passed and 3 failed (49.9 min). None touches a header, and each passed 3 of 3 run alone with `--repeat-each 3`:
+  - `assets.spec.mjs` "the search: on Enter, …": `next dev` fetched its own `__nextjs_font/geist-latin.woff2` during the journey's no-request window;
+  - `floor.spec.mjs` "7.19 · the Safety net … D1b at 820" and `journey.spec.mjs` "6.3 · Remix where no ring moves": the canvas was not drawn within 5 s, the cold start.
+  - The implementation run's own passes: the full gate 528 passed, 1 failed (`floor.spec.mjs` D8a, the same cold start, passed warm), and after the layout fixes `--grep "9\.1a"` 29 passed, 0 failed; R-347's Scroll check 1 of 1.
+- `python3 tools/doc-audit.py --check`, twice: PASS.
+
+**Real infrastructure at Dev (R-82; T1 only, R-238).** Supabase, Vercel, Resend and Dodo were not touched at Dev: the story has no migration, and the deployed walks run at Review.
+- **T1 `ghost6.inflozo.com` (6.58.0), `tools/probe/record-navigation-partial.py`, on the owner's in-session go** (asked twice: the second ask named the third probe theme). Keys by name: `GHOST6_URL`, `GHOST6_STAFF_ACCESS_TOKEN`, `GHOST6_CONTENT_API_KEY`.
+  - Run 1 voided before any write: T1's busiest tag (`craft`) held 9 posts, under the fixed `posts_per_page` of 12. The recorder now reads the tag first and compiles with its count less one.
+  - Run 2 uploaded, read and put T1 back (navigation byte for byte, `casper` active, every probe theme deleted), then voided on a byte-for-byte comparison of the authored menu with the canvas. The comparison is node for node since, through one DOM serialiser, and the run keeps its reads (`NAV_DUMP`).
+  - Run 3: PASS. The control (Ghost's default partial) printed the flat list with its prefixes on all four pages; AUTHORED and GHOST equalled the canvas on `/`, `/probe-gated-post/`, `/tag/craft/` and `/tag/craft/page/2/`; `nav-current-parent` on the tag's page 2; T1 put back and read back. MEASUREMENTS §100.
+- **T1, `pnpm fidelity a1`, on the owner's in-session go:** the planted control caught; `a1/1` 8 compared, `a1/13` 8 compared, 0 failed (1.8 min); T1 wears `casper`, read back. PASS on the first run.
+- Read-only before the runs: `GET settings/` (`GHOST6_ADMIN_API_KEY`) and `GET themes/` (`GHOST6_STAFF_ACCESS_TOKEN`): `casper` active, no probe theme installed.
+
+**The I/O matrix, row by row** (every check below ran and passed in the runs above, each behind its control):
+
+| Row / criterion | Clause | Check | Control |
+|---|---|---|---|
+| Authored children | caret, the 248 px panel, the same markup on both emitters | `packages/theme-compiler/src/navigation.test.ts`; journey "9.1a: a drop-down added from the panel opens by keyboard…"; MEASUREMENTS §100 | the `#` and authored-off cases |
+| Authored children (error) | the orphan sentence, by the item's words | `apps/web/controls.test.ts` "9.1a: a child whose Ghost item has left the navigation…" | a child under an item still in the navigation shows no sentence |
+| Ghost prefixes | Topics holds Craft and Tooling; rows read-only `+ parent` / `- child` under one "Edit navigation in Ghost"; no Add | journey "9.1a: Nav children from Ghost — …"; §100 on T1 | the authored source first: every item has its Add |
+| Ghost prefixes (error) | an orphan `-` run; Ghost 5 prints the flat list and the row says so | `navigation.test.ts`; journey "9.1a: Nav children from Ghost on a Ghost 5 site…" | the Ghost 6 nesting |
+| More | 7 at 4 → four in the bar, three in More; 4 or fewer → no More | `headers.spec.mjs` "9.1a More…" | the stylesheet withheld → all 7 in the bar |
+| More (error) | the stepper 3 to the cap with its reason; Fit to width greys it | journey "9.1a: Fit to width greys Nav items before More…" | the stepper live first |
+| Empty nav | Rail at full height with its hairline; Centre Nav's centre column gone | `headers.spec.mjs` "9.1a Empty nav…" | five items: the nav takes room |
+| Actions | Logged out / Free / Paid on the server | journey "9.1a (P0·4): the member action card…"; `agreement.test.ts` "a per-audience action is a server-side member block…"; the matrix's visitor rows | the first tab |
+| Actions (error) | members off → one Label + Link with its sentence; self-signup off → no Sign in or Subscribe, Account still | journey "9.1a (P0·4): members off in Ghost…"; `headers.spec.mjs` "9.1a Actions…" | members on → the tabs; self-signup on → both asks |
+| Logo | the canvas draws it; none → `@site.logo`, then the wordmark, never a broken image; the theme ships it | `headers.spec.mjs` "9.1a Logo…"; `apps/web/headers-theme.test.ts`; `deploy-input.test.ts` (DW-422) | Ghost's logo set → its picture |
+| Logo (error) | deleted → "No image" and Pre-flight blocks; a dark ground → `logoLight`, else the site's Dark logo | `assets.spec.mjs` "an open editor: an image deleted elsewhere…"; `agreement.test.ts` "the authored logo on a dark ground…"; `tokens.test.ts` | — |
+| Search | Icon · Button · Bar open Ghost's search; Off leaves no gap; on a phone a 44 px target, Bar the drawer's head row | `headers.spec.mjs` "9.1a Search…", "9.1a Search on a phone" | each form leads, the parts packed |
+| Dark switch | 38 px, `aria-pressed`, named "Dark mode", the drawer row in sync; R-342 before paint; R-343; R-239 | `headers.spec.mjs` "9.1a Dark switch: On…", "9.1a Dark switch (R-342)…"; `compile.test.ts` "9.1a (R-342)…"; `mode-toggle.test.mjs` | Off → no switch; no head script where the switch is off or the project Light only |
+| Dark switch (error) | Light-only → the row absent; no script → `prefers-color-scheme`; the canvas switch changes neither the editor's mode nor its storage | journey "9.1a: a Light-only project draws no Dark mode toggle row…"; `headers.spec.mjs` "9.1a Dark switch, scripts off…"; `floor.spec.mjs` "9.1a: a press on the canvas's Dark mode switch…" | Light + Dark → the row |
+| Scroll | sticky; past 80 px 76 → 56 | `headers.spec.mjs` "9.1a Scroll…"; `header-scroll.test.mjs` | — |
+| Scroll (error) | while editing, the resting bar; no script, the resting bar, sticky; reduced motion, the shrink at once (R-347); Static carries no PAUSED chip | journey "R-174 · FR-G7(4)…"; `headers.spec.mjs` "9.1a Scroll…"; journey "9.1a: a Static Rail carries no PAUSED chip…" | scripts on → the bar shrinks; Shrink → the chip |
+| Phone | the drawer: trap, inert page, focus returned; Subscribe in the bar with `ctaLabelShort`; one row | journey "9.1a: on a phone in Preview the menu button opens the drawer…"; `nav-drawer.test.mjs`; `headers.spec.mjs` "9.1a Phone…", "9.1a The bar holds together" | 1440 → the full words; a planted wrap |
+| Phone (error) | no script → stacked under the wordmark, no hamburger | `headers.spec.mjs` "9.1a Phone…" (`javaScriptEnabled: false`) | scripted 390 → the menu button |
+| Ring | `]` Centre Nav with everything carried, the 180 ms settle; `[` back exactly | journey "9.1a (DW-214): `]` on Rail is Centre Nav…" | Rail before |
+| Home | `<h1>` on Home, a link elsewhere; the skip link first, landing on `#site-main` | `headers.spec.mjs` "9.1a Home…"; `agreement.test.ts` / `ad36.test.ts` `data-is` cases | Tab without the skip link stays in the header |
+| AC No script | every drop-down and More a `<details>`; Search and Portal asks render and do nothing | `headers.spec.mjs` "9.1a No script…" | the page's own inline script would void it |
+| AC Accessibility | one `<header>`, one `<nav aria-label>` (drawer open too); the 2 px accent ring at 2 px; axe zero | `headers.spec.mjs` "9.1a Accessibility…"; the render matrix | unfocused → no ring |
+| R-344 | both Clears offered when the count > 0, remembered included; they empty every record; the moon only on what is in force | journey "9.1a (R-344)…"; `dark-mode.test.ts`; `doc-edit.test.ts` "darkOverrideTally…" | left alone, `]` restores Surface and its moon |
+
 ## Questions for the owner
 
-All six were ruled option 1 by the owner on 2026-12-10, in his words *"1, 1, 1, 1, 1, 1 - All option 1 for all 6 ques"*. The spec builds each ruling.
+Questions 1–6 were ruled option 1 by the owner on 2026-12-10 at the Create, in his words *"1, 1, 1, 1, 1, 1 - All option 1 for all 6 ques"*; Question 7 was asked and ruled at Dev. The spec builds each ruling.
 
 ### Question 1 — This story is three stories. May I split it?
 
@@ -433,6 +490,28 @@ Rail and Centre Nav are the first pair where you can do this.
 2. **Warn on the Upgrade button anyway**, with a sentence you give me.
 
 **Ruled: option 1 (owner, 2026-12-10).** R-346: no line on A1's Upgrade; a stranger's paid sign-up on an invite-only site moves word for word to Story 10.14 (DW-305).
+
+### Question 7 — Under "reduce motion", should a shrinking header still shrink? (asked at Dev)
+
+**In plain English.** Some visitors set their computer to "reduce motion". When such a visitor scrolls down a page with a shrinking header (Rail on "On scroll: Shrink"), two of your documents disagreed: this spec said the header stays full height, still stuck to the top; the design export (A1 Headers spec, Motion) says it still shrinks, just instantly with no animation.
+
+**An example.** Priya has reduce-motion on and scrolls 200 px down an article. Option 1: the header snaps from 76 px to 56 px tall with no animation. Option 2: it stays 76 px tall at the top of her screen.
+
+1. **(RECOMMENDED) Shrink instantly.** Follow the design export and the module list: no animation, but the header still gets slimmer. The spec's line is corrected to say so.
+2. **Stay full height.** Follow the spec's line: under reduce-motion the header never shrinks, only sticks. Both headers' stylesheets get a reduce-motion rule.
+
+**Ruled: option 1 (owner, 2026-12-10).** R-347: under reduced motion a header still changes state, instantly; with no script it rests.
+
+### Question 8 — The new test photographs of the two headers (asked at Dev)
+
+**In plain English.** A private page showed the render-matrix photographs this story makes the baselines: Rail before and after (release 1 above each new picture, at 1440, 834 and 390, light and dark, three packs), Centre Nav's first photographs beside the A1-1 and A1-13 frames, and DW-330's new Background cases for A4 #13, A17 #1, A22 #1 and A24 #1. It also noted something already there before this story: on the test seed the dark wordmark is the light logo picture, because the seed sets no Dark logo.
+
+**An example.** If a later story moves Rail's search button by mistake, the matrix goes red against these photographs.
+
+1. **(RECOMMENDED) Approve.** Commit every new and changed photograph as the baselines (Rail, Centre Nav, the Background cases, A22 #1's one-pixel change from DW-436).
+2. **Reject.** Say what looks wrong; it is fixed and shown again before anything is committed.
+
+**Ruled: option 1 (owner, 2026-12-10).** The baselines are committed on their own, after the Dev commit (`docs/render-matrix.md` § The rebaseline rule).
 
 ## Owner's manual test
 

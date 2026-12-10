@@ -125,3 +125,9 @@ test('no shipped design is authored here: `packages/library/designs/` is untouch
     assert.equal(e.provisional, true, `${e.id} must say it is provisional, as every fixture and pilot does`)
   }
 })
+
+test('9.1a: a child whose Ghost item has left the navigation is named by the item\'s words, as A1\'s I/O matrix writes it', async () => {
+  const { orphanSentence } = await import('./lib/nav-children.ts')
+  assert.equal(orphanSentence('About', 1), 'About is no longer in your Ghost navigation, so its 1 child is not shown.')
+  assert.equal(orphanSentence('About', 2), 'About is no longer in your Ghost navigation, so its 2 children are not shown.')
+})

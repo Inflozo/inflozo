@@ -24,6 +24,9 @@ export type ModuleRow = {
   /** Story 5.15, R-175 — it changes the page on a timer or as the page scrolls, with nothing pressed, so a mount the
    *  editor holds still carries the PAUSED chip. REQUIRED, so a registry row without it is a compile error. */
   readonly movesByItself: boolean
+  /** Story 9.1a — the section root's attribute values under which a `movesByItself` module holds still on the site too
+   *  (header-scroll under a Static On scroll), so the editor marks no PAUSED chip there */
+  readonly stillWhen?: Readonly<Record<string, string>>
   /** Story 4.9 — the catalog's js keys this module writes; both emitters stamp each on its mount (S5) */
   readonly strings?: readonly string[]
 }
@@ -321,7 +324,14 @@ export const HBS_COMMENT = /\{\{~?!--[^]*?--~?\}\}|\{\{~?![^]*?\}\}/g
  *  by name, byte for byte (empty today; R-342, owner, 2026-12-10, opens it for `mode-toggle`'s head script alone, which
  *  Story 9.1a builds; a head script, so the door is the shell's only — review, 2026-10-08). A `<script` that never closes is a sentence.
  *  Returns sentences, each naming the file and the tag. */
-export function checkThemeScripts(files: Readonly<Record<string, string>>, inline: Readonly<Record<string, string>> = {}): string[] {
+/** STORY 9.1a (R-342, owner, 2026-12-10, DW-328) — THE ONE INLINE SCRIPT a theme may carry, NFR-2 (3)'s one exception: in
+ *  `default.hbs`'s head, before anything is drawn, it applies a visitor's saved Light or Dark (`mode-toggle`'s own key) to
+ *  `<html data-mode>`, so a page opens in the mode chosen with no flash of the other. The token block makes the owner's pin
+ *  win over it (R-239). Written only on a theme whose header has its Dark mode toggle On, on a project shipping both modes;
+ *  every other theme carries none. Storage refused or empty, it does nothing. */
+export const MODE_HEAD_SCRIPT = "(function(){try{var m=window.localStorage.getItem('site-mode');if(m==='dark'||m==='light')document.documentElement.setAttribute('data-mode',m)}catch(e){}})()"
+
+export function checkThemeScripts(files: Readonly<Record<string, string>>, inline: Readonly<Record<string, string>> = { 'mode-toggle': MODE_HEAD_SCRIPT }): string[] {
   const out: string[] = []
   const named = new Set(Object.values(inline).map((src) => `<script>${src}</script>`))
   const shown = (tag: string): string => JSON.stringify(tag.length > 80 ? `${tag.slice(0, 80)}…` : tag)

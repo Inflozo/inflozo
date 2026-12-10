@@ -7325,6 +7325,22 @@ invite-only site moves word for word to Story 10.14, which asks you for its word
   - ✅ DW-305 (owner Story 10.14);
   - ✅ `apps/web/lib/paywall.ts`' comment.
 
+**R-347 — Under reduced motion a header still changes state, instantly.** Story 9.1a's Dev, Question 7, ruled **option 1** (owner,
+2026-12-10): *"Shrink instantly (RECOMMENDED) — follow the design export and the module list: no animation, but the header still gets
+slimmer. The spec's line is corrected to say so."*
+
+- **Why it was a question.** Story 9.1a's I/O matrix (Scroll row) said "No script, or reduced motion: the resting bar, still sticky".
+  The export's A1 Headers spec §0 *Motion* says the opposite — "All of it is suppressed under `prefers-reduced-motion` — the states
+  still change, instantly" — and `header-scroll`'s registry row agrees (`animates: false`: its reduced-motion state is not its no-JS
+  state). The spec row had folded research §7's no-JS line into the reduced-motion case.
+- **The rule.** Under `prefers-reduced-motion: reduce` an A1 header plays no transition, and Sticky and Shrink still change state at
+  80 px, at once. With no script it rests, still `position: sticky`.
+- **Declined.** Option 2, holding the resting bar under reduced motion.
+- Targets:
+  - ✅ this entry;
+  - ✅ Story 9.1a's spec: the Scroll row, Question 7, the Spec Change Log;
+  - ✅ `tools/keyboard/headers.spec.mjs`' Scroll check asserts the instant shrink.
+
 ## B · Approved decisions superseded by this session
 
 Standing rule: D1–D39 were settled on 2026-08-24 and are not reopened — **except** where step 4a

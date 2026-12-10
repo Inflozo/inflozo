@@ -624,3 +624,44 @@ test('8.4 with the fixture library: a visible section\'s deleted image is missin
   // the control: none missing when every id has its row
   assert.deepEqual((await readPictures(assetsDb([row()], ALL_OBJECTS, []), { userId: OWNER, ids: new Map([[PIC, ['home.hbs']]]) })).missing, [])
 })
+
+/* STORY 9.1a (DW-422) — THE DEPLOY'S READING OF A PROJECT'S PICTURES, AS ONE RUN, over the first library design that holds a picture
+   of the customer's own: A1 #1 Rail's `logo`. The project tables and the owner's `assets` rows and bucket are faked together, and
+   `compileInputOf` runs whole: its docs reach `pictureIdsIn` (the logo is found), the row joins `reads.pictures` and moves
+   `inputsHash` (a replaced picture forces a fresh theme), the guard's `tooBig` is the verdict over the budget (and nothing comes
+   down past it), and after `loadPictures` the compile ships the picture under `assets/images/`. Each assertion fails with the wire
+   it reads taken out of `compileInputOf`. */
+test('9.1a (DW-422): compileInputOf over Rail with the owner\'s logo — the row read, the hash moved by a replacement, the guard\'s verdict, the files shipped', async () => {
+  const project = (logoRow: AssetRow, log: string[]) => {
+    const tables = fakeDb({
+      projects: { id: P, name: 'Harbour Notes', slug: 'harbour-notes', dark_enabled: true, posts_per_page: 9, style_pack: { preset: 'paper' }, language: 'en', rtl_ack_at: null },
+      sites: { id: S, url: 'https://ghost6.inflozo.com', ghost_version: '6.58.0', capability: 'full', site_settings: { members: true } },
+      project_templates: [{ template_key: 'site', doc: doc(at('a1/1', { content: { ...defaultContent(pilot('a1/1').contentSchema), logo: PIC } })) }],
+      custom_settings: [], translation_overrides: [], project_treatments: null, routes_config: null, custom_templates: [], deploys: [], project_site_bindings: null,
+    }, [])
+    const assets = assetsDb([logoRow], ALL_OBJECTS, log)
+    return { from: (t: string) => (t === 'assets' ? assets.from(t) : tables.from(t)), storage: assets.storage } as unknown as SupabaseClient
+  }
+  const log: string[] = []
+  const read = await compileInputOf({ projectId: P, siteId: S, userId: U }, project(row(), log))
+  assert.ok(read !== null)
+  // the docs reached pictureIdsIn, and the row joined the reads the staleness hash is made from
+  assert.deepEqual((read.reads as { pictures?: { id: string }[] }).pictures?.map((p) => p.id), [PIC], 'reads.pictures carries the logo\'s row')
+  const replaced = await compileInputOf({ projectId: P, siteId: S, userId: U }, project(row({ hash: 'fedcba98765432100123', renditions_version: 2 }), []))
+  assert.ok(replaced !== null)
+  assert.notEqual(inputsHash(read.reads, 'v'), inputsHash(replaced.reads, 'v'), 'a picture replaced under its id moves inputsHash')
+  // the guard: within the budget no verdict; past it, the verdict names the picture and nothing is downloaded
+  assert.equal(read.tooBig, null)
+  const bigLog: string[] = []
+  const big = await compileInputOf({ projectId: P, siteId: S, userId: U }, project(row({ display_name: 'Huge logo', bytes: THEME_BUDGET.zip + 1 }), bigLog))
+  assert.ok(big !== null && big.tooBig !== null, 'over the budget, tooBig is the guard\'s verdict')
+  await big.loadPictures()
+  assert.ok(!bigLog.some((l) => l.startsWith('download:')), 'and nothing came down past it')
+  // nothing comes down until a compile follows; then the theme carries the picture's files under assets/images/
+  assert.ok(!log.some((l) => l.startsWith('download:')), 'no download before loadPictures')
+  await read.loadPictures()
+  const theme = compileTheme(new JSDOM('<body></body>').window.document, read.input)
+  const shipped = Object.keys(theme.files).filter((f) => f.startsWith('assets/images/'))
+  assert.ok(shipped.includes('assets/images/0123456789abcdef.webp'), `the original ships: ${shipped.join(', ')}`)
+  assert.match(theme.files['partials/sections/site/header.hbs'] as string ?? Object.entries(theme.files).find(([f]) => f.startsWith('partials/sections/'))?.[1] as string, /\{\{asset "images\/0123456789abcdef/, 'the header reads it through {{asset}}')
+})

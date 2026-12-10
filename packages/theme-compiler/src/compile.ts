@@ -101,10 +101,10 @@
 import {
   bundle, byCategory, CARDS_JS_TAG, cardsCss, cardsCssVersion, cardsJs, cardsVersion, categoryOf, checkThemeJs, checkThemeScripts, COMPILE_TARGETS, compilesTo,
   CATALOG, CUSTOM_TARGET_RE, designedCards, englishStrings, excludedChunks, HBS_COMMENT, IMAGE_SIZES, isCompileTarget, isRouteTemplate, isSiteFooter, MAIN_JS_TAG, moduleUnion,
-  OWN_RULES_HEAD, ownCardsCss, PAGINATED_TARGETS, parseCardDesigns, PAYWALL_TARGET, PORTAL_PAGE, POST_HEADER, rootClassOf, ROUTE_TEMPLATE_TARGET, searchKeyRefusals, stripCssComments, targetContext,
+  MODE_HEAD_SCRIPT, OWN_RULES_HEAD, ownCardsCss, PAGINATED_TARGETS, parseCardDesigns, PAYWALL_TARGET, PORTAL_PAGE, POST_HEADER, rootClassOf, ROUTE_TEMPLATE_TARGET, searchKeyRefusals, stripCssComments, targetContext,
   templateKeyOfFile, translatableKeys,
 } from '@inflozo/library'
-import type { CardDesigns, IconLookup, Listed, ModuleSources, SectionRegistryEntry } from '@inflozo/library'
+import type { CardDesigns, IconLookup, Listed, ModuleSources, PropDef, SectionRegistryEntry } from '@inflozo/library'
 import { iconDrawing, TABLER_LICENSE } from '@inflozo/library/icons'
 import { DEFAULT_LANGUAGE, languageRefusal, scriptOf, type Script } from '@inflozo/library/languages'
 import { overrideRefusal } from '@inflozo/library/override'
@@ -113,7 +113,7 @@ import {
   BASE_CSS, BUILT_IN_PATH, BUNDLED_PICTURE_RE, bindingOf, bindingState, builtInSettings, checkChromeLiterals, checkSetting, customPath, darkHook, darkOverrideCss, designate,
   feedQuery, ghostEntry, ghostName, gscanInert, iconSvg, isDesigned, keyRefusal, markupProps, packTokensCss, pageTwoStack, renderTheme, resolveControls,
   PICTURE_EXT, pictureOf, RENDITION_KEYS, schemeClassChain, sectionKey, SETTING_ACCENT, SETTING_DARK_ACCENT, SETTING_DARK_LOGO, SETTING_WORDS, srcsetExpr, synthesize, U0, U1, USER_SETTING_CAP,
-  UserText, visibleFeed, bindingId,
+  UserText, visibleFeed, bindingId, menuDescription, navigationPartial,
 } from '@inflozo/section-runtime'
 import type {
   DocInstance, Pack, Picture, PlacedSection, ProjectDoc, RenderInput, RuntimeDocument, SettingGroup, SettingRow, SettingType, SynthesisLibrary, Visibility,
@@ -182,6 +182,10 @@ export type CompileInput = {
   /** a font-pool file's bytes, by its path under `packages/library/fonts/` (`files/<file>`, a family's `licenceFile`),
    *  read by the shell (AD-1): the core reads no file */
   fonts: (path: string) => Uint8Array
+  /** STORY 9.1a — the connected site's Ghost major (`reads.major`): Inflozo's own `partials/navigation.hbs` nests Ghost's
+   *  `+`/`-` prefixes with `split`, which gscan's v6 spec alone knows, so a theme for a Ghost 5 site — or one whose major is not
+   *  known — prints Ghost's flat list there instead (A1 spec §0·5) */
+  ghostMajor?: '5' | '6'
   /** `projects.dark_enabled`: false is Light-only — no section hook and no per-section dark rule (AD-30); since Story 7.11
    *  it also decides `color_scheme`'s start (`SCHEME_START`), and nothing else about the built-ins */
   darkEnabled: boolean
@@ -977,7 +981,9 @@ function customSettings(input: CompileInput, docs: readonly ProjectDoc[]): Custo
       const kind = state.state === 'deleted' ? 'settingDeleted' : state.state === 'hidden' ? 'settingHidden' : 'settingChanged'
       throw refuse(kind, SETTING_WORDS[state.state](name), { setting: name, ...(section === '' ? {} : { section }) })
     }
-    live.push({ row, binding, derived: { key: row.key, label: name, ...state.setting, group_name: row.group_name, visibility_condition: row.visibility_condition } })
+    // Story 9.1a (DW-416): a control setting reads the name the design's map carries it to — the root attribute it promotes
+    const bound = binding.kind === 'control' && state.control !== undefined ? { ...binding, controlKey: state.control } : binding
+    live.push({ row, binding: bound, derived: { key: row.key, label: name, ...state.setting, group_name: row.group_name, visibility_condition: row.visibility_condition } })
   }
   for (const l of live) if (l.derived.visibility_condition !== null && parked.has(l.derived.visibility_condition.key)) l.derived.visibility_condition = null
   const entries: Record<string, unknown> = {}
@@ -1200,6 +1206,9 @@ export function compileTheme(doc: RuntimeDocument, input: CompileInput): Compile
             controls: instance.controls,
             data: instance.data,
             ...(entry.dataBindings === undefined ? {} : { dataBindings: entry.dataBindings }),
+            // Story 9.1a — the menu's declaration, and whether a both-modes control can be on
+            ...(entry.navigation === undefined ? {} : { navigation: entry.navigation }),
+            bothModes: input.darkEnabled,
             visibility: instance.memberVisibility,
             assets,
             icons,
@@ -1243,6 +1252,21 @@ export function compileTheme(doc: RuntimeDocument, input: CompileInput): Compile
       if (had === undefined) repeatOwner.set(name, { id: p.entry.id, identity })
       tree[`partials/${name}.hbs`] = `${body}\n`
     }
+  }
+
+  // ── STORY 9.1a (R-111) — Inflozo's own menu: a placed header that declares `navigation` makes the theme's
+  // `partials/navigation.hbs`, which Ghost's `{{navigation}}` renders in place of its own default, site-wide. One header per
+  // site (a singleton), so the first visible one's description decides; with none, Ghost's own partial stands ──────────────
+  // Story 9.1a (R-342) — a header whose Dark mode toggle is On, on a project shipping both modes, carries the head script
+  const modeHead = input.darkEnabled && placed.some((p) => p.entry.js?.includes('mode-toggle') === true
+    && resolveControls({ controlSchema: p.entry.controlSchema, universals: p.entry.universals, bothModes: true }, p.instance.controls)['dark-toggle'] === 'on')
+  const header = placed.find((p) => p.entry.navigation !== undefined)
+  if (header !== undefined) {
+    const menu = menuDescription({ content: header.instance.content, data: header.instance.data, navigation: header.entry.navigation })
+    // the authored words and addresses go through the one UserText, so they are markers until the last pass, as every
+    // section's are: V1's check below tells them from typed English, and the substitution escapes them (AD-5)
+    const words: PropDef = { type: 'text', label: 'Menu' }
+    if (menu !== null) tree['partials/navigation.hbs'] = navigationPartial(menu, input.ghostMajor === '6' ? '6' : '5', (v, sink) => users.put('navigation', v, sink, words))
   }
 
   // ── partition: one file per distinct section, hoisted to shared/ when it is on two templates ──────────────────────────
@@ -1333,6 +1357,8 @@ export function compileTheme(doc: RuntimeDocument, input: CompileInput): Compile
     '    <meta charset="utf-8">',
     '    <meta name="viewport" content="width=device-width, initial-scale=1">',
     '    <title>{{meta_title}}</title>',
+    // Story 9.1a (R-342) — a visitor's saved mode, applied before the page is drawn: only where a header's switch is On
+    ...(modeHead ? [`    <script>${MODE_HEAD_SCRIPT}</script>`] : []),
     // Story 7.4: the preloads and the faces, each address one `{{asset}}` expression; the `<style>` holds `@font-face`
     // rules only and names no mode, so `screen.css` stays the one file whose style rules do (AD-30; since Story 7.11 the
     // pin's two class names appear in `<body>`'s Color scheme chain below, the signal those rules read)

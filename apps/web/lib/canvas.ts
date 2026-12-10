@@ -287,6 +287,12 @@ export function renderSection(
      *  would always answer `/`. Omitting it is exactly today's render: `/pilots`, the picker's cards and the ring's
      *  tiles pass none. */
     url?: string
+    /** Story 9.1a — false on a Light-only project (`projects.dark_enabled`): a control offered only where both modes ship
+     *  resolves to its default. Omitting it is exactly today's render */
+    bothModes?: boolean
+    /** Story 9.1a — the linked site's Ghost major: on 6 a header's menu nests Ghost's + and - as the compiled partial does
+     *  (R-111); unknown or 5, Ghost's list as it stands. Omitting it is the sample's flat menu, today's render */
+    major?: '5' | '6'
     /** Story 5.16a — THE PAGE'S OWN NUMBER, for `{page_number}` (R-182). Handed in for the same reason `url`
      *  is: the header renders at `default.hbs`, which answers no pagination of its own, so the editor tells
      *  every section of a page the one number the visitor sees. Omitting it is exactly today's render —
@@ -327,7 +333,7 @@ export function renderSection(
   },
 ): string {
   const ctx = o.live?.context ?? orbitWeekly.templateContext(o.target, o.feed, o.subject, o.perPage, o.visitor, o.lists)
-  const site = o.url === undefined ? ctx.site : { ...ctx.site, currentUrl: o.url }
+  const site = { ...ctx.site, ...(o.url === undefined ? {} : { currentUrl: o.url }), ...(o.major === undefined ? {} : { major: o.major }) }
   return withImages(renderCanvas(doc as unknown as RuntimeDocument, entry.html, {
     target: o.target,
     ...(o.listed === undefined ? {} : { listed: o.listed }),
@@ -338,6 +344,10 @@ export function renderSection(
     controls: state.controls,
     data: state.data,
     dataBindings: entry.dataBindings,
+    // Story 9.1a — the design's menu, drawn as Inflozo's own partial prints it; and, on a Light-only project, a control
+    // offered only where both modes ship resolves to its default (`bothModes`, handed by the editor)
+    ...(entry.navigation === undefined ? {} : { navigation: entry.navigation }),
+    ...(o.bothModes === undefined ? {} : { bothModes: o.bothModes }),
     getRows: shownRows(entry, state, o.live === undefined ? o.rows : o.live.rows),
     ghost: ctx.ghost,
     site,

@@ -123,3 +123,16 @@ test('R-205 — Theme settings\' Clear visits a section whose dark override is o
 // STORY 6.5's two source-text guards — the hook through the editor's paint and re-stamp, and /pilots' mode slice — were
 // deleted at Story 7.4: the keyboard gate's two `7.4 · DW-331` journeys (`tools/keyboard/journey.spec.mjs`) hold the same in a
 // browser, each behind its control, and the key both emitters hash is `sectionKey`'s (`page-two.test.ts`).
+
+test('Story 9.1a (R-344) — D6a says a section that only REMEMBERS a dark override, so its Clear is offered: the count it branches on is the tally\'s', async () => {
+  const { THEME_WORDS } = await import('./lib/theme-settings.ts')
+  // the control: nothing anywhere, and the Clear answers "Nothing to clear" (`n === 0` in theme-settings.tsx)
+  assert.equal(THEME_WORDS.darkTally({ carrying: 0, kept: 0 }), 'No sections carry a dark override')
+  assert.equal(THEME_WORDS.darkTally({ carrying: 2, kept: 0 }), '2 sections carry a dark override')
+  // the spec's own words for one remembered after `]` (the owner's test, step 9)
+  assert.equal(THEME_WORDS.darkTally({ carrying: 1, kept: 1 }), '1 section carries a dark override (1 kept for another design)')
+  const settings = readFileSync('app/(app)/app/(authed)/projects/[id]/settings/theme-settings.tsx', 'utf8')
+  assert.match(settings, /const carry = THEME_WORDS\.darkTally\(overriddenSections\)/, 'the row says the tally')
+  assert.match(settings, /const n = overriddenSections\.carrying/, 'and the Clear branches on the tally\'s count, remembered ones included')
+  assert.match(readFileSync('app/(app)/app/(authed)/projects/[id]/settings/(theme)/page.tsx', 'utf8'), /overriddenSections=\{darkOverrideTally\(/, 'which the page derives with `darkOverrideTally` (doc-edit.test.ts: remembered counted)')
+})

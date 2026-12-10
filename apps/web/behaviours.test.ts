@@ -2,7 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readdirSync } from 'node:fs'
 import { MODULES, moduleFunctionName } from '@inflozo/library'
-import { CANVAS_MODULES, movesByItself, startBehaviours } from './lib/behaviours.ts'
+import { CANVAS_MODULES, THEME_MODE_TOGGLE, canvasModeToggle, canvasStandIns, movesByItself, startBehaviours } from './lib/behaviours.ts'
+import { JSDOM } from 'jsdom'
 import type { ModuleContext } from '@inflozo/library/core'
 
 /* STORY 5.15 — the canvas's road to `core` (DW-136), asserted where `node --test` reaches it. `core` itself is
@@ -29,6 +30,11 @@ test('R-175 and DW-226: movesByItself reads the declaration through the grammar,
   // parts that wait for a press or a submit never carry the chip — the pilots' two, and a carousel's arrows
   for (const waits of ['nav-drawer', 'member-form', 'carousel']) assert.equal(movesByItself(waits, 390), false, waits)
   for (const bad of ['Marquee', 'marquee:0', 'no-such-module', 'core', '']) assert.equal(movesByItself(bad, 390), false, bad)
+  // Story 9.1a — `stillWhen`: a Static header's header-scroll never moves on the site; Shrink and Sticky do (the control)
+  const set = (onScroll: string) => ({ getAttribute: (a: string) => (a === 'data-on-scroll' ? onScroll : null) })
+  assert.equal(movesByItself('header-scroll', 1440, set('static')), false)
+  for (const moves of ['shrink', 'sticky']) assert.equal(movesByItself('header-scroll', 1440, set(moves)), true, moves)
+  assert.equal(movesByItself('marquee', 1440, set('static')), true, 'stillWhen is the row\'s own, never another module\'s')
 })
 
 /* THE DAY A MODULE FILE LANDS, THIS IS RED UNTIL THE CANVAS RUNS IT. The list is the directory — every `.js` file
@@ -40,8 +46,46 @@ test('every module file in packages/library/modules/ is imported into the canvas
   for (const file of files) {
     const name = file.slice(0, -'.js'.length)
     const fn = CANVAS_MODULES.find(([n]) => n === name)?.[1]
-    assert.equal(fn?.name, moduleFunctionName(name), `${file} exists and the canvas does not run it — import it into lib/behaviours.ts's FILES`)
+    // Story 9.1a: a named stand-in, with its reason in lib/behaviours.ts, is the one other thing the canvas may run
+    if (Object.hasOwn(canvasStandIns, name)) assert.equal(fn, canvasStandIns[name], `${name} runs its named stand-in on the canvas`)
+    else assert.equal(fn?.name, moduleFunctionName(name), `${file} exists and the canvas does not run it — import it into lib/behaviours.ts's FILES`)
   }
+})
+
+/* STORY 9.1a — the visitor's Dark mode switch on the canvas: a press changes neither the mode the editor set on the canvas's
+   <html> nor anything in the app origin's storage, while the button still shows the mode in force. The control: the theme's
+   own module, on the same page, does both — so the check can fail. */
+test('9.1a: the canvas\'s Dark mode switch shows the editor\'s mode and a press changes nothing — the theme\'s module, the control, would', () => {
+  const page = (dark: boolean) => {
+    // the app types jsdom narrowly (`server/deploy/jsdom.d.ts`); a page with an origin needs its options argument
+    const Page = JSDOM as unknown as new (html: string, options: { url: string }) => { window: unknown }
+    const dom = new Page(`<!doctype html><html data-mode="${dark ? 'dark' : 'light'}"><body><button type="button" aria-pressed="false">moon</button></body></html>`, { url: 'https://app.example/canvas' })
+    const win = dom.window as unknown as Window & typeof globalThis
+    win.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof win.matchMedia
+    const controller = new win.AbortController()
+    const ctx = { signal: controller.signal, t: () => '', observe: () => {}, reducedMotion: false } as unknown as ModuleContext
+    return { win, button: win.document.querySelector('button') as HTMLButtonElement, ctx, stop: () => controller.abort() }
+  }
+  const canvas = page(false)
+  canvasModeToggle(canvas.button, canvas.ctx)
+  assert.equal(canvas.button.getAttribute('aria-pressed'), 'false')
+  canvas.button.click()
+  assert.equal(canvas.win.document.documentElement.getAttribute('data-mode'), 'light', 'the editor\'s mode stays the editor\'s')
+  assert.equal(canvas.win.localStorage.length, 0, 'nothing is saved on the app\'s origin')
+  // the editor switching the canvas to Dark is shown at once
+  canvas.win.document.documentElement.setAttribute('data-mode', 'dark')
+  return new Promise<void>((done) => setTimeout(() => {
+    assert.equal(canvas.button.getAttribute('aria-pressed'), 'true')
+    canvas.stop()
+    // the control: the theme's own module on the same page flips the mode and saves the choice
+    const theme = page(false)
+    THEME_MODE_TOGGLE(theme.button, theme.ctx)
+    theme.button.click()
+    assert.equal(theme.win.document.documentElement.getAttribute('data-mode'), 'dark')
+    assert.equal(theme.win.localStorage.getItem('site-mode'), 'dark')
+    theme.stop()
+    done()
+  }, 0))
 })
 
 /* The one call of `core`, against a window that is only what `core` reaches for (`core.js:3-4`): R-174's rule that
@@ -49,7 +93,8 @@ test('every module file in packages/library/modules/ is imported into the canvas
 function page(declared: readonly string[]) {
   const els = declared.map((d) => {
     const classes = new Set<string>()
-    return { id: d, classes, getAttribute: () => d, classList: { add: (c: string) => classes.add(c), remove: (c: string) => classes.delete(c) } }
+    // Story 9.1a: `nav-drawer` is a real file now, and it reads its own parts first — a mount with none (this one) does nothing
+    return { id: d, classes, getAttribute: () => d, querySelector: () => null, ownerDocument: { defaultView: {} }, classList: { add: (c: string) => classes.add(c), remove: (c: string) => classes.delete(c) } }
   })
   const win = {
     AbortController,

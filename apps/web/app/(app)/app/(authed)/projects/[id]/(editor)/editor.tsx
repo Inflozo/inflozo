@@ -360,6 +360,13 @@ import type { Confirmed, SwitchAnswer } from '@/lib/site-switch'
 
 // `EMPTY_DOC`, the template count and AD-22's round trip are `lib/round-trip.ts`'s, where `node --test` reaches them.
 
+/** Story 9.1a — Ghost's navigation as the panel lists it: each item's words and stored address, anything else dropped */
+const navItemsOf = (raw: unknown): { label: string; url: string }[] =>
+  (Array.isArray(raw) ? raw : []).flatMap((i: unknown) => {
+    const r = typeof i === 'object' && i !== null ? (i as { label?: unknown; url?: unknown }) : {}
+    return typeof r.label === 'string' && typeof r.url === 'string' ? [{ label: r.label, url: r.url }] : []
+  })
+
 /** A panel's fold: focus moves to the toggle that replaced the pressed one. Layout-held, so a soft navigation between
  *  canvases keeps it; a typed address is a document load and starts unfolded. */
 function useFold() {
@@ -1397,6 +1404,12 @@ function EditorShell({
   }, [livePage, links, liveTick, searchKey, searching])
   /** the time zone the panel names under a date: the source's own */
   const zoneNow = livePage?.zone ?? timezone
+  /** Story 9.1a — the panel's menu items, memoised as `linksNow` is: a fresh array per render redrew the Controls panel
+   *  on every hover (5.23b's journeys) */
+  const navNow = useMemo(
+    () => navItemsOf(reads.current?.peek(SETTINGS)?.rows[0]?.['navigation'] ?? orbitWeekly.site().navigation),
+    [livePage, liveTick],
+  )
   /* ─── Story 5.14 — FR-D16's "LOOKED AT" RECORD, and the nudge that names what I have not looked at ──────────────
    *
    * PER CANVAS, keyed by `template_key` as `subjects` is, and stored in `project_template_prefs.member_states_viewed` —
@@ -3844,6 +3857,10 @@ function EditorShell({
         return renderSection(doc, entry, { ...i, content, controls: storedFor(entry, i, now.mode) }, {
           target: i.target, rows: own, feed, url, page: pageNumber, member: now.viewAs, visibility: i.memberVisibility, instance: themeHook(entry, i, i),
           assets, icons: lookup, editing: true, subject: sampleSubject, perPage: postsPerPage, visitor: now.viewAs, strings, lists: routeLists, listed,
+          // Story 9.1a — a Light-only project never draws a both-modes control (the visitor's Dark mode switch); and the
+          // linked site's major, so a header's menu nests Ghost's + and - on the canvas as the theme's partial does on Ghost 6
+          bothModes: darkEnabled,
+          ...(site?.major === undefined ? {} : { major: site.major }),
           live: live === null ? undefined : { context: live.contexts[i.target] as RenderContext, rows: own },
           secondary: secondary === undefined ? undefined : { query: secondary, rows: rowsFor(secondary, own?.[FEED_KEY]) },
         })
@@ -4774,11 +4791,28 @@ function EditorShell({
         }, () => {})
       }
     }
-    window.addEventListener('focus', look)
-    document.addEventListener('visibilitychange', look)
+    /* STORY 9.1a (DW-441) — ONCE PER RETURN to the tab or the window, never as focus moves between the canvas and the panel: the
+       canvas is a frame of this page, so a click into it blurs this window and a click back focuses it, with the page never left.
+       The page counts as left only when, after a blur, focus is in no frame of it (`hasFocus` is true while it is in the canvas),
+       or when the tab is hidden; the next return then looks once. */
+    let away = false
+    const leave = () => { window.setTimeout(() => { if (!document.hasFocus()) away = true }, 0) }
+    const back = () => {
+      if (!away || document.visibilityState !== 'visible') return
+      away = false
+      look()
+    }
+    const shown = () => {
+      if (document.visibilityState !== 'visible') away = true
+      else back()
+    }
+    window.addEventListener('blur', leave)
+    window.addEventListener('focus', back)
+    document.addEventListener('visibilitychange', shown)
     return () => {
-      window.removeEventListener('focus', look)
-      document.removeEventListener('visibilitychange', look)
+      window.removeEventListener('blur', leave)
+      window.removeEventListener('focus', back)
+      document.removeEventListener('visibilitychange', shown)
     }
   }, [])
   // the two canvases refuse a dropped file themselves (`wire`, `wireCards`); this is the editor's own page
@@ -5158,11 +5192,12 @@ function EditorShell({
               : (behaviours.current?.paused ?? [])
                   // DW-226 (Story 5.24e): at the DEVICE's width — a part declared to run only below a width never moves
                   // at or above it, so it is not paused there either; a device change repaints nothing, so it is a dependency
-                  .filter((el) => root.contains(el) && movesByItself(el.getAttribute('data-module') ?? '', device.width))
+                  // Story 9.1a: and as the section is set — a Static header's `header-scroll` never moves on the site
+                  .filter((el) => root.contains(el) && movesByItself(el.getAttribute('data-module') ?? '', device.width, root))
                   .map((el) => ({ el: el as HTMLElement, root })),
           ),
-    // `core`'s handle is replaced by every paint, which `paints` counts
-    [preview, hoveredRoot, selectedRoot, paints, device.width],
+    // `core`'s handle is replaced by every paint, which `paints` counts; a control stamped in place bumps `pinTick`
+    [preview, hoveredRoot, selectedRoot, paints, device.width, pinTick],
   )
   /** DW-229 (Story 5.24e): the selected section holds a part still — the chip is `aria-hidden` chrome, so the Controls
    *  panel SAYS it, once, for a screen reader (`PAUSED_SAID`) */
@@ -5499,7 +5534,9 @@ function EditorShell({
   const askClearDark = (row: Pick & { layerName: string }) => {
     const placed = latest.current.stack.find((i) => same(i, row))
     const entry_ = placed ? entries[placed.designId] : undefined
-    const count = placed && entry_ ? darkOverridesInForce(entry_, placed).length : 0
+    // R-344 (Story 9.1a): the settings in force, and every one this section keeps for a design it has left — Clear empties both
+    const kept = placed ? Object.values(placed.parkedControls).reduce((n, r) => n + Object.keys(r.darkOverrides).length, 0) : 0
+    const count = (placed && entry_ ? darkOverridesInForce(entry_, placed).length : 0) + kept
     if (count === 0) return
     setAskDark({ pick: { doc: row.doc, instanceId: row.instanceId }, name: row.layerName, count })
     requestAnimationFrame(() => openOnCancel(clearDark.current))
@@ -6820,6 +6857,13 @@ function EditorShell({
               // row, which then takes the focus. OUTSIDE the panel's `ReadOnly`: a source is a view (R-192).
               note={shortfallNote}
               images={imageSource}
+              // Story 9.1a — a header's drop-downs hang under Ghost's own menu items: the site's navigation once read, the
+              // sample's until then; its major decides whether Ghost's + and - nest (Ghost 6); its Admin holds the menu
+              bothModes={darkEnabled}
+              membersOff={members?.signup_access === 'none'}
+              navItems={navNow}
+              {...(site?.major === undefined ? {} : { ghostMajor: site.major })}
+              {...(site !== null && 'origin' in site ? { navAdminHref: `${site.origin}/ghost/#/settings/navigation` } : {})}
               sourceRows={chosenRows}
               // Story 5.19 — what P0·5's tag, writer and post pickers offer: the source in force's own rows
               lists={dataLists}

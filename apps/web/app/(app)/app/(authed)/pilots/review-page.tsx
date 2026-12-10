@@ -6,9 +6,10 @@ import { orbitWeekly } from '@inflozo/library'
 import { PRESETS } from '@inflozo/library/packs'
 import { imagePool, linkResources, referenceSwatches } from '@/lib/controls-review'
 import { carriesMemberVisibility, pilotRows, pilots } from '@/lib/pilots'
+import type { ImageSource } from '@/components/controls/image-picker'
 import { Review } from './review'
 
-export function PilotsPage({ canvasSrc }: { canvasSrc?: string }) {
+export function PilotsPage({ canvasSrc, images }: { canvasSrc?: string; images?: ImageSource }) {
   const entries = pilots()
   return (
     <Review
@@ -26,6 +27,7 @@ export function PilotsPage({ canvasSrc }: { canvasSrc?: string }) {
       pool={imagePool()}
       timezone={orbitWeekly.site().timezone}
       canvasSrc={canvasSrc}
+      {...(images === undefined ? {} : { images })}
     >
       <header className="flex max-w-[820px] flex-col gap-[6px]">
         <h1 className="font-display text-[30px] font-extrabold tracking-[-0.02em] text-ink">Pilots review</h1>

@@ -16,6 +16,7 @@
     "submitLabel": { "label": "Button text", "type": "text", "catalog": "member.signup_cta" },
     "noscriptNote": { "label": "Without JavaScript", "type": "text", "default": "Subscribing needs JavaScript. With it off, nothing happens." },
     "paidNote": { "label": "Note for paid members", "type": "text", "default": "Thank you for subscribing." },
+    "paidNoteShow": { "label": "Show for paid members", "type": "switch", "default": true },
     "note": { "label": "Note", "type": "text", "default": "Every directive, once." }
   }
 }

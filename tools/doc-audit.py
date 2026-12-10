@@ -424,6 +424,22 @@ DOCS = [
   'disabled) void the run; a value that does not hold writes nothing. Restores the previous theme and deletes the probe '
   "in a finally (restore_and_delete), reading both back. Run on the owner's in-session go, in the main session. Any "
   'argument prints its docstring and exits. Writes MEASUREMENTS.md §69 alone, replacing an earlier §69 of its own.'),
+ ('tools/probe/record-navigation-partial.py', 'tool', 'Navigation-partial recorder',
+  "Story 9.1a's recorder (R-111, AD-23, DW-231; standing rule 1, R-82): Inflozo's own partials/navigation.hbs, which the "
+  "compiler writes for a theme whose header declares navigation and which Ghost's {{navigation}} helper renders in place of its "
+  "default. Compiles through tools/pilot-theme.mjs's compileProject — the product's own compile — three probe themes of the "
+  "site doc's A1 #1 Rail alone: Nav children Authored in Inflozo (About holding Team, Team holding Alumni, and a child whose "
+  "words are markup and braces), From Ghost navigation for Ghost 6, and the CONTROL, that tree with the partial taken out so "
+  "Ghost's own default partial prints the same items; a fourth, From Ghost navigation for Ghost 5, is judged locally only and "
+  "must carry no split. Each carries §73's scaffold, new files only. LOCALLY first (and alone under LOCAL_ONLY=1, which reads "
+  "no key): both pinned gscans pass each tree with nothing to say. On T1, on the owner's go in the main session: reads the "
+  "active theme and the navigation setting to put back, sets a probe navigation (a + parent with two - children, one "
+  "-Long--form, About, and the busiest tag's archive), uploads and activates each theme in turn — the control first — and "
+  "reads /, the newest post, the tag's archive and its page 2, comparing the header's first <ul class=\"nav\"> with the "
+  "canvas's own markup for that page (menu.ts's menuDom over menuNodes). Void unless the control is Ghost's flat list with "
+  "its prefixes, unless each partial equals the canvas on every page, and unless the tag's page 2 marks nav-current-parent. "
+  "Puts the navigation and the theme back in a finally and reads both back. Any argument prints the docstring and exits. "
+  "Writes MEASUREMENTS §100."),
  ('tools/probe/record-theme-assembly.py', 'tool', 'Theme-assembly recorder',
   "Stories 7.1 to 7.8's recorder (standing rule 1, R-82): the five pilots compiled by compileTheme to the "
   "formatting contract, its own package.json included, every standard template synthesized where untouched, since "
@@ -1747,6 +1763,18 @@ DOCS = [
   "as the canvas's way draws the dark value, with dark from each input alone, and as the light value in light — at rest "
   'and with :hover / :focus-visible forced through CDP, no pointer. Controls (the media query, the inputs read back, '
   '--bg-page empty with the token block off, a pair that differs with the block withheld) void the run. Stores no count.'),
+ ('tools/keyboard/headers.spec.mjs', 'tool', 'A1\'s headers in Chromium',
+  "Story 9.1a's I/O matrix rows and its No script and Accessibility criteria that need a browser, in the keyboard gate's own "
+  'run: every A1 design drawn by the canvas emitter (which agreement.test.ts holds to the theme node for node) into the '
+  "canvas document, at a routed address, scripts truly off (javaScriptEnabled false, the page's own inline script the "
+  "control) or the theme's own main.js built by bundle(). More at 4 with seven items and with four; an empty menu; "
+  'self-signup off; no logo anywhere; Search at each value and Off; the Dark switch at 38 px, its name, aria-pressed and '
+  "the drawer row in sync; R-342's head script before the body; prefers-color-scheme with scripts off; the sticky bar "
+  'scrolled with scripts off and under reduced motion; the phone bar with ctaLabelShort; the skip link; every <details> '
+  'from the keyboard; one header and one labelled nav, the focus ring; Search on a phone (the 44 px trigger, Bar as the drawer\'s '
+  'row); and the bar holding together at 1440, 834 and 390 on the seed and the frame\'s four items — no two of logo, nav, '
+  'each action and the menu button meeting, all on one row, a planted overlap and wrap its controls. Each behind its control. '
+  'Stores no count.'),
  ('tools/keyboard/assets.spec.mjs', 'tool', 'The image library in Chromium',
   "Story 8.1's Review: the Assets page in the keyboard gate's own run, over /app/harness/assets with Supabase stood in for, so "
   'every push makes real images before it publishes. Every file sent is a WebP of its size, by the browser\'s own encoder and by '
@@ -1757,7 +1785,7 @@ DOCS = [
   'Story 5.9: one worker, no retries, no touch, and a refusal to load without KEYBOARD_BASE_URL — the harness the gate '
   'boots is the only thing this journey means anything against. Since Story 5.22 it runs floor.spec.mjs beside the '
   'journey and PINS the window at 1280 x 720, because below 1280 a fine pointer gets the compact editor (R-202); since '
-  'Story 6.5, mode.spec.mjs too, and since Story 8.1 assets.spec.mjs. Also '
+  'Story 6.5, mode.spec.mjs too, since Story 8.1 assets.spec.mjs, and since Story 9.1a headers.spec.mjs. Also '
   'covers tools/keyboard/test-results/, which is generated output.'),
  ('tools/matrix/playwright.config.mjs', 'tool', 'The render matrix runner configuration',
   'Story 4.11: the one place NFR-6(a)\'s numbers live — threshold 0.1, maxDiffPixelRatio 0.01, animations disabled, '

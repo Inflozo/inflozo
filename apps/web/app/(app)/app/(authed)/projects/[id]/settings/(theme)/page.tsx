@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { darkOverrideCount } from '@inflozo/section-runtime'
+import { darkOverrideTally } from '@inflozo/section-runtime'
 import { namesOf, templateKeyOf } from '@/lib/editor'
 import { siteAccentOf } from '@/lib/style-pack'
 import {
@@ -81,7 +81,8 @@ export default async function ThemeSettingsPage({ params, searchParams }: {
     <ThemeSettings
       projectId={id}
       darkEnabled={project.dark_enabled !== false}
-      overriddenSections={darkOverrideCount(Object.values(docs), (designId) => entries[designId])}
+      // Story 9.1a (R-344): remembered overrides counted too, and how many only remembered
+      overriddenSections={darkOverrideTally(Object.values(docs), (designId) => entries[designId])}
       postsPerPage={project.posts_per_page}
       basics={siteRead === null ? null : siteBasics(siteRead.data, siteAccentOf(siteRead.data?.site_settings))}
       settings={settings}

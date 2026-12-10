@@ -40,6 +40,7 @@
   --link-color: #232019;
   --link-decoration: underline #D96C3F;
   --tag-accent: var(--border-hairline);
+  color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -66,7 +67,9 @@
     --shadow-card: none;
     --link-color: #E0805A;
     --link-decoration: underline;
+    color-scheme: dark;
   }
+  :root:not([data-mode="light"]):not(:has(> body.scheme-light)) [data-logo-dark] { content: var(--logo-dark); }
 }
 
 :root:has(> body.scheme-dark), :root[data-mode="dark"]:not(:has(> body.scheme-light)) {
@@ -92,7 +95,10 @@
   --shadow-card: none;
   --link-color: #E0805A;
   --link-decoration: underline;
+  color-scheme: dark;
 }
+
+:root:has(> body.scheme-dark) [data-logo-dark], :root[data-mode="dark"]:not(:has(> body.scheme-light)) [data-logo-dark] { content: var(--logo-dark); }
 
 @media (max-width: 1023px) {
   :root {

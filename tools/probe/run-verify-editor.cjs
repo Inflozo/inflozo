@@ -50,6 +50,12 @@
 //   STEP134_PLANT=<email> T1_WRITES=1 …   # Story 7.35: step 134 as Deploy's plant, in a cut copy (steps 1–5 and 134): a NEW
 //                   address — "Joint gate", the five pilots linked to T1 with one collection, /interviews/, its Staff Access Token
 //                   stored and its Backup confirmed. NOTHING is uploaded to T1
+//   (Story 9.1a) step 135 runs on account A with no T1 write: A1's headers in the editor, every new control and panel piece;
+//                   its T1 half, under T1_WRITES=1, ships A's "Pilot sections" to T1, reads Rail there and puts T1 back
+//   STEP135_PLANT=<email> T1_WRITES=1 …   # Story 9.1a: step 135 as Deploy's plant, in a cut copy (steps 1–5 and 135): a NEW
+//                   address made Pro — T1 connected, its Staff Access Token stored and Backup confirmed; Harbour Notes and Field
+//                   Notes linked; harbour.jpg and lighthouse.jpg uploaded; Too big linked, its Rail's Logo a planted 46 MiB
+//                   "Huge logo" row. NOTHING is uploaded to T1
 //   STEP124_PLANT=<a email>,<b email> T1_WRITES=1 …   # Story 7.24: step 124 as Deploy's plant, in a cut copy (steps 1–5 and 124):
 //                   two NEW addresses — A's "Name test" shipped Deploy only (`inflozo-name-test` on T1, unused); B's "Name test" linked
 //                   to T1, nothing shipped, its staff token stored through Manage keys and its Backup confirmed — B's Destination
@@ -728,7 +734,7 @@ async function main() {
   const ids = []
   let browser = null
   let entitlementBack = null
-  // what a Deploy plant leaves on purpose (STEP120_PLANT, STEP121_PLANT, STEP122_PLANT, STEP123_PLANT, STEP124_PLANT, STEP126_PLANT, STEP127_PLANT, STEP128_PLANT, STEP129_PLANT, STEP130_PLANT, STEP131_PLANT, STEP132_PLANT, STEP133_PLANT, STEP134_PLANT), so the end-of-run counts expect it
+  // what a Deploy plant leaves on purpose (STEP120_PLANT, STEP121_PLANT, STEP122_PLANT, STEP123_PLANT, STEP124_PLANT, STEP126_PLANT, STEP127_PLANT, STEP128_PLANT, STEP129_PLANT, STEP130_PLANT, STEP131_PLANT, STEP132_PLANT, STEP133_PLANT, STEP134_PLANT, STEP135_PLANT), so the end-of-run counts expect it
   const plantKept = { users: 0, projects: 0 }
   try {
     // ── step 1 — the fixtures ──
@@ -22140,6 +22146,474 @@ async function main() {
         }
       }
       check('step 134 — the step\'s contexts recorded zero CSP violations', csp134.length === 0, JSON.stringify(csp134.slice(0, 3)))
+    }
+
+    /* ── step 135 — Story 9.1a: A1's HEADERS IN THE EDITOR, on account A's own "Pilot sections" (its site header is Rail) ──
+       Every new control and panel piece pressed on the deployed editor, each read off the canvas root it writes: the Actions group
+       (P0·4a) with its two cards (P0·4), Fit to width greying Nav items before More with its reason and the cap's sentence, the stepper
+       moving the fold, Search at Button (its note beside it), the Dark mode toggle (a Light + Dark project), Nav children in the Data
+       group, a child added under the first menu item becoming a <details> on the canvas, and `]` to Centre Nav and `[` back with every
+       value carried (R-205). NOTHING here writes to T1. The ship to T1 and the live page are the T1 half below. */
+    {
+      await clickOn(HEADER)
+      for (let g = 0; g < 16; g++) {
+        const c = controlsAside().locator('button[id][aria-expanded="false"]')
+        if ((await c.count()) === 0) break
+        await c.first().click()
+        await page.waitForTimeout(150)
+      }
+      const aside = controlsAside()
+      const pieces = {
+        actions: await aside.locator('[role="group"][aria-label="Actions"]').count(),
+        cards: await aside.locator('[data-member-action]').count(),
+        fit: await aside.locator('[role="switch"][id$="-control-fit-to-width"]').count(),
+        cap: await aside.getByText('This bar holds four before More.', { exact: true }).count(),
+        search: await aside.getByText("All three forms do one thing: open Ghost's own search. We draw the trigger; Ghost draws everything after the click.", { exact: true }).count(),
+        dark: await aside.locator('[role="switch"][id$="-control-dark-toggle"]').count(),
+        navChildren: await aside.getByText('Nav children', { exact: true }).count(),
+      }
+      check('step 135 — Rail\'s panel: the Actions group with two member-aware cards, Fit to width, the cap\'s sentence, Search\'s note, the Dark mode toggle on a Light + Dark project, and Nav children in Data',
+        pieces.actions === 1 && pieces.cards === 2 && pieces.fit === 1 && pieces.cap >= 1 && pieces.search === 1 && pieces.dark === 1 && pieces.navChildren >= 1, JSON.stringify(pieces))
+      await aside.getByRole('button', { name: 'More Nav items before More', exact: true }).click()
+      await page.waitForTimeout(250)
+      const folded = await attr(HEADER, 'data-nav-before-more')
+      await aside.locator('[role="switch"][id$="-control-fit-to-width"]').click()
+      await page.waitForTimeout(250)
+      const greyed = { value: await attr(HEADER, 'data-nav-before-more'), reason: await aside.getByText('Fit to width measures the bar, so a fixed number cannot also be in force.', { exact: true }).count() }
+      await aside.locator('[role="switch"][id$="-control-fit-to-width"]').click()
+      await page.waitForTimeout(250)
+      check('step 135 — the stepper moves the fold to 5; Fit to width greys it with its reason at the declared 4, and its stored 5 returns when Fit to width is off (P0-0)',
+        folded === '5' && greyed.value === '4' && greyed.reason >= 1 && (await attr(HEADER, 'data-nav-before-more')) === '5', JSON.stringify({ folded, greyed }))
+      await aside.getByRole('radiogroup', { name: 'Search' }).getByRole('radio', { name: 'Button' }).click()
+      await aside.locator('[role="switch"][id$="-control-dark-toggle"]').click()
+      await page.waitForTimeout(300)
+      check('step 135 — Search at Button and the Dark mode toggle On are stamped on the root',
+        (await attr(HEADER, 'data-search')) === 'button' && (await attr(HEADER, 'data-dark-toggle')) === 'on', JSON.stringify({ search: await attr(HEADER, 'data-search'), dark: await attr(HEADER, 'data-dark-toggle') }))
+      await aside.locator('[data-nav-authored] button[id*="-nav-add-"]').first().click()
+      await page.waitForTimeout(400)
+      const dropdowns = await canvasFrame().evaluate((n) => document.querySelectorAll('#canvas > *')[n].querySelectorAll('.a1-1__items details > summary').length, HEADER)
+      check('step 135 — a child added under the first menu item makes it a drop-down on the canvas, a native <details> (R-111)', dropdowns >= 1, String(dropdowns))
+      const free = aside.locator('[data-member-action="subscribe"]')
+      if ((await free.locator('button[aria-expanded]').getAttribute('aria-expanded')) !== 'true') await free.locator('button[aria-expanded]').click()
+      await free.getByRole('tab', { name: 'Free', exact: true }).click()
+      await free.getByRole('switch', { name: 'Show for free members', exact: true }).click()
+      await page.waitForTimeout(300)
+      check('step 135 — P0·4: the Subscribe card\'s Free tab turns its Show on', (await free.getByRole('switch', { name: 'Show for free members', exact: true }).getAttribute('aria-checked')) === 'true')
+      await page.locator('section[aria-label="Canvas"]').focus()
+      await page.keyboard.press(']')
+      await page.waitForTimeout(600)
+      const centre = await canvasFrame().evaluate((n) => { const r = document.querySelectorAll('#canvas > *')[n]; return { cls: r.className.split(' ')[0], search: r.getAttribute('data-search'), details: r.querySelectorAll('.a1-13__items details').length } }, HEADER)
+      await page.keyboard.press('[')
+      await page.waitForTimeout(600)
+      const rail = await canvasFrame().evaluate((n) => { const r = document.querySelectorAll('#canvas > *')[n]; return { cls: r.className.split(' ')[0], search: r.getAttribute('data-search'), fold: r.getAttribute('data-nav-before-more'), details: r.querySelectorAll('.a1-1__items details').length } }, HEADER)
+      check('step 135 — `]` is Centre Nav carrying Search and the drop-down, and `[` brings Rail back exactly as it was (FR-D19, R-205)',
+        centre.cls === 'a1-13' && centre.search === 'button' && centre.details >= 1 && rail.cls === 'a1-1' && rail.search === 'button' && rail.fold === '5' && rail.details >= 1, JSON.stringify({ centre, rail }))
+    }
+    if (process.env.T1_WRITES !== '1') {
+      note('step 135 — T1 half NOT RUN', 'it ships Rail to T1 and reads the live header (with STEP135_PLANT, it plants the owner\'s test instead): set T1_WRITES=1 on the owner\'s in-session go')
+    } else {
+      /* ── step 135's T1 HALF — Story 9.1a, WRITING TO T1 and to production, on the owner's in-session go worded for the whole run ──
+         Account A's "Pilot sections" as the editor half above left it — Rail with Search at Button, the Dark mode toggle On, the fold at
+         5, a child under the first menu item and Subscribe's Free Show on — shipped to T1, and T1 read as a visitor, apart from the app:
+         (a) the controls first: T1 wears Ghost's own theme (the fidelity lane's `AT_REST`) and holds no inflozo-pilot-sections* theme
+             nor any binding of that name at its address — the same guard refusing a theme in use and a name held — and its / carries
+             no Rail.
+         (b) the fixture: A's owed edits sent (⌘S, Synced), T1 connected as A through the wizard (any project the wizard made removed),
+             "Pilot sections" linked, its Backup confirmed and the staff token stored through Manage keys, so the first ship archives
+             T1's own theme (no B12b).
+         (c) Ship it: "Live!", no error, R-326's one warning and an empty quality verdict.
+         (d) T1's /: Rail one <header> holding one labelled <nav>, stamped as set; the wordmark an <h1> on Home and a link on a post;
+             the first menu item a <details> holding the authored child; Search Ghost's own trigger (`data-ghost-search`); sticky.
+         (e) the scripts: at 390 the menu button opens the drawer, the page behind it inert, and Escape shuts it onto the button; the
+             sun-and-moon stores the other mode and sets it, the head script sets it again on a reload before the page is drawn
+             (R-342), and the press back to the device's mode forgets it (R-343) — each from a state read first. Scripts off at 390:
+             the links listed with the <details> among them, and no menu button.
+         FINALLY, whatever failed: T1's own theme active and every inflozo-pilot-sections* theme deleted, read back; the project's objects
+         removed and T1 disconnected. A and its rows go with the walk's own `finally`.
+         `STEP135_PLANT=<email>` (with `T1_WRITES=1`, in a cut copy of steps 1–5 and this one) is Deploy's plant for the owner's test
+         instead, and uploads NOTHING to T1: a NEW address made Pro, T1 connected through the wizard with its staff token stored and its
+         Backup confirmed; Harbour Notes (Light + Dark) and Field Notes, bare and linked; harbour.jpg and lighthouse.jpg uploaded through
+         Assets from ~/Downloads/inflozo-images; and Too big, seeded and linked, its Rail's Logo a planted "Huge logo" row of 46 MiB
+         with no bytes stored (R-311's guard weighs the row, before any download), named through the app's own save. Keys are read
+         in-process by NAME and scrubbed; never printed, and no address is but the plant's. */
+      const imp135 = (f) => import(require('node:url').pathToFileURL(path.join(REPO, f)).href)
+      const [DEP135, CR135, PR135, AR135, FID135, SP135, PJ135, JR135] = await Promise.all([
+        imp135('apps/web/lib/deploy.ts'), imp135('apps/web/lib/connect-rule.ts'), imp135('apps/web/lib/probe-rule.ts'),
+        imp135('apps/web/server/ghost-admin/admin-rule.ts'), imp135('tools/fidelity/t1.mjs'), imp135('apps/web/lib/style-pack.ts'),
+        imp135('apps/web/lib/projects.ts'), imp135('apps/web/lib/journal.ts'),
+      ])
+      const W135 = DEP135.DEPLOY_WORDS
+      const until135 = async (read, test, ms) => {
+        const by = Date.now() + ms
+        for (;;) {
+          const v = await read()
+          if (test(v) || Date.now() > by) return v
+          await new Promise((r) => setTimeout(r, 500))
+        }
+      }
+      const ENV135 = {}
+      const NAMES135 = ['GHOST6_URL', 'GHOST6_ADMIN_API_KEY', 'GHOST6_CONTENT_API_KEY', 'GHOST6_STAFF_ACCESS_TOKEN']
+      for (const line of fs.readFileSync(path.join(REPO, 'tools/probe/.env'), 'utf8').split('\n')) {
+        const m = /^([A-Z0-9_]+)=(.*)$/.exec(line)
+        if (m && NAMES135.includes(m[1]) && m[2].trim()) ENV135[m[1]] = m[2].trim()
+      }
+      const missing135 = NAMES135.filter((k) => !ENV135[k])
+      if (missing135.length) throw new Error(`step 135: ${missing135.join(', ')} not in tools/probe/.env`)
+      const URL135 = CR135.normaliseSiteUrl(ENV135.GHOST6_URL)
+      const ORIGIN135 = new URL(ENV135.GHOST6_URL).origin
+      const PLANT135 = (process.env.STEP135_PLANT ?? '').trim().toLowerCase()
+      const STOP135 = Symbol('step 135 planted')
+      const SECRETS135 = [ENV135.GHOST6_ADMIN_API_KEY, ENV135.GHOST6_STAFF_ACCESS_TOKEN].flatMap((k) => [k, k.split(':')[1] ?? '']).concat([ENV135.GHOST6_CONTENT_API_KEY, SECRET ?? '']).filter((x) => x.length >= 8)
+      const said135 = (e) => SECRETS135.reduce((t, k) => t.split(k).join('<key>'), String(e?.message ?? e).split('\n')[0])
+
+      // ── T1, read (and put back) with the staff token, apart from the app ──
+      const staff135 = async (method, p, body) => {
+        const { url, init } = AR135.adminRequest({ credential: ENV135.GHOST6_STAFF_ACCESS_TOKEN, siteUrl: ENV135.GHOST6_URL, method, path: p, body, major: 6 })
+        const r = await fetch(url, { ...init, signal: AbortSignal.timeout(90_000) })
+        let parsed = null
+        try { parsed = JSON.parse(Buffer.from(await r.arrayBuffer()).toString('utf8')) } catch {}
+        return { ok: r.ok, status: r.status, body: parsed }
+      }
+      const themes135 = async () => {
+        const r = await staff135('GET', 'themes/').catch(() => null)
+        return r?.ok && Array.isArray(r.body?.themes) ? r.body.themes.map((t) => ({ name: t.name, active: t.active === true })) : null
+      }
+      const active135 = async () => (await themes135())?.find((t) => t.active)?.name ?? null
+
+      // ── production's rows ──
+      const row135 = async (p) => (await call('/rest/v1', p)).body?.[0] ?? null
+      const patch135 = async (p, fields) => {
+        const r = await call('/rest/v1', p, { method: 'PATCH', body: JSON.stringify(fields) })
+        if (![200, 204].includes(r.status)) throw new Error(`step 135: a row was not set (HTTP ${r.status})`)
+      }
+      const storage135 = { apikey: SECRET, Authorization: `Bearer ${SECRET}` }
+      const listed135 = (bucket, prefix) => fetch(`${SB}/storage/v1/object/list/${bucket}`, { method: 'POST', headers: { ...storage135, 'Content-Type': 'application/json' }, body: JSON.stringify({ prefix, limit: 100, offset: 0 }) })
+        .then((r) => r.json()).then((l) => (Array.isArray(l) ? l.filter((o) => typeof o?.name === 'string' && o.id !== null) : null)).catch(() => null)   // null: unread, which is not "none left"
+      const removeObject135 = (bucket, key) => fetch(`${SB}/storage/v1/object/${bucket}/${key}`, { method: 'DELETE', headers: storage135 }).then((r) => r.status).catch(() => 0)
+
+      /** T1 connected through the wizard as the account `pg` is signed in as (step 134's way): its site, Backup confirmed and the staff
+       *  token stored through Manage keys; any project the wizard made is removed, so the step's own projects are the only ones */
+      const connect135 = async (pg, uid) => {
+        const before = new Set(((await call('/rest/v1', `/projects?user_id=eq.${uid}&select=id`)).body ?? []).map((p) => p.id))
+        await pg.goto(at('/sites/connect?step=keys'), { waitUntil: 'load' })
+        await pg.locator('#s2b-api-url').fill(ENV135.GHOST6_URL)
+        await pg.locator('#s2b-admin-key').fill(ENV135.GHOST6_ADMIN_API_KEY)
+        await pg.locator('#s2b-content-key').fill(ENV135.GHOST6_CONTENT_API_KEY)
+        await pg.locator('form:has(#s2b-api-url) button[type="submit"]').click()
+        await pg.waitForURL((u) => !u.pathname.endsWith('/sites/connect'), { timeout: 60000 })
+        const use = pg.getByRole('button', { name: PR135.BRAND_COPY.use, exact: true })
+        if (await use.waitFor({ state: 'visible', timeout: 20000 }).then(() => true, () => false)) await use.click()
+        const sites = await until135(async () => (await call('/rest/v1', `/sites?user_id=eq.${uid}&url=eq.${encodeURIComponent(URL135)}&disconnected_at=is.null&select=id`)).body, (s) => Array.isArray(s) && s.length === 1, 45000)
+        const site = Array.isArray(sites) ? sites[0]?.id ?? null : null
+        if (site === null) throw new Error('step 135: T1 did not connect')
+        await pg.waitForTimeout(3000)   // the wizard's own project, if it makes one, lands with the site
+        for (const p of (await call('/rest/v1', `/projects?user_id=eq.${uid}&select=id`)).body ?? []) if (!before.has(p.id)) await call('/rest/v1', `/projects?id=eq.${p.id}`, { method: 'DELETE' })
+        await patch135(`/sites?id=eq.${site}`, { backup_confirmed_at: new Date().toISOString() })
+        await pg.goto(at(CR135.keysPath(site)), { waitUntil: 'load' })
+        await pg.locator('#keys-staff').fill(ENV135.GHOST6_STAFF_ACCESS_TOKEN)
+        await pg.locator('form:has(#keys-staff) button[type="submit"]').click()
+        const token = (await until135(() => row135(`/sites?id=eq.${site}&select=credentials_present`), (r) => r?.credentials_present?.staff === true, 45000))?.credentials_present?.staff === true
+        return { site, token }
+      }
+
+      // ── one ship through the wizard (step 134's `ship134`, on any page and project) ──
+      const wiz135 = (pg) => pg.evaluate(() => {
+        const d = document.querySelector('dialog[data-deploy-wizard]')
+        if (!d) return null
+        const box = d.querySelector('[data-check-rows]')
+        return { at: d.getAttribute('data-deploy-wizard'), reading: d.querySelector('#deploy-drift-reading') !== null, passes: box ? [...box.children].filter((c) => !c.hasAttribute('data-finding')).length : 0, title: d.querySelector('#deploy-title')?.textContent ?? null }
+      }).catch(() => null)
+      const lastJob135 = (project) => row135(`/deploy_jobs?project_id=eq.${project}&site_id=not.is.null&select=id,stage,error,deploy_id&order=started_at.desc&limit=1`)
+      const jobById135 = (id) => row135(`/deploy_jobs?id=eq.${id}&select=id,stage,error,deploy_id`)
+      const deploy135 = (id) => (id == null ? null : row135(`/deploys?id=eq.${id}&select=id,status,version,theme_name,gscan,quality`))
+      const moving135 = async (project) => {
+        const r = await call('/rest/v1', `/deploy_jobs?project_id=eq.${project}&stage=in.(${DEP135.MOVING.join(',')})&select=id&limit=1`).catch(() => null)
+        return !Array.isArray(r?.body) || r.body.length > 0
+      }
+      /** a press of one of the wizard's buttons that POSTs, once it is live; pressed once more where no POST went (step 131's two runs) */
+      const pressed135 = async (pg, project, selector) => {
+        const b = pg.locator(selector)
+        await b.waitFor({ state: 'visible', timeout: 30000 })
+        await until135(() => b.getAttribute('aria-disabled').catch(() => 'true'), (v) => v !== 'true', 60000)
+        const went = pg.waitForRequest((r) => r.method() === 'POST' && new URL(r.url()).pathname.endsWith(`/projects/${project}/deploy`), { timeout: 10000 }).then(() => true, () => false)
+        await b.click()
+        if (!(await went)) {
+          note(`step 135 — ${selector} sent nothing in 10 s, pressed once more`, JSON.stringify(await wiz135(pg)))
+          await b.click()
+        }
+      }
+      const ship135 = async (pg, project) => {
+        await pg.goto(at(`/projects/${project}`), { waitUntil: 'load' })
+        await pg.waitForFunction(() => document.querySelector('section[aria-label="Canvas"] iframe')?.dataset.painted === 'home', null, { timeout: 60000 })
+        await pg.locator('#editor-ship').click()
+        await until135(() => wiz135(pg), (w) => w?.at === 'destination', 20000)
+        const was = (await lastJob135(project))?.id ?? null
+        await pressed135(pg, project, '#deploy-run')
+        const pre = await until135(() => lastJob135(project), (j) => j !== null && j.id !== was && ['awaiting_ship', 'failed', 'cancelled'].includes(j.stage), 180000)
+        if (pre?.stage !== 'awaiting_ship' || pre.id === was) throw new Error(`step 135: the checks ended ${pre?.stage ?? 'unread'} (${JSON.stringify(pre?.error ?? null)})`)
+        await until135(() => wiz135(pg), (w) => w?.at === 'check' && !w.reading && w.passes > 0, 60000)
+        await pressed135(pg, project, '#deploy-ship')
+        const end = await until135(() => jobById135(pre.id), (j) => j?.stage === 'done' || j?.stage === 'failed', 300000)
+        const win = await until135(() => wiz135(pg), (w) => w?.at === 'live', 60000)
+        await pg.screenshot({ path: path.join(OUT, '135-live.png') }).catch(() => {})
+        return { end, win, row: await deploy135(end?.deploy_id) }
+      }
+      /** R-326: the one warning the gate allows, and an empty quality verdict (step 134's) */
+      const clean135 = (row) => row?.gscan?.blocked === false && row.gscan.errors.length === 0 && row.gscan.warnings.every((f) => f.code === 'page_switch_unused') &&
+        row.quality?.blocked === false && row.quality.errors.length === 0 && row.quality.warnings.length === 0
+
+      // ── T1 as a visitor sees it: a light device, reduced motion, each context closed in `finally` ──
+      const ctxs135 = []
+      const visitor135 = async (over = {}) => {
+        const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce', colorScheme: 'light', ...over })
+        ctxs135.push(ctx)
+        return ctx.newPage()
+      }
+      const go135 = (pg, p) => pg.goto(`${ORIGIN135}${p}${p.includes('?') ? '&' : '?'}walk135=${Date.now()}`, { waitUntil: 'load', timeout: 60000 }).then((r) => r?.status() ?? 0, () => 0)
+      /** Rail on the page, as the visitor got it: null where the page carries no Rail */
+      const rail135 = (pg) => pg.evaluate(() => {
+        const root = document.querySelector('.a1-1')
+        if (root === null) return null
+        const first = root.querySelector('.a1-1__items details')
+        return {
+          tag: root.tagName, navs: root.querySelectorAll('nav[aria-label]').length,
+          search: root.getAttribute('data-search'), toggle: root.getAttribute('data-dark-toggle'), fold: root.getAttribute('data-nav-before-more'),
+          h1: root.querySelectorAll('h1.a1-1__brand').length, link: root.querySelectorAll('a.a1-1__brand').length,
+          dropdown: first === null ? null : { summary: first.querySelector('summary')?.textContent.trim() ?? null, children: first.querySelectorAll('ul a[href]').length },
+          ghostSearch: root.querySelectorAll('[data-ghost-search]').length, position: getComputedStyle(root).position,
+          card: document.querySelector('.a17-1 a.a17-1__card')?.pathname ?? null,
+        }
+      }).catch(() => null)
+
+      const U135 = { id: PLANT135 ? null : ids[0], site: null, pg: PLANT135 ? null : page }
+      const usersBefore135 = (await users())?.length ?? null
+      const projectsBefore135 = await projectCount()
+      /** T1's own theme, set once the guard has passed: while it is null this step has written nothing to T1 and puts nothing back */
+      let prev135 = null
+      let theme135 = null
+      let planted135 = false
+      let base135 = null
+      const ours135 = (name) => base135 !== null && (name === base135 || name.startsWith(`${base135}-`))
+
+      try {
+        if (PLANT135) {
+          // ── THE PLANT: a NEW address, its files checked before anything is written ──
+          const FILES135 = path.join(require('node:os').homedir(), 'Downloads', 'inflozo-images')
+          const PHOTOS135 = ['harbour.jpg', 'lighthouse.jpg']
+          const absent = PHOTOS135.filter((f) => !fs.existsSync(path.join(FILES135, f)))
+          if (absent.length) throw new Error(`step 135: ${absent.join(', ')} not in ${FILES135}, so nothing was planted`)
+          const all = await users()
+          if (all === null) throw new Error('step 135: the user list is unreadable, so the plant cannot tell its address is new')
+          if (all.some((u) => (u.email ?? '').toLowerCase() === PLANT135)) throw new Error('step 135: the plant\'s address must be new, and it already has an account')
+          const made = await admin('/admin/users', { method: 'POST', body: JSON.stringify({ email: PLANT135, email_confirm: true }) })
+          U135.id = made.status === 200 ? made.body.id ?? null : null
+          if (!UUID.test(U135.id ?? '')) throw new Error('step 135: the plant\'s account was not made')
+          const pro = await call('/rest/v1', `/entitlements?user_id=eq.${U135.id}`, { method: 'PATCH', body: JSON.stringify({ state: 'pro_active' }) })
+          if (![200, 204].includes(pro.status)) throw new Error(`step 135: the plant was not made Pro (HTTP ${pro.status}) — three projects need it`)
+          const ctx = steadyRequests(await browser.newContext({ viewport: { width: 1440, height: 900 } }))
+          ctxs135.push(ctx)
+          U135.pg = steady(await ctx.newPage())
+          await U135.pg.goto(await magic(PLANT135), { waitUntil: 'load' })
+          const { site, token } = await connect135(U135.pg, U135.id)
+          U135.site = site
+
+          // harbour.jpg and lighthouse.jpg, through Assets' own Upload (plant-assets-85.mjs's way)
+          await U135.pg.goto(at('/assets'), { waitUntil: 'load' })
+          await U135.pg.waitForFunction(() => Object.keys(document.querySelector('#asset-files') ?? {}).some((k) => k.startsWith('__react')), null, { timeout: 30000 })
+          await U135.pg.locator('#asset-files').setInputFiles(PHOTOS135.map((f) => path.join(FILES135, f)))
+          const photos = await until135(async () => (await call('/rest/v1', `/assets?user_id=eq.${U135.id}&select=id,display_name`)).body, (rows) => Array.isArray(rows) && PHOTOS135.every((f) => rows.some((r) => r.display_name === f)), 180000)
+
+          // Harbour Notes (Light + Dark, the column's default) and Field Notes, bare as `createProject` makes them, and linked
+          const bare = async (name) => {
+            const r = await call('/rest/v1', '/projects', { method: 'POST', body: JSON.stringify({ user_id: U135.id, name, slug: PJ135.slugify(name), style_pack: SP135.defaultStylePack(), linked_site_id: site }) })
+            return r.status === 201 ? r.body[0]?.id ?? null : null
+          }
+          const harbour = await bare('Harbour Notes')
+          const field = await bare('Field Notes')
+          // Too big: the seed's Rail, linked, its Logo the planted 46 MiB row — no bytes stored, as R-311's guard weighs the row
+          const tooBig = (await seed({ email: PLANT135, name: 'Too big' }))?.id ?? null
+          if (tooBig === null) throw new Error('step 135: "Too big" was not seeded')
+          await patch135(`/projects?id=eq.${tooBig}`, { linked_site_id: site })
+          const object = `${U135.id}/huge-logo`
+          const huge = await call('/rest/v1', '/assets', { method: 'POST', body: JSON.stringify({ user_id: U135.id, path: object, display_name: 'Huge logo', bytes: 46 * 1024 * 1024, stored_bytes: 1, mime: 'image/webp', w: 1, h: 1, hash: require('node:crypto').createHash('sha256').update(`huge-logo-${stamp}`).digest('hex'), renditions: { original: object } }) })
+          const hugeId = huge.status === 201 ? huge.body[0]?.id ?? null : null
+          if (hugeId === null) throw new Error(`step 135: the "Huge logo" row was not planted (HTTP ${huge.status})`)
+          // named as the Logo through the app's own save, so the usage index is the code under test's
+          const siteDoc = (await row135(`/project_templates?project_id=eq.${tooBig}&template_key=eq.site&select=doc`))?.doc ?? null
+          const revision = (await row135(`/projects?id=eq.${tooBig}&select=revision`))?.revision
+          const rail = siteDoc?.instances.find((i) => i.designId === 'a1/1') ?? null
+          if (rail === null) throw new Error('step 135: "Too big" holds no Rail')
+          rail.content.logo = hugeId
+          const saved = await U135.pg.evaluate(async ({ url, body }) => {
+            const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+            return { status: r.status, applied: (await r.json().catch(() => null))?.applied === true }
+          }, { url: `${PREFIX}/projects/${tooBig}/sync`, body: { base: revision, docs: { site: siteDoc } } })
+          const logo = (await row135(`/project_templates?project_id=eq.${tooBig}&template_key=eq.site&select=doc`))?.doc?.instances.find((i) => i.designId === 'a1/1')?.content?.logo ?? null
+          const projects = (await call('/rest/v1', `/projects?user_id=eq.${U135.id}&select=id,name,linked_site_id,dark_enabled&order=name`)).body
+          const named = Array.isArray(projects) ? projects.map((p) => `${p.name}${p.linked_site_id === site ? '' : ' (not linked)'}${p.dark_enabled ? ' · Light + Dark' : ''}`) : null
+          const ok = check('step 135 — PLANT: Pro, T1 connected with its staff token stored and Backup confirmed; Harbour Notes, Field Notes and Too big linked to it; harbour.jpg and lighthouse.jpg in Assets; Too big\'s Rail naming the 46 MiB "Huge logo" through the app\'s own save',
+            token && harbour !== null && field !== null && Array.isArray(projects) && projects.length === 3 && projects.every((p) => p.linked_site_id === site) && projects.find((p) => p.name === 'Harbour Notes')?.dark_enabled === true &&
+              Array.isArray(photos) && PHOTOS135.every((f) => photos.some((r) => r.display_name === f)) && saved.status === 200 && saved.applied && logo === hugeId,
+            JSON.stringify({ token, projects: named, photos: Array.isArray(photos) ? photos.map((r) => r.display_name) : null, saved, logo: logo === hugeId }))
+          if (!ok) throw new Error('step 135: the plant did not hold')
+          planted135 = true
+          plantKept.users += 1
+          plantKept.projects += 3
+          note('step 135 — PLANT for the owner\'s test', `${PLANT135} (Pro) · Harbour Notes ${at(`/projects/${harbour}`)} · Field Notes ${at(`/projects/${field}`)} · Too big ${at(`/projects/${tooBig}`)} · all linked to ${ORIGIN135}, its Staff Access Token stored and Backup confirmed · harbour.jpg and lighthouse.jpg in Assets · NOTHING uploaded to T1`)
+          throw STOP135
+        }
+
+        // ── 135a — the controls: T1 at rest, and nothing of this project's there ──
+        const P135 = P
+        const slug = (await row135(`/projects?id=eq.${P135}&select=slug`))?.slug ?? null
+        if (typeof slug !== 'string') throw new Error('step 135: "Pilot sections" has no slug to read')
+        base135 = DEP135.themeNameFor({ slug, bound: null, held: [] })
+        const heldAtT1 = async () => {
+          const records = (await call('/rest/v1', `/sites?url=eq.${encodeURIComponent(URL135)}&select=id`)).body
+          if (!Array.isArray(records)) return null
+          if (records.length === 0) return []
+          const held = (await call('/rest/v1', `/project_site_bindings?site_id=in.(${records.map((r) => r.id).join(',')})&select=theme_name`)).body
+          return Array.isArray(held) ? held.map((b) => b.theme_name).filter(ours135).sort() : null
+        }
+        /** why T1 is not the step's to write to, or null (`AT_REST`, the fidelity lane's own rule; step 134's guard) */
+        const refusal = (themes, held) => {
+          if (themes === null || held === null) return 'its themes or the names held at its address could not be read'
+          const on = themes.find((t) => t.active)?.name ?? null
+          if (!FID135.AT_REST.includes(on)) return `it wears ${on ?? 'no theme it names'}, so it is in use`
+          const left = [...themes.map((t) => t.name).filter(ours135), ...held]
+          return left.length > 0 ? `${left.join(', ')} is already there` : null
+        }
+        const [start, held] = [await themes135(), await heldAtT1()]
+        const no = refusal(start, held)
+        const at0 = [{ name: 'casper', active: true }]
+        check(`step 135a — T1 at rest: ${start?.find((t) => t.active)?.name ?? 'unread'} on, no ${base135}* theme there nor any binding of that name; the control: the same guard refuses a theme in use and a name held`,
+          no === null && refusal(at0, []) === null && refusal([{ name: 'edition', active: true }], []) !== null && refusal(at0, [`${base135}-2`]) !== null,
+          JSON.stringify({ refused: no, themes: start?.map((t) => `${t.name}${t.active ? '*' : ''}`) ?? null, held }))
+        if (no !== null) throw new Error(`step 135: T1 is not the step's to write to — ${no}; ask the owner. Nothing was written`)
+        const guest = await visitor135()
+        const status0 = await go135(guest, '/')
+        const rail0 = await rail135(guest)
+        if (!check('step 135a — the control, before anything ships: T1\'s / answers 200 and carries no Rail', status0 === 200 && rail0 === null, JSON.stringify({ status: status0, rail: rail0 }))) throw new Error('step 135: T1 is not the ground the step stands on')
+
+        // ── 135b — the fixture: A's edits sent, T1 connected as A, "Pilot sections" linked ──
+        const synced = JR135.labelOf({ kind: 'rest', owed: false })
+        await page.locator('header').click({ position: { x: 2, y: 2 } }).catch(() => {})
+        await page.keyboard.press('ControlOrMeta+s')
+        const sent = await page.waitForFunction((s) => document.querySelector('#editor-save-state [data-sync-state]')?.getAttribute('data-sync-state') === s, synced, { timeout: 20000 }).then(() => true, () => false)
+        const { site, token } = await connect135(page, U135.id)
+        U135.site = site
+        await patch135(`/projects?id=eq.${P135}`, { linked_site_id: site })
+        theme135 = await productThemeName(DEP135, { projectId: P135, siteId: site, slug })
+        if (!check(`step 135b — the fixture: A's edits sent (⌘S, Synced), T1 connected through the wizard, "Pilot sections" linked (theme ${theme135}), the token stored through Manage keys and Backup confirmed`,
+          sent && token && theme135 === base135, JSON.stringify({ sent, token, theme135 }))) throw new Error('step 135: the fixture did not hold')
+
+        // ── 135c — Ship it ──
+        // T1 asked again: the fixture took a while, and a Fidelity run or a person may have started since
+        const now = await themes135()
+        const noNow = refusal(now, [])
+        if (noNow !== null) throw new Error(`step 135: T1 is not the step's to write to — ${noNow}. Nothing was written to it`)
+        prev135 = now.find((t) => t.active).name
+        const v1 = await ship135(page, P135)
+        check(`step 135c — Ship it: "${W135.liveTitle}", v1 live on T1 as ${theme135}, no error, the one warning R-326 allows and an empty quality verdict`,
+          v1.end?.stage === 'done' && v1.win?.at === 'live' && v1.win.title === W135.liveTitle && v1.row?.status === 'live' && v1.row.theme_name === theme135 && clean135(v1.row) && (await active135()) === theme135,
+          said135(JSON.stringify({ stage: v1.end?.stage ?? null, error: v1.end?.error ?? null, at: v1.win?.at ?? null, title: v1.win?.title ?? null, status: v1.row?.status ?? null, gscan: v1.row?.gscan?.warnings?.map((f) => f.code) ?? null, quality: v1.row?.quality?.warnings?.map((f) => f.code) ?? null })))
+        if (v1.row?.status !== 'live') throw new Error(`step 135: v1 ended ${v1.row?.status ?? 'unread'}`)
+        await page.keyboard.press('Escape').catch(() => {})
+
+        // ── 135d — T1's Home and a post, as a visitor got them ──
+        const home = await until135(async () => ({ status: await go135(guest, '/'), rail: await rail135(guest) }), (x) => x.status === 200 && x.rail !== null, 60000)
+        await guest.screenshot({ path: path.join(OUT, '135-t1-home.png') }).catch(() => {})
+        const r = home.rail
+        check('step 135d — T1\'s /: Rail one <header> holding one labelled <nav>, stamped as set (Search Button, the toggle On, the fold at 5), sticky, and Search Ghost\'s own trigger',
+          r !== null && r.tag === 'HEADER' && r.navs === 1 && r.search === 'button' && r.toggle === 'on' && r.fold === '5' && r.position === 'sticky' && r.ghostSearch >= 1, JSON.stringify(r))
+        check('step 135d — the menu partial: the first item a native <details> holding the child authored under it (R-111)', r?.dropdown !== null && r?.dropdown?.children >= 1, JSON.stringify(r?.dropdown ?? null))
+        const post = r?.card ? { status: await go135(guest, r.card), rail: await rail135(guest) } : null
+        check('step 135d — the wordmark is the <h1> on Home and a link on a post (`data-is`, `{{#is "home"}}`), the post\'s own the control',
+          r?.h1 === 1 && r.link === 0 && post?.status === 200 && post.rail?.h1 === 0 && post.rail?.link === 1, JSON.stringify({ home: r && [r.h1, r.link], post: post && { status: post.status, h1: post.rail?.h1, link: post.rail?.link } }))
+
+        // ── 135e — the scripts ──
+        const phone = await visitor135({ viewport: { width: 390, height: 844 } })
+        await go135(phone, '/')
+        const menu = phone.locator('.a1-1 .a1-1__menu')
+        const shut0 = { shown: await menu.isVisible().catch(() => false), expanded: await menu.getAttribute('aria-expanded').catch(() => null) }
+        await menu.focus()
+        await phone.keyboard.press('Enter')
+        const open = { expanded: await menu.getAttribute('aria-expanded').catch(() => null), inert: await phone.evaluate(() => document.querySelectorAll('[inert]').length).catch(() => 0) }
+        await phone.keyboard.press('Escape')
+        const shut = { expanded: await menu.getAttribute('aria-expanded').catch(() => null), focused: await menu.evaluate((b) => b.ownerDocument.activeElement === b).catch(() => false), inert: await phone.evaluate(() => document.querySelectorAll('[inert]').length).catch(() => -1) }
+        check('step 135e — at 390 the menu button opens the drawer (the page behind it inert), and Escape shuts it onto the button; shut at first, the control',
+          shut0.shown && shut0.expanded === 'false' && open.expanded === 'true' && open.inert > 0 && shut.expanded === 'false' && shut.focused && shut.inert === 0, JSON.stringify({ shut0, open, shut }))
+        const plain = await visitor135({ viewport: { width: 390, height: 844 }, javaScriptEnabled: false })
+        await go135(plain, '/')
+        const off = await plain.evaluate(() => {
+          const root = document.querySelector('.a1-1')
+          const shown = (s) => { const e = root?.querySelector(s); return e ? getComputedStyle(e).display !== 'none' : null }
+          return { menu: shown('.a1-1__menu'), nav: shown('.a1-1__nav'), details: root?.querySelectorAll('.a1-1__items details').length ?? 0 }
+        }).catch(() => null)
+        check('step 135e — scripts off at 390: the links listed with the <details> among them, and no menu button (the scripts-on read above is the control)',
+          off?.menu === false && off.nav === true && off.details >= 1 && shut0.shown, JSON.stringify(off))
+        const read = () => guest.evaluate(() => ({ mode: document.documentElement.getAttribute('data-mode'), stored: localStorage.getItem('site-mode'), pressed: document.querySelector('.a1-1 .a1-1__actions .a1-1__mode')?.getAttribute('aria-pressed') ?? null })).catch(() => null)
+        await go135(guest, '/')
+        const toggle = guest.locator('.a1-1 .a1-1__actions .a1-1__mode')
+        const before = await read()
+        await toggle.focus()
+        await guest.keyboard.press('Enter')
+        const dark = await read()
+        await go135(guest, '/')
+        const reloaded = await read()
+        await toggle.focus()
+        await guest.keyboard.press('Enter')
+        const back = await read()
+        check('step 135e — the sun-and-moon on a light device: a press stores and sets Dark, the head script sets it again on a reload (R-342), and the press back to the device\'s mode forgets it (R-343); nothing stored at first, the control',
+          before?.mode === null && before.stored === null && before.pressed === 'false' && dark?.mode === 'dark' && dark.stored === 'dark' && dark.pressed === 'true' &&
+            reloaded?.mode === 'dark' && reloaded.pressed === 'true' && back?.mode === null && back.stored === null && back.pressed === 'false',
+          JSON.stringify({ before, dark, reloaded, back }))
+      } catch (e) {
+        if (e !== STOP135) check('step 135 — the T1 half ran to its end', false, said135(e))
+      } finally {
+        for (const ctx of ctxs135) await ctx.close().catch(() => {})
+        if (planted135) {
+          note('step 135 — the plant is left in place', `${PLANT135} keeps T1's site record, its three projects and its pictures; T1 was not written to; the owner's test ships and puts T1 back, and the account goes at Done, its folder emptied first, on his go`)
+        } else {
+          if (!PLANT135) await until135(() => moving135(P), (m) => !m, 330000)
+          if (prev135 !== null) {
+            // T1 as found. Each part is tried whatever became of the one before it, and the reading back is the check
+            const part = (what, act) => act().catch((e) => note(`step 135 — finally: ${what} threw`, said135(e)))
+            await part('the theme', async () => { if ((await active135()) !== prev135) await staff135('PUT', `themes/${encodeURIComponent(prev135)}/activate/`) })
+            await part('the step\'s themes', async () => { for (const t of (await themes135()) ?? []) if (ours135(t.name)) await staff135('DELETE', `themes/${encodeURIComponent(t.name)}/`) })
+            const after = await themes135()
+            check(`step 135 — finally: T1 as found — ${prev135} active and every ${base135}* theme deleted, read back`,
+              after !== null && after.find((t) => t.active)?.name === prev135 && !after.some((t) => ours135(t.name)), JSON.stringify((after ?? []).map((t) => `${t.name}${t.active ? '*' : ''}`)))
+          }
+          const prefixes = PLANT135 ? [] : [P, `${P}/live`]
+          if (U135.id !== null && U135.site !== null) for (const o of (await listed135('site-snapshots', `${U135.id}/${U135.site}`)) ?? []) await removeObject135('site-snapshots', `${U135.id}/${U135.site}/${o.name}`)
+          for (const prefix of prefixes) for (const o of (await listed135(DEP135.ARTIFACT_BUCKET, prefix)) ?? []) await removeObject135(DEP135.ARTIFACT_BUCKET, `${prefix}/${o.name}`)
+          if (PLANT135 && U135.id !== null) {
+            // a failed plant's pictures: the folder emptied before its account goes (a cascade removes no bytes, AD-32)
+            for (const o of (await listed135('assets', U135.id)) ?? []) await removeObject135('assets', `${U135.id}/${o.name}`)
+          }
+          const siteRow = U135.site === null ? null : await row135(`/sites?id=eq.${U135.site}&select=disconnected_at`).catch(() => null)
+          if (siteRow !== null && siteRow.disconnected_at === null && U135.pg !== null) {
+            try {
+              await U135.pg.goto(at(`/sites/disconnect?site=${U135.site}`), { waitUntil: 'load' })
+              for (let press = 0; press < 2 && (await row135(`/sites?id=eq.${U135.site}&select=disconnected_at`))?.disconnected_at == null; press++) {
+                await U135.pg.locator('form').getByRole('button', { name: CR135.DISCONNECT.menu, exact: true }).first().click()
+                await until135(() => row135(`/sites?id=eq.${U135.site}&select=disconnected_at`), (row) => row?.disconnected_at != null, 15000)
+              }
+            } catch {}
+          }
+          const listings = await Promise.all([...(U135.id === null || U135.site === null ? [] : [listed135('site-snapshots', `${U135.id}/${U135.site}`)]), ...prefixes.map((p) => listed135(DEP135.ARTIFACT_BUCKET, p))])
+          const leftObjects = listings.includes(null) ? null : listings.flat().length
+          const disconnected = U135.site === null || (await row135(`/sites?id=eq.${U135.site}&select=disconnected_at`).catch(() => null))?.disconnected_at != null
+          // A goes with the walk's own `finally`; a failed plant's account goes here
+          const del = PLANT135 && U135.id !== null ? (await admin(`/admin/users/${U135.id}`, { method: 'DELETE', body: '{}' })).status : 200
+          const usersAfter = (await users())?.length ?? null
+          const projectsAfter = await projectCount()
+          check(`step 135 — finally: no object left under the project's prefixes, T1 disconnected, ${PLANT135 ? 'the failed plant\'s account deleted, ' : ''}users and projects counted back (A's own project stays until the walk's end)`,
+            leftObjects === 0 && disconnected && del === 200 && usersBefore135 !== null && usersAfter === usersBefore135 && projectsBefore135 !== null && projectsAfter === projectsBefore135,
+            `objects ${leftObjects ?? 'unread'}, disconnected ${disconnected}, HTTP ${del}, users ${usersBefore135} → ${usersAfter}, projects ${projectsBefore135} → ${projectsAfter}`)
+        }
+      }
     }
 
     // ── step 9 — the skeleton streams first ──

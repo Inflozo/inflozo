@@ -4452,7 +4452,12 @@ reason: Ghost hands a theme only page, pages, prev and next; the indicator is wh
 plain: The Rail header on the pilots page is the resting header with its member-aware actions. Its menus that open,
   search, the dark-mode switch, an uploaded logo (and a logo for dark backgrounds), the open drawer and the shrinking
   motion arrive with the Headers category.
-status: open
+status: done 2026-12-10 (Story 9.1a)
+story-9-1a: Story 9.1a's Dev (2026-12-10): Rail re-authored on Inflozo's own navigation partial with drop-downs (R-111), the owner's own `logo`
+  (`data-prop-attr="src:logo"`, over Ghost's logo and the wordmark), Shrink's motion (`header-scroll`), the phone drawer
+  (`nav-drawer`), Search and the Dark mode switch, and `"provisional"` dropped. On a dark ground the owner's `logoLight` is drawn in
+  place of `logo` (`PropDef.dark`, the `data-logo-dark` stamp, the token block's rule), else the site's Dark logo (7.11's stamp); and
+  the wordmark is the front page's `<h1>` and a link elsewhere (`data-is`, `{{#is "home"}}`), both held by `agreement.test.ts`.
 severity: medium
 origin: Story 4.10's pilot table, "Left" cell, confirmed and amended by the Dev run
 owner: Stories 9.1a (A1 — the content model, the stylesheet and designs #1 and #13), 9.2 (A1 — designs #5–8) and 7.3
@@ -4837,7 +4842,10 @@ plain: The Data group titles a feed's rows "Show" and "Order". A section that pu
   apart, and the reset box would read "Show and Show". And the settings the register files under Data for a
   category — "Nav children", "Fill with", "If the tag is empty", "When nothing matches" and the rest —
   change what Ghost returns, so they are query settings, never controls, and the Data group has no row for them yet.
-status: open
+status: open — the Nav children row is built; the rest is Story 9.2's
+story-9-1a: Story 9.1a's Dev (2026-12-10): a non-`{{#get}}` Data row exists — Nav children (`NAV_CHILDREN_WORDS`, `DataControl` `children`,
+  `data.navigation.children`), drawn by `DataGroup`. Naming several queries in one panel stays Story 9.2's (A1 #7, DW-165's own
+  owner line).
 severity: low
 origin: Story 4.10's Fix review (sweep 2, edge-case hunter) — `dataRows()` in
   `packages/section-runtime/src/controls.ts` titles every query's rows alike; `tools/check-snapshots.mjs` refuses such a
@@ -5194,7 +5202,9 @@ reason: E9 and E10 promise that every design ships, and a range written into a s
 plain: The design notes contradict each other about icons: whether the social icons in a header or a contact section are
   ones you pick or simply follow the platform Ghost names, and whether a stats design's icon has anywhere to be stored.
   The story that builds each of those categories has to ask you first, or it will guess.
-status: open
+status: done 2026-12-10 (Story 9.1a)
+story-9-1a: Ruled by R-345 (owner, 2026-12-10): every library design shows each platform's own logo from Ghost's social accounts, nothing
+  picked per row and no rows of Inflozo's own; A1's content model carries no social prop (`designs/a1/content.json`).
 severity: medium
 origin: Story 5.3's Create run (2026-09-17), the icon sweep over every category spec, each line read:
   - `A1 Headers - Spec.md:116` — A1·8's strip and A1·14's cluster make each social glyph "a P0·2 icon slot (defaults
@@ -6246,7 +6256,10 @@ reason: The honest fix is a validator rule — one `data-items-limit` per path, 
 
 ### DW-214: the swap's 180ms settle is drawn in the editor, where no ring exists yet, and not on `/controls`, where one does
 
-status: open
+status: open — the look is the owner's: step 8 of Story 9.1a's manual test
+story-9-1a: Story 9.1a's Dev (2026-12-10): A1 is the first shipped ring in the editor — the keyboard harness's site header is Rail,
+  and `journey.spec.mjs`' "9.1a (DW-214)" walks `]` to Centre Nav with the settle seen on the incoming header and gone within its fade,
+  and `[` back. What no machine proves is how the 180 ms fade looks: the owner approves it at step 8.
 severity: low
 origin: Story 5.11's Review (2026-09-20), Blind Hunter and Verification Gap reviewer.
 owner: Story 9.1a (A1 — the content model, the stylesheet and designs #1 and #13), whose criteria carry its requirement word
@@ -6679,7 +6692,12 @@ reason: the bundled post and page fixtures carry no URL of their own that a menu
 
 plain: On page 2 of a tag page, the live site marks that tag's menu item with a "parent" class a theme can style; the
   canvas never adds it. No design styles it today.
-status: open
+status: done 2026-12-10 (Story 9.1a; MEASUREMENTS §100)
+story-9-1a: `packages/ghost-shim/src/index.ts`'s `linkState` is Ghost's `buildLinkClasses` (`_urlMatch`, `_urlParentMatch` with its quirk), read
+  in Ghost 6.54.1's and 6.60.0's `handlebars/utils.js`; `navigationItems` and `menu.ts` draw `nav-current-parent` from it, and
+  `theme-compiler/src/navigation.test.ts` holds the canvas to the executed partial on an archive's page 2. Recorded on T1
+  (6.58.0) by `tools/probe/record-navigation-partial.py`, MEASUREMENTS §100: `nav-current-parent` on `/tag/craft/page/2/`, every
+  page read equal to the canvas node for node, and a `#` item current on `/` alone, under Ghost's default partial and Inflozo's.
 severity: low
 origin: Story 5.16's Dev (2026-09-22), read in `core/frontend/services/theme-engine/handlebars/utils.js:33-50, :63` on
   both majors (MEASUREMENTS §48 (c)): an item whose path is a prefix of the location gets `nav-current-parent`.
@@ -7256,7 +7274,9 @@ location: `apps/web/lib/canvas.ts` (`sitePage`) · `apps/web/lib/live-content.ts
 plain: Two things the code does are checked by the small tests but have not been watched on the live site: the little
   design tiles under a selected section drawing your own posts, and the line that says "Showing your newest 100
   posts" — which neither test site can show, because each holds 33 posts.
-status: open
+status: open — the step is written; it runs at Story 9.1a's Review, on production and T1
+story-9-1a: Story 9.1a's Dev (2026-12-10): `run-verify-live-content.cjs` selects the linked project's header (Rail) and reads its ring's
+  Centre Nav tile for the site's own title and first menu labels, never the sample's (DW-251). Written and syntax-checked, not run.
 severity: low
 origin: Story 5.18's code review (2026-09-24, Verification Gap). `run-verify-live-content.cjs` asserts the Section
   Picker's card shows the site's newest post but reads no ring tile; its capped-line check reduces to "absent" on
@@ -8156,7 +8176,10 @@ plain: Since Story 5.23 a section remembers each design's dark settings when you
   clear", and the moment a section goes back to its design, the dark override is there again. Clear itself removes the
   remembered ones too, but it is only offered while at least one override is in use. No customer can reach this today,
   because every shipped design has only one version.
-status: open
+status: done 2026-12-10 (Story 9.1a, R-344)
+story-9-1a: R-344 (owner, 2026-12-10): `darkOverrideTally` (`doc-edit.ts`) counts a section that only remembers a dark override; Theme settings
+  reads "1 section carries a dark override (1 kept for another design)"; the panel's Clear and the `⋯` Clear are offered whenever
+  the section holds one, and `clearDarkOverrides` empties every record's dark map (`doc-edit.test.ts`, Story 9.1a's row).
 severity: low
 origin: Story 5.23's Dev (2026-09-27), R-205. `clearDarkOverrides` now empties every record's dark map, and the
   project-level Clear visits a section through `holdsDarkOverride` (live or remembered). What OFFERS a clear still asks
@@ -9238,7 +9261,10 @@ resolution: Story 6.6's Dev (2026-10-05) — done as planned. `useBrand`'s `pain
 plain: When Epic 9 builds the small sun-and-moon button visitors press on your site, two things are still open: whether a
   page briefly shows the wrong mode before the button's script has run, and whether visitors get two choices (Light,
   Dark) or three (Light, Dark, follow my device).
-status: open
+status: done 2026-12-10 (Story 9.1a, R-342 and R-343)
+story-9-1a: R-342: `MODE_HEAD_SCRIPT` (`packages/library/src/modules.ts`) is the one inline head script, written in `default.hbs` only where a
+  header's Dark mode toggle is On on a both-modes project, and accepted by `checkThemeScripts`' door. R-343: `mode-toggle.js` has two
+  states, and a press that would save the device's own mode forgets the choice (`mode-toggle.test.mjs`).
 severity: medium
 origin: Story 6.5's Create (2026-10-05), read in `research-section-js-libraries.md` while stating what the module does
   under a pin (R-239)
@@ -9279,12 +9305,15 @@ plain: The photo check draws each design on its default background, and on Contr
   on a design's Surface or Contrast background could ship with every check green. Separately, a control that another
   control switches off could behave differently in the editor's Dark preview than on a visitor's dark page; no design
   does this today.
-status: open
+status: open — the photo half done 2026-12-10 (Story 9.1a: the cases built, their baselines approved by the owner at Dev, Question 8); the `disabledBy` half moves to Story 9.1b
+story-9-1a: Story 9.1a's Dev (2026-12-10): `tools/matrix/cases.mjs` photographs every Background value each design offers beyond its default,
+  under Paper, light and dark, at 1440 (`row.ground`, held by `cases.test.mjs`). Their first baselines are the mass rebaseline the
+  owner approves by sample (`docs/render-matrix.md`). The `disabledBy`-on-a-mode-scoped-control half stays asked when a design wants it.
 severity: medium
 origin: Story 6.5's Review (2026-10-05), the Verification Gap reviewer and the Acceptance Auditor
-owner: Story 9.1a (A1 — the content model, the stylesheet and designs #1 and #13), the first story that authors
-  designs against `mode-scoped-rule`, whose criteria carry this entry with its id.
-  *(R-341, owner, 2026-12-10: Story 9.1 split in three; was "Story 9.1".)*
+owner: Story 9.1b (A1 — designs #3 and #4), for the `disabledBy` half: #4 Overlay is the first design likely to grey a
+  control by its Background, and its card carries the ask (moved from Story 9.1a's Dev, 2026-12-10). The photo half was
+  Story 9.1a's. *(R-341, owner, 2026-12-10: Story 9.1 split in three; was "Story 9.1".)*
 location: `tools/matrix/cases.mjs` (`onContrast`, the default-controls cases) · `tools/keyboard/mode.spec.mjs` (its sweep
   compares the theme's way with the canvas's way, both drawn from the SAME stylesheet, so it has no oracle for which
   token a ground should carry) · `packages/library/src/validate.ts` (`disabledBy.control` may name a mode-scoped control)
@@ -11307,7 +11336,11 @@ reason: unreachable until a paywall design ships; its candidates are a different
 
 plain: When a future library release renames a design setting that a customer turned into a Ghost theme setting, that theme
   setting would stop driving the section until the customer binds it again.
-status: open
+status: done 2026-12-10 (Story 9.1a)
+story-9-1a: Story 9.1a's Dev (2026-12-10): `boundControl` (`custom-settings.ts`) walks a bound `controlKey` through the design's `migrations`;
+  `bindingState` reads the renamed control live (a dropped one is `changed`), and the compile promotes the name in force
+  (`custom-settings.test.ts`, red first); the panel's "In Ghost" tag finds a setting stored under the old name through the same
+  walk (`sidebar.tsx`' `promoteControl`).
 severity: low
 origin: Story 7.27b's Review (2026-11-30), the Edge Case Hunter. A custom setting's `bound_to` names a control by name
   (`{ kind: 'control', instanceId, controlKey }`, `packages/section-runtime/src/custom-settings.ts:289`); `migrateDoc` carries the
@@ -11418,7 +11451,10 @@ reason: the ruled rule is "below the lowest limit observed"; a host Inflozo cann
 plain: When you deploy, Inflozo finds the pictures your sections use, checks their size, downloads them and notes them, so that
   a replaced picture forces a fresh theme. Each of those steps has its own test. No test runs them together on a real project,
   because no section in the library can hold a picture of yours yet.
-status: open
+status: done 2026-12-10 (Story 9.1a)
+story-9-1a: `apps/web/deploy-input.test.ts`'s Story 9.1a row runs `compileInputOf` over Rail with the owner's logo: `reads.pictures` carries
+  the row and a replacement moves `inputsHash`, `tooBig` is the guard's verdict with nothing downloaded past it, and after
+  `loadPictures` the theme ships `assets/images/…` read through `{{asset}}`. Proven red with the `reads.pictures` wire removed.
 severity: medium
 origin: Story 7.29's Review (2026-12-01), the Verification Gap layer: in `compileInputOf` (`server/deploy/project-input.ts`), the
   docs handed to `pictureIdsIn` (`shipped`), the rows joining `reads` (`pictures`), the guard's `tooBig` and `loadPictures` are
@@ -11669,7 +11705,10 @@ reason: pushes are one at a time and minutes apart, every Deploy phase reads whi
 
 plain: On a shipped site in dark mode, the scroll bar at the edge of the page is still white on Windows and Linux, because the theme never tells the
   browser that the page is dark. Colours of the design itself are right.
-status: open
+status: done 2026-12-10 (Story 9.1a)
+story-9-1a: `packTokensCss` (`tokens.ts`) declares `color-scheme: light` on `:root` and `dark` under both dark conditions, on the canvas and in
+  the theme alike (`tokens.test.ts`'s Story 9.1a row). Pixels of the browser's own parts in dark may move: the matrix's run is the
+  mass rebaseline's.
 severity: low
 origin: Story 7.35's Review (2026-12-08), in the gate's picture of Home at Color scheme Dark; no file of the theme declares `color-scheme`.
 owner: Story 9.1a, which authors the `mode-toggle` module and its whole category on both modes, and whose card carries it with its id (R-195).
@@ -11773,7 +11812,10 @@ reason: nobody but the owner has an account before launch; the fixes (a per-obje
 plain: When you come back to an editor tab, Inflozo checks whether any image on the page was deleted meanwhile. That check also runs when you
   simply click from the page into the side panel, and twice when you switch back to the tab, so a project with images makes a small extra
   request on many clicks. Nothing is wrong on screen; it is wasted traffic.
-status: open
+status: done 2026-12-10 (Story 9.1a)
+story-9-1a: The editor's image look (`editor.tsx`) runs once per return: a blur counts as leaving only when focus is in no frame of the page
+  (`document.hasFocus()`), or the tab is hidden; focus moving between the canvas and the panel never looks. No automated row holds it
+  yet — the keyboard gate's journey is Story 9.1a's Review's.
 severity: low
 origin: Story 8.4's Review (2026-12-09), the blind and acceptance reviewers. `editor.tsx`'s look listens to the window's `focus` and to
   `visibilitychange`: a return to the tab fires both, and focus coming back from the canvas's iframe to the panel fires `focus` too. Only a

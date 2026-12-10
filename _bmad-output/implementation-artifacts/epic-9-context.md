@@ -157,6 +157,12 @@ Every site-wide chrome design ships: Headers & Navigation (A1), Announcement Bar
     - **R-344:** a dark override a section only remembers is counted ("1 kept for another design"), and Clear removes it.
     - **R-345:** social icons are the platform's own, from Ghost, in every library design. A1's and A16's content models carry no social prop.
     - **R-346:** A1's Upgrade carries no invite-only line. DW-305, a stranger's paid sign-up, moves to Story 10.14.
+  - **Story 9.1a's Dev (2026-12-10) — what later A1 stories reuse:**
+    - The menu: `design.json`'s `navigation` and `section-runtime/src/menu.ts` (one description; the compiler's `partials/navigation.hbs`; `CompileInput.ghostMajor`). Executed on Handlebars in `theme-compiler/src/navigation.test.ts`; T1's §100 is `tools/probe/record-navigation-partial.py`'s.
+    - The action record (`content.json`'s `actions`, the `switch` prop type, `data-show`) and P0·4's card (`apps/web/components/controls/member-action.tsx`).
+    - The control pieces `set`, `cap`, `standing`, `modes` (`docs/section-authoring.md` §2), and the Nav children Data row.
+    - The four modules `nav-drawer`, `header-scroll` (the root's own `--scrolled` class past 80 px), `accordion`, `mode-toggle` (key `site-mode`; `MODE_HEAD_SCRIPT` in `modules.ts`).
+    - `split` arrives in Ghost 6.5.0 (absent from 5.130.6's and 6.4.0's `core/frontend/helpers/`, read in the npm tarballs), so a Ghost 5 site has no `split` at render and its theme prints the flat list. gscan 4.49.7 refuses `split` in a template (GS005-TPL-ERR, executed) but never lints `partials/navigation.hbs`, which only `{{navigation}}` reaches — so the gate cannot catch a Ghost 6 partial on a Ghost 5 theme, and `ghostMajor` is what keeps it off one.
 - **Social glyphs (DW-178).** The owner rules before A1's social rows: do they follow Ghost's platform, or are they picked per row? Story 10.50 builds the same answer.
 - **Data group (from 5.19, R-195).**
   - 9.2: #6 uses single-post mode. #7 is the first design with several queries; it names each one (DW-165) and declares its cap.

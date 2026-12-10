@@ -9,6 +9,10 @@
 // document in a test or a compile. There is no ambient document for this package to reach.
 
 export { renderCanvas, renderTheme, checkBindings, checkChromeLiterals } from './core.ts'
+// Story 9.1a (R-111) — a header's menu: one description, the canvas's markup and the theme's partial
+export { menuDescription, menuDom, menuNodes, NAV_DATA_KEY, NAV_PARENT_RE, NAV_SOURCE_FIELD, NAV_SOURCES, navigationPartial } from './menu.ts'
+export type { MenuChild, MenuDescription, MenuLeaf, MenuNode, NavSource, UserTextDoor } from './menu.ts'
+export { linkState, navSlug } from '@inflozo/ghost-shim'
 export {
   RENDERED_DIRECTIVES,
   REFUSED_DIRECTIVES,
@@ -64,7 +68,7 @@ export { GROUND_LINKS, MODE_SELECTORS } from './tokens.ts'
 export { darkHook, darkOverrideCss, HOOK_RE, hookOf, sectionKey } from './dark-override.ts'
 export type { PlacedSection } from './dark-override.ts'
 // Story 7.11 — the pin's two class names, the dark built-ins' two custom properties and the site logo's stamp
-export { SCHEME_CLASS, SETTING_DARK_ACCENT, SETTING_DARK_LOGO, SITE_LOGO_ATTR } from './tokens.ts'
+export { LOGO_DARK_ATTR, SCHEME_CLASS, SETTING_DARK_ACCENT, SETTING_DARK_LOGO, SITE_LOGO_ATTR } from './tokens.ts'
 export type { Face, HardPair, Pack, PackMode, PackRole, TokenRow, TokenSource } from './tokens.ts'
 // Story 6.6 — and `stepToContrast`, the engine's own walk to 4.5:1: the brand seed (`apps/web/lib/pack-edit.ts`'s
 // `brandSeed`) makes a site's accent and its on-accent readable with it, in the browser as on the server
@@ -129,8 +133,11 @@ export {
   // Story 5.19 — P0·5's and D5c's sentences for the greyed Data rows, and where a secondary feed's values are stored
   DATA_WORDS,
   FEED_KEY,
+  // Story 9.1a — the Nav children row's words
+  NAV_CHILDREN_WORDS,
 } from './controls.ts'
 export type {
+  ActionModel,
   ControlEntry,
   ControlOption,
   ControlRow,
@@ -156,6 +163,8 @@ export {
   // DW-198 (Story 5.24e) — the project-level Clear, over every doc: only the docs that changed
   clearProject,
   darkOverrideCount,
+  // Story 9.1a (R-344) — D6a's count, remembered overrides included, and how many are only remembered
+  darkOverrideTally,
   // Story 5.23 (R-205) — a dark override held anywhere, remembered ones included: what the project-level Clear visits
   holdsDarkOverride,
   duplicateSection,
@@ -192,7 +201,7 @@ export {
   postsPerPage, PROMOTED_TYPE, RESERVED_SETTING_KEYS, SETTING_CAP, SETTING_WORDS, settingKey, settingOf, USER_SETTING_CAP,
   visibilityNql,
   // Story 7.10 — what a promotion IS: the binding's shapes and state, each kind's Ghost type and start, the reader
-  accentSettingOf, bindingId, bindingOf, bindingState, customPath, matchChain, PROMOTED_PROP_TYPE, propSettingOf, startOf,
+  accentSettingOf, bindingId, bindingOf, bindingState, boundControl, customPath, matchChain, PROMOTED_PROP_TYPE, propSettingOf, startOf,
   // Story 7.11 — the three dark built-ins: their rows and starts, their readers' paths, and the pin's body-class chain
   BUILT_IN_PATH, builtInSettings, SCHEME_OPTIONS, SCHEME_START, schemeClassChain,
 } from './custom-settings.ts'

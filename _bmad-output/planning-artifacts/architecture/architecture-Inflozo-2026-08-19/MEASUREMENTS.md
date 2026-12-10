@@ -9358,3 +9358,85 @@ The walk on the hosted project: 0 FAIL, 135 PASS; its two accounts, their rows a
   patches and checks (`71385b8a`): 0 FAIL, 143 PASS. The worker's file and the `.wasm` are served by Vercel with no
   policy, and the encoder ran.
 - **What this does NOT say.** Nothing about a real Safari (§98); and nothing about a file cut short in Safari or Firefox, which no one here has asked.
+
+## 100. Inflozo's own navigation partial on a real Ghost — Ghost's `+`/`-` prefixes nested on the server with `match`, `lookup` and `split`, children authored in Inflozo behind `match url`, `nav-current-parent` on an archive's page 2, and every page equal to the canvas; Ghost's own default partial as the control · T1 · 2026-12-10
+
+Recorded by `python3 tools/probe/record-navigation-partial.py` (Story 9.1a, R-111). T1 only (R-238); the Ghost 5 rendering is DW-326's, at Story 15.7.
+
+| Tree | Ghost | gscan | Errors / warnings |
+|---|---|---|---|
+| authored | 5 | 4.49.7 | 0 / 0 |
+| authored | 6 | 6.4.2 | 0 / 0 |
+| ghost | 6 | 6.4.2 | 0 / 0 |
+| ghost5 | 5 | 4.49.7 | 0 / 0 |
+| control | 5 | 4.49.7 | 0 / 0 |
+| control | 6 | 6.4.2 | 0 / 0 |
+
+T1's navigation for the run: `[{"label": "Home", "url": "/"}, {"label": "+Topics", "url": "#"}, {"label": "-Craft", "url": "/craft/"}, {"label": "-Long--form", "url": "/long-form/"}, {"label": "About", "url": "/about/"}, {"label": "Archive tag", "url": "/tag/craft/"}]`; the busiest tag `craft`. Put back byte for byte, and `casper` active again, every probe theme deleted.
+
+| Theme | Page | Read |
+|---|---|---|
+| control | `/` | flat, prefixes printed |
+| control | `/probe-gated-post/` | flat, prefixes printed |
+| control | `/tag/craft/` | flat, prefixes printed |
+| control | `/tag/craft/page/2/` | flat, prefixes printed |
+| authored | `/` | equal to the canvas |
+| authored | `/probe-gated-post/` | equal to the canvas |
+| authored | `/tag/craft/` | equal to the canvas |
+| authored | `/tag/craft/page/2/` | equal to the canvas |
+| ghost | `/` | equal to the canvas |
+| ghost | `/probe-gated-post/` | equal to the canvas |
+| ghost | `/tag/craft/` | equal to the canvas |
+| ghost | `/tag/craft/page/2/` | equal to the canvas |
+
+### What it means
+
+- **Ghost 6 nests `+` and `-` on the server.** `match` with `~^`, `lookup ../navigation @number` for the next item and `split` with its pieces printed one by one turned the flat list into a `<details>` drop-down with the prefixes gone, and `-Long--form` printed `Long-form` (split drops empty pieces). So research §2.1 row 29 — "Handlebars cannot strip a +/−/| label prefix server-side" — is false on Ghost 6, and the export's JavaScript-only ruling (D2) rested on it.
+- **The partial is what changed it**: the control, Ghost's own default partial over the same items, printed the flat list with the prefixes.
+- **Authored children are compiled in**, keyed by their parent's URL, two levels; a child's markup and braces printed as text.
+- **`nav-current-parent` is Ghost's `link_class`**, quirk included, and the canvas draws exactly those classes (DW-231).
+- **A `#` item is current on Home.** `+Topics`, whose url is `#`, carried `nav-current` on `/` and on no other page read, under Ghost's default partial and Inflozo's alike; the canvas draws the same.
+- **How it compared.** `posts_per_page` was 8 (the busiest tag's count less one, so its page 2 exists). Each page's menu and the canvas's were put through one DOM serialiser and compared node for node, as `agreement.test.ts` compares: the compiler writes a child's braces as `&#123;`, which the DOM serialises as `{` — the same node.
+- **What this does NOT say.** No Ghost 5 site rendered anything (R-238): the Ghost 5 tree, which prints the flat list, passed gscan 4.49.7 locally. The partials as uploaded:
+
+`authored`:
+
+```hbs
+<ul class="nav">
+  {{#foreach navigation}}
+    {{#match url "=" "/about/"}}
+      <li class="{{link_class for=(url) class=(concat "nav-" slug)}}"><details><summary>{{label}}</summary><ul><li><a href="/team/">Team</a><ul><li><a href="/alumni/">Alumni</a></li></ul></li><li><a href="/hostile/">&lt;b&gt;bold&lt;/b&gt; &#123;&#123;@site.title&#125;&#125;</a></li></ul></details></li>
+    {{else}}
+      <li class="{{link_class for=(url) class=(concat "nav-" slug)}}"><a href="{{url absolute="true"}}">{{label}}</a></li>
+    {{/match}}
+  {{/foreach}}
+</ul>
+```
+
+`ghost`:
+
+```hbs
+<ul class="nav">
+  {{#foreach navigation}}
+    {{#match label "~^" "+"}}
+      <li class="{{link_class for=(url) class=(concat "nav-" slug)}}"><details><summary>{{#split label separator="+"}}{{#foreach this}}{{#if @first}}{{else}}+{{/if}}{{this}}{{/foreach}}{{/split}}</summary><ul>{{#match (lookup (lookup ../navigation @number) "label") "~^" "-"}}{{else}}</ul></details></li>{{/match}}
+    {{else match label "~^" "-"}}
+      {{#if @first}}
+        {{#match (lookup (lookup ../navigation @number) "label") "~^" "-"}}
+          <li class="{{link_class for=(url) class=(concat "nav-" slug)}}"><details><summary>{{label}}</summary><ul>
+        {{else}}
+          <li class="{{link_class for=(url) class=(concat "nav-" slug)}}"><a href="{{url absolute="true"}}">{{label}}</a></li>
+        {{/match}}
+      {{else}}
+        <li class="{{link_class for=(url) class=(concat "nav-" slug)}}"><a href="{{url absolute="true"}}">{{#split label separator="-"}}{{#foreach this}}{{#if @first}}{{else}}-{{/if}}{{this}}{{/foreach}}{{/split}}</a></li>{{#match (lookup (lookup ../navigation @number) "label") "~^" "-"}}{{else}}</ul></details></li>{{/match}}
+      {{/if}}
+    {{else}}
+      {{#match (lookup (lookup ../navigation @number) "label") "~^" "-"}}
+        <li class="{{link_class for=(url) class=(concat "nav-" slug)}}"><details><summary>{{label}}</summary><ul>
+      {{else}}
+        <li class="{{link_class for=(url) class=(concat "nav-" slug)}}"><a href="{{url absolute="true"}}">{{label}}</a></li>
+      {{/match}}
+    {{/match}}
+  {{/foreach}}
+</ul>
+```

@@ -8,6 +8,7 @@
     "./icons": "./src/icons.ts",
     "./packs": "./src/packs.ts",
     "./core": "./modules/core.js",
+    "./modules/*": "./modules/*.js",
     "./override": "./src/override.ts",
     "./languages": "./src/languages.ts"
   },

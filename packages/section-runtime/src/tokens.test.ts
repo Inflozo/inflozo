@@ -255,8 +255,10 @@ test('Story 6.5 — the dark map appears exactly twice, under MODE_SELECTORS\' t
     // every head in the block, the media block's inner one included
     const heads = [...css.matchAll(/^\s*([^{}\n]+?)\s*\{/gm)].map((m) => (m[1] as string).trim())
     const named = heads.filter((h) => modeNamed.test(h))
-    assert.deepEqual(named, [`@media ${MODE_SELECTORS.media}`, MODE_SELECTORS.system, MODE_SELECTORS.explicit.join(', ')], `${name}: the mode-naming heads`)
-    for (const h of named) assert.ok(allowed.has(h), `${name}: ${h} is not one of MODE_SELECTORS'`)
+    // Story 9.1a: and the design's own dark-ground picture (A1's logoLight), under the same two conditions, built from them
+    const own = (conditions: readonly string[]) => conditions.map((c) => `${c} [data-logo-dark]`).join(', ')
+    assert.deepEqual(named, [`@media ${MODE_SELECTORS.media}`, MODE_SELECTORS.system, own([MODE_SELECTORS.system]), MODE_SELECTORS.explicit.join(', '), own(MODE_SELECTORS.explicit)], `${name}: the mode-naming heads`)
+    for (const h of named) assert.ok(allowed.has(h) || h === own([MODE_SELECTORS.system]) || h === own(MODE_SELECTORS.explicit), `${name}: ${h} is not one of MODE_SELECTORS'`)
     // the one map, twice: the inner system rule and the explicit rule declare exactly the per-mode set, the same values
     const declared = (head: string) => {
       const at = css.indexOf(`${head} {`)
@@ -502,8 +504,31 @@ test('Story 7.11 — the dark logo: one rule under each of MODE_SELECTORS\' two 
     assert.ok(css.includes(`\n\n${rule(MODE_SELECTORS.explicit)}\n\n`), `${name}: the explicit conditions' rule`)
     // the stamp is selected three times — once per condition — and every selector reaching it is one of those conditions
     assert.equal((css.match(new RegExp(`\\[${SITE_LOGO_ATTR}\\]`, 'g')) ?? []).length, 1 + MODE_SELECTORS.explicit.length, name)
-    assert.equal((css.match(/content:/g) ?? []).length, 2, `${name}: two rules`)
+    // two rules for the site's Dark logo, and (Story 9.1a) two for a design's own dark-ground picture
+    assert.equal((css.match(/content: var\(--setting-dark-logo\)/g) ?? []).length, 2, `${name}: two rules`)
     // no option, no rule: the canvas's block never names the stamp or either property
     assert.doesNotMatch(packTokensCss(pack), new RegExp(`${SITE_LOGO_ATTR}|${SETTING_DARK_ACCENT}|${SETTING_DARK_LOGO}`), name)
   }
+})
+
+test('Story 9.1a (DW-436) — a page declares its mode beside its tokens: color-scheme light on :root, dark under both dark conditions', () => {
+  const css = packTokensCss(REFERENCE_PACK)
+  const rootBlock = css.slice(0, css.indexOf('}'))
+  assert.match(rootBlock, /^:root \{[\s\S]*\n  color-scheme: light;$/m)
+  const media = css.slice(css.indexOf(`@media ${MODE_SELECTORS.media}`))
+  assert.match(media.slice(0, media.indexOf('\n}\n')), /color-scheme: dark;/, 'the device\'s dark, on Auto')
+  const explicit = css.slice(css.indexOf(MODE_SELECTORS.explicit.join(', ')))
+  assert.match(explicit.slice(0, explicit.indexOf('}')), /color-scheme: dark;/, 'the pin and the visitor\'s choice')
+  // the width bands redeclare widths alone, never a mode
+  for (const band of css.split('@media').slice(2)) if (!band.includes('prefers-color-scheme')) assert.doesNotMatch(band.slice(0, band.indexOf('}\n}')), /color-scheme/)
+})
+
+test('Story 9.1a — a design\'s own dark-ground picture is drawn by the token block under both dark conditions, canvas and theme alike', () => {
+  for (const css of [packTokensCss(REFERENCE_PACK), packTokensCss(REFERENCE_PACK, { darkSettings: true })]) {
+    assert.ok(css.includes(`${MODE_SELECTORS.system} [data-logo-dark]`), 'under the device\'s dark, on Auto')
+    for (const c of MODE_SELECTORS.explicit) assert.ok(css.includes(`${c} [data-logo-dark]`), c)
+    assert.match(css, /\[data-logo-dark\][^{]*\{ content: var\(--logo-dark\); \}/)
+  }
+  // the control: no light block names it, so a light page draws the picture's own src
+  assert.doesNotMatch(packTokensCss(REFERENCE_PACK).split('@media')[0], /data-logo-dark/)
 })

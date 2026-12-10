@@ -8,11 +8,12 @@ import { defaultContent, stampControls, storedFor } from '@inflozo/section-runti
 import type { ControlState, MemberState, RuntimeElement } from '@inflozo/section-runtime'
 import { loadIcons } from '@/components/controls/icon-picker'
 import type { LinkResources } from '@/components/controls/link-picker'
+import type { ImageSource } from '@/components/controls/image-picker'
 import { Sidebar, type Edit } from '@/components/controls/sidebar'
 import { slimScrollbar } from '@/components/kit/greyed'
 import { Segmented } from '@/components/kit/segmented'
 import { Select } from '@/components/kit/select'
-import { canvasAssets as assetsFor, canvasSrc as appCanvasSrc, mountSections, packed, renderSection, shownRows } from '@/lib/canvas'
+import { canvasAssets as assetsFor, canvasSrc as appCanvasSrc, imagesIn, mountSections, packed, renderSection, shownRows } from '@/lib/canvas'
 import { isApp } from '@/routing'
 
 /* THE PILOTS WORKSPACE — `/controls`' review (Story 4.5), fed the library's designs (Story 4.10's pilots first).
@@ -72,6 +73,7 @@ export function Review({
   pool,
   timezone,
   canvasSrc,
+  images,
   children,
 }: {
   entries: SectionRegistryEntry[]
@@ -88,6 +90,8 @@ export function Review({
   /** Story 7.4 — the canvas document's address: the app's `/canvas` unless handed one — the keyboard harness's own route
    *  (`harnessCanvasSrc`), so `/app/harness/pilots` paints with no session */
   canvasSrc?: string | undefined
+  /** Story 9.1a — the owner's image library for the Image Picker (`/controls`' own), absent on the keyboard harness's mount */
+  images?: ImageSource
   children?: ReactNode
 }) {
   const [id, setId] = useState(entries[0]?.id ?? '')
@@ -148,7 +152,8 @@ export function Review({
         feed: now.feed,
         member: now.member,
         visibility: memberVisibility[e.id] === true ? now.visibility : 'everyone',
-        assets: canvasAssets,
+        // Story 9.1a — an image the panel chose from the owner's library is drawn through the canvas route, as `/controls` does
+        assets: { ...canvasAssets, ...Object.fromEntries(imagesIn(s.content).map((id) => [id, `../canvas?image=${id}`])) },
         icons: lookup,
       }))
     } catch (error) {
@@ -287,6 +292,7 @@ export function Review({
             mode={mode}
             timezone={timezone}
             links={links}
+            {...(images === undefined ? {} : { images })}
             sourceRows={shown(entry, state)}
           />
         ) : null}

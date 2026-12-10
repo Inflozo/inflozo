@@ -3,11 +3,11 @@
 import Link from 'next/link'
 import { memo, Profiler, useId, useRef, useState, type ReactNode } from 'react'
 import {
-  darkOverridesInForce, editText, GROUP_LABELS, propSettingOf, resetChanges, resetControl, resetSection, setContent, setControl,
+  boundControl, darkOverridesInForce, editText, GROUP_LABELS, propSettingOf, resetChanges, resetControl, resetSection, setContent, setControl,
   setData, SETTING_WORDS, settingOf, sidebar,
 } from '@inflozo/section-runtime'
 import type { ControlEntry, ControlRow, ControlState, DataControl, DataRow, MemberState, Mode, PropRow, PropValue, SidebarGroupModel } from '@inflozo/section-runtime'
-import { orbitWeekly, placeholdersOffered } from '@inflozo/library'
+import { CATALOG, orbitWeekly, placeholdersOffered } from '@inflozo/library'
 import { Accordion } from '@/components/kit/accordion'
 import { Button } from '@/components/kit/button'
 import { closeOnBackdrop, openOnCancel, sheet, title } from '@/components/kit/dialog'
@@ -26,6 +26,8 @@ import { ImagePicker, type ImageSource } from './image-picker'
 import { ItemList } from './item-list'
 import { DataGroup, type DataLists } from './data-group'
 import { LinkPicker, type LinkResources } from './link-picker'
+import { MemberAction } from './member-action'
+import { NavChildren, type NavItem } from './nav-children'
 import { PlaceholderMenu } from './placeholder-menu'
 import { RichField } from './rich-field'
 import { limitSentence } from '@/lib/inline'
@@ -207,7 +209,17 @@ export type SidebarProps = {
   /** Story 7.16c — Routes & Templates' address, for the same link under a main feed its route's own `limit:` sizes. Absent, no link. */
   routesHref?: string
   /** Story 7.10 — the promote action and the "In Ghost" tag, by row. Absent, neither. */
-  promotion?: Promotion
+promotion?: Promotion
+  /** STORY 9.1a — false on a Light-only project: a control offered only where both modes ship (the visitor's Dark mode switch)
+   *  is absent, not greyed. Omitted, both modes ship */
+  bothModes?: boolean
+  /** STORY 9.1a — Ghost's primary navigation as the site holds it, for a header's drop-downs (P0·3); the linked site's Ghost
+   *  major, and where its navigation settings are in Ghost Admin */
+  navItems?: readonly NavItem[]
+  ghostMajor?: '5' | '6'
+  navAdminHref?: string
+  /** STORY 9.1a (P0·4) — members switched off in the connected Ghost: each action card is one Label + Link, and says why */
+  membersOff?: boolean
 }
 
 const slug = (s: string) => s.replace(/[^a-zA-Z0-9]+/g, '-')
@@ -242,6 +254,10 @@ function ControlField({
           A row head holds the label, the value, this badge and the reset arrow, and the printed words pushed a long
           control label to wrap. UX-DR8 is met the way `DESIGN.md:534-536` provides for where the layout cannot hold
           a word — which two words beside a 12px chip in a 280px panel is. */}
+      {/* Story 9.1a — a standing control's tag, where the frame draws it: straight after the label (A1-1's "ALL HEADERS") */}
+      {row.standing !== undefined ? (
+        <span data-standing className="shrink-0 rounded-[4px] border border-line px-1 font-mono text-[9px] leading-[normal] text-ink-soft">{row.standing}</span>
+      ) : null}
       {row.moon ? <MoonBadge /> : null}
       {promote}
       {row.changed ? (
@@ -321,6 +337,18 @@ const Absent = ({ note }: { note: string }) => (
   </div>
 )
 
+/** Story 9.1a — a group's rows with each labelled set's consecutive toggles gathered into one list, in the engine's order */
+function inSets<R extends { kind: string }>(rows: readonly R[]): (R | R[])[] {
+  const out: (R | R[])[] = []
+  for (const r of rows) {
+    const set = r.kind === 'control' ? (r as unknown as ControlRow).set : undefined
+    const last = out[out.length - 1]
+    if (set !== undefined && Array.isArray(last) && (last[0] as unknown as ControlRow).set === set) last.push(r)
+    else out.push(set === undefined ? r : [r])
+  }
+  return out
+}
+
 /** "Per row, Meta and Tag" — the changed rows, in the panel's order. */
 const inWords = (words: readonly string[]) =>
   words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`
@@ -340,7 +368,9 @@ const AUDIENCE: readonly { value: MemberState; label: string }[] = [
    the section kept by value, every handler of fixed identity — so a hover, a move or another section's edit leaves it
    alone, and a change to THIS section redraws it in the render that commits it (FR-F4). React's `<Profiler>` inside
    counts its renders for the keyboard gate (`lib/renders.ts`). */
-export const Sidebar = memo(function Sidebar({ entry, state, onChange, visibility, swatches, timezone, links, images, sourceRows, lists = SAMPLE_LISTS, mode, onClearDark, page, shownPage, siteWide, readOnly = false, note, settingsHref, routesHref, promotion }: SidebarProps) {
+export const Sidebar = memo(function Sidebar({ entry: given, state, onChange, visibility, swatches, timezone, links, images, sourceRows, lists = SAMPLE_LISTS, mode, onClearDark, page, shownPage, siteWide, readOnly = false, note, settingsHref, routesHref, promotion, bothModes, navItems = [], ghostMajor, navAdminHref, membersOff = false }: SidebarProps) {
+  // Story 9.1a — the project's modes reach the engine through the entry, so the panel, its edits and its resets agree
+  const entry: ControlEntry = bothModes === undefined ? given : { ...given, bothModes }
   const base = useId()
   const [open, setOpen] = useState<Readonly<Record<string, boolean>>>({})
   const [floor, setFloor] = useState<{ path: string; sentence: string } | null>(null)
@@ -353,7 +383,9 @@ export const Sidebar = memo(function Sidebar({ entry, state, onChange, visibilit
   const changes = resetChanges(entry, state)
   /** R-133's count, and the engine's ONE definition of "carries an override" — the same one the moon reads */
   const overridden = darkOverridesInForce(entry, state)
-  if (nothingToClear && overridden.length > 0) setNothingToClear(false)
+  /** R-344 (Story 9.1a): a dark override this section only REMEMBERS for a design it has left — Clear removes it too */
+  const remembered = Object.keys(state.darkOverrides ?? {}).length > 0 || Object.values(state.parkedControls ?? {}).some((r) => Object.keys(r.darkOverrides).length > 0)
+  if (nothingToClear && (overridden.length > 0 || remembered)) setNothingToClear(false)
   // a change from anywhere — an edit, the canvas, an undo, one landing before the next frame — takes the line with it
   // for good, so undoing back to nothing changed never announces it again unasked
   if (nothingToReset && changes.length > 0) setNothingToReset(false)
@@ -375,21 +407,43 @@ export const Sidebar = memo(function Sidebar({ entry, state, onChange, visibilit
   const promoteControl = (row: ControlRow, id: string): ReactNode => {
     if (promotion === undefined) return null
     const def = entry.controlSchema.find((c) => c.name === row.name)
-    const key = promotion.bound.controls[row.name]
+    // Story 9.1a (DW-416) — a setting stored against a control the design's map renamed is this row's too
+    const migrations = (given as { migrations?: Parameters<typeof boundControl>[1] }).migrations
+    const key = promotion.bound.controls[row.name] ?? Object.entries(promotion.bound.controls).find(([stored]) => stored !== row.name && boundControl(stored, migrations) === row.name)?.[1]
     if (key === undefined && (!promotion.offer || row.universal || def === undefined || settingOf(def, def.default) === null)) return null
     return <PromoteAside id={id} label={row.label} settingKey={key} href={promotion.href('control', row.name)} full={promotion.full} readOnly={readOnly} />
   }
   const control = (row: ControlRow) => (
-    <ControlField
-      key={`control-${row.name}`}
-      // a kind in every id: A22's Blurb setting and its Blurb text field share one name, and now one accordion
-      id={`${base}-control-${row.name}`}
-      row={row}
-      swatches={swatches[mode]}
-      onValue={(value) => commit(setControl(entry, state, row.name, value, mode), 'control')}
-      onReset={() => commit(resetControl(entry, state, row.name, mode), 'control')}
-      promote={promoteControl(row, `${base}-control-${row.name}`)}
-    />
+    <div key={`control-${row.name}`} className="flex flex-col gap-2">
+      <ControlField
+        // a kind in every id: A22's Blurb setting and its Blurb text field share one name, and now one accordion
+        id={`${base}-control-${row.name}`}
+        row={row}
+        swatches={swatches[mode]}
+        onValue={(value) => commit(setControl(entry, state, row.name, value, mode), 'control')}
+        onReset={() => commit(resetControl(entry, state, row.name, mode), 'control')}
+        promote={promoteControl(row, `${base}-control-${row.name}`)}
+      />
+      {/* Story 9.1a — a stepper's cap, with its reason (Part A·A5) — under the greyed reason too, as A1-1's panel draws the two —
+          and a row's own note (Search's) */}
+      {row.cap !== undefined ? <HelperCaption>{row.cap}</HelperCaption> : null}
+      {/* a word between ** is the frame's bold (the Dark mode toggle's "Site colour scheme **Auto** — …") */}
+      {row.note !== undefined ? <HelperCaption>{row.note.split('**').map((part, i) => (i % 2 === 1 ? <strong key={i} className="font-semibold">{part}</strong> : part))}</HelperCaption> : null}
+      {/* Story 9.1a — P0·4's card, opened by its Actions toggle; off, the slot renders nothing and the card's record is kept */}
+      {row.action !== undefined && row.value === 'on' ? (
+        <MemberAction
+          id={`${base}-action-${row.name}`}
+          action={row.action}
+          membersOff={membersOff}
+          readOnly={readOnly}
+          wordsOf={(p) => textOf(p.value) || (p.def.catalog === undefined ? '' : CATALOG.keys[p.def.catalog]?.en ?? '')}
+          onShow={(p, on) => commit(setContent(entry, state, p.path, on), 'content')}
+          links={links}
+          onLabel={(p, words) => commit(setContent(entry, state, p.path, editText(p.value as PropValue, words)), 'content')}
+          onLink={(p, link) => commit(setContent(entry, state, p.path, link), 'content')}
+        />
+      ) : null}
+    </div>
   )
 
   /** One content editor, by the prop's type. Items reuse it, so an item edits the way the section does.
@@ -532,6 +586,29 @@ export const Sidebar = memo(function Sidebar({ entry, state, onChange, visibilit
     </div>
   )
 
+  /* Story 9.1a — a header's drop-downs (P0·3), at the head of Content: authored here, or Ghost's own rows read-only, by the
+     Data group's Nav children row */
+  const navSource = (state.data?.['navigation'] as { children?: unknown } | undefined)?.children === 'ghost' ? 'ghost' : 'authored'
+  const childrenPath = entry.navigation?.children
+  const childrenDef = childrenPath === undefined ? undefined : entry.contentSchema[childrenPath]
+  const navChildren = childrenPath === undefined || childrenDef === undefined ? null : (
+    <ReadOnly key="nav-children" on={readOnly}>
+      <NavChildren
+        id={`${base}-nav-children`}
+        items={navItems}
+        source={navSource}
+        value={state.content?.[childrenPath]}
+        {...(ghostMajor === undefined ? {} : { major: ghostMajor })}
+        {...(navAdminHref === undefined ? {} : { adminHref: navAdminHref })}
+        links={links}
+        {...(childrenDef.atMin === undefined ? {} : { floorSentence: childrenDef.atMin })}
+        floor={floor?.path === childrenPath ? floor.sentence : null}
+        onFloor={(sentence) => setFloor({ path: childrenPath, sentence })}
+        onChange={(next) => commit(setContent(entry, state, childrenPath, next), 'content')}
+      />
+    </ReadOnly>
+  )
+
   // Section Settings is drawn for that one row even where the design declares nothing else for it, first, as
   // `SIDEBAR_GROUPS` orders the panel (R-113)
   const groups: SidebarGroupModel[] =
@@ -578,7 +655,14 @@ export const Sidebar = memo(function Sidebar({ entry, state, onChange, visibilit
             >
               <div className="flex flex-col gap-3 pb-3 pt-1">
                 {group.id === 'settings' ? <ReadOnly on={readOnly}>{audience}</ReadOnly> : null}
-                {rows.map(draw)}
+                {group.id === 'content' ? navChildren : null}
+                {inSets(rows).map((part) => (Array.isArray(part) ? (
+                  // Story 9.1a (P0·4a, A1 spec §0·9) — a labelled group: its name above its switches, one decision with parts
+                  <div key={`set-${(part[0] as ControlRow).set}`} role="group" aria-label={(part[0] as ControlRow).set} className="flex flex-col gap-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-ink-soft">{(part[0] as ControlRow).set}</span>
+                    {part.map(draw)}
+                  </div>
+                ) : draw(part)))}
                 {/* a query's rows are only ever Data's, drawn as one list per query */}
                 <ReadOnly on={readOnly}>{data(rows.filter((r): r is DataRow => r.kind === 'data'))}</ReadOnly>
                 {group.absent.map((note) => <Absent key={note} note={note} />)}
@@ -637,7 +721,8 @@ export const Sidebar = memo(function Sidebar({ entry, state, onChange, visibilit
             <button
               type="button"
               onClick={() => {
-                if (overridden.length > 0) return onClearDark()
+                // R-344: offered whenever this section holds a dark override, in force or kept for another design
+                if (overridden.length > 0 || remembered) return onClearDark()
                 setNothingToClear(false)
                 requestAnimationFrame(() => setNothingToClear(true))
               }}

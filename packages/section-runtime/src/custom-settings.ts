@@ -24,7 +24,7 @@
 // switch or a choice ships (`matchChain`); and every sentence the compiler throws. The compiler, Theme settings and the
 // editor all import it.
 
-import { CONTROL_VALUE_RE, valueWords, type ControlDef, type ControlType, type PropDef, type PropType } from '@inflozo/library'
+import { CONTROL_VALUE_RE, migratePair, valueWords, type ControlDef, type ControlMigration, type ControlType, type PropDef, type PropType } from '@inflozo/library'
 import { getPath, markupProps, resolveControls, type ControlEntry } from './controls.ts'
 import type { DocInstance } from './doc-schema.ts'
 import { plainText } from './marks.ts'
@@ -312,7 +312,8 @@ export const bindingId = (b: Binding): string =>
  *  picture its `image`; a link, a date, an icon and a list never (Ghost has no such setting). Keyed by every prop type, as
  *  `PROMOTED_TYPE` is, so a new one is a compile error here. */
 export const PROMOTED_PROP_TYPE: Readonly<Record<PropType, SettingType | null>> = {
-  text: 'text', richtext: 'text', image: 'image', url: null, icon: null, date: null, array: null,
+  // Story 9.1a — a switch is P0·4's Show for one audience, decided per reader on the server, never a site owner's setting
+  text: 'text', richtext: 'text', image: 'image', url: null, icon: null, date: null, array: null, switch: null,
 }
 
 /** What a content prop becomes in Ghost at its value, or null where it is never promoted: a type Ghost has no setting for,
@@ -332,7 +333,14 @@ export const accentSettingOf = (pack: AccentOf): Pick<SettingRow, 'type' | 'opti
   ({ type: 'color', options: null, default_value: pack.light.accent })
 
 /** What a holder's design is read for: its controls, its props, its markup (which props it prints) and its name. */
-export type HolderEntry = Pick<ControlEntry, 'controlSchema' | 'contentSchema' | 'html' | 'universals'> & { name: string }
+export type HolderEntry = Pick<ControlEntry, 'controlSchema' | 'contentSchema' | 'html' | 'universals'> & { name: string; migrations?: readonly ControlMigration[] }
+
+/** STORY 9.1a (DW-416) — a bound control's name as the design in force declares it: the stored key walked through the design's
+ *  control map (`migrations`, FR-J14), so a setting bound to a control a release renamed reads the new name, and one bound to a
+ *  control a release dropped reads nothing (null). The one place a stored `controlKey` is read against a design. */
+export function boundControl(key: string, migrations: readonly ControlMigration[] | undefined): string | null {
+  return migratePair(migrations ?? [], key, '')?.control ?? null
+}
 /** A stored doc as `bindingState` walks it. */
 export type HolderDoc = { readonly instances: readonly DocInstance[] }
 export type Holder = { instance: DocInstance; entry: HolderEntry }
@@ -352,7 +360,7 @@ export type Derived = Pick<SettingRow, 'type' | 'options' | 'default_value'>
  *   - `changed`: what it now derives is not the stored `type`, or nothing at all (a label refused, a prop that took tokens).
  */
 export type BindingState =
-  | { state: 'live'; setting: Derived; holder?: Holder }
+  | { state: 'live'; setting: Derived; holder?: Holder; control?: string }
   | { state: 'parked'; holder: Holder }
   | { state: 'hidden' | 'deleted' | 'changed' }
 
@@ -378,14 +386,22 @@ export function bindingState(
     return entry === undefined ? [] : [{ instance, entry }]
   })
   if (visible.length === 0) return { state: 'changed' }
+  // DW-416: a control is read under the name its design's map carries it to — dropped by the map, it was promoted from
+  // something no design of this section declares any more
+  if (binding.kind === 'control' && visible.every(({ entry }) => (entry.migrations ?? []).some((m) => m.control === binding.controlKey) && boundControl(binding.controlKey, entry.migrations) === null)) {
+    return { state: 'changed' }
+  }
+  const keyIn = (entry: HolderEntry): string | null => (binding.kind === 'control' ? boundControl(binding.controlKey, entry.migrations) : null)
   const declares = ({ entry }: Holder): boolean =>
     binding.kind === 'control'
-      ? entry.controlSchema.some((c) => c.name === binding.controlKey)
+      ? entry.controlSchema.some((c) => c.name === keyIn(entry))
       : Object.hasOwn(entry.contentSchema, binding.path) && !binding.path.includes('[]') && markupProps(entry.html).includes(binding.path)
   const holder = visible.find(declares)
   if (holder === undefined) return { state: 'parked', holder: visible[0] as Holder }
-  const setting = derive(binding, holder)
-  return setting === null || setting.type !== type ? { state: 'changed' } : { state: 'live', setting, holder }
+  const control = keyIn(holder.entry)
+  const setting = derive(binding.kind === 'control' && control !== null ? { ...binding, controlKey: control } : binding, holder)
+  if (setting === null || setting.type !== type) return { state: 'changed' }
+  return control === null ? { state: 'live', setting, holder } : { state: 'live', setting, holder, control }
 }
 
 /** What a declaring holder's control or prop becomes in Ghost, at its value IN FORCE (`resolveControls`, the emitters'

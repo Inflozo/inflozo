@@ -476,6 +476,27 @@ async function main() {
       const html0 = await canvasHtml()
       check(`${tag} — neither the Content API key nor codeinjection is in the canvas's markup`, !html0.includes(g.key) && !/codeinjection/i.test(html0))
 
+      // ── Story 9.1a (DW-251): A RING TILE UNDER A SELECTED A1 SECTION — Rail's ring holds Centre Nav, and its tile is the same
+      // SectionPreview handed the same `live`, so it draws the linked site's own title and menu, never the sample's ──
+      await page.locator('[data-layer-row^="site:"]').first().click()
+      const tileText = async () => page.evaluate(() => {
+        const tile = document.querySelector('[data-design-tile="a1/13"]')?.parentElement
+        if (!tile) return null
+        const frame = tile.querySelector('iframe')
+        return (frame?.contentDocument?.body?.textContent ?? tile.textContent ?? '').replace(/\s+/g, ' ')
+      }).catch(() => null)
+      let tile251 = null
+      for (const by = Date.now() + 30000; Date.now() < by;) {
+        tile251 = await tileText()
+        if (tile251 !== null && tile251.includes(NAME)) break
+        await page.waitForTimeout(500)
+      }
+      const menu251 = (settings.navigation ?? []).map((i) => i.label).filter((l) => !/^[+-]/.test(l))
+      check(`${tag} — DW-251: the Centre Nav tile under the selected header draws the site's own title and its own menu, not the sample's`,
+        tile251 !== null && tile251.includes(NAME) && menu251.slice(0, 3).every((l) => tile251.includes(l)) && !tile251.includes(OW.site().title),
+        JSON.stringify({ name: NAME, menu: menu251.slice(0, 3), sample: OW.site().title, tile: (tile251 ?? '').slice(0, 200) }))
+      await page.keyboard.press('Escape')
+
       // ── D5e's SOURCE group, and Sample content and back ──
       // nothing has been edited in this session, so the journal is empty — the control for "a source is not an edit"
       const undoBefore = await page.locator('#editor-undo').getAttribute('aria-disabled')

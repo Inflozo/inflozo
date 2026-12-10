@@ -181,6 +181,19 @@ const SAFARI = () => {
   HTMLCanvasElement.prototype.toBlob = function (made) { was.call(this, made, 'image/png') }
 }
 
+
+/** Story 9.1a (DW-441) — the tab LEFT and looked at again: hidden, then visible, as the browser says it when a tab is switched
+ *  away from and back. The editor looks at its images once per such return, and never on a bare focus (a move between the canvas
+ *  frame and the panel), which `returnToTab`'s callers hold as the control. */
+const returnToTab = (page) => page.evaluate(() => {
+  const say = (state) => {
+    Object.defineProperty(document, 'visibilityState', { value: state, configurable: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+  }
+  say('hidden')
+  say('visible')
+})
+
 test('every file sent is a WebP of its size — by the browser’s own encoder, and by Safari’s — and the two weigh alike', async ({ browser }) => {
   // the fallback's first load compiles the worker under `next dev`
   test.setTimeout(120_000)
@@ -1438,13 +1451,17 @@ test('an open editor: an image deleted elsewhere is let go when the tab is next 
   // deleted in another tab; this one is looked at again while the library cannot be read
   world.library = []
   world.answer = (at) => (at === 'list' ? 502 : null)
+  // DW-441's control: a bare focus — the canvas and the panel trading it — looks at nothing
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await page.waitForTimeout(300)
+  expect(world.lists, 'a focus with the page never left asks for nothing (DW-441)').toEqual([])
+  await returnToTab(page)
   await expect.poll(() => world.lists).toEqual([SAVED.id])
   await page.waitForTimeout(300)
   expect(await drawn(page), 'a read that fails changes nothing').toBe(SAVED.id)
   expect(await rowSays(page)).toEqual(['saved.jpg', '1 KB · WebP', W.replace])
   world.answer = () => null
-  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await returnToTab(page)
   await expect.poll(() => drawn(page)).toBe(null)
   expect(world.lists).toEqual([SAVED.id, SAVED.id])
   expect(await rowSays(page)).toEqual([W.noImage, '—', W.chooseOne])
@@ -1966,19 +1983,19 @@ test('8.5 an open editor: an image replaced or renamed elsewhere is learned when
   // unchanged: the same picture element stays
   world.library = [{ ...SAVED }]
   await canvas(page).locator('.cx__picture').evaluate((img) => (img.dataset.kept = 'yes'))
-  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await returnToTab(page)
   await expect.poll(() => world.lists.length).toBe(1)
   await page.waitForTimeout(300)
   expect(await canvas(page).locator('.cx__picture').getAttribute('data-kept'), 'one known unchanged repaints nothing').toBe('yes')
   // replaced and renamed in another tab, looked at while the library cannot be read: nothing changes
   world.library = [{ ...SAVED, hash: 'c3'.repeat(32), display_name: 'lighthouse.jpg', bytes: 240 * KB }]
   world.answer = (at) => (at === 'list' ? 502 : null)
-  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await returnToTab(page)
   await expect.poll(() => world.lists.length).toBe(2)
   await page.waitForTimeout(300)
   expect(await drawnHash(page)).toBe(SAVED.hash.slice(0, 16))
   world.answer = () => null
-  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await returnToTab(page)
   await expect.poll(() => drawnHash(page)).toBe('c3'.repeat(8))
   expect(await drawn(page)).toBe(SAVED.id)
   expect(await rowSays(page)).toEqual(['lighthouse.jpg', '240 KB · WebP', W.replace])

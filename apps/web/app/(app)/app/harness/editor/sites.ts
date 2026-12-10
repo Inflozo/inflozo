@@ -59,6 +59,9 @@ export const SURFACES_LATER_SITE: EditorData['site'] = { title: 'Harness site', 
  *  Paywall canvas's box — the wiring neither `siteWith`'s unit test nor `paywallPage`'s can see. */
 export const GHOST_5_SITE: EditorData['site'] = siteWith({ title: 'Harness site', origin: 'https://127.0.0.1:9', key: 'harness' }, null, '5.130.6')
 
+/** Story 9.1a — the same on Ghost 6 (`x-inflozo-harness-site: ghost-6`), T1's version, so a header's menu nests Ghost's + and - */
+export const GHOST_6_SITE: EditorData['site'] = siteWith({ title: 'Harness site', origin: 'https://127.0.0.1:9', key: 'harness' }, null, '6.58.0')
+
 /** Story 7.18b — the picker's other two sites and the project that holds one (ids of the harness's own, never the database's) */
 export const HARNESS_SITES = {
   /** the linked site of every Ship it shape (`layout.tsx`' `shipOf`) — Story 7.22's history rows name it */

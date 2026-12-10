@@ -35,7 +35,7 @@ import {
 } from '@inflozo/library'
 import { CONTENT_API_KEY_PLACEHOLDER, imgUrl } from '@inflozo/ghost-shim'
 import type { PropDef } from '@inflozo/library'
-import { PAGE_NUMBER_HBS, REFUSED_DIRECTIVES, RENDERED_DIRECTIVES, SITE_LOGO_ATTR, checkChromeLiterals, pictureOf, renderCanvas, renderTheme as renderThemeRaw, serializeMarks, srcsetExpr, stampControls } from './index.ts'
+import { PAGE_NUMBER_HBS, REFUSED_DIRECTIVES, RENDERED_DIRECTIVES, SITE_LOGO_ATTR, checkChromeLiterals, defaultContent, pictureOf, renderCanvas, renderTheme as renderThemeRaw, serializeMarks, srcsetExpr, stampControls } from './index.ts'
 import { iconDrawing } from '@inflozo/library/icons'
 import type { ControlDef } from '@inflozo/library'
 import type { RenderInput, RuntimeElement } from './index.ts'
@@ -877,6 +877,8 @@ const everyDirectiveSrc = `<section class="all" data-module="lightbox">
      <a class="n" data-pagination="next" href="#" data-t="pagination.older">Older posts</a>
      <p class="f" data-if="pagination.total">·</p><p class="e" data-else="">–</p>
      <div class="gate" data-members="anonymous"><form data-members-form="subscribe"><input type="email" data-members-email=""><p data-members-error=""></p></form></div>
+     <i class="s" data-show="shown">·</i>
+     <b class="fp" data-is="home">·</b>
    </section>`
 
 
@@ -885,7 +887,7 @@ test('no rendered directive survives — every member of RENDERED_DIRECTIVES is 
     assert.ok(everyDirectiveSrc.includes(`${d}=`), `the leak fixture does not exercise ${d}`)
   }
   const input: RenderInput = {
-    content: { title: 'T', link: '/x', logos: [{ name: 'One' }, { name: 'Two' }] },
+    content: { title: 'T', link: '/x', logos: [{ name: 'One' }, { name: 'Two' }], shown: true },
     ghost: {
       posts: [
         { title: 'a', feature_image: 'https://site.example/content/images/2026/01/a.jpg', tags: [{ accent_color: '#fff' }] },
@@ -1953,4 +1955,89 @@ test('Story 7.29 (DW-354) — a promoted picture over a bundled one of the secti
   const svg = pictureOf(['original'], null, (k) => `images/${HASH}${k === null ? '' : `-${k}`}.svg`)
   const lone = renderTheme(doc(), PICTURE_SRC, pictureInput(svg, promoted)).template
   assert.ok(lone.includes(`srcset="{{#if @custom.hero_picture}}${srcsetExpr('@custom.hero_picture')}{{/if}}"`), lone)
+})
+
+
+// ── Story 9.1a — P0·4's per-audience actions and the header's menu, both emitters from one source ─────────────────────────
+const ACTION_SCHEMA: Record<string, PropDef> = {
+  signInLabel: { type: 'text', label: 'Label', catalog: 'member.signin_cta' },
+  signInUrl: { type: 'url', label: 'Link', default: { portal: 'signin' } },
+  signInShow: { type: 'switch', label: 'Show for visitors', default: true },
+  upgradeLabel: { type: 'text', label: 'Label', catalog: 'member.upgrade' },
+  upgradeUrl: { type: 'url', label: 'Link', default: { portal: 'account/plans' } },
+  upgradeShow: { type: 'switch', label: 'Show for free members', default: false },
+}
+const actionsSrc = `<header class="h"><span class="ask" data-if="@site.allow_self_signup"><a class="s" data-members="anonymous" data-show="signInShow" data-prop="signInLabel" data-prop-attr="href:signInUrl">Sign in</a></span><a class="u" data-members="free" data-show="upgradeShow" data-prop="upgradeLabel" data-prop-attr="href:upgradeUrl">Upgrade</a></header>`
+
+test('Story 9.1a — a per-audience action is a server-side member block on the theme and the handed visitor on the canvas; Show off leaves it out of both', () => {
+  const site = { ...SITE, allow_self_signup: true, paid_members_enabled: true }
+  const start = defaultContent(ACTION_SCHEMA)
+  const off = renderTheme(doc(), actionsSrc, { schema: ACTION_SCHEMA, content: start, ghost: { '@site': site } }).template
+  assert.match(off, /\{\{#if @member\}\}\{\{else\}\}/, 'the logged-out state is Ghost\'s own member test')
+  assert.doesNotMatch(off, /class="u"/, 'Show off for free members: no Upgrade in the theme at all')
+  const on = renderTheme(doc(), actionsSrc, { schema: ACTION_SCHEMA, content: { ...start, upgradeShow: true }, ghost: { '@site': site } }).template
+  assert.match(on, /\{\{#if @member\}\}\{\{#if @member\.paid\}\}\{\{else\}\}[\s\S]*class="u"/, 'Show on: Upgrade inside the free-member block')
+  assert.match(on, /data-portal="account\/plans"/)
+  // the canvas draws exactly the visitor it was handed — nothing reaches the browser to swap
+  const free = renderCanvas(doc(), actionsSrc, { schema: ACTION_SCHEMA, content: { ...start, upgradeShow: true }, ghost: { '@site': site }, member: 'free' })
+  assert.match(free, /class="u"/)
+  assert.doesNotMatch(free, /class="s"/)
+  const visitor = renderCanvas(doc(), actionsSrc, { schema: ACTION_SCHEMA, content: { ...start, upgradeShow: true }, ghost: { '@site': site } })
+  assert.match(visitor, /class="s"/)
+  assert.doesNotMatch(visitor, /class="u"/)
+  // data-show reads a switch, and refuses anything else by name
+  assert.throws(() => renderCanvas(doc(), '<p data-show="signInLabel">x</p>', { schema: ACTION_SCHEMA }), /data-show reads a switch/)
+})
+
+test('Story 9.1a (R-111) — a design that declares navigation draws the partial\'s markup on the canvas and keeps {{navigation}} in the theme', () => {
+  const src = '<nav class="n"><div class="i" data-helper="navigation"></div></nav>'
+  const navigation = { children: 'children' }
+  const content = { children: [{ parent: '/about/', label: 'Team', url: { href: '/team/' } }, { parent: '/about/', label: '<b>x</b>', url: 'javascript:alert(1)' }] }
+  const site = { url: 'https://site.example', navigation: [{ label: 'Home', url: '/' }, { label: 'About', url: '/about/' }], currentUrl: '/' }
+  const canvas = renderCanvas(doc(), src, { content, navigation, site })
+  assert.match(canvas, /<li class="nav-about"><details><summary>About<\/summary><ul><li><a href="\/team\/">Team<\/a><\/li>/)
+  // AD-36: an authored child's link goes through safeUrl — an unsafe scheme is the inert, visible # — and its words stay text
+  assert.match(canvas, /<li><a href="#">&lt;b&gt;x&lt;\/b&gt;<\/a><\/li>/)
+  assert.doesNotMatch(canvas, /javascript:|<b>/)
+  const theme = renderTheme(doc(), src, { content, navigation }).template
+  assert.match(theme, /\{\{navigation\}\}/, 'the theme invokes the partial through Ghost\'s own helper')
+  // control: a design with no navigation declaration keeps Ghost's own flat markup
+  assert.doesNotMatch(renderCanvas(doc(), src, { content, site }), /details/)
+})
+
+test('Story 9.1a — data-is: the wordmark is the front page\'s <h1> and a link elsewhere — {{#is "home"}} on the theme, the page\'s own arm on the canvas', () => {
+  const src = '<header class="h"><h1 class="b" data-is="home">S</h1><a class="b" data-is="not-home" href="/">S</a></header>'
+  const theme = renderTheme(doc(), src, {}).template
+  assert.match(collapsed(theme), /\{\{#is "home"\}\} ?<h1 class="b">S<\/h1> ?\{\{\/is\}\} ?\{\{#is "home"\}\}\{\{else\}\} ?<a class="b" href="\/">S<\/a> ?\{\{\/is\}\}/)
+  const front = renderCanvas(doc(), src, { site: { currentUrl: '/' } })
+  assert.match(front, /<h1 class="b">S<\/h1>/)
+  assert.doesNotMatch(front, /<a /)
+  const post = renderCanvas(doc(), src, { site: { currentUrl: '/a-post/' } })
+  assert.match(post, /<a class="b" href="\/">S<\/a>/)
+  assert.doesNotMatch(post, /<h1/, 'on every other page the wordmark is a link, never a heading')
+  // page 2 of the front page is Ghost's `paged` and `index`, never `home`
+  assert.doesNotMatch(renderCanvas(doc(), src, { site: { currentUrl: '/page/2/' } }), /<h1/)
+  assert.throws(() => renderCanvas(doc(), '<p data-is="post">x</p>', {}), /data-is must be one of home · not-home/)
+})
+
+test('Story 9.1a — the authored logo on a dark ground: logoLight where set (data-logo-dark, both emitters), else the site\'s Dark logo (7.11\'s stamp)', () => {
+  const schema: Record<string, PropDef> = { logo: { type: 'image', label: 'Logo', dark: 'logoLight' }, logoLight: { type: 'image', label: 'Logo on dark' } }
+  const src = '<header class="h"><img class="l" data-prop-attr="src:logo" data-empty="hide" alt=""></header>'
+  const pic = (h: string) => ({ src: `images/${h}.webp`, set: [] })
+  const theme = renderTheme(doc(), src, { schema, content: { logo: 'harbour-01', logoLight: 'night-01' }, assets: { 'harbour-01': pic('0123456789abcdef'), 'night-01': pic('fedcba9876543210') } }).template
+  assert.match(theme, /data-logo-dark=""/)
+  assert.match(theme, /style="--logo-dark: url\(\{\{asset "images\/fedcba9876543210\.webp"\}\}\)"/)
+  assert.doesNotMatch(theme, /data-site-logo/)
+  const canvas = renderCanvas(doc(), src, { schema, content: { logo: 'harbour-01', logoLight: 'night-01' }, assets: { 'harbour-01': '/canvas?image=harbour-01', 'night-01': '/canvas?image=night-01' } })
+  assert.match(canvas, /data-logo-dark=""/)
+  assert.match(canvas, /--logo-dark: url\(&quot;\/canvas\?image=night-01&quot;\)|--logo-dark: url\("\/canvas\?image=night-01"\)/)
+  // no logoLight: the site's Dark logo is drawn there instead (7.11), on both emitters
+  for (const out of [renderCanvas(doc(), src, { schema, content: { logo: 'harbour-01' }, assets: { 'harbour-01': '/canvas?image=harbour-01' } }),
+    renderTheme(doc(), src, { schema, content: { logo: 'harbour-01' }, assets: { 'harbour-01': pic('0123456789abcdef') } }).template]) {
+    assert.match(out, /data-site-logo=""/)
+    assert.doesNotMatch(out, /data-logo-dark/)
+  }
+  // the control: a picture whose prop names no dark one carries neither stamp
+  const plain = renderCanvas(doc(), src, { schema: { logo: { type: 'image', label: 'Logo' } }, content: { logo: 'harbour-01' }, assets: { 'harbour-01': '/canvas?image=harbour-01' } })
+  assert.doesNotMatch(plain, /data-logo-dark|data-site-logo/)
 })

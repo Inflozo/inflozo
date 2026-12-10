@@ -505,16 +505,37 @@ export function navigationItems(
   return items.map((i) => {
     const url = ghostUrl(i.url)
     const current = i.current === true || (opts.currentUrl !== undefined && url === opts.currentUrl)
-    const slug = navSlug(i.label)
+    const state = linkState(url, opts.currentUrl, site)
     return {
       label: textValue(i.label),
       // a site-relative item is printed absolute, as Ghost's partial does; an unlinked project has
       // no origin and keeps the relative form
       url: site !== '' && url.startsWith('/') && url !== '#' ? `${site}${url}` : url,
       current,
-      className: `nav-${slug}${current ? ' nav-current' : ''}`,
+      // STORY 9.1a (DW-231) — the partial's `{{link_class for=(url) class=(concat "nav-" slug)}}`, so `nav-current-parent`
+      // too; an item the caller already marks current keeps its mark, as before
+      className: `nav-${navSlug(i.label)}${current || state === 'current' ? ' nav-current' : state === 'parent' ? ' nav-current-parent' : ''}`,
     }
   })
+}
+
+/** STORY 9.1a (DW-231) — what Ghost's `{{link_class}}` adds for `href` on the page at `location` (both site-relative):
+ *  `nav-current` on a match, else `nav-current-parent` on a parent match, else nothing. Read in
+ *  `services/theme-engine/handlebars/utils.js` (Ghost 6.54.1 and 6.60.0 agree; T1's 6.58.0 is MEASUREMENTS §100): anchors and
+ *  the outer slashes are stripped first, and the parent test has a QUIRK kept on purpose — its loop overwrites its answer, so
+ *  only the href's LAST part is compared, at the same position in the page's path (`/x/craft/` is a parent of `/tag/craft/2/`).
+ *  `#` cleans to nothing, so a `#` item is current on the home page. `siteUrl` is stripped from the href as Ghost does. */
+export function linkState(href: string, location: string | undefined, siteUrl = ''): 'current' | 'parent' | null {
+  if (location === undefined || location === '') return null
+  const clean = (u: string): string => u.replace(/#.*?$/, '').replace(/^\/|\/$/g, '')
+  const rel = siteUrl === '' ? href : href.replace(siteUrl, '')
+  if (clean(rel) === clean(location)) return 'current'
+  const loc = clean(location).split('/')
+  const parts = clean(rel).split('/')
+  if (loc.length <= parts.length) return null
+  let parent = false
+  for (let i = 0; i < parts.length; i += 1) parent = parts[i] === loc[i]
+  return parent ? 'parent' : null
 }
 
 // ─── pagination ───────────────────────────────────────────────────────────────

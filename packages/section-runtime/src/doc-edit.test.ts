@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { UNIVERSALS } from '@inflozo/library'
 import type { ControlEntry } from './controls.ts'
 import {
-  clearDarkOverrides, clearProject, darkOverrideCount, duplicateSection, holdsDarkOverride, insertSection, isDesigned, moveSection,
+  clearDarkOverrides, clearProject, darkOverrideCount, darkOverrideTally, duplicateSection, holdsDarkOverride, insertSection, isDesigned, moveSection,
   LAYER_NAME_MAX, removeSection, renameSection, setHidden, setMemberVisibility, switchDesign,
 } from './doc-edit.ts'
 import { parseDoc, type DocInstance, type ProjectDoc } from './doc-schema.ts'
@@ -377,4 +377,15 @@ test('switchDesign: every OTHER instance is byte-identical, as every operation i
   const next = ok(switchDesign(two, 'one', 'a17/2', RING))
   assert.equal(next.instances[1], two.instances[1], 'the untouched instance is the same object')
   assert.notEqual(next, two)
+})
+
+test('Story 9.1a (R-344) — darkOverrideTally counts a section that only REMEMBERS a dark override, and says how many only remember', () => {
+  const remembering = { ...(instance('rail') as Record<string, unknown>), parkedControls: { 'a1/1': { controls: {}, darkOverrides: { bg: 'surface' } } } }
+  const home = doc(withOverride('hero'), remembering as never, instance('grid'))
+  assert.deepEqual(darkOverrideTally([home], design), { carrying: 2, kept: 1 })
+  // the control: the in-force count, the moon's, does not see the remembered one
+  assert.equal(darkOverrideCount([home], design), 1)
+  // and a Clear empties every record's dark map, so nothing is counted after it
+  const cleared = ok(clearDarkOverrides(home, 'rail'))
+  assert.deepEqual(darkOverrideTally([cleared], design), { carrying: 1, kept: 0 })
 })

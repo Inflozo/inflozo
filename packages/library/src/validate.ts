@@ -22,6 +22,7 @@ import {
   ORBIT_WEEKLY_SEED, PILL_CHARS, pillRefusal, portalAsk, safeUrl, splitFirst, splitTop, tCallRefusals, valueWords,
 } from './vocabulary.ts'
 import type { MemberAsk } from './vocabulary.ts'
+import { ACTION_AUDIENCES } from './vocabulary.ts'
 import { CATALOG, catalogPropRefusal } from './catalog.ts'
 import { CONTEXTS_BY_TARGET, PAYWALL_CATEGORIES } from './placement.ts'
 import type { CategoryContent, ControlDef, DataBinding, DesignJson, IconLookup } from './registry.ts'
@@ -267,7 +268,7 @@ export function validateMarkup(html: string, opts: MarkupOptions = {}): Failure[
       }
       // Story 7.11 — and the site logo's: the emitters stamp it on a picture of `@site.logo`, and the token block's dark
       // logo rule selects it, so an authored one would draw the site's Dark logo over a picture that is not Ghost's logo
-      if (name === 'data-site-logo') {
+      if (name === 'data-site-logo' || name === 'data-logo-dark') {
         push(out, 'site-logo-attribute', `<${tag.name} data-site-logo> — the emitters stamp data-site-logo on a picture whose src binds @site.logo, and the token block draws the site's Dark logo there in dark (Story 7.11). A design never writes one.`)
         continue
       }
@@ -352,7 +353,7 @@ export function validateMarkup(html: string, opts: MarkupOptions = {}): Failure[
     if (opts.content !== undefined) {
       for (const [rawName, value] of tag.attrs) {
         const name = rawName.toLowerCase()
-        const paths = name === 'data-prop' || name === 'data-items' || name === 'data-initials'
+        const paths = name === 'data-prop' || name === 'data-items' || name === 'data-initials' || name === 'data-show'
           ? [value]
           : name === 'data-prop-attr'
             ? value.split(';').map((e) => e.split(':').slice(1).join(':')).filter((s) => s !== '')
@@ -369,7 +370,7 @@ export function validateMarkup(html: string, opts: MarkupOptions = {}): Failure[
           // Story 4.5: an icon is drawn INTO the element and a date is printed as its text, so both
           // are `data-prop` kinds too.
           // Story 4.6: initials are baked from a name the user TYPED, so only a plain text prop (R-2).
-          const want = name === 'data-items' ? ['array'] : name === 'data-prop' ? ['text', 'richtext', 'icon', 'date'] : name === 'data-initials' ? ['text'] : null
+          const want = name === 'data-items' ? ['array'] : name === 'data-prop' ? ['text', 'richtext', 'icon', 'date'] : name === 'data-initials' ? ['text'] : name === 'data-show' ? ['switch'] : null
           if (want !== null && !want.includes(prop.type)) {
             push(out, 'prop-type-mismatch', `<${tag.name} ${name}="${value}"> — "${p}" is a ${prop.type} prop, and ${name} takes ${want.join(' or ')}.`)
           }
@@ -554,6 +555,40 @@ const LEGAL_TARGETS = `${COMPILE_TARGETS.join(' · ')} · ${ROUTE_TEMPLATE_TARGE
 const MEMBER_VISIBILITY_NAMES = new Set(['member-visibility', 'membervisibility', 'show-to', 'shown-to', 'visible-to', 'visibility'])
 const MEMBER_VISIBILITY_LABELS = new Set(['member visibility', 'show to', 'shown to', 'visible to', 'visibility'])
 
+/** STORY 9.1a — the declaration pieces A1 is the first to need, each refused when malformed (`docs/section-authoring.md`):
+ *  a labelled group of toggles (`set`), a stepper's cap and its reason (`cap`), a standing control (`standing`) and a control
+ *  offered only on a project that ships both modes (`modes`). */
+function declarationPieces(schema: readonly ControlDef[]): Failure[] {
+  const out: Failure[] = []
+  const sets = new Map<string, number>()
+  schema.forEach((c, i) => {
+    if (c.set !== undefined) {
+      if (c.type !== 'toggle' || typeof c.set !== 'string' || c.set.trim() === '') {
+        push(out, 'control-set', `control "${c.name}" names the group ${JSON.stringify(c.set)} — a labelled group holds toggles, one per thing, under a name in words (P0·4a, A1 spec §0·9).`)
+      } else {
+        const last = sets.get(c.set)
+        if (last !== undefined && last !== i - 1) push(out, 'control-set', `control "${c.name}" is in the group "${c.set}" and is not declared beside the rest of it — a labelled group is drawn as one block, its name above its switches (A1 spec §0·9).`)
+        sets.set(c.set, i)
+      }
+    }
+    if (c.cap !== undefined && (c.type !== 'stepper' || typeof c.cap !== 'string' || c.cap.trim() === '')) {
+      push(out, 'control-cap-reason', `control "${c.name}" declares a cap ${JSON.stringify(c.cap)} — a cap is a stepper's, and its reason is a sentence the panel prints under it (Part A·A5).`)
+    }
+    if (c.standing !== undefined && (typeof c.standing !== 'string' || c.standing.trim() === '')) {
+      push(out, 'control-standing', `control "${c.name}" declares standing ${JSON.stringify(c.standing)} — a standing control names, in the tag the frame draws beside its label, where it stands ("ALL HEADERS").`)
+    }
+    if (c.note !== undefined && (typeof c.note !== 'string' || c.note.trim() === '')) {
+      push(out, 'control-note', `control "${c.name}" declares an empty note — a note is the sentence the frame draws under the row.`)
+    } else if (typeof c.note === 'string' && c.note.split('**').length % 2 === 0) {
+      push(out, 'control-note', `control "${c.name}" opens a bold word with ** and never closes it — the panel would set the rest of the note in bold.`)
+    }
+    if (c.modes !== undefined && c.modes !== 'both') {
+      push(out, 'control-modes', `control "${c.name}" declares modes ${JSON.stringify(c.modes)} — "both" is the one value: the control is offered only when the project ships Light and Dark, and is absent otherwise.`)
+    }
+  })
+  return out
+}
+
 export function validateDesignJson(design: DesignJson, markup?: string): Failure[] {
   const nulls = nullFailures('design.json', design)
   if (nulls.length > 0) return nulls
@@ -657,9 +692,12 @@ export function validateDesignJson(design: DesignJson, markup?: string): Failure
     }
   }
   const seen = new Set<string>()
-  if (schema.length > CONTROL_CAP) {
-    push(out, 'control-cap', `controlSchema declares ${schema.length} controls, and one design offers at most ${CONTROL_CAP} of its own (FR-F3). The universal controls and the Data group are not counted; split the design, or drop the controls a reader would least miss.`)
+  // STORY 9.1a — a STANDING control (Search) sits outside the count, like the Design picker (A1 spec §0·4)
+  const counted = schema.filter((c) => c.standing === undefined).length
+  if (counted > CONTROL_CAP) {
+    push(out, 'control-cap', `controlSchema declares ${counted} controls, and one design offers at most ${CONTROL_CAP} of its own (FR-F3). The universal controls, a standing control and the Data group are not counted; split the design, or drop the controls a reader would least miss.`)
   }
+  out.push(...declarationPieces(schema))
   for (const c of schema) {
     if (!CONTROL_NAME_RE.test(c.name)) {
       push(out, 'bad-control-name', `control "${c.name}" is not a kebab-case name — it writes data-${c.name} on the section root (AD-3).`)
@@ -904,11 +942,20 @@ export function validateCategoryContent(content: CategoryContent, icons?: IconLo
         push(out, 'bad-mark', `prop "${path}" allows the mark "${m}", which is not one of AD-4's four: ${MARKS.join(' · ')}.`)
       }
     }
-    if (path.includes('[]')) {
-      const parent = path.slice(0, path.indexOf('[]'))
+    // STORY 9.1a — an item may hold a list of its own (a menu child's grandchildren, two levels): every list the path
+    // passes through is a declared array
+    for (let at = path.indexOf('[]'); at !== -1; at = path.indexOf('[]', at + 2)) {
+      const parent = path.slice(0, at)
       if (props[parent]?.type !== 'array') {
         push(out, 'orphan-item-prop', `prop "${path}" is an item of "${parent}", and "${parent}" is not declared as an array prop.`)
+        break
       }
+    }
+    if (prop.dark !== undefined && (prop.type !== 'image' || props[prop.dark]?.type !== 'image' || prop.dark === path)) {
+      push(out, 'dark-image', `prop "${path}" names ${JSON.stringify(prop.dark)} as its dark-ground picture — an image prop names another image prop of its category.`)
+    }
+    if (prop.type === 'switch' && typeof prop.default !== 'boolean') {
+      push(out, 'switch-default', `prop "${path}" is a switch and defaults to ${JSON.stringify(prop.default)} — a switch starts on (true) or off (false).`)
     }
     if (typeof prop.label !== 'string' || prop.label.trim() === '') {
       push(out, 'prop-label', `prop "${path}" has no label — the panel titles every content field in words.`)
@@ -958,10 +1005,41 @@ export function validateCategoryContent(content: CategoryContent, icons?: IconLo
       }
     }
   }
+  // STORY 9.1a — P0·4's cards: each action's three audiences name a switch (Show), a text (Label) and a url (Link)
+  for (const [name, a] of Object.entries(content.actions ?? {})) {
+    if (typeof a.title !== 'string' || a.title.trim() === '') push(out, 'action-record', `action "${name}" has no title — the card's name in words.`)
+    for (const audience of ACTION_AUDIENCES) {
+      const st = (a as Record<string, unknown>)[audience] as { show?: unknown; label?: unknown; link?: unknown } | undefined
+      const want: [string, unknown, string][] = [['show', st?.show, 'switch'], ['label', st?.label, 'text'], ['link', st?.link, 'url']]
+      for (const [field, prop, type] of want) {
+        if (typeof prop !== 'string' || props[prop]?.type !== type) {
+          push(out, 'action-record', `action "${name}" names ${JSON.stringify(prop)} as its ${audience} ${field}, and that is not a ${type} prop of this category (P0·4: Show · Label · Link per audience).`)
+        }
+      }
+    }
+  }
   return out
 }
 
 // ─── the whole design ────────────────────────────────────────────────────────
+
+/** STORY 9.1a (R-111) — a design's `navigation`: its `children` names an array of the category whose items carry `parent`,
+ *  `label` and `url`, and its markup draws the menu with `data-helper="navigation"`. */
+function navigationFailures(design: DesignJson, html: string, content?: CategoryContent): Failure[] {
+  const nav = design.navigation
+  if (nav === undefined) return []
+  const out: Failure[] = []
+  const props = content?.props ?? {}
+  const list = typeof nav.children === 'string' ? nav.children : ''
+  if (content !== undefined && (props[list]?.type !== 'array' || props[`${list}[].parent`]?.type !== 'text'
+    || props[`${list}[].url`]?.type !== 'url' || props[`${list}[].label`] === undefined)) {
+    push(out, 'navigation-children', `design.json's navigation names "${list}" for its authored children, and the category declares no such list — an array prop whose items carry parent (text, the Ghost item's URL), label and url (A1 spec §0·5).`)
+  }
+  if (!/\bdata-helper=["']navigation["']/.test(html)) {
+    push(out, 'navigation-helper', 'design.json declares navigation and the markup draws no menu — the menu is `data-helper="navigation"`, which the compiler\'s own navigation partial renders (R-111).')
+  }
+  return out
+}
 
 export function validateDesign(input: {
   html: string
@@ -976,6 +1054,7 @@ export function validateDesign(input: {
   if (nulls.length > 0) return nulls
   const out = validateDesignJson(input.design, input.html)
   if (input.content !== undefined) out.push(...validateCategoryContent(input.content, input.icons))
+  out.push(...navigationFailures(input.design, input.html, input.content))
   // Story 5.20 — FR-H6, the category half of `paywall-target`: the partial is the paywall category's, and the paywall
   // category compiles to it alone (the other half — nothing beside it — is `validateDesignJson`'s)
   const category = input.content?.category
@@ -1133,7 +1212,7 @@ function validateStylesheet(css: string, controlValues: Readonly<Record<string, 
       continue
     }
     // Story 7.11 — the site logo's stamp is the token block's dark logo rule's alone
-    if (name === 'site-logo') {
+    if (name === 'site-logo' || name === 'logo-dark') {
       push(out, 'site-logo-attribute', `style.css selects on ${text} — data-site-logo is the stamp the emitters write on a picture of @site.logo, and the token block's dark logo rule draws the site's Dark logo there; a design never selects on it.`)
       continue
     }

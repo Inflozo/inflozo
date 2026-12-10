@@ -33,7 +33,8 @@ export type Release = { readonly version: number; readonly date: string; readonl
 export type Changelog = { readonly releases: readonly Release[] }
 
 /** The record, as committed. */
-export const CHANGELOG: Changelog = changelogJson as Changelog
+// the JSON is read as data: its kinds are strings to TypeScript, and `check-library-release.mjs` holds each to ENTRY_KINDS
+export const CHANGELOG: Changelog = changelogJson as unknown as Changelog
 
 /** The newest release's number — what every compile is built from (one live library, no per-project pinning). */
 export const libraryVersion = (c: Changelog = CHANGELOG): number => c.releases.at(-1)?.version ?? 0

@@ -272,7 +272,29 @@ own values; a dependency on itself, on a control the design does not declare, on
 control does not have, or round a circle of two or more is refused.
 
 **The cap is one design's own controls.** More than `CONTROL_CAP` in one `controlSchema` is refused
-(FR-F3's ≈15); the universal trio and the Data group are not counted.
+(FR-F3's ≈15); the universal trio, a standing control and the Data group are not counted.
+
+**Five declaration pieces a control may carry** *(Story 9.1a, A1 spec §0·4–§0·9, P0·4a)*, each refused malformed
+(`validateDesignJson`) and each read by the panel off the engine's row (`ControlRow`):
+
+- **`set`** — the labelled group a **toggle** is drawn in: one toggle per thing (P0·4a's Actions: Sign in · Subscribe), the
+  group's name above its switches, and every one of them off is the old None. A set's toggles are declared together
+  (`control-set`).
+- **`cap`** — a **stepper's** cap, with its reason: the stepper's last value is the design's own cap, and the sentence prints
+  under it ("This bar holds four before More."), under the greyed reason too, as A1-1's panel draws the two (`control-cap-reason`).
+  "Fit to width" is a toggle declared above the stepper that greys it through `disabledBy` — a measured threshold and a chosen
+  number cannot both be in force.
+- **`standing`** — a control outside the design's own count, like the Design picker (A1's Search: Off · Icon · Button ·
+  Bar). Its value is the tag the frame draws beside the label, saying where the control stands (A1's `"ALL HEADERS"`); it
+  is an ordinary closed-valued control in every other way (`control-standing`).
+- **`note`** — the sentence the frame draws under the row, printed there (A1's Search: "All three forms do one thing: open Ghost's
+  own search. …"); a word the frame sets in bold sits between `**` (A1's Dark mode toggle: "Site colour scheme **Auto** — the
+  visitor switch is offered.") (`control-note`).
+- **`modes: "both"`** — offered only when the project ships Light and Dark (A1's Dark mode toggle). On a Light-only project the
+  row is ABSENT, not greyed, and both emitters stamp the control's default (`ControlEntry.bothModes`, `RenderInput.bothModes`,
+  `resolveControls`); a value stored while the project shipped both is never drawn (`control-modes`). Under an owner's pinned
+  colour scheme the switch is not drawn either, and the module answers that on the page (R-239) — the editor cannot see a pin
+  set in Ghost yet (DW-442).
 
 **The three universal controls — `bg`, `spacing`, `divider` — are declared once, never per design,
 and in full** (`UNIVERSALS`). They sit on every section root — R-103's no-value lock below is the one
@@ -573,8 +595,32 @@ is an id — and each shape has its own rule instead, enforced where the value i
 | `icon` | Icon Picker | a **Tabler icon name** — `rocket`, or `heart-filled` for the filled drawing | `data-prop` on an empty element — drawn inline, below |
 | `date` | Date Picker | **`YYYY-MM-DD`**, the site's wall-clock day, stored unconverted (a real calendar day, checked by arithmetic — `isIsoDate`) | `data-prop` prints it as text and `data-prop-attr="datetime:…"` writes it, both unconverted; anything else is unset. A written-out, localised date is a later story's |
 | `array` | Item List | a list of item objects | `data-items` — one copy per item (§3, row 1) |
+| `switch` *(9.1a)* | P0·4's Show, inside its action card | `true` or `false` | `data-show` — off, the element is left out on both emitters |
 
-`data-prop` takes `text`, `richtext`, `icon` and `date` props; `data-items` takes an `array`.
+`data-prop` takes `text`, `richtext`, `icon` and `date` props; `data-items` takes an `array`; `data-show` takes a `switch`.
+
+**A member-aware action is flat props grouped by one record** *(Story 9.1a, P0·4)*. Show, Label and Link per audience — Logged
+out · Free · Paid — are what the customer writes, so they are content: a `switch`, a `text` (P0·4 draws every action label
+plain, which is DW-179's narrowing) and a `url` prop per audience, and `content.json`'s `actions` names them, one record per
+action, with the Actions toggle that switches the whole slot:
+
+```json
+"actions": { "subscribe": { "title": "Subscribe", "control": "subscribe",
+  "anonymous": { "show": "ctaShow", "label": "ctaLabel", "link": "ctaUrl" },
+  "free": { "show": "ctaFreeShow", "label": "ctaFreeLabel", "link": "ctaFreeUrl" },
+  "paid": { "show": "ctaPaidShow", "label": "ctaPaidLabel", "link": "ctaPaidUrl" } } }
+```
+
+The markup draws one element per audience, each behind its server-side gate and its Show:
+
+```html
+<a class="x__cta" data-members="free" data-show="ctaFreeShow" data-prop="ctaFreeLabel" data-prop-attr="href:ctaFreeUrl">Upgrade</a>
+```
+
+Every per-audience action is a `{{#if @member…}}` block on the theme and the handed visitor on the canvas — nothing reaches a
+browser to swap. The panel draws the record as P0·4's card under its toggle and never as rows (`ActionModel`); a record naming
+a prop of the wrong type is refused (`action-record`). An authored list inside an item — a menu child's own links — is
+declared path by path (`children[].children[].label`), every list on the path an `array` (`orphan-item-prop`).
 
 **Every word a visitor reads that the customer writes is `richtext` with the four marks** *(DW-179, Story 5.24a)*. P0's
 rule is that a text field takes bold, italic, underline and link unless its spec says otherwise, and that *"silence is
@@ -984,7 +1030,9 @@ itself** (Story 5.15, `apps/web/lib/behaviours.ts`), from its own bundle against
 the page on a timer or as the page scrolls, with nothing pressed (a ticker, a rotating headline), false when it waits
 for a press or a submit (a phone menu, a sign-up form, a carousel's arrows) or rewrites itself once as the page loads
 (a table of contents). A held-still mount whose module moves by itself carries B3a's PAUSED chip while its section is
-pointed at or selected, and never at rest. **A new module's row takes the value by that one sentence** —
+pointed at or selected, and never at rest — **unless the section is set not to move** *(Story 9.1a)*: a row's
+`stillWhen` names the section root's attribute values under which the module holds still on the site too
+(`header-scroll` under `data-on-scroll="static"`), and a mount there carries no chip. **A new module's row takes the value by that one sentence** —
 `registry.json`'s `about` carries it, and the values live there alone: read the file, never a list of names in prose.
 **No design offers a carousel autoplay** *(DW-227, Story 5.24a, 2026-09-28 — R-175's one open case, closed)*. `carousel`
 waits for a press, so an autoplaying one would hold still while designing and carry no chip; and no carousel in the
@@ -1022,7 +1070,7 @@ its names with it. **A declared module with no file yet ships at rest:** it is l
 `data-module`, and it stays in its no-JS state, which FR-G7(3) calls the real one; `core` reports the name in the
 browser console, and CI prints it as a `WARNING FR-G7` line until the file lands. It is never stubbed — a no-op would let
 `core` set `js-enabled`, and the section's CSS would then hide content behind a control that does nothing (A1 #1's phone
-nav). The canvas runs a no-op for such a module instead (`apps/web/lib/behaviours.ts`), so Preview draws the JavaScript
+nav, before Story 9.1a wrote `nav-drawer`). The canvas runs a no-op for such a module instead (`apps/web/lib/behaviours.ts`), so Preview draws the JavaScript
 branch where the theme draws the no-JS one. `pnpm fidelity` (Story 7.34, DW-347) compares the two at rest, by running the
 theme's own `main.js` on its canvas, and its sheet says `nav-drawer has no file yet`. `compileTheme` returns the two
 lists beside AD-14's record — `js.bundled` and `js.atRest`, in registry order — and CI's warning reads them. Both tags sit in
@@ -1043,8 +1091,9 @@ excluded with no `cards.js` is a sentence too, because excluding a card switches
 **Templates carry no other script** *(Story 7.5, DW-134)*. `checkThemeScripts(files, inline = {})` reads every emitted
 `.hbs`, its Handlebars comments removed first, and refuses any `<script>` but the two tags in `default.hbs` — `main.js`'s
 once, `cards.js`'s once exactly when `cards.js` ships — or, in `default.hbs` alone, a bare inline `<script>` whose bytes
-equal a repo source handed to it by name. That door is empty today; R-342 (owner, 2026-12-10, DW-328) opens it for
-`mode-toggle`'s head script alone, which Story 9.1a builds, and a head script is the shell's, so no other template may carry one. The compile runs both checks over its own output and throws on any sentence; CI and the stress fixture run
+equal a repo source handed to it by name. R-342 (owner, 2026-12-10, DW-328) opens that door for `mode-toggle`'s head script alone — `MODE_HEAD_SCRIPT` in
+`modules.ts`, checkThemeScripts' default `inline` — which the compiler writes in `default.hbs`'s head only where a placed header's
+Dark mode toggle is On on a project shipping both modes (Story 9.1a). A head script is the shell's, so no other template may carry one. The compile runs both checks over its own output and throws on any sentence; CI and the stress fixture run
 the same two functions.
 
 **The licence filter**, for any future proposal to bundle code Inflozo did not write: **MIT,
@@ -1100,6 +1149,7 @@ These were executed in the stress harness and keep their names and grammar uncha
 | `data-items-limit` *(5.11)* | 1–100 | draws at most that many of the authored list's items | the same number of static blocks — one shared function, so the two cannot disagree |
 | `data-partial` | a partial name — **unique across the library**, and never one of Ghost's own partials (`content-cta` · `gift-toast` · `navigation` · `pagination` · `recommendations`) *(Story 7.1)* | ignored | extracts the body to a parameterless partial, written once at the theme's `partials/{name}.hbs` however many placements — a theme file of one of Ghost's names would replace Ghost's own template site-wide |
 | `data-bind-style` | `--custom-property:spec` | the value through `safeCssColor` — hex, `rgb()`/`hsl()` or the pack's accent token; a **named** colour is not parsed and falls back too | `style="{{#if field}}--prop: {{path}}{{/if}}"` — the value is Ghost's at render |
+| `data-is` *(9.1a)* | `home` · `not-home` | keeps the element when the page drawn is the front page, `/` (a render naming no page draws the front page) — `home` there, `not-home` everywhere else, page 2 included | `{{#is "home"}}…{{/is}}`, and `{{#is "home"}}{{else}}…{{/is}}` for `not-home` — Ghost's `home` context is the front page alone. A1's wordmark is the front page's `<h1>` and a link on every other page |
 | `data-module` *(4.7)* | a registry module name, optionally `:N` — the width in CSS pixels below which it runs | **kept** on the element, parsed; a bad value refuses | **kept** on the same element — `core` mounts on it on the live page |
 
 **The three the shim owns** *(Story 4.3)*. Each is asserted against **recorded real-Ghost output**
@@ -1109,7 +1159,7 @@ from both majors — `packages/ghost-shim/fixtures/`, captured by `python3 tools
 | Directive | Grammar | Canvas | Theme |
 |---|---|---|---|
 | `data-bind-srcset` | `path\|img_url` — the size list is the shim's | one candidate per `image_sizes` key, at the recorded sized URLs, each asking a linked site's Ghost for WebP *(Story 7.6)*; an external or unlinked picture passes through | `srcset="{{img_url path size="xs" format="webp"}} 150w, …"`, one candidate per key from the one map (`srcsetExpr`); the element must carry the design's own `sizes` |
-| `data-helper` | one of the bare helpers | the shim's resolved value, as a **text node**; `navigation` builds Ghost's own `<ul class="nav">`; `content`/`comments` render Story 4.4's fixture and **refuse** without one (FR-H3); `content_api_key` is an inert placeholder; `total_paid_members` is a sample on an unlinked project, as `total_members` is; `content_api_url` is the linked site's own address and nothing on an unlinked one *(Story 5.24c, DW-99)* | the helper's own mustache — `{{content}}`, `{{total_members}}`, `{{content_api_key}}`; double braces, never triple *(Story 7.11)* A helper takes **no argument** — `comments mode=dark` is refused by the grammar — so every theme ships `{{comments}}` bare: Ghost's comments box reads the computed colour of the words around it and draws itself light or dark to match the page (FR-Q5, R-34). **Its parent must compute its colour as `rgb()`** — comments-ui parses it so — so the element holding `data-helper="comments"` takes its `color` from a token and never from `color-mix()` or another function that computes to a `color(…)` or `oklab(…)` form. |
+| `data-helper` | one of the bare helpers | the shim's resolved value, as a **text node**; `navigation` builds Ghost's own `<ul class="nav">` — or, for a design that declares `navigation` *(Story 9.1a)*, the markup Inflozo's own `partials/navigation.hbs` prints, from the one description the compiler writes it from; `content`/`comments` render Story 4.4's fixture and **refuse** without one (FR-H3); `content_api_key` is an inert placeholder; `total_paid_members` is a sample on an unlinked project, as `total_members` is; `content_api_url` is the linked site's own address and nothing on an unlinked one *(Story 5.24c, DW-99)* | the helper's own mustache — `{{content}}`, `{{total_members}}`, `{{content_api_key}}`; double braces, never triple *(Story 7.11)* A helper takes **no argument** — `comments mode=dark` is refused by the grammar — so every theme ships `{{comments}}` bare: Ghost's comments box reads the computed colour of the words around it and draws itself light or dark to match the page (FR-Q5, R-34). **Its parent must compute its colour as `rgb()`** — comments-ui parses it so — so the element holding `data-helper="comments"` takes its `color` from a token and never from `color-mix()` or another function that computes to a `color(…)` or `oklab(…)` form. |
 | `data-pagination` | `prev` · `next` · `numbers` | `prev`/`next` get the resolved `page_url` and the element is removed where the page does not exist; `numbers` shows `page / pages` | `prev`/`next` emit `href="{{page_url pagination.prev}}"` inside `{{#if pagination.prev}}`; `numbers` emits `{{pagination.page}} / {{pagination.pages}}` |
 
 Three things the review of Story 4.3 settled about those rows, each read in Ghost's own source
@@ -1260,6 +1310,27 @@ printed `/` for every item. The matrix types it `helper`, so a design binding it
 item through `data-helper="navigation"`, which renders Ghost's own `<ul class="nav">`, and fold or style it in the
 stylesheet.
 
+**A header's menu is Inflozo's own navigation partial** *(Story 9.1a, R-111, DW-150, DW-231)*. A design declares it in
+`design.json` — `"navigation": { "children": "children" }`, naming the category's array of authored children — and draws it with
+`data-helper="navigation"` (`navigation-helper`, `navigation-children`). It still never writes `data-partial="navigation"`: the
+compiler writes `partials/navigation.hbs` itself for a theme whose header declares it, and Ghost's `{{navigation}}` renders a
+theme's `navigation` partial in place of its default. ONE description (`section-runtime/src/menu.ts`'s `menuDescription`) is
+drawn by the canvas (`menuNodes`, `menuDom`) and written for the theme (`navigationPartial`), and
+`theme-compiler/src/navigation.test.ts` executes the partial on Handlebars against the canvas, markup for markup:
+
+- **Two drop-down sources**, the Data group's **Nav children** row (`data.navigation.children`): *Authored in Inflozo* — children
+  and their own links, two levels, each child keyed by its Ghost item's stored URL (`children[].parent`), compiled in behind
+  `{{#match url "=" "…"}}` (a key outside `NAV_PARENT_RE` is never drawn, AD-36); or *From Ghost navigation* — a `+` label opens
+  a drop-down and the `-` labels after it are its children, nested on the server with `match` (`~^`), `lookup ../navigation
+  @number` and `split` (a `-` run with no `+` hangs under the item before it). `split` is Ghost 6's, so a theme compiled for a
+  Ghost 5 site (`CompileInput.ghostMajor`, the deploy's `reads.major`) prints Ghost's flat list there instead.
+- **Every drop-down is a native `<details>`**, so it opens with no script; the `accordion` module adds the rest.
+- **A label's words are printed escaped**: Ghost's through `{{label}}` and `split`'s pieces one by one, never through `concat`,
+  whose SafeString would print markup raw; an authored one through the compile's `UserText`, so V1 tells it from typed English.
+- **The current page** is Ghost's `link_class` — `nav-current`, and `nav-current-parent` by Ghost's own quirk (only the item's
+  last path part is compared) — which the shim's `linkState` and `navigationItems` draw exactly.
+- A design with no `navigation` keeps Ghost's own default markup on both emitters, as before.
+
 **A section never writes `{{#post}}`.** The template opens it once around every section, because FR-J5's
 article needs post context; a section opening a second would look up `post` inside the post and print nothing. So
 one design is one byte-identical text on `post.hbs` and `page.hbs`. *(Story 7.6)* The compiler writes the article —
@@ -1367,7 +1438,12 @@ meet in one list (`P0-5 Populate From Panel.dc.html`, rule 4 of `P0 Editor Primi
   </li>
   ```
 
-  Two letters from Ghost would need `{{split}}`, which is Ghost 6.5+ and a gscan error below it. So
+  Two letters from Ghost would need `{{split}}`, which is Ghost 6.5+ and a gscan error below it *(read and executed at
+  Story 9.1a's Dev: Ghost registers one helper per file of `core/frontend/helpers/`, and `split.js` is absent from 5.130.6 and
+  6.4.0 and present from 6.5.0 — so a Ghost 5 site has no `split` at render; gscan 4.49.7, whose v5 spec does not list it,
+  refuses a template calling it as GS005-TPL-ERR where 6.4.2 says nothing. gscan lints only templates and the partials they
+  invoke with `{{> }}`, so it never reads `partials/navigation.hbs`, which Ghost's `{{navigation}}` alone reaches — which is
+  why that partial carries `split` only in a theme compiled for Ghost 6)*. So
   `data-initials` on anything but a declared `text` prop is refused by the validator, and inside a
   `data-repeat` by the runtime, whatever the target — a list of Ghost people can never carry two letters.
 
@@ -1473,6 +1549,14 @@ logo gets the dark swap with nothing of its own. Unset, the picture draws its ow
 `data-else` wordmark shows in both modes. A design never writes the attribute or selects on it
 (`site-logo-attribute`), and no control may be named `site-logo`. A header's own authored logo (A1's
 `logo`/`logoLight`) is Epic 9's, not this stamp's (DW-150, R-240).
+
+**A design's own picture on a dark ground** *(Story 9.1a, A1's Logo row)*. An `image` prop may name the image prop drawn in its
+place in dark — `"logo": { "type": "image", "dark": "logoLight" }`. Where that picture is set, both emitters stamp the element
+`data-logo-dark` with `style="--logo-dark: url(…)"` (the bundled file through `{{asset}}` in the theme, the canvas's own address
+there) and the token block draws it as `content` under each dark condition, on the canvas and in the theme alike; unset, the
+element takes 7.11's `data-site-logo`, so the site's Dark logo is drawn there instead, and with none of those the picture keeps its
+own `src`. A design never writes or selects on either stamp (`site-logo-attribute`), a `dark` naming anything but another image
+prop is refused (`dark-image`), and no control may be named `logo-dark`.
 
 **What a condition may name.** `{{#if}}` tests truthiness, so a condition is legal wherever the context matrix
 allows the path as a **condition** (a boolean — `@site.allow_self_signup`), as a **value** (`@site.logo`,
@@ -1893,6 +1977,8 @@ that still passes — a guard that blocks everything is not a guard (AD-36).
 | a `data-prop` naming a prop the category does not declare | R-102. Add it to **this** category's union; a prop never crosses a boundary. |
 | a `content.json` from another category | R-102, at assembly. |
 | `fixed` that is not `true`, `fixed` beside `ids`, or `fixed` without both `limit` and `order` (`bad-get-fixed`) | *(Story 4.10)* R-108: the design fixes the number and the order, so it states both; a hand-picked list is already fixed. Also refused at emission by the shim's `getQuery`, which re-runs the declaration's grammar. |
+| `set` on a control that is not a toggle, or a set's toggles declared apart (`control-set`) · a `cap` that is not a stepper's sentence (`control-cap-reason`) · `standing` other than `true` (`control-standing`) · `modes` other than `"both"` (`control-modes`) | *(Story 9.1a)* A1 spec §0·4–§0·9: a labelled group is toggles drawn as one block, a cap is a stepper's reason, and the two flags have one meaning each. |
+| a `switch` prop whose default is not `true` or `false` (`switch-default`) · an `actions` record naming a prop that is not the switch, text or url its field needs (`action-record`) · a `data-show` on a prop that is not a switch (`prop-type-mismatch`) · a `navigation` naming no array of parent, label and url items (`navigation-children`), or markup with no `data-helper="navigation"` (`navigation-helper`) | *(Story 9.1a)* P0·4's card reads one record per action, and the menu reads one list; a field of the wrong type would be drawn as nothing or edited as another. |
 | a value on `data-members-email` or `data-members-error` | *(Story 4.10)* Portal reads the attribute, not a value; both are valueless, like `data-ghost-search`. |
 | an ask to join outside a `data-if` on its own flag — a free ask outside `@site.allow_self_signup`, a paid one outside `@site.paid_members_enabled` (`member-ask-ungated`) | *(Story 5.20)* R-4. With the flag off Ghost's Portal answers the click with "Memberships unavailable" or signs nobody up, so the ask is absent rather than broken (UX-DR3). A link record the customer sets is gated at emission instead, by `linkGate`. |
 | a `tiers` query without `type:paid` and `visibility:public` at its top level (`tiers-unfiltered`) | *(Story 5.20)* FR-H6. The Content API answers the free tier and a hidden one with the rest (§54). Also refused at emission by the shim's `getQuery`, which re-runs the declaration's grammar. |

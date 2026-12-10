@@ -26,7 +26,9 @@ const sample = (path, def) => {
 export const unset = (v) => v === undefined || v === '' || (Array.isArray(v) && v.length === 0)
 const read = (o, path) => path.split('.').reduce((at, k) => at?.[k], o)
 /** A list's item fields, `[path inside an item, its definition]`. */
-const itemFields = (entry, list) => Object.entries(entry.contentSchema).filter(([p]) => p.startsWith(`${list}[].`)).map(([p, d]) => [p.slice(list.length + 3), d])
+// Story 9.1a — an item's own fields only: a list inside an item (a menu child's own links) stays as its start, and a field
+// deeper than one item is that list's
+const itemFields = (entry, list) => Object.entries(entry.contentSchema).filter(([p, d]) => p.startsWith(`${list}[].`) && !p.slice(list.length + 3).includes('[]') && d.type !== 'array').map(([p, d]) => [p.slice(list.length + 3), d])
 
 /** THE DESIGNED STATE: the category's starting content, with every field that has no start filled — an unset picture or link
  *  ships no markup at all, and no check would ever read it. A catalog label keeps the catalog's own words. */
@@ -42,7 +44,13 @@ export function filled(entry) {
     const items = () => read(state.content, path) ?? []
     while (items().length < Math.max(1, def.min ?? 1)) write(rt.addItem(entry, state, path))
     for (let i = 0; i < items().length; i++) {
-      for (const [at, d] of itemFields(entry, path)) if (d.catalog === undefined && unset(read(items()[i], at))) write(rt.setContent(entry, state, `${path}[].${at}`, sample(`${path}[].${at}`, d), i))
+      for (const [at, d] of itemFields(entry, path)) {
+        if (d.catalog !== undefined || !unset(read(items()[i], at))) continue
+        // Story 9.1a — a menu child hangs under a Ghost item by its URL: the sample's is the site's home, `/`, so the theme's
+        // partial carries its drop-down (`menu.ts`)
+        const value = entry.navigation?.children === path && at === 'parent' ? '/' : sample(`${path}[].${at}`, d)
+        write(rt.setContent(entry, state, `${path}[].${at}`, value, i))
+      }
     }
   }
   return state.content

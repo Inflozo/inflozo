@@ -279,8 +279,12 @@ export function pillRefusal(values: readonly string[]): string | null {
   return wide === undefined ? null : `"${wide}" is wider than one of ${values.length} pills`
 }
 
-/** The seven content editors, by the `contentSchema` prop type each edits. */
-export const PROP_TYPES = ['text', 'richtext', 'url', 'image', 'icon', 'date', 'array'] as const
+/** STORY 9.1a — P0·4's three audiences of one action, in the card's tab order (Logged out · Free · Paid) */
+export const ACTION_AUDIENCES = ['anonymous', 'free', 'paid'] as const
+
+/** The content editors, by the `contentSchema` prop type each edits. STORY 9.1a — `switch` is P0·4's Show: one audience's
+ *  on-or-off for one action, a boolean the customer sets, read by `data-show` and drawn only inside its action card. */
+export const PROP_TYPES = ['text', 'richtext', 'url', 'image', 'icon', 'date', 'array', 'switch'] as const
 export type PropType = (typeof PROP_TYPES)[number]
 
 /** A control name: kebab-case, because it becomes the attribute name `data-{name}` (AD-3). */
@@ -293,7 +297,7 @@ export const CONTROL_NAME_RE = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/
  *  emitters on a picture of `@site.logo`, which the dark logo rule selects); the validator refuses a design that writes
  *  or selects on either. A stylesheet may select on the others; a control may not be named like any of them — the
  *  validator and the runtime's AD-36 door read this one copy. */
-export const FOREIGN_ATTR_RE = /^(portal|mode|instance|site-logo)$|^(kg|i18n|members)-/
+export const FOREIGN_ATTR_RE = /^(portal|mode|instance|site-logo|logo-dark)$|^(kg|i18n|members)-/  // Story 9.1a: `logo-dark` is the authored logo's dark stamp
 
 /** A named value (segmented, named select, toggle's on/off, a role). A stepper's values are integers. */
 export const CONTROL_WORD_RE = CONTROL_NAME_RE // one grammar, one regex: a value word is spelt like a name
@@ -843,6 +847,13 @@ export const DIRECTIVES: Readonly<Record<string, Directive>> = {
   },
 
   // ── §7.3's gap table ───────────────────────────────────────────────────────
+  'data-show': {
+    // STORY 9.1a — P0·4's Show for one audience of one action: a `switch` prop the customer sets. Off, the element is left
+    // out on both emitters, exactly as an emptied text prop is; nothing reaches the browser to swap (P0·4: decided on the
+    // server, per reader, through the `data-members` gate beside it).
+    summary: 'a `switch` prop: off leaves this element out on both emitters — P0·4\'s Show for one audience of one action',
+    parse: (v) => (PROP_PATH_RE.test(v) ? ok : fail(`"${v}" is not a content prop path`)),
+  },
   'data-items': {
     // row 1 — the largest single gap in the library, and named nowhere else
     summary: 'row 1 · repeat over an AUTHORED array prop, baked at compile as N blocks — per-item props are written in full: items[].label',
@@ -865,6 +876,13 @@ export const DIRECTIVES: Readonly<Record<string, Directive>> = {
     summary: 'row 3 · the first arm of a conditional, shown when the Ghost path holds something ({{#if}}); a data-else on its NEXT element sibling is the other arm',
     ghostPath: true,
     parse: (v) => (PATH_RE.test(v) ? ok : fail(`"${v}" is not a valid path`)),
+  },
+  'data-is': {
+    // STORY 9.1a — A1's Home row: Ghost's `{{#is "home"}}` over an element — the site's front page alone, never its page 2.
+    // `home` keeps the element there, `not-home` everywhere else, so a pair draws the wordmark as the home page's <h1> and as
+    // a link on every other page; the canvas keeps the arm its page is
+    summary: 'Ghost\'s front page: `home` keeps this element on it alone ({{#is "home"}}), `not-home` everywhere else ({{#is "home"}}{{else}}…{{/is}})',
+    parse: inList('data-is', ['home', 'not-home']),
   },
   'data-else': {
     summary: 'row 3 · the other arm, and it must be the NEXT element sibling of a data-if. Takes no value. (`data-empty` stays the ONE-armed guard.)',

@@ -59,6 +59,8 @@ const EVERY_DIRECTIVE = `
   </div>
   <span data-if="@site.paid_members_enabled"><a data-members="free" data-bind-attr="data-portal:signup/{tier}" href="#">Upgrade</a></span>
   <button data-ghost-search>Search</button>
+  <a data-members="free" data-show="freeShow" href="#">Account</a>
+  <p data-is="home">Home</p>
   <p data-text="{total_members}">12,000</p>
   <div data-helper="content"></div>
   <div data-target="tag.hbs"><p data-bind="tag.description">About this topic.</p></div>
@@ -996,6 +998,7 @@ test('validateDesign runs design.json, content.json and markup as one', () => {
     props: {
       title: { type: 'text', label: 'Title' }, 'cta.url': { type: 'url', label: 'Link' }, 'cta.title': { type: 'text', label: 'Link title' },
       logos: { type: 'array', label: 'Logos' }, 'logos[].name': { type: 'text', label: 'Name' },
+      freeShow: { type: 'switch', label: 'Show for free members', default: true },
     },
   }
   const f = validateDesign({
@@ -1379,4 +1382,62 @@ test('assembleEntry carries a design\'s migrations to the entry, and leaves the 
   assert.deepEqual(e.migrations, migrations)
   const bare = assembleEntry({ dir: 'packages/library/designs/a17/1', design: design(), content, html: EVERY_DIRECTIVE, css: '.x{}' })
   assert.ok(typeof bare !== 'string' && !('migrations' in bare), 'no map, no field')
+})
+
+// ─── Story 9.1a — the declaration pieces A1 is the first to need, each refused malformed beside its legitimate neighbour ───
+test('Story 9.1a — a labelled set holds toggles declared together; a cap is a stepper\'s sentence; standing and modes take one value each', () => {
+  const t = (name: string, over: Partial<ControlDef> = {}): ControlDef => ({ name, type: 'toggle', label: name, group: 'content', values: ['on', 'off'], default: 'on', ...over })
+  const step: ControlDef = { name: 'n', type: 'stepper', label: 'N', group: 'layout', values: ['3', '4'], default: '4' }
+  const ok = validateDesignJson(design({ controlSchema: [t('a', { set: 'Actions' }), t('b', { set: 'Actions' }), { ...step, cap: 'This bar holds four.' }, t('d', { modes: 'both', default: 'off' })] }))
+  assert.deepEqual(codes(ok).filter((c) => c.startsWith('control-')), [])
+  assert.ok(codes(validateDesignJson(design({ controlSchema: [{ ...step, set: 'Actions' }] }))).includes('control-set'), 'a set holds toggles')
+  assert.ok(codes(validateDesignJson(design({ controlSchema: [t('a', { set: 'Actions' }), step, t('b', { set: 'Actions' })] }))).includes('control-set'), 'a set is declared together')
+  assert.ok(codes(validateDesignJson(design({ controlSchema: [t('a', { cap: 'x' } as Partial<ControlDef>)] }))).includes('control-cap-reason'), 'a cap is a stepper\'s')
+  assert.ok(codes(validateDesignJson(design({ controlSchema: [t('a', { modes: 'light' as 'both' })] }))).includes('control-modes'))
+  assert.ok(codes(validateDesignJson(design({ controlSchema: [t('a', { standing: true as unknown as string })] }))).includes('control-standing'))
+  assert.ok(!codes(validateDesignJson(design({ controlSchema: [t('a', { note: 'Site colour scheme **Auto** — offered.' })] }))).includes('control-note'), 'the control: a closed bold word')
+  assert.ok(codes(validateDesignJson(design({ controlSchema: [t('a', { note: 'Site colour scheme **Auto — offered.' })] }))).includes('control-note'), 'an unclosed one')
+  // a standing control sits outside the cap: one past it with the extra standing passes, and refuses when it is not
+  const many = Array.from({ length: CONTROL_CAP }, (_, i) => t(`c${i}`))
+  assert.ok(!codes(validateDesignJson(design({ controlSchema: [...many, t('search', { standing: 'ALL HEADERS' })] }))).includes('control-cap'))
+  assert.ok(codes(validateDesignJson(design({ controlSchema: [...many, t('search')] }))).includes('control-cap'))
+})
+
+test('Story 9.1a — a switch prop starts on or off; an action names a switch, a text and a url per audience; a list in an item is declared; data-show reads a switch', () => {
+  const base: CategoryContent = { category: 'a1', title: 'Headers', props: {
+    show: { type: 'switch', label: 'Show', default: true }, words: { type: 'text', label: 'Label' }, link: { type: 'url', label: 'Link', default: { portal: 'signin' } },
+    kids: { type: 'array', label: 'Kids' }, 'kids[].kids': { type: 'array', label: 'Its own' }, 'kids[].kids[].label': { type: 'text', label: 'Label' },
+  } }
+  const state = { show: 'show', label: 'words', link: 'link' }
+  const action = { title: 'Sign in', anonymous: state, free: state, paid: state }
+  assert.deepEqual(validateCategoryContent({ ...base, actions: { signIn: action } }), [])
+  assert.ok(codes(validateCategoryContent({ ...base, props: { ...base.props, show: { type: 'switch', label: 'Show', default: 'yes' } } })).includes('switch-default'))
+  assert.ok(codes(validateCategoryContent({ ...base, actions: { signIn: { ...action, free: { ...state, show: 'words' } } } })).includes('action-record'), 'Show must be a switch')
+  const { 'kids[].kids': _drop, ...orphaned } = base.props
+  assert.ok(codes(validateCategoryContent({ ...base, props: orphaned })).includes('orphan-item-prop'), 'every list on the path is declared')
+  const content = { ...base, props: { ...base.props, title: { type: 'text' as const, label: 'Title' } } }
+  clean(validateMarkup(root('<a data-show="show" href="#">x</a>'), { controls: [], content }), 'data-show on a switch')
+  assert.ok(codes(validateMarkup(root('<a data-show="title" href="#">x</a>'), { controls: [], content })).includes('prop-type-mismatch'))
+})
+
+test('Story 9.1a — an image prop names another image prop as its dark-ground picture (logo → logoLight); anything else is refused', () => {
+  const props = { logo: { type: 'image' as const, label: 'Logo', dark: 'logoLight' }, logoLight: { type: 'image' as const, label: 'Logo on dark' }, words: { type: 'text' as const, label: 'Words' } }
+  const content = (p: Record<string, unknown>): CategoryContent => ({ category: 'a1', title: 'Headers', props: { ...props, ...p } as CategoryContent['props'] })
+  assert.deepEqual(validateCategoryContent(content({})), [], 'the control: an image naming another image is clean')
+  assert.ok(codes(validateCategoryContent(content({ logo: { ...props.logo, dark: 'words' } }))).includes('dark-image'), 'its dark picture must be an image prop')
+  assert.ok(codes(validateCategoryContent(content({ logo: { ...props.logo, dark: 'logo' } }))).includes('dark-image'), 'never itself')
+  assert.ok(codes(validateCategoryContent(content({ logo: { ...props.logo, dark: 'nowhere' } }))).includes('dark-image'), 'a prop the category declares')
+  assert.ok(codes(validateCategoryContent(content({ words: { ...props.words, dark: 'logoLight' } }))).includes('dark-image'), 'only an image prop has a dark picture')
+})
+
+test('Story 9.1a — navigation names an array whose items carry parent, label and url, and the markup draws the menu', () => {
+  const content: CategoryContent = { category: 'a1', title: 'Headers', props: {
+    children: { type: 'array', label: 'Children' }, 'children[].parent': { type: 'text', label: 'Under' },
+    'children[].label': { type: 'text', label: 'Label' }, 'children[].url': { type: 'url', label: 'Link', default: { href: '/' } },
+  } }
+  const html = '<header class="h" data-bg="base" data-spacing="comfortable" data-divider="none"><nav><div data-helper="navigation"></div></nav></header>'
+  const d = design({ bindingContext: ['none'], compileTarget: ['default.hbs'], navigation: { children: 'children' } })
+  assert.deepEqual(codes(validateDesign({ html, design: d, content })).filter((c) => c.startsWith('navigation')), [])
+  assert.ok(codes(validateDesign({ html, design: { ...d, navigation: { children: 'kids' } }, content })).includes('navigation-children'))
+  assert.ok(codes(validateDesign({ html: html.replace(' data-helper="navigation"', ''), design: d, content })).includes('navigation-helper'))
 })

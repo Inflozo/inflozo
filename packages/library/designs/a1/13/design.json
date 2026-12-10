@@ -1,0 +1,176 @@
+{
+  "name": "Centre Nav",
+  "tier": "free",
+  "bindingContext": [
+    "none"
+  ],
+  "compileTarget": [
+    "default.hbs"
+  ],
+  "controlSchema": [
+    {
+      "name": "centring",
+      "type": "named-select",
+      "label": "Centring",
+      "group": "layout",
+      "values": [
+        "true-centre",
+        "optical",
+        "space-between"
+      ],
+      "default": "true-centre",
+      "valueLabels": {
+        "true-centre": "True centre",
+        "space-between": "Space between"
+      }
+    },
+    {
+      "name": "sign-in",
+      "type": "toggle",
+      "label": "Sign in",
+      "group": "content",
+      "set": "Actions",
+      "values": [
+        "on",
+        "off"
+      ],
+      "default": "on"
+    },
+    {
+      "name": "subscribe",
+      "type": "toggle",
+      "label": "Subscribe",
+      "group": "content",
+      "set": "Actions",
+      "values": [
+        "on",
+        "off"
+      ],
+      "default": "on"
+    },
+    {
+      "name": "divider-under",
+      "type": "segmented",
+      "label": "Divider under",
+      "group": "style",
+      "values": [
+        "hairline",
+        "shadow",
+        "none"
+      ],
+      "default": "hairline"
+    },
+    {
+      "name": "on-scroll",
+      "type": "segmented",
+      "label": "On scroll",
+      "group": "settings",
+      "values": [
+        "static",
+        "sticky",
+        "shrink"
+      ],
+      "default": "shrink"
+    },
+    {
+      "name": "nav-spacing",
+      "type": "segmented",
+      "label": "Nav spacing",
+      "group": "style",
+      "values": [
+        "tight",
+        "normal",
+        "loose"
+      ],
+      "default": "normal"
+    },
+    {
+      "name": "fit-to-width",
+      "type": "toggle",
+      "label": "Fit to width",
+      "group": "layout",
+      "values": [
+        "on",
+        "off"
+      ],
+      "default": "off"
+    },
+    {
+      "name": "nav-before-more",
+      "type": "stepper",
+      "label": "Nav items before More",
+      "group": "layout",
+      "values": [
+        "3",
+        "4",
+        "5",
+        "6"
+      ],
+      "default": "4",
+      "cap": "This bar holds four before More.",
+      "disabledBy": {
+        "control": "fit-to-width",
+        "whenValue": "on",
+        "inForce": "4",
+        "reason": "Fit to width measures the bar, so a fixed number cannot also be in force."
+      }
+    },
+    {
+      "name": "search",
+      "type": "segmented",
+      "label": "Search",
+      "group": "style",
+      "standing": "ALL HEADERS",
+      "note": "All three forms do one thing: open Ghost's own search. We draw the trigger; Ghost draws everything after the click.",
+      "values": [
+        "off",
+        "icon",
+        "button",
+        "bar"
+      ],
+      "default": "icon"
+    },
+    {
+      "name": "dark-toggle",
+      "type": "toggle",
+      "label": "Dark mode toggle",
+      "group": "content",
+      "modes": "both",
+      "note": "Site colour scheme **Auto** — the visitor switch is offered.",
+      "values": [
+        "on",
+        "off"
+      ],
+      "default": "off"
+    }
+  ],
+  "universals": {
+    "bg": {
+      "values": [
+        "base",
+        "surface"
+      ],
+      "reason": "An inverted header is a design of its own, Contrast Band, not a setting."
+    }
+  },
+  "navigation": {
+    "children": "children"
+  },
+  "ghostCompat": {
+    "minVersion": "5.62.0",
+    "helpers": ["if", "navigation", "t", "foreach", "match", "link_class", "concat", "url", "lookup", "split", "is"]
+  },
+  "darkCapabilities": [
+    "tokens",
+    "background"
+  ],
+  "previewSeed": "orbit-weekly",
+  "descriptor": {
+    "archetype": "bar",
+    "containment": "none",
+    "ground": "page",
+    "itemCount": "few",
+    "mediaPlacement": "none",
+    "emphasis": "nav centred on page"
+  }
+}

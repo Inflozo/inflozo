@@ -209,6 +209,28 @@ export function darkOverrideCount(
   return carrying
 }
 
+/** STORY 9.1a (R-344, owner, 2026-12-10, DW-286) — D6a's count: every section holding a dark override, in force OR only
+ *  remembered against a design it has left (`holdsDarkOverride`), and of those how many hold it ONLY remembered — "1 section
+ *  carries a dark override (1 kept for another design)". Both Clears are offered whenever `carrying` is above zero and empty
+ *  every record's dark map, so a remembered override never comes back after a Clear. The moon still marks only what is in
+ *  force (`darkOverridesInForce`). Derived by walking the docs, never stored (standing rule 4). */
+export function darkOverrideTally(
+  docs: Iterable<ProjectDoc>,
+  entryOf: (designId: string) => ControlEntry | undefined,
+): { carrying: number; kept: number } {
+  let carrying = 0
+  let kept = 0
+  for (const doc of docs) {
+    for (const instance of doc.instances) {
+      if (!holdsDarkOverride(instance)) continue
+      carrying++
+      const entry = entryOf(instance.designId)
+      if (entry === undefined || darkOverridesInForce(entry, instance).length === 0) kept++
+    }
+  }
+  return { carrying, kept }
+}
+
 /** AD-22: a template with a section on it is DESIGNED, however many of those sections are hidden. Only removing them
  *  all returns it to untouched. */
 export const isDesigned = (doc: ProjectDoc): boolean => doc.instances.length > 0

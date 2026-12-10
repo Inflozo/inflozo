@@ -31,7 +31,34 @@ export type ControlDef = {
   disabledBy?: { control: string; whenValue: string; reason: string; inForce: string }
   /** FR-D7 / FR-F5: this control accepts a second value in dark mode */
   darkOverride?: boolean
+  /** STORY 9.1a (P0·4a, A1 spec §0·9) — the labelled group this toggle is drawn in ("Actions"): one toggle per thing, the group
+   *  name above the switches, and all of them off is the old None. Toggles only; a group's members are declared together */
+  set?: string
+  /** STORY 9.1a (A1 spec §0·6, Part A·A5) — a stepper's cap, the sentence the panel prints under it: its last value is the
+   *  design's own cap, and this says why ("This bar holds four before More.") */
+  cap?: string
+  /** STORY 9.1a (A1 spec §0·4) — a STANDING control, outside the design's own count like the Design picker: Search. Not counted
+   *  against `CONTROL_CAP`. The value is the tag the frame draws beside its label, saying where it stands ("ALL HEADERS") */
+  standing?: string
+  /** STORY 9.1a — the sentence the frame draws under the row (Search's "All three forms do one thing: …") */
+  note?: string
+  /** STORY 9.1a (A1 spec §0·4) — offered only when the project ships both modes: on a Light-only project the row is ABSENT (not
+   *  greyed) and the control's default is the value in force. `both` is the one value */
+  modes?: 'both'
 }
+
+/** STORY 9.1a (R-111, A1 spec §0·5) — a header's menu: its `data-helper="navigation"` draws Inflozo's own navigation partial,
+ *  with drop-downs authored in `children` (the category's array prop whose items carry `parent`, `label`, `url` and their own
+ *  `children`) or read from Ghost's `+`/`-` prefixes — the Data group's Nav children row, stored as `data.navigation.children`. */
+export type NavDeclaration = { children: string }
+
+/** STORY 9.1a (P0·4) — one audience's state of one action: the `switch` prop its Show is, and the `text` and `url` props its
+ *  Label and Link are */
+export type ActionState = { show: string; label: string; link: string }
+
+/** STORY 9.1a (P0·4) — one member-aware action: the card's title, the Actions toggle that switches the whole slot (a design
+ *  control's name; a design without it draws the card with no toggle), and its three audiences' states */
+export type ActionRecord = { title: string; control?: string; anonymous: ActionState; free: ActionState; paid: ActionState }
 
 /** A design narrowing one universal control (R-23): the values it offers, the default when the
  *  universal's own is not among them, and the sentence the panel prints. An EMPTY `values` is R-103's
@@ -92,6 +119,10 @@ export type PropDef = {
    *  prop's initial value. While the value is empty the theme emits `{{t "key"}}` and the canvas the handed
    *  string; the moment the customer types, the value is user text. */
   catalog?: string
+  /** Story 9.1a (A1's Logo row) — `image` only: the image prop drawn IN PLACE OF this one on a dark ground (`logo` names
+   *  `logoLight`). Set, both emitters stamp the picture `data-logo-dark` with `--logo-dark` and the token block draws it in dark;
+   *  unset, the picture takes 7.11's `data-site-logo` stamp, so the site's Dark logo is drawn there instead */
+  dark?: string
 }
 
 /** One `content.json`, per CATEGORY, at `designs/{category}/content.json` — beside the design
@@ -105,6 +136,8 @@ export type CategoryContent = {
    *  its own title in the same file as its designs. */
   title: string
   props: Record<string, PropDef>
+  /** STORY 9.1a — P0·4's member-aware actions, by name: each groups flat props into one card (Content group) */
+  actions?: Record<string, ActionRecord>
 }
 
 /** One `{{#get}}`, declared by key in `design.json` and referenced from the markup by that key.
@@ -157,6 +190,8 @@ export type DesignJson = {
     emphasis: string
   }
   dataBindings?: Record<string, DataBinding>
+  /** STORY 9.1a — the design's menu is Inflozo's navigation partial, with the Nav children Data row (`NavDeclaration`) */
+  navigation?: NavDeclaration
   /** AD-35: a pilot authored before its owning category's gate. Its snapshot changes exactly once. */
   provisional?: boolean
   /** STORY 7.27b — FR-J14's control map: where a value a release offered goes now that this design renames, re-values or drops
@@ -194,6 +229,10 @@ export type SectionRegistryEntry = {
    *  script of its own; FR-G7 lets it run registry code only. */
   js?: string[]
   dataBindings?: Record<string, DataBinding>
+  /** Story 9.1a — the menu's declaration, carried for both emitters and the Data group */
+  navigation?: NavDeclaration
+  /** Story 9.1a — the category's member-aware actions (P0·4), carried for the panel's cards */
+  actions?: Record<string, ActionRecord>
   ghostCompat: { minVersion: string; helpers: string[]; deprecatedAt?: string }
   darkCapabilities: DarkCapability[]
   previewSeed: string
@@ -265,6 +304,8 @@ export function assembleEntry(input: AssembleInput): SectionRegistryEntry | stri
   if (declared.size > 0) entry.js = MODULES.filter((m) => declared.has(m.name)).map((m) => m.name)
   if (d.surface !== undefined) entry.surface = d.surface
   if (d.dataBindings !== undefined) entry.dataBindings = d.dataBindings
+  if (d.navigation !== undefined) entry.navigation = d.navigation
+  if (input.content.actions !== undefined) entry.actions = input.content.actions
   if (d.provisional !== undefined) entry.provisional = d.provisional
   if (d.migrations !== undefined) entry.migrations = d.migrations
   return entry

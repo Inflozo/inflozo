@@ -826,7 +826,10 @@ function leaks(files: ThemeFiles): [string, string][] {
     const name = path.slice('partials/'.length, -'.hbs'.length)
     // `{{> name}}` in any of its three spellings, and a partial block `{{#> name}}`, count as a reference
     const quoted = new RegExp(`\\{\\{~?#?>\\s*(?:"${name.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}"|'${name.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}'|${name.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}(?=[\\s}~]))`)
-    if (!templates.some(([p, b]) => p !== path && quoted.test(b.replace(HBS_COMMENT, '')))) out.push([path, 'a partial no template uses'])
+    // STORY 9.1a (R-111) — `partials/navigation.hbs` is Ghost's `{{navigation}}` helper's own template: the helper renders it
+    // (`templates.execute('navigation', …)`), so a bare `{{navigation}}` anywhere uses it
+    const helper = name === 'navigation' ? /\{\{~?\s*navigation(?=[\s}~])/ : null
+    if (!templates.some(([p, b]) => p !== path && (quoted.test(b.replace(HBS_COMMENT, '')) || (helper !== null && helper.test(b.replace(HBS_COMMENT, '')))))) out.push([path, 'a partial no template uses'])
   }
   return out.sort(([a, x], [b, y]) => byCode(a, b) || byCode(x, y))
 }

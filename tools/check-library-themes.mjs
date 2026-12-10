@@ -347,7 +347,8 @@ function controls(base, find) {
     { check: 'sizes', what: 'a package.json that declares no image sizes', caught: /image_sizes declares no/, theme: file('package.json', (b) => JSON.stringify({ ...JSON.parse(b), config: {} })) },
     { check: 'guards', what: '{{#if YYYY}} in a template', caught: /^index\.hbs: \{\{#if YYYY\}\} — .*"YYYY" is not a field/, theme: append('{{#if YYYY}}x{{/if}}') },
     { check: 'guards', what: '{{#if YYYY}} in an {{else}}', caught: /^index\.hbs: \{\{#if YYYY\}\} — .*"YYYY" is not a field/, theme: append('{{#if @site.title}}x{{else}}{{#if YYYY}}x{{/if}}{{/if}}') },
-    { check: 'guards', what: '{{#unless YYYY}} in a partial', caught: /^partials\/.*\{\{#unless YYYY\}\} — .*"YYYY" is not a field/, theme: file(Object.keys(base.files).find((p) => p.startsWith('partials/')), (b) => `${b}{{#unless YYYY}}x{{/unless}}\n`) },
+    // Story 9.1a — a section's partial: `partials/navigation.hbs` is the navigation helper's own template, read in its context, not a section's
+    { check: 'guards', what: '{{#unless YYYY}} in a partial', caught: /^partials\/.*\{\{#unless YYYY\}\} — .*"YYYY" is not a field/, theme: file(Object.keys(base.files).find((p) => p.startsWith('partials/sections/')), (b) => `${b}{{#unless YYYY}}x{{/unless}}\n`) },
     { check: 'css', what: 'a stylesheet that lost its rules', caught: /lost a rule a placed root reaches/, theme: { ...base, css: sheetOf(base.css, heading) } },
     { check: 'css', what: "another design's rule", caught: /: AD-37: /, theme: { ...base, css: sheetOf(base.css, (c) => `${c}\n.${other} { color: red; }\n`) } },
     { check: 'css', what: 'a dead rule, which warns and never fails', warns: true, caught: /^WARNING FR-G7: /, theme: { ...base, css: sheetOf(base.css, (c) => `${c}\n.${root}[data-bg="nowhere"] { color: red; }\n`) } },

@@ -107,7 +107,7 @@ Originally derived by walking every variant descriptor in `sections-inventory.md
 | 26 | **`filter-strip`** (filter / sort) | 11 | 14 | **Declared by:** A3-13, A4-17, A9-12, A10-8, A12-10, A12-15, A13-14, A17-15, A18-3, A20-15, A29-11. A29 #13 *Filter Bar Attached* + A29 `filter/sort strip` toggle across 14 |
 | 27 | **`typewriter`** | 5 | — | **Declared by:** A8-10, A17-9, A18-9, A19-6, A19-13. A4 #13 *Typewriter Minimal* ("monospace accent line with animated caret") |
 | 28 | **`mode-toggle`** (light/dark) | 17 | site-wide | **Declared by:** A1-1, A1-2, A1-3, A1-4, A1-5, A1-6, A1-7, A1-8, A1-10, A1-11, A1-12, A1-13, A1-14, A1-15, A1-16, A11-7, A19-5. Named in FR-J4; FR-E4's Auto mode is the `prefers-color-scheme` media query and needs no JS — only the *manual* toggle does |
-| 29 | **`nav-transform`** (Ghost prefix navigation — **D2**) | 18 | 16 | Every A1 header in prefix mode (16), A3-2, A3-11, A31-9. Ghost navigation is flat and Handlebars cannot strip a `+` / `−` / `\|` label prefix server-side. **JavaScript-required by owner ruling; no no-JS accommodation is built** |
+| 29 | **`nav-transform`** (Ghost prefix navigation — **D2**) | 18 | 16 | Every A1 header in prefix mode (16), A3-2, A3-11, A31-9. Ghost navigation is flat and ~~Handlebars cannot strip a `+` / `−` / `\|` label prefix server-side~~ *(Story 9.1a, 2026-12-10: false on Ghost 6 — Inflozo's own `partials/navigation.hbs` nests `+` and `-` on the server with Ghost's `match` (`~^`), `lookup ../navigation @number` and `split`, every drop-down a `<details>`; executed against Ghost's helpers at Story 9.1's Create and in `packages/theme-compiler/src/navigation.test.ts`, recorded on T1 (6.58.0) in `MEASUREMENTS.md` §100, where Ghost's default partial printed the same list flat with its prefixes and Inflozo's nested it, equal to the canvas node for node, `-Long--form` printing `Long-form`. `split` is Ghost 6's, so a theme for a Ghost 5 site prints the flat list. The `\|` marker and the A1·6/A1·7 group reads still have no server form, and the module stays in the registry — retiring it is the owner's)*. **JavaScript-required by owner ruling; no no-JS accommodation is built** |
 | 30 | **`contact-form`** (honest `mailto:` composition — **D28**) | 10 | 10 | **Declared by:** A16-1, A16-2, A16-3, A16-4, A16-5, A16-7, A16-11, A16-12, A16-14, A16-15. Every A16 contact design. |
 | 31 | **`group-headings`** (heading on a key change — **ruling R-1**) | 3 | 3 | **Declared by:** A18-5, A20-7, A21-10. A18-5 *Grouped*, A20-7 *Index* (group by initial), A21-10 *Directory* (group by letter). |
 > **No sort module exists, and that is a decision** *(owner's ruling, 2026-09-03)*. A14's *Index*
@@ -591,8 +591,9 @@ one reduced-motion gate stops it, and the retired names with their rulings. This
 `python3 tools/derive-module-reach.py --check` fails when the two disagree, so it stays one table.
 **Whether a module "moves by itself" lives in `registry.json` alone** *(Story 5.15, R-175)*: its
 `movesByItself` is true when the module changes the page on a timer or as the page scrolls, with nothing
-pressed, and it decides which held-still mounts the editor marks PAUSED. Every value follows from that one
-sentence, so it is one source and never restated in this table.
+pressed, and it decides which held-still mounts the editor marks PAUSED — except where the row's `stillWhen`
+(Story 9.1a) names the section's setting under which it holds still on the site too, a Static header's
+`header-scroll`. Every value follows from that one sentence, so it is one source and never restated in this table.
 **`js-enabled` is set on the mount, not on the page:** `core` adds the class to the element carrying
 `data-module` before the module runs and removes it when that mount stops. A module suppressed while
 editing, stopped for reduced motion or outside its declared width therefore leaves its own element in the

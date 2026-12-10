@@ -447,6 +447,10 @@ export const SETTING_DARK_LOGO = '--setting-dark-logo'
 /** The stamp both emitters write on an `<img>` whose `src` binds Ghost's `@site.logo` (`core.ts`) — the one hook the dark
  *  logo rule selects. The validator refuses a design that writes it (`site-logo-attribute`). */
 export const SITE_LOGO_ATTR = 'data-site-logo'
+/** Story 9.1a — the stamp both emitters write on a design's OWN picture whose image prop names a dark-ground picture that is
+ *  set (A1's `logo` → `logoLight`), beside `--logo-dark: url(…)` on the same element; the token block draws that url as `content`
+ *  in dark, on the canvas and in the theme alike. A design never writes or selects on it (`site-logo-attribute`). */
+export const LOGO_DARK_ATTR = 'data-logo-dark'
 
 /** Story 7.10's review — the values that follow a setting's accent: only a token the mode's accent FEEDS, one whose value
  *  moves when the accent does (found by nudging its last digit, never a list of names), so a pack whose accent is also
@@ -496,12 +500,19 @@ export function packTokensCss(pack: Pack, options: { ghostFonts?: boolean; setti
   const darkSettings = options.darkSettings === true
   const perMode = darkSettings ? followAccent(pack, 'dark', SETTING_DARK_ACCENT, plainDark) : plainDark
   const logo = (conditions: readonly string[]) => `${conditions.map((c) => `${c} [${SITE_LOGO_ATTR}]`).join(', ')} { content: var(${SETTING_DARK_LOGO}); }`
+  // Story 9.1a — a design's own dark-ground picture (A1's `logoLight`), its url on the element itself, under each dark condition
+  const ownDark = (conditions: readonly string[]) => `${conditions.map((c) => `${c} [${LOGO_DARK_ATTR}]`).join(', ')} { content: var(--logo-dark); }`
   const bands = { tablet, mobile }
+  // STORY 9.1a (DW-436) — a page declares its mode beside its tokens, `color-scheme`, under the same conditions that make it
+  // dark: the browser then draws its own parts (a scrollbar, a form control, a <details> marker) in the page's mode, on the
+  // canvas and in the theme alike. The token block is the one file that names a mode (AD-30), so it is written here alone
+  const darkBlock = { ...perMode, 'color-scheme': 'dark' }
   return [
-    block(':root', light),
-    `@media ${MODE_SELECTORS.media} {\n${indent([block(MODE_SELECTORS.system, perMode), ...(darkSettings ? [logo([MODE_SELECTORS.system])] : [])].join('\n'))}\n}`,
-    block(MODE_SELECTORS.explicit.join(', '), perMode),
+    block(':root', { ...light, 'color-scheme': 'light' }),
+    `@media ${MODE_SELECTORS.media} {\n${indent([block(MODE_SELECTORS.system, darkBlock), ...(darkSettings ? [logo([MODE_SELECTORS.system])] : []), ownDark([MODE_SELECTORS.system])].join('\n'))}\n}`,
+    block(MODE_SELECTORS.explicit.join(', '), darkBlock),
     ...(darkSettings ? [logo(MODE_SELECTORS.explicit)] : []),
+    ownDark(MODE_SELECTORS.explicit),
     ...BANDS.map((b) => `@media ${b.query} {\n${indent(block(':root', bands[b.name]))}\n}`),
     `/* FR-E1 · link style, applied: a plain link reads the two link tokens (R-112, R-173), a post's body included (R-229) */\n${LINK_RULES}`,
     '',

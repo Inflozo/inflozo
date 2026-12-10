@@ -292,3 +292,17 @@ test('(7.11) the pin\'s reader: Light and Dark write SCHEME_CLASS after {{body_c
   for (const c of Object.values(SCHEME_CLASS)) assert.ok([MODE_SELECTORS.system, ...MODE_SELECTORS.explicit].some((sel) => sel.includes(`body.${c}`)), c)
   assert.doesNotMatch(schemeClassChain(), /\{\{else\}\}/, 'Auto, or a value Ghost renders as null, writes no class')
 })
+
+test('Story 9.1a (DW-416) — a setting bound to a control the design\'s map renames reads the new name; one the map drops is changed, never parked as if the section changed design', () => {
+  const renamed: HolderEntry = { ...D1, controlSchema: [{ ...HEADLINE, name: 'title-size' }, PRIMARY], migrations: [{ control: 'headline-size', to: 'title-size' }] }
+  const old = inst({ controls: { 'title-size': 'display' } })
+  const read = (e: HolderEntry) => bindingState(HEAD, docs(old), () => e, 'select', REFERENCE_PACK)
+  const live = read(renamed)
+  assert.equal(live.state, 'live', 'the map carries headline-size to title-size where the setting is read')
+  assert.equal(live.state === 'live' && live.control, 'title-size', 'and says which control in force it reads, for the compile')
+  assert.equal(live.state === 'live' && live.setting.default_value, 'Display')
+  const dropped: HolderEntry = { ...D1, controlSchema: [PRIMARY], migrations: [{ control: 'headline-size', to: null }] }
+  assert.equal(read(dropped).state, 'changed', 'a dropped control: what it was promoted from is gone')
+  // the control: with no map, the same rename leaves the setting parked, as before this story
+  assert.equal(read({ ...renamed, migrations: undefined }).state, 'parked')
+})

@@ -181,7 +181,22 @@ export function cases(filter = only()) {
       return { id, category, n, pack, mode, viewport: desktop, row, title: `${id} · ${slug}`, snapshot: [category, n, `${slug}.png`] }
     }))
   })
-  return [...designs, ...contrast, ...specimens.map((pairing) => {
+  // STORY 9.1a (DW-330) — every Background value a design offers beyond its default, photographed: its first row with `bg` set
+  // there, Paper, light and dark, at 1440 — read off each design's own narrowing, never a list. The Contrast ground the Outline
+  // packs already draw (`onContrast`) is drawn here under Paper too, so a wrong ground token shows in the pack most sites keep
+  const grounds = ids.flatMap((id) => {
+    const entry = pilot(id)
+    const [category, n] = id.split('/')
+    const [first] = fixtureRows(entry)
+    const offered = entry.universals?.bg?.values ?? lib.BACKGROUND_ROLES
+    const start = entry.universals?.bg?.default ?? (offered.includes('base') ? 'base' : offered[0])
+    return offered.filter((bg) => bg !== start).flatMap((bg) => MODES.map((mode) => {
+      const row = { ...first, name: [first.name, `bg-${bg}`].filter(Boolean).join('-'), controls: { bg }, ground: true }
+      const slug = ['paper', mode, desktop.name, row.name].join('-')
+      return { id, category, n, pack: 'paper', mode, viewport: desktop, row, title: `${id} · ${slug}`, snapshot: [category, n, `${slug}.png`] }
+    }))
+  })
+  return [...designs, ...contrast, ...grounds, ...specimens.map((pairing) => {
     const n = pairing.toLowerCase()
     const slug = ['paper', 'light', desktop.name].join('-')
     return { id: `specimens/${n}`, category: 'specimens', n, pairing, pack: 'paper', mode: 'light', viewport: desktop, row: { name: '' }, title: `specimens/${n} · ${slug}`, snapshot: ['specimens', n, `${slug}.png`] }
@@ -194,7 +209,8 @@ export const totals = (list) => ({
   designs: new Set(list.filter((c) => !c.pairing).map((c) => c.id)).size,
   packs: new Set(list.map((c) => c.pack)).size,
   specimens: list.filter((c) => c.pairing).length,
-  contrast: list.filter((c) => c.row.controls?.bg === 'contrast').length,
+  contrast: list.filter((c) => c.row.controls?.bg === 'contrast' && c.row.ground !== true).length,
+  grounds: list.filter((c) => c.row.ground === true).length,
 })
 
 /**

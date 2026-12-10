@@ -12,16 +12,23 @@
 // sentences a panel prints at a floor or a ceiling come from `content.json`, never from this file.
 
 import {
-  CONTROL_VALUE_RE, DEFAULT_LIMIT, GHOST_ID_RE, GHOST_SLUG_RE, LIMIT_RE, POST_SOURCES, POST_SOURCE_WORDS, SIDEBAR_GROUPS,
+  ACTION_AUDIENCES, CONTROL_VALUE_RE, DEFAULT_LIMIT, GHOST_ID_RE, GHOST_SLUG_RE, LIMIT_RE, POST_SOURCES, POST_SOURCE_WORDS, SIDEBAR_GROUPS,
   UNIVERSALS, scanTags, valueWords,
 } from '@inflozo/library'
 import type {
-  AbsentNote, ControlDef, ControlGroup, ControlType, DataBinding, PostSource, PropDef, PropType, SidebarGroup,
+  AbsentNote, ActionRecord, ControlDef, ControlGroup, ControlType, DataBinding, NavDeclaration, PostSource, PropDef, PropType, SidebarGroup,
   UniversalNarrowing,
 } from '@inflozo/library'
 
 /** What the engine reads of an entry. A `SectionRegistryEntry` satisfies it. */
 export type ControlEntry = {
+  /** STORY 9.1a — false on a Light-only project: a control offered only where the project ships both modes (`modes`) is
+   *  absent from the panel and resolves to its default on both emitters. Omitted, both modes ship */
+  bothModes?: boolean
+  /** STORY 9.1a — the category's P0·4 action cards (`content.json`'s `actions`), each drawn on its Actions toggle */
+  actions?: Readonly<Record<string, ActionRecord>>
+  /** STORY 9.1a — the design's menu: its Data group carries the Nav children row */
+  navigation?: NavDeclaration
   controlSchema: readonly ControlDef[]
   contentSchema: Readonly<Record<string, PropDef>>
   html: string
@@ -90,14 +97,25 @@ type Declared = {
   disabledBy?: ControlDef['disabledBy']
   darkOverride: boolean
   universal: boolean
+  /** STORY 9.1a — the declaration's own panel pieces, carried to the row */
+  set?: string
+  cap?: string
+  standing?: string
+  modes?: 'both'
+  note?: string
 }
 
 type Resolved = { def: Declared; value: string | null; greyed?: string; stored: string | null }
 
-function declared(entry: Pick<ControlEntry, 'controlSchema' | 'universals'>): Declared[] {
+function declared(entry: Pick<ControlEntry, 'controlSchema' | 'universals' | 'bothModes'>): Declared[] {
   const own_: Declared[] = (entry.controlSchema ?? []).map((c) => ({
     name: c.name, label: c.label, type: c.type, group: c.group, values: c.values, valueLabels: c.valueLabels ?? {},
-    offered: c.values, default: c.default, disabledBy: c.disabledBy, darkOverride: c.darkOverride === true, universal: false,
+    // Story 9.1a — a control a Light-only project can never use offers its default alone, and the panel draws no row
+    offered: c.modes === 'both' && entry.bothModes === false ? [c.default] : c.values,
+    default: c.default, disabledBy: c.disabledBy, darkOverride: c.darkOverride === true, universal: false,
+    ...(c.set === undefined ? {} : { set: c.set }), ...(c.cap === undefined ? {} : { cap: c.cap }),
+    ...(c.standing === undefined ? {} : { standing: c.standing }), ...(c.modes === undefined ? {} : { modes: c.modes }),
+    ...(c.note === undefined ? {} : { note: c.note }),
   }))
   const universal: Declared[] = UNIVERSALS.map((u) => {
     const n = read(entry.universals, u.name) as UniversalNarrowing | undefined
@@ -112,7 +130,7 @@ function declared(entry: Pick<ControlEntry, 'controlSchema' | 'universals'>): De
   return [...own_, ...universal]
 }
 
-function resolveAll(entry: Pick<ControlEntry, 'controlSchema' | 'universals'>, stored: unknown): Map<string, Resolved> {
+function resolveAll(entry: Pick<ControlEntry, 'controlSchema' | 'universals' | 'bothModes'>, stored: unknown): Map<string, Resolved> {
   const defs = declared(entry)
   const out = new Map<string, Resolved>()
   const visiting = new Set<string>()
@@ -146,7 +164,7 @@ function resolveAll(entry: Pick<ControlEntry, 'controlSchema' | 'universals'>, s
  *  an unknown stored name is nowhere; R-103's no-value lock has NO entry. This is the only thing
  *  either emitter stamps on a root (AD-3). */
 export function resolveControls(
-  entry: Pick<ControlEntry, 'controlSchema' | 'universals'>,
+  entry: Pick<ControlEntry, 'controlSchema' | 'universals' | 'bothModes'>,
   stored: unknown = {},
 ): Record<string, string> {
   const values: Record<string, string> = {}
@@ -212,6 +230,23 @@ export type ControlRow = {
   /** the stored value differs from the default, so a reset is offered */
   changed: boolean
   universal: boolean
+  /** STORY 9.1a — the labelled group this toggle is drawn in (P0·4a's "Actions") */
+  set?: string
+  /** STORY 9.1a — a stepper's cap sentence, printed under it */
+  cap?: string
+  /** STORY 9.1a — a standing control, outside the design's own count (Search), and the tag beside its label */
+  standing?: string
+  /** STORY 9.1a — the sentence printed under the row */
+  note?: string
+  /** STORY 9.1a — P0·4's member-aware card this toggle opens: each audience's Show, Label and Link as prop rows */
+  action?: ActionModel
+}
+
+/** STORY 9.1a — P0·4's card: one action, three audiences, each state's three fields as the prop rows the panel edits */
+export type ActionModel = {
+  name: string
+  title: string
+  states: Readonly<Record<(typeof ACTION_AUDIENCES)[number], { show: PropRow; label: PropRow; link: PropRow }>>
 }
 
 export type PropRow = {
@@ -231,7 +266,7 @@ export type PropRow = {
 
 /** STORY 5.19 — the Data group's controls, P0·5's order: Source, then the tag or writer or the picked list the Source
  *  in force needs, then Count and Order. */
-export type DataControl = 'source' | 'tag' | 'author' | 'picks' | 'count' | 'order'
+export type DataControl = 'source' | 'tag' | 'author' | 'picks' | 'count' | 'order' | 'children'
 
 /** A hand-picked post as stored: its id, and its title — which labels the panel row only and is never rendered, so a
  *  pick the source in force lacks still reads as itself. */
@@ -311,6 +346,10 @@ function controlRow(r: Resolved, state: ControlState, mode: Mode = 'light'): Con
     universal: d.universal,
   }
   if (r.greyed !== undefined) row.greyed = r.greyed
+  if (d.set !== undefined) row.set = d.set
+  if (d.cap !== undefined) row.cap = d.cap
+  if (d.standing !== undefined) row.standing = d.standing
+  if (d.note !== undefined) row.note = d.note
   return row
 }
 
@@ -424,10 +463,22 @@ const queriesOf = (entry: Pick<ControlEntry, 'dataBindings' | 'feed'>): Record<s
   ...(entry.feed?.kind === 'secondary' ? { [FEED_KEY]: entry.feed.base } : {}),
 })
 
+/** STORY 9.1a (A1 spec §0·5) — Nav children's two values and their words, P0·5's Data row for a menu */
+export const NAV_CHILDREN_WORDS: Readonly<Record<'authored' | 'ghost', string>> = { authored: 'Authored in Inflozo', ghost: 'From Ghost navigation' }
+
 function dataRows(entry: ControlEntry, state: ControlState): DataRow[] {
   // D5c: the main feed's Data group is its Count alone, greyed at the page size in force — the native context owns its
   // Source and its Order (FR-H2), so neither is drawn
   const rows: DataRow[] = []
+  // Story 9.1a — a menu's Nav children: where its drop-downs come from, stored as `data.navigation.children` (`menu.ts`)
+  if (entry.navigation !== undefined) {
+    const stored = read(read(state.data, 'navigation'), 'children')
+    const value = stored === 'ghost' ? 'ghost' : 'authored'
+    rows.push({
+      kind: 'data', key: 'navigation', source: 'navigation', control: 'children', label: 'Nav children', value, default: 'authored', changed: value !== 'authored',
+      options: (['authored', 'ghost'] as const).map((v) => ({ value: v, label: NAV_CHILDREN_WORDS[v] })),
+    })
+  }
   if (entry.feed?.kind === 'main') {
     const size = String(entry.feed.postsPerPage)
     const route = entry.feed.route
@@ -524,14 +575,30 @@ export function sidebar(entry: ControlEntry, state: ControlState = {}, mode: Mod
   // Story 5.6: the value MARKED is the value in force in the mode being shown, which is the mode's own slice
   const resolved = resolveAll(entry, storedFor(entry, state, mode))
   // in DECLARATION order, never the resolver's: a control greyed by one declared after it resolves that one first
-  const rows = declared(entry).map((d) => controlRow(resolved.get(d.name)!, state, mode))
+  // Story 9.1a — a control a Light-only project can never use is ABSENT, not greyed (A1 spec §0·4)
+  const rows = declared(entry).filter((d) => !(d.modes === 'both' && entry.bothModes === false)).map((d) => controlRow(resolved.get(d.name)!, state, mode))
   const absent = (g: SidebarGroup) => (entry.absent ?? []).filter((a) => a.group === g).map((a) => a.note)
+  // Story 9.1a — P0·4's cards: each action's props are edited on its card, which its Actions toggle opens, never as rows
+  const owned = new Set<string>()
+  const propRow = (path: string): PropRow => {
+    const def = entry.contentSchema[path] as PropDef
+    return { kind: 'prop', path, label: def.label, type: def.type, def, value: propValue(entry, state.content, path) }
+  }
+  for (const [name, a] of Object.entries(entry.actions ?? {})) {
+    const fields = ACTION_AUDIENCES.flatMap((au) => [a[au].show, a[au].label, a[au].link])
+    if (fields.some((f) => entry.contentSchema[f] === undefined)) continue
+    for (const f of fields) owned.add(f)
+    const row = rows.find((r) => r.name === a.control)
+    if (row !== undefined) {
+      row.action = { name, title: a.title, states: Object.fromEntries(ACTION_AUDIENCES.map((au) => [au, { show: propRow(a[au].show), label: propRow(a[au].label), link: propRow(a[au].link) }])) as ActionModel['states'] }
+    }
+  }
 
   const content: PropRow[] = []
   const paths = markupProps(entry.html)
   for (const path of paths) {
     const def = entry.contentSchema[path]
-    if (def === undefined || path.includes('[]')) continue
+    if (def === undefined || path.includes('[]') || owned.has(path)) continue
     const row: PropRow = { kind: 'prop', path, label: def.label, type: def.type, def, value: propValue(entry, state.content, path) }
     if (def.type === 'array') {
       const count = itemsOf(entry, state, path).length
@@ -714,6 +781,7 @@ function validStored(control: DataControl, v: unknown): boolean {
     case 'tag':
     case 'author': return typeof v === 'string' && GHOST_SLUG_RE.test(v)
     case 'picks': return Array.isArray(v) && v.every(isPick)
+    case 'children': return v === 'authored' || v === 'ghost'
   }
 }
 
@@ -831,6 +899,7 @@ export function setData(entry: ControlEntry, state: ControlState, key: string, c
   if ((control === 'tag' || control === 'author') && !(typeof value === 'string' && GHOST_SLUG_RE.test(value))) {
     return `That is not a ${control === 'tag' ? 'tag' : 'writer'} Ghost could hold.`
   }
+  if (control === 'children' && value !== 'authored' && value !== 'ghost') return `Nav children are ${NAV_CHILDREN_WORDS.authored} or ${NAV_CHILDREN_WORDS.ghost}.`
   if (control === 'picks') {
     if (!Array.isArray(value) || !value.every(isPick)) return 'A picked post is a post from the site, by its id.'
     if (new Set(value.map((p) => p.id)).size !== value.length) return 'A post can be picked once.'

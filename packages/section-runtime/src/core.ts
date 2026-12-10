@@ -56,7 +56,7 @@ import {
   splitFirst,
   tCallRefusals,
 } from '@inflozo/library'
-import type { BindingPlace, BindingUse, ControlDef, DataBinding, IconLookup, Listed, PropDef, ScopeEntry, TCall, UniversalNarrowing } from '@inflozo/library'
+import type { BindingPlace, BindingUse, ControlDef, DataBinding, IconLookup, Listed, NavDeclaration, PropDef, ScopeEntry, TCall, UniversalNarrowing } from '@inflozo/library'
 // Story 4.3. The spine's package table says the three core packages may depend on `library` AND on
 // each other, so this import is inside the dependency rule. The DOM is injected because AD-1 forbids
 // reaching a global; the shim is PURE, so there is nothing to inject around it and threading it
@@ -81,10 +81,11 @@ import { escapeUserText, flagOn, isRich, linkAttributes, linkGate, serializeMark
 import type { PropValue, ThemeSink } from './marks.ts'
 import { resolveControls, withData } from './controls.ts'
 import { PICTURE_EXT, RENDITION_KEYS } from './picture.ts'
-import { SITE_LOGO_ATTR } from './tokens.ts'
+import { LOGO_DARK_ATTR, SITE_LOGO_ATTR } from './tokens.ts'
 import { customPath, matchChain, type SettingRow } from './custom-settings.ts'
 import { HOOK_RE } from './dark-override.ts'
 import { formatTheme, indentBy, KEEP_NL } from './format.ts'
+import { menuDescription, menuDom, menuNodes } from './menu.ts'
 
 export { formatDate }
 
@@ -170,6 +171,12 @@ export type RenderInput = {
   fixtures?: Readonly<Record<string, string>>
   /** `design.json`'s `dataBindings` — the `{{#get}}` declarations a `data-repeat` names by key. */
   dataBindings?: Readonly<Record<string, DataBinding>>
+  /** STORY 9.1a — `design.json`'s `navigation`: the design's menu is Inflozo's own partial, drawn on the canvas from the same
+   *  description the compiler writes it from (`menu.ts`). Omitted, `data-helper="navigation"` is Ghost's own markup */
+  navigation?: NavDeclaration
+  /** STORY 9.1a — false on a Light-only project: a control offered only where both modes ship (`modes: "both"`) resolves to
+   *  its default, so a value stored while the project shipped both never draws a switch it cannot work. Omitted, both ship */
+  bothModes?: boolean
   /** the rows the CALLER fetched for each `dataBindings` key. The shim builds the query; the editor
    *  runs it, because AD-1 bans `fetch` in a core package. Every declared key MUST have an entry —
    *  `[]` while the query is in flight — because an absent entry is refused, not rendered empty. */
@@ -467,6 +474,10 @@ export const RENDERED_DIRECTIVES: readonly string[] = [
   'data-if',
   'data-else',
   'data-members',
+  // Story 9.1a — P0·4's Show for one audience of one action: a `switch` prop the customer sets, off leaving the element out
+  'data-show',
+  // Story 9.1a — A1's Home row: Ghost's front page (`{{#is "home"}}`), so the wordmark is its <h1> there and a link elsewhere
+  'data-is',
 ]
 
 /** Derived, not written down. `data-needs` is AD-37's
@@ -1092,6 +1103,16 @@ function emitBindings(
     // ─────────── THE DIFFERENCE (2) — canvas ───────────
     stampGhost(el, name, input, where, 'helper')
     if (name === 'navigation') {
+      // STORY 9.1a (R-111) — a design that declares `navigation` draws the markup Inflozo's own partial prints, from the one
+      // description the compiler writes that partial from (`menu.ts`); the theme keeps `{{navigation}}`, above
+      const menu = menuDescription({ content: input.content, data: input.data, navigation: input.navigation })
+      if (menu !== null) {
+        const nodes = menuNodes(input.site?.navigation ?? [], menu, { currentUrl: input.site?.currentUrl, siteUrl: input.site?.url, major: input.site?.major })
+        el.textContent = ''
+        const ul = menuDom(doc as unknown as Parameters<typeof menuDom>[0], nodes)
+        if (ul !== null) el.append(ul)
+        continue
+      }
       // The shim returns DATA and the nodes are built here, because NFR-3 puts every Ghost value in
       // a TEXT NODE and a shim with no DOM cannot break that rule by accident. The markup is Ghost's
       // own navigation partial, recorded on both majors.
@@ -1478,6 +1499,7 @@ function applyProps(
       // (the Review: an image prop's alone — a text prop holding a picture's shape is not one)
       if (def?.type === 'image' && isPicture(raw)) {
         el.setAttribute(attr, users !== null ? tokens.put(assetExpr(raw.src)) : safeUrl(oneLine(raw.src)))
+        if (attr === 'src') darkGround(el, def, input, users, tokens, items)
         if (attr === 'src' && el.getAttribute('sizes') !== null && raw.set.length > 0) {
           el.setAttribute('srcset', users !== null
             ? tokens.put(bundledSet(raw.set))
@@ -1503,6 +1525,7 @@ function applyProps(
       // before its scheme check, as `href`'s link record does above
       const safe = URL_ATTRS.has(attr) ? safeUrl(oneLine(String(v))) : oneLine(String(v))
       el.setAttribute(attr, users !== null ? users.put(path, safe, 'attribute', def) : safe)
+      if (def?.type === 'image' && attr === 'src') darkGround(el, def, input, users, tokens, items)
     }
     // DW-93: the harness removed only its own attribute here and implemented no `hide`, so an
     // element whose only content is a user-picked image kept a dead `data-empty` and never hid.
@@ -1527,7 +1550,7 @@ function applyProps(
  *  put a quote or a brace into either emitter (AD-36). */
 export function stampControls(
   section: RuntimeElement,
-  input: Pick<RenderInput, 'controlSchema' | 'universals' | 'controls' | 'instance'>,
+  input: Pick<RenderInput, 'controlSchema' | 'universals' | 'controls' | 'instance' | 'bothModes'>,
 ): void {
   // Story 6.5 — a hook outside its alphabet is refused by name before anything is touched, never escaped (AD-36)
   if (input.instance !== undefined && !HOOK_RE.test(input.instance)) {
@@ -1545,7 +1568,7 @@ export function stampControls(
       throw new Error(`AD-36: control ${JSON.stringify(c.name)} is not a control name — a kebab-case word that is not a directive (AD-3).`)
     }
   }
-  for (const [name, value] of Object.entries(resolveControls({ controlSchema: schema, universals: input.universals }, input.controls))) {
+  for (const [name, value] of Object.entries(resolveControls({ controlSchema: schema, universals: input.universals, ...(input.bothModes === undefined ? {} : { bothModes: input.bothModes }) }, input.controls))) {
     if (!CONTROL_NAME_RE.test(name) || !CONTROL_VALUE_RE.test(value)) throw new Error(`AD-36: data-${name}=${JSON.stringify(value)} is not a closed control value`)
     section.setAttribute(`data-${name}`, value)
   }
@@ -1837,6 +1860,57 @@ function gateMembers(doc: RuntimeDocument, root: RuntimeElement, input: RenderIn
   if (section !== null) gate(section, input.visibility ?? 'everyone')
 }
 
+/** STORY 9.1a (A1's Logo row) — a design's own picture on a dark ground: where its image prop names a dark one (`dark`) that is
+ *  set, the element is stamped `data-logo-dark` with `--logo-dark: url(…)` — the bundled file through `{{asset}}` in the theme, the
+ *  canvas's own address there — and the token block draws it in dark; unset, it takes 7.11's `data-site-logo`, so the site's Dark
+ *  logo is drawn there, and with none of those the picture's own `src` stays. The url is a resolved asset, never typed text, and
+ *  is written inside a quoted CSS string with its quote, backslash and line breaks escaped (AD-36). */
+function darkGround(el: RuntimeElement, def: PropDef, input: RenderInput, users: UserText | null, tokens: Tokens, items?: Readonly<Record<string, unknown>>): void {
+  if (def.dark === undefined) return
+  const raw = propGet(input.content ?? {}, def.dark, items)
+  const dark = typeof raw === 'string' && ASSET_ID_RE.test(raw) ? own(input.assets, raw) : undefined
+  const src = isPicture(dark) ? dark.src : typeof dark === 'string' ? dark : undefined
+  if (src === undefined || src === '') {
+    el.setAttribute(SITE_LOGO_ATTR, '')
+    return
+  }
+  const css = (u: string) => `"${u.replace(/[\\"\n\r\f]/g, (c) => `\\${c.charCodeAt(0).toString(16)} `)}"`
+  const url = users !== null && isPicture(dark) ? tokens.put(assetExpr(dark.src)) : css(safeUrl(oneLine(src)))
+  el.setAttribute(LOGO_DARK_ATTR, '')
+  el.setAttribute('style', `--logo-dark: url(${url})`)
+}
+
+/** STORY 9.1a — `data-show` on both emitters, alike: a `switch` prop that is off leaves its element out, exactly as an emptied
+ *  text prop's element is left out (DW-349) — what a visitor of that audience sees is decided here, at compile, and by the
+ *  `data-members` gate beside it, on the server (P0·4). An unset switch takes its declared default; one with none shows. */
+function showSwitches(root: RuntimeElement, input: RenderInput): void {
+  for (const el of all(root, '[data-show]')) {
+    const path = consume(el, 'data-show') ?? ''
+    const def = own(input.schema, path)
+    if (input.schema !== undefined && def?.type !== 'switch') throw new Error(`data-show="${path}" names ${def === undefined ? 'no prop this category declares' : `a ${def.type} prop`} — data-show reads a switch.`)
+    const v = propGet(input.content ?? {}, path)
+    if (!(typeof v === 'boolean' ? v : def?.default !== false)) el.remove()
+  }
+}
+
+/** STORY 9.1a — `data-is`: Ghost's front page. The theme wraps the element in `{{#is "home"}}` — `home` its first arm, `not-home`
+ *  its `{{else}}` — so Ghost decides per request (its `home` context is the front page alone: `/page/2/` is `paged` and `index`);
+ *  the canvas keeps the element when the page it draws is the front page, `/`, as `currentUrl` says (a render naming no page — the
+ *  picker's cards, `/pilots` — draws the front page). */
+function frontPage(doc: RuntimeDocument, root: RuntimeElement, input: RenderInput, tokens: Tokens, users: UserText | null): void {
+  const home = (input.site?.currentUrl ?? '/') === '/'
+  for (const el of all(root, '[data-is]')) {
+    const want = consume(el, 'data-is')
+    if (want !== 'home' && want !== 'not-home') throw new Error(`data-is="${want ?? ''}" is not home or not-home`)
+    if (users === null) {
+      if ((want === 'home') !== home) el.remove()
+      continue
+    }
+    el.before(doc.createComment(tokens.put(want === 'home' ? '{{#is "home"}}' : '{{#is "home"}}{{else}}', 'open')))
+    el.after(doc.createComment(tokens.put('{{/is}}', 'close')))
+  }
+}
+
 export type ThemeOutput = { template: string; partials: Record<string, string> }
 
 /** DW-159: a designer's `<!-- … -->` note ships to no one. Dropped from the parsed tree before the first token is put, so
@@ -1935,6 +2009,8 @@ function renderTree(
   }
   // Story 4.10 — after every refusal (a gated-away section still refuses what it would refuse shown) and before the
   // controls, the lists and the repeats, so a member gate is the outermost wrapper of its element on the theme
+  showSwitches(root, input)
+  frontPage(doc, root, input, tokens, users)
   gateMembers(doc, root, input, tokens, users)
   if (root.firstElementChild !== null) stampControls(root.firstElementChild, input)
   // Story 7.10 — THE THEME'S ALONE: a promoted control's root attribute becomes its setting's reader, the value the canvas
@@ -1950,7 +2026,7 @@ function renderTree(
     // live site too, so where the controller is promoted the dependant reads the same setting (a4/13: a secondary action
     // never stands alone when the site's owner turns the primary off in Ghost). Each value is written as the controller's
     // chain, its leaves the dependant's own value or chain; a promoted dependant keeps its reader even where it is forced.
-    const unforced = resolveControls({ controlSchema: schema.map(({ disabledBy: _, ...c }) => c), universals: input.universals }, input.controls)
+    const unforced = resolveControls({ controlSchema: schema.map(({ disabledBy: _, ...c }) => c), universals: input.universals, ...(input.bothModes === undefined ? {} : { bothModes: input.bothModes }) }, input.controls)
     const canvas = new Map([...section.attributes].map((a) => [a.name, a.value]))   // read before any is replaced
     const stamped = (name: string): string => canvas.get(`data-${name}`) ?? ''
     const value = (name: string, write: (v: string) => string, seen: ReadonlySet<string>): string => {

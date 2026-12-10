@@ -1927,3 +1927,43 @@ test.describe('7.27c · B14a\'s compat form and the wizard\'s line at 1440', () 
     expect(place, 'under the site row, as wide').toEqual({ after: true, sameWidth: true })
   })
 })
+
+/* Story 9.1a — THE CANVAS'S DARK MODE SWITCH, PRESSED: on the canvas the visitor's switch changes neither the mode the editor
+   previews nor anything in the app's own storage (`lib/behaviours.ts`' `canvasModeToggle`). A pointer row: a press on the
+   canvas is the pointer's. The control is the editor's own mode key, which does change the canvas. */
+test('9.1a: a press on the canvas\'s Dark mode switch in Preview changes neither the editor\'s mode nor the app\'s storage', async ({ page }) => {
+  await page.goto(HARNESS)
+  // a cold dev server compiles the canvas on its first request: the paint is waited for, not raced
+  await expect(page.frameLocator('iframe[title$="canvas"]').locator('#canvas > *').first()).toBeVisible({ timeout: 30_000 })
+  const canvas = page.frameLocator('iframe[title$="canvas"]')
+  await page.locator('[data-layer-row^="site:"]').first().focus()
+  await page.keyboard.press('Enter')
+  const toggle = page.locator('#editor-controls [role="switch"][id$="-control-dark-toggle"]')
+  // every collapsed group opened, each pinned by its id before it opens (the journey's `openEveryGroup`)
+  for (let guard = 0; guard < 16; guard++) {
+    const collapsed = page.locator('#editor-controls button[id][aria-expanded="false"]')
+    if ((await collapsed.count()) === 0) break
+    const id = await collapsed.first().evaluate((el) => el.id)
+    await page.locator(`#editor-controls button[id="${id}"]`).focus()
+    await page.keyboard.press('Enter')
+    await expect(page.locator(`#editor-controls button[id="${id}"]`)).toHaveAttribute('aria-expanded', 'true')
+  }
+  await expect(toggle, 'the control: the header offers the switch on a Light + Dark project').toBeVisible()
+  await toggle.focus()
+  await page.keyboard.press('Space')
+  await expect(toggle).toHaveAttribute('aria-checked', 'true')
+  await page.locator('section[aria-label="Canvas"]').focus()
+  await page.keyboard.press('p')
+  const moon = canvas.locator('header .a1-1__mode:not(.a1-1__mode--row)')
+  await expect(moon).toBeVisible()
+  const before = await canvas.locator('html').getAttribute('data-mode')
+  await moon.click()
+  await expect(canvas.locator('html')).toHaveAttribute('data-mode', before)
+  expect(await page.evaluate(() => window.localStorage.getItem('site-mode'))).toBeNull()
+  expect(await canvas.locator('body').evaluate((b) => b.ownerDocument.defaultView.localStorage.getItem('site-mode'))).toBeNull()
+  // the control: the editor's own mode key moves the canvas, so the attribute read above is live
+  await page.keyboard.press('Escape')
+  await page.locator('section[aria-label="Canvas"]').focus()
+  await page.keyboard.press('.')
+  await expect(canvas.locator('html')).not.toHaveAttribute('data-mode', before)
+})
