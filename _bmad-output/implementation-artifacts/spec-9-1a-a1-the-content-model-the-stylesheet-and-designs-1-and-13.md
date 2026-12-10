@@ -538,6 +538,9 @@ Every new check went red against the code before it, or a planted reversion, the
   - Step 16 names `lighthouse.jpg` as the image deleted. Step 17's Replace with `lighthouse.jpg` is otherwise refused as "already in your library"
     (`upload-queue.ts:320`, `ASSET_WORDS.alreadyAs`), because the plant uploads it.
   - Step 17 adds Rail to Field Notes first. The moved tables are unchanged apart from their addresses.
+  - Step 4 (after the owner asked how): the list is at the head of Content, and its Link takes the full address
+    `https://ghost6.inflozo.com/team/`. The Link Picker offers "Link to …" only for an `http(s)://`, `mailto:` or `tel:` address or an email
+    (`outside()`, `link-picker.tsx:58`), and T1 has no Team page to find, so `/team/` alone gave nothing to choose.
 - **Owed after the owner's test, on his go:**
   - T1 back on `casper`, with every `inflozo-*` theme his ships leave deleted and read back;
   - T1's navigation as found (Essay · Notes · Inflozo; the test's own step 13 removes About and Archive) and Color scheme on Auto;
@@ -708,9 +711,10 @@ Use a laptop at full width unless a step says otherwise. Steps 11–13 change th
    - **Do:** set **Nav items before More** to 3. Then turn **Fit to width** on.
    - **See:** three items before More. With Fit to width on, the number greys out with a sentence saying why.
 4. **URL:** `https://app.inflozo.com/projects/9a476159-e5f2-4d3b-81cc-7dbb59e7ecef`. **Screen:** Editor.
-   - **Do:** in the panel's Data group, leave **Nav children** on *Authored in Inflozo*. Under **About**, press **Add child**.
-   - **Type:** `Team`, link `/team/`.
-   - **See:** About gets a small caret in the header.
+   - **Do:** with Rail selected, leave **Nav children** (the panel's Data group) on *Authored in Inflozo*. At the top of the **Content** group is the list of your Ghost menu items. Under **About**, press **+ Add child**.
+   - **See:** About gets a small caret in the header, and a row **New link** appears under About.
+   - **Then do:** click **New link** to open it. In **Label**, replace the words with `Team`. Click **Link**, paste `https://ghost6.inflozo.com/team/` into its search box, choose **Link to https://ghost6.inflozo.com/team/**, turn **Open in new tab** off, and press **Done**.
+   - **See:** the row reads **Team**. (The Link box takes a full address: a bare `/team/` finds nothing to choose, since the test site has no Team page.)
 5. **URL:** `https://app.inflozo.com/projects/9a476159-e5f2-4d3b-81cc-7dbb59e7ecef`. **Screen:** Editor.
    - **Do:** open the **Subscribe** card and choose its **Free** tab. Turn **Show** on; it reads "Upgrade" → Portal · Upgrade. Then in the top bar choose **View as → Free member**.
    - **See:** the header shows **Account** and **Upgrade**. With **View as → Logged out** it shows **Sign in** and **Subscribe** again.
