@@ -186,7 +186,7 @@ export type SidebarProps = {
   mode: Mode
   /** Story 5.6, R-133 — open the editor's ONE "Clear dark overrides" confirm for this section. The row is drawn only
    *  where there is a doc to clear, so `/controls` and `/pilots` (in-memory state, no instance) draw none. */
-  onClearDark?: () => void
+  onClearDark?: () => boolean | void
   /** Story 5.16 — D5d's "Preview page" row, on the main feed of a page that has a page 2. Absent, no row. */
   page?: PageRow
   /** Story 5.16a — WHERE THE PANEL IS, which is the whole of what R-186 and R-187 need to know before a field
@@ -755,7 +755,8 @@ export const Sidebar = memo(function Sidebar({ entry: given, state, onChange, vi
               type="button"
               onClick={() => {
                 // R-344: offered whenever this section holds a dark override, in force or kept for another design
-                if (overridden.length > 0 || remembered) return onClearDark()
+                // and the editor's own count decides last: a panel a render behind the Clear just made says "Nothing to clear" too
+                if ((overridden.length > 0 || remembered) && onClearDark() !== false) return
                 setNothingToClear(false)
                 requestAnimationFrame(() => setNothingToClear(true))
               }}

@@ -428,6 +428,7 @@ The real partial guards the close so that it runs only inside a group. `split` d
   - R-192 had disabled the card's fold and tabs;
   - Question 9's sentence.
 - **CI's red on the Dev head** (`journey.spec.mjs` "the nested list's Remove…", so 40ca9c1f never deployed): `openMenu`, and the Kit Select's twin, moved focus to the first row a frame late. On a slow machine that frame landed after the journey had focused Remove, so Enter pressed Duplicate. Each opener now leaves focus that is already inside its menu. The journey holds that frame to walk the slow order every time: red before, 5 of 5 after.
+- **CI's red on the first Review head** (019028c1, `pnpm keyboard` 546 passed and 1 failed, so it never deployed): the review's own R-344 journey pressed Clear again the moment its confirm closed. The panel, a render behind the Clear just made, still held the key, so it called the editor's Clear, which counted nothing and returned silently: no confirm and no "Nothing to clear". That is the same silent press the review set out to remove, reached by timing. The editor's Clear now answers whether it opened the confirm, and the panel says "Nothing to clear" whenever it did not.
 - **Partial:** the menu partial prints Ghost's own default for `{{navigation type="secondary"}}` (`isSecondary`, read in 6.58.0 and 5.130.6).
 - **Gaps closed:** `asksIn`'s two R-346 rules pinned; the deploy's `ghostMajor` pinned through `compileInputOf` (6.58.0 and 6.5.0 nest; 6.4.0, 6.0.0 and 5.130.6 do not).
 

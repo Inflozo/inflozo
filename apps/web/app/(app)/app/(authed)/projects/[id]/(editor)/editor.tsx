@@ -5558,15 +5558,18 @@ function EditorShell({
    *  clear: the panel row says so itself and the menu item is absent. */
   const [askDark, setAskDark] = useHanded<{ pick: Pick; name: string; count: number } | null>(null)
   const clearDark = useRef<HTMLDialogElement>(null)
-  const askClearDark = (row: Pick & { layerName: string }) => {
+  /** R-344 — true when the confirm opened; false when there is nothing to clear, so the panel's Clear can say so itself (a
+   *  panel a render behind the edit would otherwise offer a Clear that opens nothing: CI's red on the Review head, 2026-12-10) */
+  const askClearDark = (row: Pick & { layerName: string }): boolean => {
     const placed = latest.current.stack.find((i) => same(i, row))
     // R-344 (Story 9.1a): what Clear removes — every live key, in force or not, and every one this section keeps for a design it
     // has left — so the count is never 0 where the panel offers it (`holdsDarkOverride`)
     const kept = placed ? Object.values(placed.parkedControls).reduce((n, r) => n + Object.keys(r.darkOverrides).length, 0) : 0
     const count = (placed ? Object.keys(placed.darkOverrides).length : 0) + kept
-    if (count === 0) return
+    if (count === 0) return false
     setAskDark({ pick: { doc: row.doc, instanceId: row.instanceId }, name: row.layerName, count })
     requestAnimationFrame(() => openOnCancel(clearDark.current))
+    return true
   }
 
   /** Story 5.19 — the section the main-feed flag moved TO in the gesture just made, or null where it did not move. */
@@ -5982,9 +5985,7 @@ function EditorShell({
     }),
     addAtEnd: useStable(() => openPicker(null)),
     change: useStable((next: ControlState, kind: Edit) => onChange(next, kind, chosen)),
-    clearDarkChosen: useStable(() => {
-      if (chosen) askClearDark(chosen)
-    }),
+    clearDarkChosen: useStable(() => (chosen ? askClearDark(chosen) : false)),
     choosePage: useStable(choosePage),
     toSample: useStable(() => {
       chooseSource('sample')
