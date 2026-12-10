@@ -329,6 +329,7 @@ below is §8's, not re-derived. Coverage was checked mechanically: 132 FRs extra
 | **E13** Suggestions, Notifications & Dashboard Completion | FR-M1–M4 · FR-B1 · FR-B2 · FR-B6 · FR-B7 · FR-C7 |
 | **E14** Marketing Site & Docs | FR-N1–N5 · FR-P3 |
 | **E15** Hardening & Launch | *none* — owns the launch gates |
+| **E16** After the Audit — What Inflozo Builds Next | *none* — its one story writes the FRs that follow (R-337) |
 
 **The four documented splits, and nothing else is split.**
 
@@ -345,7 +346,7 @@ E13's**; E1 delivers that one element early under E13's ownership, and E13 close
 
 ## Epic List
 
-**Sixteen epics, E0 through E15, in §8's order.** §4's build order is binding and comes first: the FR-D4
+**The epics are the ones listed below, E0 onward; the list is the count.** E0 through E15 are v1, in §8's order. **Epic 16 was added after them on 2026-12-10** (R-337): it plans what Inflozo builds after launch and runs only once Epic 15 is done (R-336). §4's build order is binding and comes first: the FR-D4
 mark-emission spike, then the E0 platform-verification spike, then **the complete shell block** — every
 design in Group 1, the export being the count, not a minimal shell — then **the gated categories in
 inventory order beginning with Heroes**.
@@ -465,6 +466,14 @@ Everything the Definition of Done requires that is not a feature: the E2E suite 
 the final matrix and scan sign-off, the manual performance gate, the restore drill, the legal pages, the
 Ghost(Pro) gate and the Test → Live cutover.
 **FRs covered:** none — owns the launch gates.
+
+### Epic 16: After the Audit — What Inflozo Builds Next
+
+The owner reads what the whole-product audit of 2026-12-09 found, decides what Inflozo builds after launch, and
+that decision becomes new epics and stories through BMAD's own chain. **Its one story plans; it builds nothing.**
+**FRs covered:** none — its one story writes the ones that follow.
+**Runs after Epic 15** (R-336: nothing the audit found changes the plan before launch). The epics and stories it
+creates follow AD-26's post-launch path: Test first, then Live.
 
 ### The five pilot sections, fixed here because E4, E5 and E6 all gate on them
 
@@ -10567,6 +10576,7 @@ a ship whose last write failed never leaves two versions marked Live (DW-428)
 **And** *(given an owner by Story 7.33's Deploy, 2026-12-08)* every open package security alert on GitHub is updated away or dismissed
 there with its reason, the pinned gscans' trees (AD-34) included (DW-430)
 **And** *(given an owner by Story 7.35's Review, 2026-12-08)* an older commit is never published over a newer one, however late its checks end (DW-435)
+**And** *(given an owner by the audit of 2026-12-09 — the owner's answer to its Question 2, R-340)* the audit's two High security findings are closed, each proved by a test whose negative control fails first: **SEC-1** (a signed-in session and the other addresses under `inflozo.com`) and **SEC-2** (the publish job and production's secrets). What each is, and its evidence, are in `_bmad-output/planning-artifacts/audit/audit-2026-12-09/private/SECURITY-FINDINGS.md`, kept out of this public repository (Question 4 at the end of this file). Whether either is fixed sooner than this story is Questions 5 and 6 there.
 **Owner test:** none. · **Verification:** a real restore drill on the production project (R-82).
 
 ### Story 15.6: G1 and G2, measured rather than asserted
@@ -10652,6 +10662,56 @@ rollback verified; docs complete; **the Ghost(Pro) gate cleared**; and **G1 and 
 
 ---
 
+## Epic 16: After the Audit — What Inflozo Builds Next
+
+The owner commissioned a whole-product audit on 2026-12-09: security, whether the built features do what was
+promised, what other Ghost site builders offer, and what Inflozo could add. Its record is
+`_bmad-output/planning-artifacts/audit/audit-2026-12-09/AUDIT-FINDINGS.md`, with the research run it cites under `_bmad-output/planning-artifacts/research/`.
+**This epic owns no FRs and builds nothing.** Its one story reads the audit with the owner, asks him what to build,
+and turns his rulings into new epics and stories through BMAD's chain, with no shortcut and no hand-written
+plan (R-337). It runs only after Epic 15 is done (R-336), and the stories it creates follow AD-26's post-launch
+path. Part of the audit's evidence is kept out of this repository, which is public, until the owner rules on it
+(Question 4 at the end of this file); the story reads that part from `_bmad-output/planning-artifacts/audit/audit-2026-12-09/private/` on the owner's machine.
+
+### Story 16.1: Read the audit with the owner, and plan what comes next
+
+As the owner,
+I want the audit's findings re-checked, explained to me, and turned into a plan only after I decide,
+So that what Inflozo builds after launch is my choice, made from evidence, and planned the BMAD way.
+
+**Acceptance Criteria:**
+
+**Given** sprint-status.yaml
+**When** this story's Create runs
+**Then** it refuses to plan while any Epic 15 story is not `done`, and names which ones (R-336)
+
+**Given** `_bmad-output/planning-artifacts/audit/audit-2026-12-09/AUDIT-FINDINGS.md` and the research run it cites
+**When** the Create runs
+**Then** it reads both whole and re-checks every finding against that day's code and live product. Each is marked *still open*, *fixed by Story N.M* (with the commit), *changed* or *no longer applies*, with evidence, in the spec's own `## The audit re-checked` table. The audit file is a record and is never edited.
+**And** a competitor or Ghost claim older than the research pack's freshness window is refreshed with `/bmad-deep-recon`'s refresh intent on the same run folder before the owner sees it. If he rules not to refresh, it is shown with its date and marked stale.
+
+**Given** the re-checked findings
+**When** they are put to the owner
+**Then** they are grouped into themes: security first, then broken or missing behaviour, then new features. Each theme is one question under `## Questions for the owner` in R-83's shape, with an example of what a customer would see, numbered options (1. the recommended set **(RECOMMENDED)** · 2. all · 3. none · 4. pick by number), and `**Ruled:** _(awaiting the owner)_`. Inside a theme, every item carries a one-line recommendation (build now · later · never) and why, its effort, and its source.
+**And** an item that an earlier ruling or PRD Appendix G declined is shown with that ruling's number, and the question asks whether to reopen it. It is never offered as new.
+**And** each item's Ghost feasibility is stated (*executed on T1*, *read in Ghost's source*, or *hypothesis*). Before an item the owner picks enters the PRD, a hypothesis is settled: executed on T1, read in source, or put to the Ghost Build Room (`/bmad-party-mode --party ghost-build-room`).
+
+**Given** every question is ruled (the Record prompt writes each `Ruled:` line)
+**When** the Dev phase runs
+**Then** each ruling becomes an R-number in `reconcile-designs-decisions.md` with its targets ledger
+**And** BMAD's chain runs in this order, each skill invoked by name, none skipped, none replaced by hand-editing: (1) `/bmad-correct-course`, a Sprint Change Proposal from the ruled items; (2) `/bmad-prd` update, putting new FRs and NFRs in §5 and §6, the epic list in §8, and what was ruled *later* or *never* in Appendix G, then `/bmad-prd` validate; (3) `/bmad-architecture` update, only where an invariant, `SCHEMA.sql` or `RLS-TEST.sql` changes, with an RLS proof for every new data shape; (4) `/bmad-ux`, putting every new surface and flow in EXPERIENCE.md and DESIGN.md, plus a Claude Design prompt per new surface (R-74) for the owner to run in the same Claude Design project; a story with that surface names its frame and cannot be Created before the export lands, and its card says so; (5) `/bmad-create-epics-and-stories`, appending the new epics after Epic 16 in the file's card shape, security first, every story with its owner-test and Verification lines, and every security story with a negative-control test; (6) `/bmad-sprint-planning`, the readiness gate, then the new rows in sprint-status.yaml in order
+**And** every phase commits under R-81. A question mid-chain halts as `Story 16.1 - Blocked - …` and resumes through the Record prompt.
+
+**Given** the new epics and stories
+**When** Review runs
+**Then** `/bmad-review` (the adversarial and edge-case lenses) proves: every item ruled *build* lands in exactly one story; nothing unruled was added; every story with a screen names its frame or its pending Claude Design prompt; no count is written down. The spec carries the traceability table: ruled item → R-number → FR/NFR → story.
+
+**Owner test:** none (no screen). His rulings are the acceptance. · **Verification:** the gate green twice, the story board regenerated, and `/bmad-sprint-planning`'s readiness verdict.
+
+*Exit:* every finding of the audit is re-checked and ruled; what the owner ruled *build* exists as epics and stories after this one, planned through the chain; what he ruled *later* or *never* is in Appendix G with its ruling.
+
+---
+
 ## Validation
 
 Run at step 4 and checked mechanically rather than by eye, because a coverage list cannot audit itself.
@@ -10690,6 +10750,8 @@ order, each after the previous is done, and no two category stories are ever in 
 
 **Both answered on 2026-09-04. The stories above are adjusted to match.** One new question follows from the
 second ruling, and it is the only thing on this page still open.
+
+*(2026-12-10: Questions 4, 5 and 6 below were added by the whole-product audit of 2026-12-09 and are open. The first three are answered.)*
 
 ### 1. How many designs should one library story carry? — ANSWERED
 
@@ -10753,6 +10815,45 @@ old claim, as standing rule 7 requires, turned up two things this run had not be
 **Landed as R-88 and R-89:** `prd.md` FR-P1, FR-P2, §7.6 item 6 and §8's E12 line · `SCHEMA.sql`'s comment ·
 `MEASUREMENTS.md` §23c, **annotated rather than rewritten**, because a dated decision is not edited to match a
 later one · the ruling ledger in `reconcile-designs-decisions.md` §A16 · and Story 12.8 above.
+
+### 4. This repository is public. Should the audit's security detail go on GitHub? — AWAITING
+
+**What happened.** The audit read the repository's settings on 2026-12-10 and found that **`github.com/Inflozo/inflozo` is public**: anyone can read the code, these planning documents, every commit and the Actions logs. GitHub's own secret scanning and security updates are switched off for it. The audit wrote down security holes that are not fixed yet. Pushing that list here would hand it to anyone who looks.
+
+**Example.** A finding says, in effect, "here is the exact request that works and the control that proves it". On a private repository that is a to-do list. On a public one it is instructions.
+
+1. **Keep the security detail off GitHub until each hole is fixed (RECOMMENDED).** `AUDIT-FINDINGS.md` lists every security finding by number, plain title and severity; the evidence, the lane files and the live test log stay on your machine in `_bmad-output/planning-artifacts/audit/audit-2026-12-09/private/` (gitignored). Story 16.1 reads them from there. The cost: they exist only on this computer until you say otherwise.
+2. **Make the repository private first, then push everything.** One switch in GitHub's settings (Settings → General → Danger Zone → Change visibility). Public repositories get free Actions minutes; a private one uses your plan's.
+3. **Push everything as it is.** The code is already public, so a determined reader could work most of it out; the audit only saves them the effort.
+
+**Ruled:** _(awaiting the owner)_
+*Taken for now, overnight: option 1, because it can be undone (the files can be pushed any day) and options 2 and 3 cannot be taken back or are yours alone to press. Nothing was changed in GitHub's settings.*
+
+### 5. SEC-1 (High): when is it fixed? — AWAITING
+
+**In plain English.** Something about how a signed-in session is protected, together with one leftover setting outside the code, means that under a realistic condition someone else could act as a signed-in customer inside Inflozo. There are no customers yet, so today the person at risk is you. **One part takes two minutes and only you can do it**; it is the first item in `_bmad-output/planning-artifacts/audit/audit-2026-12-09/private/SECURITY-FINDINGS.md`. Doing it lowers this from High to Medium.
+
+**Example of the effect.** You are signed in to Inflozo in one tab; a page somewhere else makes your browser send Inflozo a request as you.
+
+1. **A Hotfix in its own session, before anything else ships.** The code half is small (a cookie setting and one check on a handful of routes).
+2. **Leave the code half on Story 15.5's card, where your answer to the audit's Question 2 already put it, and do the two-minute part yourself today (RECOMMENDED).** Launch cannot happen without Story 15.5, so it cannot be forgotten.
+3. **Leave it for Epic 16.**
+
+**Ruled:** _(awaiting the owner)_
+*Taken for now, overnight: the clause is on Story 15.5's card (your Question 2 answer). Nothing was fixed and nothing outside the repository was touched.*
+
+### 6. SEC-2 (High): when is it fixed? — AWAITING
+
+**In plain English.** The job that publishes Inflozo runs a tool it downloads fresh each time, on the same machine and at the same moment as the keys to the production database. If that tool, or anything it pulls in, were ever tampered with before it reached us, it would run beside those keys, and through them could reach every connected site's stored Ghost key. Nothing suggests this has happened. It is the way large breaches of this kind have started elsewhere.
+
+**Example of the fix.** The job names one exact, known-good version of the tool instead of "the newest", and the tests run before the keys are loaded rather than beside them. A few lines in one workflow file.
+
+1. **A Hotfix in its own session, before anything else ships (RECOMMENDED).** It is small, it touches no product code, and every push until then repeats the exposure.
+2. **Leave it on Story 15.5's card, where your Question 2 answer already put it.**
+3. **Leave it for Epic 16.**
+
+**Ruled:** _(awaiting the owner)_
+*Taken for now, overnight: the clause is on Story 15.5's card (your Question 2 answer). Nothing was fixed.*
 
 ---
 

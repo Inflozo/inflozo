@@ -7085,6 +7085,113 @@ in his words *"1"*): *"A file no bigger than the one it replaces always goes thr
   - ✅ `epics.md`: Story 8.5's card; `prd.md` FR-K3, a dated note; `epic-8-context.md`;
   - ✅ `asset-upload.test.ts`' fake `replace_asset` and its test, and the walk's step, run on production (284 PASS) — Story 8.5's Review.
 
+**R-333 — The whole-product audit tests live, gently: "Code + gentle live".** The audit's commissioning, ruling (a), ruled **option "Code + gentle live"** (owner,
+2026-12-09, in his words): *"Read all the code, then run careful live tests using throwaway accounts it creates and deletes afterwards. No flooding, no
+fuzzing, read-only on the Ghost test site T1. It asks your go once before the first live test."*
+
+- **Why it was a question.** An audit that only reads code cannot say what production does; an audit that attacks production can lock the owner out of it.
+- **The rule.** The audit reads all the code, then runs bounded live checks from throwaway `+alias` accounts it makes and deletes: one request per check, a
+  positive control first, no auth-email rate limit ever tested live, T1 read-only, and one in-session go before the first live action (R-339 is that go).
+- **Declined.** *Code only.* *Full pen-test* (flooding rate limits, fuzzing).
+- Targets:
+  - ✅ this entry;
+  - ✅ `_bmad-output/planning-artifacts/audit/audit-2026-12-09/``PROMPT.md` §1(a) and §5, word for word; `STATUS.md`;
+  - ✅ the run itself: `security/live.md` in the audit's private folder (every check with its control).
+
+**R-334 — The audit's research goes deep on Ghost builders and light on mainstream ones.** Ruling (b), ruled **option "Ghost deep + mainstream light"** (owner,
+2026-12-09, in his words): *"Every Ghost builder it can find, studied in depth (features, pricing, changelogs, forum complaints). Then a lighter pass over
+about five mainstream builders, looking only for ideas that would fit Inflozo."*
+
+- **The rule.** Fantasma, Ectobuilder, PixelGlass, Defalt and every other Ghost builder found are torn down in depth; Webflow, Framer, Wix Studio, Elementor
+  and Beehiiv's site builder get a light pass for ideas that fit a Ghost theme under PRD §2's principles. Nothing is copied: the feature and the idea are
+  recorded, never a competitor's words, designs or code (R-74 keeps Inflozo's own surfaces in its own export).
+- **Declined.** *Ghost builders only.* *Ghost + mainstream deep.*
+- Targets:
+  - ✅ this entry;
+  - ✅ `PROMPT.md` §1(b) and §7; the research run `_bmad-output/planning-artifacts/research/competitive-ghost-site-builders-and-what-inflozo-cou-2026-12-09/`.
+
+**R-335 — Competitor products are walked on logins the owner gives, read-only, spending nothing.** Ruling (c), ruled **option "I'll give competitor logins"**
+(owner, 2026-12-09): public material and any editor that opens without signing up, plus the accounts he puts in `tools/probe/.env` as
+`COMPETITOR_<TOOL>_URL / _EMAIL / _PASSWORD`. **His note, the same day:** Ectobuilder signs in with an email and password; Fantasma and PixelGlass sign in by
+magic link with no password, so he signs in himself in a window the run opens; PixelGlass's credits cost money, so none is spent.
+
+- **The rule.** Nothing is ever signed up for in his name. No Inflozo, T1 or customer credential is given to a competitor's tool and no Ghost site is connected to
+  one. Nothing that publishes, generates, exports, upgrades, buys, invites or shows a price or a credit cost is pressed. A captcha or a second factor is never
+  bypassed: that tool is finished from public material.
+- **Declined.** *Public + no-signup tools only.* *Public pages only.*
+- Targets:
+  - ✅ this entry;
+  - ✅ `PROMPT.md` §0, §1(c), §2 step 4; `tools/probe/.env.example` (the `COMPETITOR_*` names, no values);
+  - ✅ the walks: `competitors/ectobuilder.md`, `competitors/fantasma.md`, and `competitors/pixelglass.md` (no walk: his sign-in met Google's refusal and then a
+    captcha, in his words *"Not able to sign in PixelGlass - Cloudflare captch failed."*).
+
+**R-336 — Story 16.1 runs at the very end, after Epic 15.** Ruling (d), ruled **option "At the very end"** (owner, 2026-12-09, in his words): *"16.1 waits until
+Epic 15 is done. The audit file is still written now, but nothing it finds changes the plan before launch."*
+
+- **Why it was a question.** The audit finds things while Epics 9 to 15 are still unbuilt; folding them in at once would re-plan the launch.
+- **The rule.** `AUDIT-FINDINGS.md` is written now and is a record. Story 16.1's Create refuses to plan while any Epic 15 story is not `done`. **One exception,
+  made the same day by R-340:** a Critical or High security finding is also given an owner on a current story's card.
+- **Declined.** *Right after Story 8.5.* *Audit now, decide later.*
+- Targets:
+  - ✅ this entry;
+  - ✅ `epics.md`: the Epic List's Epic 16 entry, Epic 16's section and Story 16.1's first criterion; `prd.md` §8's dated note; `sprint-status.yaml` (`epic-16`,
+    after Epic 15's block).
+
+**R-337 — A new epic after every existing one plans what follows the audit, and its story builds nothing.** Ruling (e) (owner, 2026-12-09): a new epic after
+every existing one, whose starting story reads the audit, asks him what to build, suggests, and then creates further epics and stories through the proper BMAD
+chain with no shortcuts. Its story does no implementing.
+
+- **The rule.** Epic 16, "After the Audit — What Inflozo Builds Next", owns no FR. Story 16.1 re-checks every finding, puts them to the owner theme by theme in
+  R-83's shape, records each ruling as an R-number, and runs `/bmad-correct-course` → `/bmad-prd` → `/bmad-architecture` → `/bmad-ux` →
+  `/bmad-create-epics-and-stories` → `/bmad-sprint-planning`, each invoked by name, none skipped, none replaced by hand-editing. The stories it creates follow
+  AD-26's post-launch path.
+- Targets:
+  - ✅ this entry;
+  - ✅ `epics.md`: the Epic List's sentence that said the epics end at fifteen (reworded so it cannot go stale), the coverage table's E16 row, Epic 16's section and
+    Story 16.1's card; `prd.md` §8's dated note; `sprint-status.yaml`;
+  - ✅ `tools/doc-audit.py`: the `planning-artifacts/audit/` and `planning-artifacts/research/` catalogue rows.
+
+**R-338 — The audit asks everything in one sitting, then runs unattended.** Ruling (f) (owner, 2026-12-09, in his words): *"Whatever is required from me for this
+prompt's work can you ask upfront because after that I will go to sleep and you can continue working on it. … This applies only for the work to be done as part
+of this prompt … Not the actual work that will be done as part of the stories that are created."*
+
+- **The rule.** The audit run asks every question and takes every sign-in at the start. After that it never waits: a decision that is genuinely his and only
+  appears overnight is taken as the option that changes least and risks nothing, and is written under `## Questions for the owner` at the end of `epics.md` as
+  open, with what was taken. **This binds the audit run only.** Story 16.1 and every story after it ask him in the normal way (R-83).
+- **Used once, overnight:** `epics.md` Question 4 (the repository is public; the audit's security detail was kept out of git).
+- Targets:
+  - ✅ this entry;
+  - ✅ `PROMPT.md` §0 *Overnight*, §2, §12; `STATUS.md` (his answers word for word; the overnight decision);
+  - ✅ `epics.md` `## Questions for the owner`, Questions 4 to 6.
+
+**R-339 — The audit's live go: all six items.** The audit's sitting, Question 1, ruled **option 1** (owner, 2026-12-09, in his words *"1. All six
+(Recommended)"*).
+
+- **What he allowed.** (1) Three throwaway production accounts (`umngkmr+audit-a`, `+audit-b`, `+audit-c`), deleted at the end; (2) T1 connected read-only to one
+  of them and disconnected at the end, with no deploy, no theme upload and no T1 setting changed; (3) the live app walked as a stranger, stopping before Deploy;
+  (4) small bounded requests that should be refused; (5) each competitor logged in to, read-only, spending nothing; (6) production's settings read without
+  changing them (Supabase sign-in settings and database rules, Vercel project settings, GitHub security alerts).
+- **Declined.** Option 2, all but the competitor logins. Option 3, none.
+- **A go given in one session does not carry to the next** (`PROMPT.md` §12).
+- Targets:
+  - ✅ this entry;
+  - ✅ `STATUS.md` (the answer word for word, and every account, connection and profile the run made, removed at its end).
+
+**R-340 — A serious security hole found by the audit is recorded and also given to a story now.** The audit's sitting, Question 2, ruled **option 2** (owner,
+2026-12-09, in his words *"2. Record + add to a story"*).
+
+- **Why it was a question.** R-336 leaves everything the audit finds for Epic 16, after launch. A hole that lets one customer reach another's data should not
+  wait that long, and the owner was about to be asleep.
+- **The rule.** A Critical or High security finding goes at the top of `AUDIT-FINDINGS.md` and of the run's closing summary, gets an R-83 question under
+  `## Questions for the owner` in `epics.md`, **and** is added to the card of the story that owns that area now, as a dated *"(given an owner by the audit …)"*
+  clause. Nothing is fixed by the audit itself.
+- **Declined.** Option 1, record it and wait for him. Option 3, leave it for Epic 16.
+- **Applied.** No Critical was found. Two findings stand as High after an adversarial re-check: SEC-1 and SEC-2. Both are on Story 15.5's card.
+- Targets:
+  - ✅ this entry;
+  - ✅ `epics.md`: Story 15.5's card (the dated clause naming SEC-1 and SEC-2), and Questions 5 and 6;
+  - ✅ `AUDIT-FINDINGS.md`, *Waiting on you*.
+
 ## B · Approved decisions superseded by this session
 
 Standing rule: D1–D39 were settled on 2026-08-24 and are not reopened — **except** where step 4a

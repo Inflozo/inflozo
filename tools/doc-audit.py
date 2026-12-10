@@ -1931,6 +1931,22 @@ DOCS = [
 PENDING = {'planning-artifacts/epics.md', 'planning-artifacts/implementation-readiness.md'}
 
 GROUPS = [
+ ('planning-artifacts/audit/', 'record', 'The whole-product audits — one dated folder per run',
+  'Each `audit-<date>/` folder is one run of the whole-product audit the owner commissioned on 2026-12-09: '
+  'security, whether the built features do what was promised, what other Ghost site builders offer, and what '
+  'Inflozo could add. `AUDIT-FINDINGS.md` is the one file Story 16.1 reads; `PROMPT.md` is the prompt the run '
+  'was given, word for word; `STATUS.md` is what a resumed run reads first; `00-inventory.md` and '
+  '`competitors/` are evidence its findings cite. The lane files and the security findings in full live in '
+  'each run\'s `private/` folder, which is gitignored: the repository is public, so unfixed security detail '
+  'stays on the owner\'s machine until he rules otherwise (epics.md, Questions for the owner, Question 4). '
+  'A record from the moment it is committed: dated, never edited. Story 16.1 re-checks every finding in its '
+  'own spec and leaves these files as they are.'),
+ ('planning-artifacts/research/', 'live', 'Research runs — one folder per `/bmad-deep-recon` run',
+  'Where `/bmad-deep-recon` keeps each run (`research_output_path` in its customize.toml): `research.md` is '
+  'the cited summary, `digests/` the claims extracted from each source, `imports/` the originals, `brief.md` a '
+  'drafted prompt. Live, because the skill\'s own refresh and deepen intents update a run folder in place: '
+  'Story 16.1 refreshes the competitive run the audit cites before the owner rules from it. A claim in a run '
+  'carries its source and access date; none is a project decision until a ruling makes it one.'),
  ('tools/hooks/', 'tool', 'The git hooks — installed with core.hooksPath',
   'Tracked, executable, installed once per clone with `git config core.hooksPath tools/hooks`: '
   '`pre-commit` runs the documentation gate (retrying once, because its sub-tools regenerate on the '

@@ -883,6 +883,8 @@ The connect probe reads the Portal floating-button state and asks when it cannot
 
 *Exit:* Definition of Done (§4) met.
 
+*(Note, 2026-12-10 — R-337: **Epic 16, "After the Audit — What Inflozo Builds Next", exists in `epics.md` after E15.** It owns no FR and is not part of v1's Definition of Done: its one story reads the whole-product audit of 2026-12-09 with the owner and plans what follows launch through BMAD's chain, and it runs only after E15 is done, R-336.)*
+
 ---
 
 ## Appendix A — Complete Section Inventory (normative)

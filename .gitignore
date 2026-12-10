@@ -24,3 +24,7 @@ tools/fidelity/.t1-state.json
 __pycache__/
 *.pyc
 _bmad-output/planning-artifacts/design/claude-design-export/unpacked/
+
+# The whole-product audits keep their unfixed security detail and lane evidence on the owner's machine,
+# out of this public repository, until he rules otherwise (epics.md, Questions for the owner, Question 4; R-338).
+_bmad-output/planning-artifacts/audit/*/private/

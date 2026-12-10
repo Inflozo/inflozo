@@ -1,0 +1,352 @@
+[
+ {
+  "claim": "Fantasma Pro is $19 a month or $99 a year; ZIP download, publishing to Ghost and version restore are Pro only; no refunds (vendor's own pages only; confidence medium)",
+  "class": "pricing",
+  "pub_date": "2026-11",
+  "ref": "[9]",
+  "status": "unverified"
+ },
+ {
+  "claim": "Fantasma's free plan holds 3 projects (seen on screen in this run's signed-in walk; matches the vendor's pricing page)",
+  "class": "pricing",
+  "pub_date": "2026-12",
+  "ref": "[22]",
+  "status": "verified"
+ },
+ {
+  "claim": "At version 2.0 (2026-11-11) Fantasma cut its monthly price from $29 to $19 and moved the previously free ZIP download behind Pro (vendor's release note and the maker's forum post; one publisher)",
+  "class": "pricing",
+  "pub_date": "2026-11",
+  "ref": "[6]",
+  "status": "unverified"
+ },
+ {
+  "claim": "Fantasma accepts a Ghost Admin API key or a Staff access token and recommends the token; with the token a publish also uploads routes.yaml (replacing the site's own, per the 2.0 note) and redirects; needs Ghost 6 or later (vendor docs, undated live page read 2026-12-09, re-read by the verification pass; no independent source)",
+  "class": "credential",
+  "pub_date": "2026-12",
+  "ref": "[23]",
+  "status": "unverified"
+ },
+ {
+  "claim": "Fantasma's publish uploads and activates the theme on the live site at once with no staging, no backup of the previously live theme and no validation step described; Ectobuilder's changelog and PixelGlass's page describe no backup either (vendor docs, undated; absence for the other two)",
+  "class": "feature",
+  "pub_date": "2026-12",
+  "ref": "[16]",
+  "status": "unverified"
+ },
+ {
+  "claim": "Fantasma cannot import an existing Ghost theme and edits to an exported ZIP never sync back (the maker's own statements on the Ghost forum, 2025-12 and 2026-09)",
+  "class": "feature",
+  "pub_date": "2026-09",
+  "ref": "[3]",
+  "status": "unverified"
+ },
+ {
+  "claim": "Fantasma's users asked most for a table of contents (the maker's own ranking), then a second accent colour, custom and self-hosted fonts, dropdown navigation, carousels and more page templates; the maker said exported-theme speed was untested (users' and maker's own posts)",
+  "class": "sentiment",
+  "pub_date": "2026-01",
+  "ref": "[4]",
+  "status": "unverified"
+ },
+ {
+  "claim": "Fantasma shipped 19 dated releases between 2025-12-18 and 2026-12-07, five of them in the 26 days after 2.0 (vendor changelog)",
+  "class": "trajectory",
+  "pub_date": "2026-12",
+  "ref": "[24]",
+  "status": "unverified"
+ },
+ {
+  "claim": "Ectobuilder is free to build and preview and charges to publish or download: Pro $79 a year (verified by two forum users); Studio $199 a year and yearly-only billing are on the vendor's page only",
+  "class": "pricing",
+  "pub_date": "2026-10",
+  "ref": "[10]",
+  "status": "verified"
+ },
+ {
+  "claim": "Ectobuilder moved to free-build, pay-yearly-to-publish on 2026-10-10 and removed its money-back guarantee on 2026-10-25 (vendor changelog, re-read by the verification pass)",
+  "class": "pricing",
+  "pub_date": "2026-10",
+  "ref": "[27]",
+  "status": "unverified"
+ },
+ {
+  "claim": "Ectobuilder asks for a Ghost Admin API key from a custom integration, with an optional Administrator's Staff Access Token for Ghost's own settings (menu, accent colour, icon, logo, cover); key encryption is self-reported and unaudited (vendor pages only; no independent source)",
+  "class": "credential",
+  "pub_date": "2026-12",
+  "ref": "[29]",
+  "status": "unverified"
+ },
+ {
+  "claim": "Ectobuilder offers its MCP connector for building and editing themes on a Free-plan account, and the Free plan holds 3 themes (seen on screen in this run's signed-in walk; connector's existence also confirmed by a forum user)",
+  "class": "feature",
+  "pub_date": "2026-12",
+  "ref": "[7]",
+  "status": "verified"
+ },
+ {
+  "claim": "After cancelling Ectobuilder the account can no longer download or deploy; a connected AI assistant acts with the account's full permissions; built-in AI has unpublished allowances (vendor terms, last updated 2026-10-25)",
+  "class": "pricing",
+  "pub_date": "2026-10",
+  "ref": "[14]",
+  "status": "unverified"
+ },
+ {
+  "claim": "Ectobuilder's prospective buyer had an email unanswered for about two weeks and chose to wait before paying; a careful reviewer believed everything was free until export; her faults were about rigid navigation and sections (users' own forum posts, read by two assistants)",
+  "class": "sentiment",
+  "pub_date": "2026-11",
+  "ref": "[5]",
+  "status": "unverified"
+ },
+ {
+  "claim": "On the thread for Ectobuilder's free browser extension the first substantive questions were where the Ghost keys are kept (users' own forum posts)",
+  "class": "sentiment",
+  "pub_date": "2026-11",
+  "ref": "[31]",
+  "status": "unverified"
+ },
+ {
+  "claim": "PixelGlass sells its Ghost theme agent as prepaid credit packs ($49.99 for 110, $99.99 for 240, $199.99 for 520), metered per message, with no published cost for a finished theme and no public statement of which Ghost credential it asks for (vendor page, undated, packs re-read by the verification pass)",
+  "class": "pricing",
+  "pub_date": "2026-12",
+  "ref": "[36]",
+  "status": "unverified"
+ },
+ {
+  "claim": "PixelGlass's home page now sells a hosted publishing platform of its own and its Ghost product is one linked page; \"competes with Ghost\" is this run's inference, not the vendor's wording",
+  "class": "trajectory",
+  "pub_date": "2026-12",
+  "ref": "[32]",
+  "status": "unverified"
+ },
+ {
+  "claim": "PixelGlass's privacy policy and terms say nothing about how a connected Ghost site's key is stored and name no AI model provider (absence in vendor legal pages)",
+  "class": "credential",
+  "pub_date": "2026-10",
+  "ref": "[35]",
+  "status": "unverified"
+ },
+ {
+  "claim": "Forum users told PixelGlass a blank prompt yields an average-looking theme and suits designers, not ordinary publishers, and asked for guided questions; one caught its credit figures contradicting each other (users' own posts)",
+  "class": "sentiment",
+  "pub_date": "2026-07",
+  "ref": "[37]",
+  "status": "unverified"
+ },
+ {
+  "claim": "Defalt is dead: its domain did not resolve on 2026-12-09 (verified first-hand by two assistants); the maker's stop announcement of 2026-02-16 is his own forum post, which the verification pass could not confirm",
+  "class": "trajectory",
+  "pub_date": "2026-02",
+  "ref": "[13]",
+  "status": "verified"
+ },
+ {
+  "claim": "No live Ghost builder exists beyond Fantasma, Ectobuilder and PixelGlass: Bloxear stalled, a GrapesJS page builder never shipped, two names remain unread (one assistant's search sweep; confidence medium)",
+  "class": "trajectory",
+  "pub_date": "2026-09",
+  "ref": "[43]",
+  "status": "unverified"
+ },
+ {
+  "claim": "Ghost publishers with no coding knowledge are building whole themes with AI coding assistants, with split verdicts on quality; nobody in that thread names a no-code builder (users' own posts)",
+  "class": "sentiment",
+  "pub_date": "2026-08",
+  "ref": "[47]",
+  "status": "unverified"
+ },
+ {
+  "claim": "A Ghost theme may expose at most 20 custom settings of five types, and renaming a setting's key in a new theme version loses the publisher's saved value (Ghost's developer docs, undated live page; primary only)",
+  "class": "ghost-platform",
+  "pub_date": "2026-12",
+  "ref": "[44]",
+  "status": "unverified"
+ },
+ {
+  "claim": "CVE-2026-29053 (GHSA-cgc2-rcrh-qr5x): a crafted theme, once installed, runs code on the Ghost server; affected up to 6.19.0, fixed in 6.19.1, no Ghost 5 fix listed (Ghost's own advisory, high confidence; the helper named by third parties is not in the advisory)",
+  "class": "ghost-platform",
+  "pub_date": "2026-03",
+  "ref": "[17]",
+  "status": "unverified"
+ },
+ {
+  "claim": "CVE-2026-26980 (GHSA-w52v-v783-gw97): unauthenticated SQL injection through the Content API, critical, affected 3.24.0 to 6.19.0, fixed in 6.19.1; the advisory tells owners to rotate API keys (Ghost's own advisory, high confidence)",
+  "class": "ghost-platform",
+  "pub_date": "2026-02",
+  "ref": "[53]",
+  "status": "unverified"
+ },
+ {
+  "claim": "CVE-2026-105677 (GHSA-jj74-hc2q-xrvm): an Administrator can run code through a theme's translation files; affected 6.10.3 to before 6.64.0, fixed in 6.64.0; it is not CVE-2026-104418 as aggregators showed (Ghost's own advisory)",
+  "class": "ghost-platform",
+  "pub_date": "2026-09",
+  "ref": "[18]",
+  "status": "unverified"
+ },
+ {
+  "claim": "CVE-2026-22594 (GHSA-5fp7-g646-ccf4) is a bypass of the staff two-factor check, not a theme or API flaw; fixed in 6.11.0 and 5.130.6 (three trackers agree in search summaries; advisory text not read; confidence medium)",
+  "class": "ghost-platform",
+  "pub_date": "2026-01",
+  "ref": "[56]",
+  "status": "unverified"
+ },
+ {
+  "claim": "The Ghost version that closes every theme-relevant advisory read is 6.77.0 (6.19.1 closes the two worst, 6.20.0 stops theme source being served, 6.64.0 closes the translation-file flaws); none of about 45 advisories from August to November 2026 lists a Ghost 5 fix (Ghost's advisory API; the Ghost 5 conclusion is inferred)",
+  "class": "ghost-platform",
+  "pub_date": "2026-11",
+  "ref": "[1]",
+  "status": "unverified"
+ },
+ {
+  "claim": "GHSA-299g-j426-ff48: before 6.77.0 certain text in a rendered page stops the site until restart, and a theme that prints member-supplied data lets an ordinary member trigger it (Ghost's own advisory; the theme consequence is the digest's inference)",
+  "class": "ghost-platform",
+  "pub_date": "2026-11",
+  "ref": "[54]",
+  "status": "unverified"
+ },
+ {
+  "claim": "Ghost(Pro) Starter ($18 a month billed yearly) allows no custom themes, no custom integrations and no Admin API; they start at Publisher ($29 a month billed yearly) (Ghost's pricing page; independently confirmed by a different publisher per the verification pass)",
+  "class": "pricing",
+  "pub_date": "2026-12",
+  "ref": "[2]",
+  "status": "verified"
+ },
+ {
+  "claim": "Ghost 5 reached end of life in January 2026 and should be considered insecure (Ghost's own version table, undated live page; the verification pass found no independent source)",
+  "class": "ghost-platform",
+  "pub_date": "2026-12",
+  "ref": "[52]",
+  "status": "unverified"
+ },
+ {
+  "claim": "Ghost added \"Edit code\", in-browser editing of the live theme's code, on 2026-05-14 (Ghost's changelog; two independent publishers per the verification pass); whether Starter gets it is not established",
+  "class": "ghost-platform",
+  "pub_date": "2026-05",
+  "ref": "[45]",
+  "status": "verified"
+ },
+ {
+  "claim": "Ghost's Admin API takes an integration's Admin API key (may upload and activate themes, reaches no settings) or an Owner's or Administrator's Staff Access Token (reaches the whole Admin API); there is no OAuth or app-install flow (Ghost's developer docs, undated live page)",
+  "class": "credential",
+  "pub_date": "2026-12",
+  "ref": "[59]",
+  "status": "unverified"
+ },
+ {
+  "claim": "Ghost's ten newest changelog entries (2026-08-27 to 2026-12-08) are all about members, payments and automation and none concerns site design, a visual editor, themes, AI or MCP (Ghost's changelog; weak evidence of intent, medium)",
+  "class": "trajectory",
+  "pub_date": "2026-12",
+  "ref": "[51]",
+  "status": "unverified"
+ },
+ {
+  "claim": "Ghost 6.0 removed AMP, stopped serving extensionless files from the theme root and removed limit=all (more than 100 items silently returns 100) (Ghost's docs, undated live page)",
+  "class": "ghost-platform",
+  "pub_date": "2026-12",
+  "ref": "[48]",
+  "status": "unverified"
+ },
+ {
+  "claim": "Updating a customised Ghost theme without losing the changes is an old, unsolved problem for non-developers: the forum's only answer is Git, and Ghost has no child themes (users' own posts in one thread, read by two assistants; the child-themes position is relayed, not Ghost's own statement)",
+  "class": "sentiment",
+  "pub_date": "2026-09",
+  "ref": "[8]",
+  "status": "unverified"
+ },
+ {
+  "claim": "One Ghost(Pro) owner reported his site down for nine hours after uploading an edited theme zip and said it made him look for a new host; the cause was not established and a Ghost developer doubted it (one account; confidence medium)",
+  "class": "sentiment",
+  "pub_date": "2026-01",
+  "ref": "[62]",
+  "status": "unverified"
+ },
+ {
+  "claim": "The recurring trust complaint is silence and abandonment, not credentials: the same buyer met unanswered messages from paid-theme sellers (2025-05, stale), Fantasma (2026-10) and Ectobuilder (2026-11), and no user in any builder thread questioned handing over a Ghost key (absence in a small sample)",
+  "class": "sentiment",
+  "pub_date": "2025-05",
+  "ref": "[12]",
+  "status": "unverified"
+ },
+ {
+  "claim": "Two Ghost theme sellers said most publishers still prefer a ready-made theme even with AI builders available, and that some want niche themes (two sellers' posts; confidence medium)",
+  "class": "sentiment",
+  "pub_date": "2026-11",
+  "ref": "[40]",
+  "status": "unverified"
+ },
+ {
+  "claim": "AI assistants produce a technically valid Ghost theme but a poor look unless handed a design, per forum users; a theme developer said AI writes generic template code, not Ghost's dialect (users' posts; borderline stale; later 2026 posts are more positive)",
+  "class": "sentiment",
+  "pub_date": "2025-12",
+  "ref": "[64]",
+  "status": "unverified"
+ },
+ {
+  "claim": "No publisher-stated price for freelance Ghost theme work was found; Ghost's experts directory shows minimum budgets from about $100 to $2,500 (search summary only, undated; confidence low)",
+  "class": "pricing",
+  "pub_date": "2026-12",
+  "ref": "[65]",
+  "status": "unverified"
+ },
+ {
+  "claim": "A built-in prompt-driven AI (all five mainstream builders) and an MCP door for the customer's own AI tool (four of five) are now standard; Elementor makes MCP-made changes undoable as revisions (vendors' own pages; Webflow and Beehiiv via search summaries; confidence medium)",
+  "class": "idea",
+  "pub_date": "2026-11",
+  "ref": "[69]",
+  "status": "unverified"
+ },
+ {
+  "claim": "Four of five mainstream builders now put restricted choices on top of a design system instead of free styling (Webflow's planned style props via an agency write-up; confidence medium)",
+  "class": "idea",
+  "pub_date": "2026-12",
+  "ref": "[70]",
+  "status": "unverified"
+ },
+ {
+  "claim": "Beehiiv, after acquiring a free-form builder, added a simpler guided builder that keeps a design inside a template's colours, fonts and options (Beehiiv's own help centre)",
+  "class": "idea",
+  "pub_date": "2026-11",
+  "ref": "[72]",
+  "status": "unverified"
+ },
+ {
+  "claim": "Beehiiv's Advanced builder keeps version history at three levels (site, page, shared header and footer) on all plans, with a read-only look before restore and an undoable restore (Beehiiv's own help centre)",
+  "class": "idea",
+  "pub_date": "2026-11",
+  "ref": "[74]",
+  "status": "unverified"
+ },
+ {
+  "claim": "Webflow's pre-publish Audit panel flags image descriptions, link text and heading order but by Webflow's own account cannot look inside components or check colour contrast (search summary of Webflow's help article, undated; confidence medium)",
+  "class": "idea",
+  "pub_date": "2026-12",
+  "ref": "[77]",
+  "status": "unverified"
+ },
+ {
+  "claim": "Webflow's restore first saves the current state so it can be reversed, and makes an automatic restore point every 50th auto-save (search summary of Webflow's help article, undated; confidence medium)",
+  "class": "idea",
+  "pub_date": "2026-12",
+  "ref": "[75]",
+  "status": "unverified"
+ },
+ {
+  "claim": "Beehiiv includes its website builders, the AI one too, on its Free plan; its cheapest paid plan is Lite at $49 a month billed yearly (Beehiiv's own pricing page, undated live page)",
+  "class": "pricing",
+  "pub_date": "2026-12",
+  "ref": "[84]",
+  "status": "unverified"
+ },
+ {
+  "claim": "Framer's cheapest paid site plan is Basic at $10 a month, and staging and branching appear at Pro, $30 a month (Framer's own pricing page, undated live page)",
+  "class": "pricing",
+  "pub_date": "2026-12",
+  "ref": "[83]",
+  "status": "unverified"
+ },
+ {
+  "claim": "Wix Studio's cheapest paid plan is $12 a month per one comparison site and $19 a month billed yearly per others; Wix's own page was unreadable; both figures reported, not averaged (aggregators; confidence low)",
+  "class": "pricing",
+  "pub_date": "2026-11",
+  "ref": "[86]",
+  "status": "disputed"
+ }
+]
