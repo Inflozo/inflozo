@@ -7150,6 +7150,9 @@ chain with no shortcuts. Its story does no implementing.
   - ✅ `epics.md`: the Epic List's sentence that said the epics end at fifteen (reworded so it cannot go stale), the coverage table's E16 row, Epic 16's section and
     Story 16.1's card; `prd.md` §8's dated note; `sprint-status.yaml`;
   - ✅ `tools/doc-audit.py`: the `planning-artifacts/audit/` and `planning-artifacts/research/` catalogue rows.
+- **Amended the next morning** (owner, 2026-12-10, in his words *"add it"*, to the offer of one more line on the card): Story 16.1's Create also reads the
+  audit's `private/SECURITY-FINDINGS.md` and the evidence beside it, and stops and asks him if that folder is missing where it runs.
+  - ✅ `epics.md`: Story 16.1's card, the dated clause under its second criterion.
 
 **R-338 — The audit asks everything in one sitting, then runs unattended.** Ruling (f) (owner, 2026-12-09, in his words): *"Whatever is required from me for this
 prompt's work can you ask upfront because after that I will go to sleep and you can continue working on it. … This applies only for the work to be done as part
