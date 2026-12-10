@@ -2446,6 +2446,7 @@ clicking any icon on the page to change it, with the dashed box for an empty one
   - Story 5.3 builds neither; until Story 9.1 lands, both are absent, never greyed. An icon still changes from the
     panel's Icon Picker field (Story 4.5).
 - Targets:
+  - *(R-341, 2026-12-10: both moved word for word from Story 9.1 to Story 9.1b, with #3 and #4.)*
   - ✅ Story 5.3's spec · ✅ `epics.md` Stories 5.3 and 9.1 · ✅ `deferred-work.md` DW-115's owner line ·
     ✅ `epic-5-context.md` — Story 5.3's Create run (2026-09-17).
 - **Deliberately not touched:** `prd.md` FR-F1, which says what the Icon Picker does, not which story opens it from the
@@ -4862,7 +4863,8 @@ the section asks for"*.
 - **Declined.** Option 2, members off only.
 - Targets: ✅ this entry · ✅ Story 5.24a's spec — Question 7 · ✅ built — Story 5.24e's Dev (2026-10-02): one list,
   `FACTS` in `lib/paywall.ts`, read by the Sites notice and the panel's line (DW-274 closed); FR-H6's sentence. A paid
-  ask on an invite-only site is DW-305 (Story 9.1).
+  ask on an invite-only site is DW-305 (Story 9.1). *(R-346, 2026-12-10: a free member's Upgrade is let through by Portal, so it
+  carries no line; a stranger's paid sign-up on such a site is DW-305 at Story 10.14.)*
 
 **R-217 — pointing at a Layers row outlines its section; only a click brings it into view.** Story 5.24's Create,
 Question 8, ruled **option 2** (owner, 2026-09-28): *"Outline it and scroll it into view."* — and **amended the same day**
@@ -6571,6 +6573,8 @@ that test, word for word. (RECOMMENDED)"*
   - ✅ this entry;
   - ✅ Story 7.27c's spec (Question 1's Ruled line; the owner's test);
   - ✅ `epics.md`: Epic 9's preamble, Story 9.1's card, Story 7.27c's card;
+  - *(R-341, 2026-12-10: Story 9.1's part of this moved word for word to Story 9.1c, the watch's story, whose Create asks where the
+    test goes if no real fix exists by its owner test.)*
   - ✅ `epic-7-context.md`.
 
 **R-305 — The release guard refuses superseding the last design of a category offered on a file; a rollback past a new category
@@ -7194,6 +7198,132 @@ of this prompt … Not the actual work that will be done as part of the stories 
   - ✅ this entry;
   - ✅ `epics.md`: Story 15.5's card (the dated clause naming SEC-1 and SEC-2), and Questions 5 and 6;
   - ✅ `AUDIT-FINDINGS.md`, *Waiting on you*.
+
+**R-341 — Story 9.1 is split in three, run in order.** Story 9.1's Create, Question 1, ruled **option 1** (owner, 2026-12-10, in his
+words *"1, 1, 1, 1, 1, 1 - All option 1 for all 6 ques"*): *"Split it in three, run in order. 9.1a (this spec): the content model, Rail and
+Centre Nav (your two free picks), the menu file, the editor pieces, four scripts, your logo, and the four hand tests that need a logo.
+9.1b, straight after: #3 Stacked Masthead and #4 Overlay with their scripts, the date and the look at the section below, plus the button
+icons and clicking an icon on the page (R-121). 9.1c, after it: the Ghost release watch and its email, your first press of Redeploy the
+fix (its Create asks where that test goes if no real fix exists yet, R-304), and the Re-activate fix (DW-418). (RECOMMENDED)"*
+
+- **Why it was a question.** The card's four headers needed almost every piece new. Only `core.js` existed of the modules. There was no
+  menu partial (`navigation` is a Ghost-own partial `data-partial` refuses), no member-aware action editor, no labelled toggle group,
+  no capped stepper or Search control, no nested item list, no non-query Data row and no answer to `data-needs`. And the watch had no
+  release detection, no broadcast path and no `ghost_compat` data shape. The epic names A1 as the calibration point and the owner's
+  sizing (four designs a story, 2026-09-04) as his.
+- **The rule.** **Story 9.1a** keeps the content model, the stylesheet, the [Free] pair #1 Rail and #13 Centre Nav, the menu partial
+  (R-111), the editor pieces A1 first needs, the four modules they declare (`nav-drawer`, `header-scroll`, `accordion`, `mode-toggle`)
+  and the hand tests of Stories 7.10, 7.29, 8.4 and 8.5. **Story 9.1b**, straight after, takes #3 Stacked Masthead and #4 Overlay
+  (DW-106, DW-110) and R-121's icons (DW-115). **Story 9.1c**, after it, takes FR-C5's watch (DW-87), R-304's first Redeploy the fix
+  and DW-418. Each criterion moves word for word. Stories 9.2–9.4 keep four designs each.
+- **Declined.** Option 2, two parts with the icons and the watch in 9.1b. Option 3, one story.
+- Targets:
+  - ✅ this entry;
+  - ✅ Story 9.1a's spec (Question 1's Ruled line; renamed from Story 9.1's);
+  - ✅ `epics.md`: Epic 9's preamble, Story 9.1a's card, the new Stories 9.1b and 9.1c, Story 9.4's card (DW-442);
+  - ✅ `sprint-status.yaml` (9-1a ready-for-dev, 9-1b and 9-1c backlog);
+  - ✅ `deferred-work.md`: the owner lines of DW-87, DW-106, DW-110, DW-115, DW-418 and every entry Story 9.1 owned;
+  - ✅ R-121's and R-304's entries, a dated note each;
+  - ✅ `tools/doc-audit.py` (a library story that builds no design carries no module line);
+  - ✅ `epic-9-context.md`; the code comments that named Story 9.1 for a moved piece.
+
+**R-342 — A visitor's saved Dark applies before the page is drawn.** Story 9.1's Create, Question 2, ruled **option 1** (owner,
+2026-12-10): *"Add the tiny script (a few lines, nothing downloaded) at the top of each page of a site whose header has the switch on, so the
+choice applies before the page is drawn. Sites without the switch carry nothing. (RECOMMENDED)"*
+
+- **Why it was a question.** `mode-toggle` restores a visitor's choice from the browser, and NFR-2 (3) defers every theme script, so a
+  visitor who chose Dark on a light device saw Light first (DW-328). The research's answer, an inline head script, is no script NFR-2
+  (3) names, and `modules.ts`' inline-script door was empty, waiting on this ruling.
+- **The rule.** A theme whose A1 header has its Dark mode toggle on carries one inline script in `<head>`, before the token block and
+  `{{ghost_head}}`. It reads the visitor's saved choice and sets `data-mode` on `<html>` before first paint. It is `mode-toggle`'s, byte
+  for byte a repo source (`modules.ts`' door), writes nothing else, and runs nothing on a pinned page (R-239: the pin wins in the token
+  block). It is the one exception to NFR-2 (3). A theme without the switch carries nothing.
+- **Declined.** Option 2, accept the flash.
+- Targets:
+  - ✅ this entry;
+  - ✅ Story 9.1a's spec;
+  - ✅ `epics.md` Story 9.1a's card;
+  - ✅ `prd.md` NFR-2 (3), a dated note;
+  - ✅ research §2.1's `mode-toggle` row, a dated note;
+  - ✅ DW-328;
+  - ☐ `packages/library/src/modules.ts`' inline door and `docs/section-authoring.md` § Behaviour modules — Story 9.1a's Dev.
+
+**R-343 — The visitor's dark switch has two states, and picking the device's own mode forgets the choice.** Story 9.1's Create,
+Question 3, ruled **option 1** (owner, 2026-12-10): *"Two states, as drawn. Picking the mode the device already shows forgets the choice, so
+the site follows the device again. (RECOMMENDED)"*
+
+- **Why it was a question.** The A1 frames draw a two-state button. The research asked for three (Auto/Light/Dark), because two
+  plain states strand a visitor away from their device's setting for good (DW-328).
+- **The rule.** `mode-toggle` is the frames' 38 px button with `aria-pressed`, named "Dark mode", and the drawer's switch row, kept in
+  sync. A press saves the other mode. When the mode it saves is the one `prefers-color-scheme` already gives, it forgets the saved
+  choice instead, and the page follows the device again (FR-E4's Auto). Under a pin it offers nothing and keeps a saved choice (R-239).
+- **Declined.** Option 2, two states and a choice kept until pressed again. Option 3, three states as an undrawn menu.
+- Targets:
+  - ✅ this entry;
+  - ✅ Story 9.1a's spec;
+  - ✅ `epics.md` Story 9.1a's card;
+  - ✅ research §2.1's `mode-toggle` row, a dated note;
+  - ✅ DW-328.
+
+**R-344 — A dark override a section only remembers is counted, and Clear removes it.** Story 9.1's Create, Question 4, ruled **option 1**
+(owner, 2026-12-10): *"Count them. Theme settings says "1 section carries a dark override (1 kept for another design)". Both Clear buttons
+are offered and clear it, so nothing comes back afterwards. (RECOMMENDED)"*
+
+- **Why it was a question.** Since R-205 a section keeps each design's settings when it moves to another design, dark ones included. But
+  the panel row, the moon and D6a's count read only what is in force (`darkOverridesInForce`, `darkOverrideCount`), so a project whose
+  every dark override was only remembered said "Nothing to clear" and then brought it back (DW-286). Rail and Centre Nav are the first
+  ring a customer can do it on.
+- **The rule.** D6a's sub-caption counts every section holding a dark override, live or remembered (`holdsDarkOverride`), and names the
+  remembered share in parentheses: "1 section carries a dark override (1 kept for another design)". The section's own Clear dark
+  overrides and Theme settings' Clear are offered whenever that count is above zero, and each empties every record's dark map (R-205's
+  `clearDarkOverrides`). A moon on a control row still marks only what is in force there.
+- **Declined.** Option 2, a second sentence under a zero count. Option 3, as it was.
+- Targets:
+  - ✅ this entry;
+  - ✅ Story 9.1a's spec;
+  - ✅ `epics.md` Story 9.1a's card;
+  - ✅ `EXPERIENCE.md`'s FR-D7 row, a dated note;
+  - ✅ DW-286;
+  - ☐ `sidebar.tsx`, `theme-settings.tsx`, `doc-edit.ts` — Story 9.1a's Dev.
+
+**R-345 — Social icons are the platform's own, from Ghost, library-wide.** Story 9.1's Create, Question 5, ruled **option 1** (owner,
+2026-12-10): *"Follow the footers' rule everywhere. Each platform's own logo, from Ghost's social accounts. Nothing is picked per row, and
+there are no extra rows. (RECOMMENDED)"*
+
+- **Why it was a question.** `A1 Headers - Spec.md:116` and `A16 Contact - Spec.md:436` make each social glyph a swappable icon slot
+  with rows of Inflozo's own. `A3 Footers - Spec.md:61` records the owner's ruling of 29 August 2026: one source, Ghost, and a glyph per
+  platform (DW-178). A1's content model is authored in Story 9.1a.
+- **The rule.** Every design that shows social links reads the site's social accounts from Ghost and draws each platform's own glyph,
+  shipped by the theme. No row is picked in the Icon Picker, and no row is authored in Inflozo. So A1's and A16's content models carry
+  no social prop. The 6.36.0 gate for the site's keys stands (DW-123).
+- **Declined.** Option 2, swappable glyphs and authored rows. Option 3, authored rows with picked icons beside Ghost's.
+- Targets:
+  - ✅ this entry;
+  - ✅ Story 9.1a's spec;
+  - ✅ `epics.md`: Story 9.1a's card and Story 10.50's;
+  - ✅ DW-178 (A1's and A16's halves; A10's icon field stays Story 10.26's question).
+
+**R-346 — A free member's Upgrade carries no invite-only line; a stranger's paid sign-up goes to Story 10.14.** Story 9.1's Create,
+Question 6, ruled **option 1** (owner, 2026-12-10): *"No warning on the Upgrade button. The warning for a stranger's paid sign-up on an
+invite-only site moves word for word to Story 10.14, which asks you for its words. (RECOMMENDED)"*
+
+- **Why it was a question.** DW-305 assumed Portal blocks every sign-up on an invite-only site, paid asks included, and A1's free-member
+  upgrade (`account/plans`) was to be the first paid ask a design carries. Read in Portal's source at this Create, versions 2.69.339
+  (Ghost 6.58.0's `~2.69`) and 2.72.58: `account-plan-page.jsx` checks only that a member is signed in, with no invite check, while
+  `signup-page.jsx` refuses sign-up when access is invite-only. A free member can therefore upgrade on such a site; a stranger cannot
+  sign up to a paid tier.
+- **The rule.** `FACTS`' invite-only fact keeps stopping a free ask alone (`lib/paywall.ts`), so A1's Upgrade carries no line. The case
+  DW-305 names — a stranger's paid sign-up (`signup/{tier}`) on an invite-only site — moves word for word to Story 10.14, A7's first
+  pricing designs, whose Create asks the owner for its sentence (R-83, R-216, R-170).
+- **Declined.** Option 2, a line on Upgrade anyway.
+- Targets:
+  - ✅ this entry;
+  - ✅ Story 9.1a's spec;
+  - ✅ `epics.md`: Story 9.1a's card (a pointer) and Story 10.14's (the criterion);
+  - ✅ R-216's entry, a dated note;
+  - ✅ `prd.md` FR-H6, a dated note;
+  - ✅ DW-305 (owner Story 10.14);
+  - ✅ `apps/web/lib/paywall.ts`' comment.
 
 ## B · Approved decisions superseded by this session
 

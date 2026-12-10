@@ -1,5 +1,5 @@
 ---
-title: 'Story 9.1 — A1 Headers: the content model, the stylesheet, and the two free headers, Rail and Centre Nav'
+title: 'Story 9.1a — A1 Headers: the content model, the stylesheet, and the two free headers, Rail and Centre Nav'
 type: 'feature'
 created: '2026-12-10'
 status: 'ready-for-dev'
@@ -30,7 +30,7 @@ On a phone the menu folds into a drawer, the header can stick to the top and shr
 
 Write the four behaviour modules the two designs declare beside them. Ship the whole as one library release.
 
-**Planned as 9.1a.** This spec follows Question 1's recommended split. #3 Stacked Masthead, #4 Overlay and R-121's icons belong to 9.1b. The compatibility watch (FR-C5, DW-87), the first Redeploy the fix (R-304) and DW-418 belong to 9.1c. **Every question below is needed before Dev.**
+**Story 9.1a (R-341).** The owner split Story 9.1 in three on 2026-12-10. #3 Stacked Masthead, #4 Overlay and R-121's icons belong to Story 9.1b. The compatibility watch (FR-C5, DW-87), the first Redeploy the fix (R-304) and DW-418 belong to Story 9.1c. All six questions are ruled (R-341 … R-346); nothing is open.
 
 ## Boundaries & Constraints
 
@@ -75,7 +75,7 @@ Write the four behaviour modules the two designs declare beside them. Ship the w
 - reading Ghost's Admin API from the editor.
 
 **Never:**
-- #3 Stacked Masthead, #4 Overlay, a button's icon or the canvas icon slot (9.1b, Question 1). The compatibility watch or its email (9.1c).
+- #3 Stacked Masthead, #4 Overlay, a button's icon or the canvas icon slot (Story 9.1b, R-341). The compatibility watch or its email (Story 9.1c, R-341).
 - Drop-downs built on Ghost's default `{{navigation}}` markup. A search overlay, results panel, search module or ⌘K binding (R-24). A section-level Member visibility on A1 (§0·3).
 - Swapping member state in the browser. Every per-audience action is a server-side `{{#if @member…}}` (P0·4).
 - Presenting a state only a script reaches as the real one. With no script the header is its resting bar, drop-downs are `<details>`, and the drawer is a stacked list.
@@ -92,7 +92,7 @@ Write the four behaviour modules the two designs declare beside them. Ship the w
 | Actions | Sign in On, Subscribe On. Subscribe's Free member state: Show on, "Upgrade" → `account/plans` | Logged out: Sign in → `signin`, Subscribe → `signup`. Free member: Account → `account`, Upgrade → `account/plans`. Paid member: Account. All rendered on the server | Both off is the old None, and siblings close up. Members off in Ghost: each card collapses to one Label + Link with its sentence (P0·4). Self-signup off: Sign in and Subscribe do not render, and Account still does (`a1/1`'s fix) |
 | Logo | Content → Logo → an uploaded `harbour.jpg` | The canvas draws it at the lockup's height. The theme ships it under `assets/images/` (7.29) | No logo set: Ghost's `@site.logo`, then the wordmark as text, never a broken image. Image deleted: the slot reads "No image" and Pre-flight blocks (8.4). On a dark ground: `logoLight` where set, else the site's Dark logo (7.11's stamp) |
 | Search | Search: Icon · Button · Bar · Off | Each form opens Ghost's own search (`data-ghost-search`). Off leaves no gap | With no script the trigger renders and does nothing (§0·4) |
-| Dark switch | Project is Light + Dark; Dark mode toggle On | A 38 px button beside search, `aria-pressed`, named "Dark mode", plus a switch row in the drawer, kept in sync. Q2 and Q3 decide its first paint and its states | Light only project: the row is absent, not greyed. On a page whose body carries `scheme-light` or `scheme-dark`, the module draws nothing and keeps a saved choice (R-239). No script: `prefers-color-scheme` drives Auto |
+| Dark switch | Project is Light + Dark; Dark mode toggle On | A 38 px button beside search, `aria-pressed`, named "Dark mode", plus a switch row in the drawer, kept in sync. A saved choice applies before the page is drawn (R-342). A press that would save the mode the device already shows forgets the choice instead (R-343) | Light only project: the row is absent, not greyed. On a page whose body carries `scheme-light` or `scheme-dark`, the module draws nothing and keeps a saved choice (R-239). No script: `prefers-color-scheme` drives Auto |
 | Scroll | On scroll: Shrink | It sticks. Past 80 px the bar goes 76 → 56, the wordmark 19 → 16, the hairline becomes a shadow, and Sign in drops | While editing: the resting bar (not edit-safe, R-174). No script, or reduced motion: the resting bar, still sticky |
 | Phone | 390 wide | The nav moves to the drawer: focus trapped, page inert, focus returned to the toggle. Subscribe stays in the bar, using `ctaLabelShort` if set | No script: the items stack under the wordmark, with no hamburger |
 | Ring | Rail selected; press `]` | Centre Nav, with every content prop and control value carried, parked or defaulted (FR-D17/D19, R-205), fading in over 180 ms (DW-214) | `[` returns to Rail exactly as it was |
@@ -132,7 +132,7 @@ Write the four behaviour modules the two designs declare beside them. Ship the w
   - `nav.menu` `:141`, `nav.close` `:142` and `a11y.*` `:145-150` exist;
   - there are no keys yet for "Dark mode", the drawer's group labels, or the drawer search line.
 - `packages/library/modules/` — `core.js` is the only module (its shape: `:6-12`, `:34-59`, `:112-139`). `registry.json` names the four modules. `core.test.mjs` is the test pattern; `run-verify-core.py` is its Chromium twin.
-- `packages/library/src/modules.ts` — `bundle` `:127-152`, the shape check `:419-432`, `checkThemeJs` `:244-312`, and the inline-script door `:318-324`, which DW-328 decides (Questions 2 and 3).
+- `packages/library/src/modules.ts` — `bundle` `:127-152`, the shape check `:419-432`, `checkThemeJs` `:244-312`, and the inline-script door `:318-324`, which R-342 opens for `mode-toggle`'s head script alone.
 
 **The runtime and the compiler**
 - `packages/section-runtime/src/core.ts`:
@@ -146,7 +146,7 @@ Write the four behaviour modules the two designs declare beside them. Ship the w
   - `DataControl` `:234` and `DataRow` `:240-265`;
   - `darkOverridesInForce` `:288`;
   - `dataRows` `:427-500`, `:565`, `:695`.
-- `packages/section-runtime/src/doc-edit.ts` — the clear walk `:167-176`, `holdsDarkOverride` `:190` and `darkOverrideCount` `:198` (DW-286, Question 4).
+- `packages/section-runtime/src/doc-edit.ts` — the clear walk `:167-176`, `holdsDarkOverride` `:190` and `darkOverrideCount` `:198` (DW-286, R-344).
 - `packages/section-runtime/src/tokens.ts` — `MODE_SELECTORS` `:434`, `SITE_LOGO_ATTR` `:449`, and `packTokensCss` `:474`, where DW-436's `color-scheme` goes beside the tokens.
 - `packages/section-runtime/src/custom-settings.ts` — `color_scheme` and `SCHEME_START` `:41-71`; `bound_to` `:289` and the lookups at `:383,:395` (DW-416).
 - `packages/ghost-shim/src/index.ts` — `navigationItems` `:478-518` computes `current` alone (DW-231).
@@ -172,7 +172,7 @@ Write the four behaviour modules the two designs declare beside them. Ship the w
   - `darkEnabled` `:888`.
 - `apps/web/app/(app)/app/(authed)/projects/[id]/settings/theme-settings.tsx:745-800` — "{n} sections carry a dark override" and its Clear (DW-286).
 - `apps/web/lib/behaviours.ts` — `FILES` `:26` is empty; a missing file gets a no-op stand-in.
-- `apps/web/lib/paywall.ts` — `FACTS` `:85-99`, whose comment names DW-305 (Question 6).
+- `apps/web/lib/paywall.ts` — `FACTS` `:85-99`; its comment names DW-305, now Story 10.14's (R-346).
 - `apps/web/server/deploy/project-input.ts`:
   - `pictureIdsIn` `:97`, `readPictures` `:140`, `tooBig` `:175`;
   - `compileInputOf` `:314`, with `reads.major` `:419`.
@@ -224,7 +224,7 @@ Write the four behaviour modules the two designs declare beside them. Ship the w
   - **`header-scroll`**: Sticky and Shrink fire once at 80 px.
   - **`accordion`**: drives `<details>` with `aria-expanded`, Escape, click-outside and hover intent.
   - **`nav-drawer`**: focus trap, inert page, scroll lock, focus returned to the toggle.
-  - **`mode-toggle`**: R-239's rule word for word, plus Questions 2 and 3 as ruled. Q2's head script, if ruled, opens `modules.ts`' inline door for exactly that script.
+  - **`mode-toggle`**: R-239's rule word for word. R-342's inline head script goes through `modules.ts`' door, for exactly that script, and only on a theme whose header has the switch on. R-343's two states: a press that would save the device's own mode forgets the choice.
 - [ ] `packages/library/strings/catalog.json` — mark `member.signin_cta`, `member.account` and `nav.more` as `prop`. Add "Dark mode", the drawer's group labels and its search line ("Search {site}"), in every catalog language the file carries.
 - [ ] `packages/library/designs/a1/content.json` — A1's whole authored field list from spec §18:
   - `logo` and `logoLight` (image);
@@ -233,7 +233,7 @@ Write the four behaviour modules the two designs declare beside them. Ship the w
   - the headings 9.2 draws;
   - authored children with `description`;
   - `stripNote`/`stripItems[]`;
-  - social extras only if Question 5 says so.
+  - no social prop: R-345 reads Ghost's social accounts, each with its platform's own glyph.
   
   Every existing prop keeps its type. Ghost-owned lists and the post queries arrive with their designs as `dataBindings`.
 - [ ] `packages/library/designs/a1/1/` (re-authored) and `packages/library/designs/a1/13/` (new):
@@ -254,8 +254,8 @@ Write the four behaviour modules the two designs declare beside them. Ship the w
 - [ ] `apps/web/…/(editor)/editor.tsx` — the image look runs once per return to the tab or window, never when focus moves between the canvas and the panel (DW-441).
 - [ ] `packages/section-runtime/src/tokens.ts` — a dark page declares `color-scheme: dark` beside the tokens, a light one `light`, on canvas and theme alike (DW-436).
 - [ ] `packages/section-runtime/src/custom-settings.ts` (+ `contract.ts`) — carry `bound_to.controlKey` through the design's map wherever custom settings are read (DW-416), with a red-first test.
-- [ ] `apps/web/components/controls/sidebar.tsx`, `theme-settings.tsx`, `doc-edit.ts` — Question 4 as ruled (DW-286).
-- [ ] `apps/web/lib/paywall.ts` — Question 6 as ruled (DW-305): under option 1, the comment's DW-305 line names Story 10.14 and the evidence.
+- [ ] `apps/web/components/controls/sidebar.tsx`, `theme-settings.tsx`, `doc-edit.ts` — R-344 (DW-286): count every section holding a dark override, live or remembered (`holdsDarkOverride`); D6a reads "1 section carries a dark override (1 kept for another design)"; both Clears are offered whenever the count is above zero and empty every record's dark map; a control row's moon still marks only what is in force.
+- [x] `apps/web/lib/paywall.ts` — R-346 (DW-305): `FACTS` is unchanged, and the comment names Story 10.14 and Portal's evidence. Done at the Create's Record.
 - [ ] `apps/web/deploy-input.test.ts` — DW-422's `compileInputOf` test over Story 9.1's logo header, each assertion red under its planted reversion.
 - [ ] `tools/matrix/cases.mjs` — one case per Background value each design offers (DW-330).
   - `a1/13` gets its first baselines with `--update`.
@@ -272,7 +272,7 @@ Write the four behaviour modules the two designs declare beside them. Ship the w
   - `docs/section-authoring.md` — the menu partial, the action records, standing controls, the absent-by-mode row, nested children;
   - research §2.1 row 29 — corrected with MEASUREMENTS §100;
   - `epic-9-context.md` — sub-bullets;
-  - DW-87, DW-115, DW-150, DW-165, DW-178, DW-214, DW-231, DW-251, DW-286, DW-305, DW-328, DW-330, DW-416, DW-422, DW-436, DW-441 and DW-442 — each closed, or its owner moved as ruled.
+  - DW-150, DW-165, DW-178, DW-214, DW-231, DW-251, DW-286, DW-328, DW-330, DW-416, DW-422, DW-436 and DW-441 — each closed with its evidence, or its remaining half given a named owner.
 
 **Acceptance Criteria:**
 - **Frames.** Given each design's frame, when Rail and Centre Nav are drawn at 1440, 834 and 390 in light and dark, then each matches its frame: `A1-1 Rail.dc.html` and `A1-13 Centre Nav.dc.html`. Each also matches `A1-0 Category Proof.dc.html`'s tokenisation proof, stress frame and roster, with no horizontal overflow. The panels match P0-3, P0-4, P0-0, P0-5 and the Editor Sidebar Kit (R-74).
@@ -294,13 +294,13 @@ Write the four behaviour modules the two designs declare beside them. Ship the w
 
 ## Design Notes
 
-**What the split puts where (Question 1, recommended).** Under option 3 this table is re-planned in this spec before Dev.
+**What the split puts where (R-341, ruled 2026-12-10).**
 
 | Part | Carries |
 |---|---|
-| 9.1a (this spec) | A1's content model and stylesheet convention. #1 Rail and #13 Centre Nav. The menu partial (R-111, DW-150, DW-231). The editor pieces above, with the Nav children Data row (DW-165). The four modules, with DW-328 per Questions 2–3. The authored logo and `logoLight` (DW-150). The hand tests of 7.10, 7.29, 8.4 and 8.5. DW-214, DW-251, DW-286, DW-305, DW-178 (the content model), DW-330, DW-195, DW-416, DW-422, DW-436, DW-441 |
-| 9.1b, straight after | #3 Stacked Masthead: `carousel`, `reading-progress`, the written-out date (DW-106; Ghost's `{{date format="dddd, D MMMM"}}` takes `@site.timezone` and `@site.locale`, read in 6.58.0's `date.js:29-63`). #4 Overlay: the below-facing `ADJACENCY_NEEDS` value, answered nowhere today (`core.ts:441,472-477`), so the whole path, compiler and canvas, is built (DW-110). R-121's button icons and canvas icon slot (DW-115) |
-| 9.1c, after it | FR-C5's watch (DW-87). There is no release detection, no broadcast path and no `ghost_compat` data shape today: `ghost_compat` is in the enum (`20260904120000_complete_schema.sql:674`), and AD-33's cron set is closed. Its Create asks how a release is learned and who presses send. Also R-304's first Redeploy the fix, and DW-418 |
+| 9.1a (this spec) | A1's content model and stylesheet convention. #1 Rail and #13 Centre Nav. The menu partial (R-111, DW-150, DW-231). The editor pieces above, with the Nav children Data row (DW-165). The four modules, with DW-328 per R-342 and R-343. The authored logo and `logoLight` (DW-150). The hand tests of 7.10, 7.29, 8.4 and 8.5. DW-214, DW-251, DW-286 (R-344), DW-178 (R-345), DW-330, DW-195, DW-416, DW-422, DW-436, DW-441 |
+| Story 9.1b, straight after | #3 Stacked Masthead: `carousel`, `reading-progress`, the written-out date (DW-106; Ghost's `{{date format="dddd, D MMMM"}}` takes `@site.timezone` and `@site.locale`, read in 6.58.0's `date.js:29-63`). #4 Overlay: the below-facing `ADJACENCY_NEEDS` value, answered nowhere today (`core.ts:441,472-477`), so the whole path, compiler and canvas, is built (DW-110). R-121's button icons and canvas icon slot (DW-115) |
+| Story 9.1c, after it | FR-C5's watch (DW-87). There is no release detection, no broadcast path and no `ghost_compat` data shape today: `ghost_compat` is in the enum (`20260904120000_complete_schema.sql:674`), and AD-33's cron set is closed. Its Create asks how a release is learned and who presses send. Also R-304's first Redeploy the fix, and DW-418 |
 
 **The menu, as executed at this Create** (a scratch run over `ghost@6.58.0`'s own helper files, not kept; its `<li>` is Ghost's own default `helpers/tpl/navigation.hbs`; the T1 recording is the fact):
 
@@ -321,7 +321,7 @@ The real partial guards the close so that it runs only inside a group. `split` d
 
 **Sizing.** This is the calibration point the epic names. If 9.1a still overruns its session, the board says so. The later A1 stories reuse every piece built here and keep four designs each.
 
-**Questions, as planned.** The spec builds each recommended option: Q1 1 · Q2 1 · Q3 1 · Q4 1 · Q5 1 · Q6 1. A different ruling changes the row it names above, and the Record step amends this spec before Dev.
+**Questions, as ruled.** All six were ruled option 1 by the owner on 2026-12-10: R-341 (the split), R-342 (the head script), R-343 (two states that can return to the device), R-344 (remembered overrides counted), R-345 (Ghost's own social glyphs) and R-346 (no line on Upgrade; DW-305 to Story 10.14). The spec already builds each one.
 
 ## Verification
 
@@ -345,7 +345,7 @@ The real partial guards the close so that it runs only inside a group. `split` d
 
 ## Questions for the owner
 
-All six are needed before Dev. The spec is written to each recommended option.
+All six were ruled option 1 by the owner on 2026-12-10, in his words *"1, 1, 1, 1, 1, 1 - All option 1 for all 6 ques"*. The spec builds each ruling.
 
 ### Question 1 — This story is three stories. May I split it?
 
@@ -369,7 +369,7 @@ All six are needed before Dev. The spec is written to each recommended option.
 2. **Split it in two.** 9.1a as above; 9.1b takes #3, #4, the icons and the watch.
 3. **Keep one story**, as the card says. The watch alone may still move to Story 9.4 if the story overruns, as the epic allows. I re-plan this spec for all four headers first.
 
-**Ruled:** _(awaiting the owner)_
+**Ruled: option 1 (owner, 2026-12-10).** R-341: Story 9.1 is split in three, run in order — 9.1a (this spec), 9.1b straight after, 9.1c after it.
 
 ### Question 2 — When a visitor has chosen Dark, should your pages avoid flashing light first?
 
@@ -380,7 +380,7 @@ All six are needed before Dev. The spec is written to each recommended option.
 1. **(RECOMMENDED) Add the tiny script** (a few lines, nothing downloaded) at the top of each page of a site whose header has the switch on, so the choice applies before the page is drawn. Sites without the switch carry nothing.
 2. **Accept the brief flash.** Every script stays as it is: run after the page appears.
 
-**Ruled:** _(awaiting the owner)_
+**Ruled: option 1 (owner, 2026-12-10).** R-342: one tiny inline head script applies a visitor's saved choice before the page is drawn, on a site whose header has the switch on.
 
 ### Question 3 — Should visitors get two choices (Light, Dark) or three (also "match my device")?
 
@@ -392,7 +392,7 @@ All six are needed before Dev. The spec is written to each recommended option.
 2. **Two states, as drawn.** The choice is kept until the visitor presses again.
 3. **Three states** (Auto · Light · Dark) as a small menu. No frame draws it, so Claude Design draws it first (R-74), and the switch waits for that.
 
-**Ruled:** _(awaiting the owner)_
+**Ruled: option 1 (owner, 2026-12-10).** R-343: two states, as drawn; a press that would save the device's own mode forgets the choice.
 
 ### Question 4 — Dark settings a section only remembers: should they count?
 
@@ -409,7 +409,7 @@ Rail and Centre Nav are the first pair where you can do this.
 2. **Count only what is in use.** When the count is zero but something is remembered, a sentence says so under it: "1 section remembers a dark override for a design it is not using. Clear removes it." Clear is offered.
 3. **Leave it as it is.** A remembered setting stays out of sight until the section goes back to that design.
 
-**Ruled:** _(awaiting the owner)_
+**Ruled: option 1 (owner, 2026-12-10).** R-344: remembered dark overrides are counted, "(1 kept for another design)", and both Clears remove them.
 
 ### Question 5 — Social icons in headers: always the platform's own logo, or chosen per row?
 
@@ -421,7 +421,7 @@ Rail and Centre Nav are the first pair where you can do this.
 2. **Each row's icon can be swapped** (it starts as the platform's), and you can add rows of your own with any icon.
 3. **Platform logos from Ghost**, not swappable, but you can add rows of your own with an icon you pick.
 
-**Ruled:** _(awaiting the owner)_
+**Ruled: option 1 (owner, 2026-12-10).** R-345: every design shows each platform's own logo from Ghost's social accounts; nothing is picked per row and there are no rows of Inflozo's own.
 
 ### Question 6 — The Upgrade button for free members, on a site that lets in only people you invite
 
@@ -432,7 +432,7 @@ Rail and Centre Nav are the first pair where you can do this.
 1. **(RECOMMENDED) No warning on the Upgrade button.** The warning for a stranger's paid sign-up on an invite-only site moves word for word to Story 10.14, which asks you for its words.
 2. **Warn on the Upgrade button anyway**, with a sentence you give me.
 
-**Ruled:** _(awaiting the owner)_
+**Ruled: option 1 (owner, 2026-12-10).** R-346: no line on A1's Upgrade; a stranger's paid sign-up on an invite-only site moves word for word to Story 10.14 (DW-305).
 
 ## Owner's manual test
 
@@ -443,7 +443,7 @@ Rail and Centre Nav are the first pair where you can do this.
 - the planted project **Too big**, whose header logo is a planted 46 MB image;
 - the deployment id.
 
-Use a laptop at full width unless a step says otherwise. Steps 11–13 change the test site in Ghost Admin and put it back. The words in steps 9 and 10 follow Questions 4 and 3 as ruled.
+Use a laptop at full width unless a step says otherwise. Steps 11–13 change the test site in Ghost Admin and put it back. The words in step 9 are R-344's, and step 10's sun-and-moon follows R-343.
 
 1. **URL:** `https://app.inflozo.com/sign-in`. **Screen:** Sign in.
    - **Do:** sign out of your own account first, then sign in and open the link that arrives. **Type:** `<filled at Deploy>`.
@@ -485,7 +485,7 @@ Use a laptop at full width unless a step says otherwise. Steps 11–13 change th
       - the harbour logo and the menu;
       - **About** opens a drop-down holding **Team**;
       - **Search** opens Ghost's own search;
-      - the sun-and-moon switches the page between dark and light;
+      - the sun-and-moon switches the page between dark and light; pressing it back to the mode your computer shows makes the site follow your computer again (R-343);
       - scrolling down, the header stays at the top and gets slimmer;
       - narrowing the window to phone width turns the menu into a button that opens a drawer, and **Esc** closes it.
 11. **URL:** `https://ghost6.inflozo.com/ghost/#/settings/navigation`. **Screen:** Ghost Admin, Navigation.

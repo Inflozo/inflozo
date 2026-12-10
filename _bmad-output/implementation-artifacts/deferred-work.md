@@ -2917,7 +2917,7 @@ amendment: Story 4.10 (2026-09-15) — the library now holds its first five desi
   shipped to broadcast about; owner unchanged.
 severity: medium
 origin: Story 3.7 Create (2026-09-10) — the owner's ruling at Question 1, option 1
-owner: Story 9.1 (A1 — the content model, the stylesheet and designs #1, #3, #4 and #13), whose criteria already carry it with its
+owner: Story 9.1c (The Ghost release watch), whose criteria already carry it with its
   id: "FR-C5's compatibility watch is built here". *(Story 5.24a's Dev, 2026-09-28: was "**Story 9.1** — A1 Headers'
   content model, stylesheet and designs #1-4, the first story that ships designs to customers and the first in which any
   design declares `ghostCompat`. Epic 7's redeploy path (FR-J14) exists by then, so the notice has somewhere to send
@@ -2925,6 +2925,7 @@ owner: Story 9.1 (A1 — the content model, the stylesheet and designs #1, #3, #
   story in each category run that "does strictly more than the others" and names A1 as the calibration point for session
   sizing. If 9.1 overruns, this is the piece to move to A1's owner gate (Story 9.4) rather than something the category
   itself owes — the epic's own note says to resize the later stories, and this is not a design.")*
+  *(R-341, owner, 2026-12-10: Story 9.1 split in three; the watch, R-304's first Redeploy the fix and this entry moved to Story 9.1c. Was "Story 9.1".)*
 location: `_bmad-output/planning-artifacts/epics.md` (Story 3.7's ACs, where the two compatibility bullets
   are struck with this ruling's date; Story 9.1, which gains the AC) ·
   `_bmad-output/planning-artifacts/architecture/architecture-Inflozo-2026-08-19/ARCHITECTURE-SPINE.md`
@@ -3435,10 +3436,11 @@ plain: A date a customer picks — "next issue on 1 October" — shows on the pa
 status: open
 severity: low
 origin: Story 4.5 Create (2026-09-13) — Design Notes, "A date is the site's wall-clock day, stored unconverted".
-owner: Story 9.1 (A1 — the content model, the stylesheet and designs #1, #3, #4 and #13), whose criteria carry its requirement word
+owner: Story 9.1b (A1 — designs #3 and #4, and the icons on buttons), whose criteria carry its requirement word
   for word with its id (R-195). *(Story 5.24a's Dev, 2026-09-28: was "the first story that prints a written-out authored
   date — A2's Story 9.6 (6 Countdown, whose `countdown` module reads the Date Picker's value, `prd.md:952`), unless an
   Epic 7 compiler story reaches a formatted authored date first.")*
+  *(R-341, owner, 2026-12-10: Story 9.1 split in three; this entry moved with #3, #4 and R-121's icons to Story 9.1b. Was "Story 9.1".)*
 location: packages/section-runtime/src/core.ts `applyProps` (a `date` prop prints unconverted) ·
   packages/library/src/vocabulary.ts `isIsoDate`
 reason: a formatted, localised display needs the site's locale and Ghost's timezone handling; the core is
@@ -3531,9 +3533,10 @@ plain: The header design that sits transparently over a hero picture has to know
 status: open
 severity: medium
 origin: Story 4.5 Create (2026-09-13) — the R-103 sweep through A1·4.
-owner: Story 9.1 (A1 — the content model, the stylesheet and designs #1, #3, #4 and #13), whose criteria carry its requirement word
+owner: Story 9.1b (A1 — designs #3 and #4, and the icons on buttons), whose criteria carry its requirement word
   for word with its id (R-195). *(Story 5.24a's Dev, 2026-09-28: was "A1's category story that builds 4 Overlay — Story
   9.1 (A1 — the content model, the stylesheet and designs #1–4).")*
+  *(R-341, owner, 2026-12-10: Story 9.1 split in three; this entry moved with #3, #4 and R-121's icons to Story 9.1b. Was "Story 9.1".)*
 location: A1 Headers - Spec.md:183 ("A1·4 must know whether the section below it has a loadable image") and
   `:353` (decided at build from what is placed below) · packages/library/src/vocabulary.ts `ADJACENCY_NEEDS`
   (`section-above`, `image-above`, …) · ARCHITECTURE-SPINE.md AD-37 · reconcile-designs-decisions.md R-8
@@ -3653,13 +3656,14 @@ origin: Story 4.5 owner's question (2026-09-13) — "we are yet to build the ico
   canvas … I assume these are part of later stories?" Checked against `epics.md`: selection and click-to-edit
   text are Story 5.2's, inline editing, the four-mark toolbar and the link picker Story 5.3's; the icon slot
   appears in neither, nor anywhere else.
-owner: Story 9.1 (A1 — the content model, the stylesheet and designs #1, #3, #4 and #13), whose criteria already carry it with its
+owner: Story 9.1b (A1 — designs #3 and #4, and the icons on buttons), whose criteria already carry it with its
   id: R-121's icon slot, which opens the Icon Picker. *(Story 5.24a's Dev, 2026-09-28: was "Story 9.1 (A1 — the content
   model, the stylesheet and designs #1–4) — moved there from Story 5.3 by the owner's ruling R-121 (2026-09-17), because
   none of the pilot sections carries an icon to click and Story 9.1's designs are the first whose buttons carry one
   (A1·11 Side Rail's row icons follow in 9.3). The owner first ruled it into Story 5.3 on 2026-09-13, over Story 5.2.
   The criterion is in `epics.md` Story 9.1, beside the button icons the same ruling put there, so this entry closes when
   that story is done.")*
+  *(R-341, owner, 2026-12-10: Story 9.1 split in three; this entry moved with #3, #4 and R-121's icons to Story 9.1b. Was "Story 9.1".)*
 location: `P0-2 Icon Slot and Picker.dc.html` · `P0 Editor Primitives - Spec.md:220-224` (a slot is filled or
   empty — a dashed 20 px placeholder visible only while the section is selected; the picker "opens from any
   slot click (either state)") · `apps/web/components/controls/icon-picker.tsx` (the picker, opened today only
@@ -4451,10 +4455,11 @@ plain: The Rail header on the pilots page is the resting header with its member-
 status: open
 severity: medium
 origin: Story 4.10's pilot table, "Left" cell, confirmed and amended by the Dev run
-owner: Stories 9.1 (A1 — the content model, the stylesheet and designs #1, #3, #4 and #13), 9.2 (A1 — designs #5–8) and 7.3
-  (Synthesis Defaults and the emptying rules), 9.1's criteria already carry R-111's navigation partial with its id, and
+owner: Stories 9.1a (A1 — the content model, the stylesheet and designs #1 and #13), 9.2 (A1 — designs #5–8) and 7.3
+  (Synthesis Defaults and the emptying rules), 9.1a's criteria already carry R-111's navigation partial with its id, and
   9.2 (the resting no-JS takeover and panel) and 7.3 (`default.hbs`'s `<main>` target) carry their halves word for word
   with its id (R-195). *(Story 5.24a's Dev, 2026-09-28: was "A1's category story (Story 9.1 onward)")*
+  *(R-341, owner, 2026-12-10: Story 9.1 split in three; was "Story 9.1".)*
 location: packages/library/designs/a1/ (provisional, AD-35)
 reason: each needs a vocabulary piece, a module or a field the pilot story does not own:
   - authored nav children and dropdown panels — **R-111 (owner, 2026-09-15): built on Inflozo's own
@@ -4837,14 +4842,15 @@ severity: low
 origin: Story 4.10's Fix review (sweep 2, edge-case hunter) — `dataRows()` in
   `packages/section-runtime/src/controls.ts` titles every query's rows alike; `tools/check-snapshots.mjs` refuses such a
   panel under R-13, so it cannot ship unnoticed
-owner: Stories 9.2 (A1 — designs #5–8) and 9.1 (A1 — the content model, the stylesheet and designs #1, #3, #4 and #13), 9.2's
-  criteria already carry the naming of two queries with its id, and 9.1's carry A1's Nav children as a Data-group row
+owner: Stories 9.2 (A1 — designs #5–8) and 9.1a (A1 — the content model, the stylesheet and designs #1 and #13), 9.2's
+  criteria already carry the naming of two queries with its id, and 9.1a's carry A1's Nav children as a Data-group row
   word for word; the halves already settled stay recorded — the Data group's rows are titled Count and Order (R-170,
   Story 5.19), and R-36 leaves "When nothing matches" undrawn. *(Story 5.24a's Dev, 2026-09-28: was "Story 9.2 names two
   queries in one design (R-195's sweep, the note below); Story 5.24, the deferred-work sweep (R-207, owner, 2026-09-27),
   records the halves already settled. *(Story 5.23's Create, 2026-09-27: every story this line named is done. Was:
   "Story 5.19 (the Data group's Source, Count and Order), which owns the query rows' vocabulary — the words that name
   each query are its to draw, from P0·5")*")*
+  *(R-341, owner, 2026-12-10: Story 9.1 split in three; was "Story 9.1".)*
 location: packages/section-runtime/src/controls.ts (`dataRows`) · apps/web/components/controls/sidebar.tsx (the confirm's
   list)
 reason: no built design declares two queries (each pilot has at most one, and the controls sample one), and naming a
@@ -5199,13 +5205,14 @@ origin: Story 5.3's Create run (2026-09-17), the icon sweep over every category 
     it is Ghost": the theme ships a glyph per platform, and the glyphs "are no longer picked per row".
   - `A10 Stats and Numbers - Spec.md:43` offers "Icons: None (default) · Shown" with "the slot above the value", and the
     shared field list at `:49` names no icon field.
-owner: Stories 9.1 (A1 — the content model, the stylesheet and designs #1, #3, #4 and #13), whose criteria carry A1's half word
+owner: Stories 9.1a (A1 — the content model, the stylesheet and designs #1 and #13), whose criteria carry A1's half word
   for word with its id (R-195), 10.50 (A16 — the content model, the stylesheet and designs #2, #3, #4 and #9), whose
   criteria build the same answer for A16's `socials[]`, and 10.26 (A10 — the content model, the stylesheet and designs
   #1, #3, #4 and #8), whose criteria carry A10's icon field (the sweep's review, 2026-09-28: the Dev line named 9.1
   alone and dropped the two halves). *(Story 5.24a's Dev, 2026-09-28: was "Story 9.1 (A1's content model: whether A1's social
   glyphs are slots, asked in R-83's shape if the 29 August ruling does not already settle it), Story 10.50 (A16's
   content model, the same question), Story 10.26 (A10's content model: the icon field's name and type)")*
+  *(R-341, 2026-12-10: was "Story 9.1". **A1's half is ruled — R-345, owner, 2026-12-10, Story 9.1's Question 5, option 1:** every design shows each platform's own glyph from Ghost's social accounts, nothing picked per row and no rows of Inflozo's own; so A1's content model (Story 9.1a) carries no social prop, A16's `socials[]` (Story 10.50) takes the same answer, and A10's icon field stays Story 10.26's question.)*
 location: the four spec lines above, in `_bmad-output/planning-artifacts/design/claude-design-export/Inflozo/`
 reason: the export is Claude Design's and is never edited (R-74); a disagreement inside it is settled by the owner at the
   story that authors the content model, not by whichever reader meets it first. Found while planning where the canvas
@@ -6242,10 +6249,11 @@ reason: The honest fix is a validator rule — one `data-items-limit` per path, 
 status: open
 severity: low
 origin: Story 5.11's Review (2026-09-20), Blind Hunter and Verification Gap reviewer.
-owner: Story 9.1 (A1 — the content model, the stylesheet and designs #1, #3, #4 and #13), whose criteria carry its requirement word
+owner: Story 9.1a (A1 — the content model, the stylesheet and designs #1 and #13), whose criteria carry its requirement word
   for word with its id (R-195). *(Story 5.24a's Dev, 2026-09-28: was "Story 9.1 — the first shipped ring, where the
   owner sees the fade in his own editor. *(Story 5.23's Create, 2026-09-27: was "Story 5.23, or the first Epic 9 story
   that gives a shipped category a second design"; 5.23 draws nothing.)*")*
+  *(R-341, owner, 2026-12-10: Story 9.1 split in three; was "Story 9.1".)*
 location: `apps/web/lib/canvas-chrome.css` (`[data-inflozo-swapped]`); `editor.tsx` `markSwapped`; `review.tsx` `paint`
 plain: When a section changes design in the editor it fades in over 180ms. The only page where a design can change
   today is the internal Controls review page, and that page does not draw the fade — so nobody has seen it. The
@@ -6675,9 +6683,10 @@ status: open
 severity: low
 origin: Story 5.16's Dev (2026-09-22), read in `core/frontend/services/theme-engine/handlebars/utils.js:33-50, :63` on
   both majors (MEASUREMENTS §48 (c)): an item whose path is a prefix of the location gets `nav-current-parent`.
-owner: Story 9.1 (A1 — the content model, the stylesheet and designs #1, #3, #4 and #13), whose criteria carry its requirement word
+owner: Story 9.1a (A1 — the content model, the stylesheet and designs #1 and #13), whose criteria carry its requirement word
   for word with its id (R-195). *(Story 5.24a's Dev, 2026-09-28: was "the first design that styles `.nav-current-parent`
   (A1's category story, Epic 9)")*
+  *(R-341, owner, 2026-12-10: Story 9.1 split in three; was "Story 9.1".)*
 location: `packages/ghost-shim/src/index.ts` (`navigationItems`, which computes `current` alone)
 reason: nothing reads the class, so the canvas and the theme agree on every pixel today. `_urlParentMatch` also has an
   oddity worth recording before it is copied — it compares ONLY the item's last path part (`parent` is overwritten on
@@ -7256,7 +7265,7 @@ origin: Story 5.18's code review (2026-09-24, Verification Gap). `run-verify-liv
 reason: a tile is the same `SectionPreview` the card is, handed the same `live`; a positive capped line needs a site
   with more than 100 posts, or a `page.route` rewrite of `meta.pagination.total` named as a simulated condition, as
   the network cut is.
-owner: Story 9.1 (A1 — the content model, the stylesheet and designs #1, #3, #4 and #13), whose card names this entry:
+owner: Story 9.1a (A1 — the content model, the stylesheet and designs #1 and #13), whose card names this entry:
   the first story to ship a ring of more than one design, it has the walk read a ring tile drawing the linked site's
   newest post on production. *(Story 5.24d's Dev, 2026-10-01: the capped half ran and passed, so the entry is 9.1's
   alone. Was "Stories 5.24d (The sweep: the checks and the walks) and 9.1 (A1 — the content model, the stylesheet and
@@ -7267,6 +7276,7 @@ owner: Story 9.1 (A1 — the content model, the stylesheet and designs #1, #3, #
   sweep: the checks and the walks), one of the sweep's five stories (R-211), whose card names this entry"; Story 5.24a's
   Dev, 2026-09-28: was "unowned — the first customer site with more than 100 posts (DW-248's trigger), or the next story
   that extends the live-content walk.")*
+  *(R-341, owner, 2026-12-10: Story 9.1 split in three; was "Story 9.1".)*
 location: `tools/probe/run-verify-live-content.cjs` · `apps/web/components/editor/design-picker.tsx` ·
   `apps/web/components/controls/link-picker.tsx`
 amended: Story 5.24d's Dev (2026-10-01) — THE CAPPED HALF IS DONE; the ring tile is all that is left. Before T1's 429 step,
@@ -8153,11 +8163,12 @@ origin: Story 5.23's Dev (2026-09-27), R-205. `clearDarkOverrides` now empties e
   what is in force: the panel row and the `⋯` item read `darkOverridesInForce`, and Theme settings reads D6a's
   `darkOverrideCount`, which counts only what an emitter could use. Executed on production the same day: 0 of 33
   sections hold any record.
-owner: Story 9.1 (A1 — the content model, the stylesheet and designs #1, #3, #4 and #13), whose criteria carry its requirement word
+owner: Story 9.1a (A1 — the content model, the stylesheet and designs #1 and #13), whose criteria carry its requirement word
   for word with its id (R-195). *(Story 5.24a's Dev, 2026-09-28: was "Story 9.1 — A1's designs #1–4 are the first
   shipped ring, so it is the first story in which a customer can hold a remembered override. It decides whether "Nothing
   to clear" names them or the count includes them, which is a D6a surface question for the owner in R-83's shape.
   Confirmed by the owner at Story 5.23's review (option 1, 2026-09-27): Story 9.1 decides.")*
+  *(R-341, 2026-12-10: was "Story 9.1". **Ruled R-344, owner, 2026-12-10, Story 9.1's Question 4, option 1:** count every section holding a dark override, live or remembered — "1 section carries a dark override (1 kept for another design)" — with both Clears offered and removing it; Story 9.1a builds it.)*
 location: `apps/web/components/controls/sidebar.tsx` (`darkOverridesInForce`, the row's "Nothing to clear") ·
   `apps/web/app/(app)/app/(authed)/projects/[id]/settings/theme-settings.tsx` (`n === 0`) ·
   `packages/section-runtime/src/doc-edit.ts` (`darkOverrideCount`, `holdsDarkOverride`)
@@ -8690,9 +8701,9 @@ origin: Story 5.24e's Create (2026-10-02), the read-only pass on R-216: Portal's
   source) blocks every sign-up when sign-up access is invite-only, while a paid ask compiles behind
   `@site.paid_members_enabled` alone (R-4); `membersNotice` (`apps/web/lib/paywall.ts:76-86`) has an invite-only
   sentence for free sign-up forms only. No library design carries a paid ask today (a22/1's is free).
-owner: Story 9.1 (A1 — the content model, the stylesheet and designs #1, #3, #4 and #13), whose card names this entry:
-  A1's free-member upgrade ask (`account/plans`) is the first paid ask a design can carry, and its Create asks the
-  owner (R-83) for the sentence, or rules the case out.
+owner: Story 10.14 (A7 — the content model, the stylesheet and designs #1, #3, #4 and #12), whose card carries this entry word for
+  word: its Create asks the owner (R-83) for the sentence a stranger's paid sign-up on an invite-only site gets.
+  *(R-346, owner, 2026-12-10, Story 9.1's Question 6, option 1: was "Story 9.1". A1's free-member Upgrade (`account/plans`) is no such ask — Ghost's Portal lets a signed-in free member upgrade on an invite-only site (`account-plan-page.jsx` checks only that a member is signed in; `signup-page.jsx` refuses sign-up when access is invite-only; read in Portal 2.69.339, Ghost 6.58.0's `~2.69`, and 2.72.58). The case left is a stranger's sign-up to a paid tier, first carried by A7's pricing designs: Story 10.14, whose card carries it word for word.)*
 location: `apps/web/lib/paywall.ts` (`membersNotice`, and the one list of asks and sentences R-216 builds)
 reason: the words are the owner's — R-216 says "in the Sites screen's own sentence", and no Sites sentence exists for
   this case (R-170) — and nothing reaches the case before a design carries a paid ask.
@@ -9231,8 +9242,9 @@ status: open
 severity: medium
 origin: Story 6.5's Create (2026-10-05), read in `research-section-js-libraries.md` while stating what the module does
   under a pin (R-239)
-owner: Story 9.1 (A1 — the content model, the stylesheet and designs #1, #3, #4 and #13), the first story that builds
+owner: Story 9.1a (A1 — the content model, the stylesheet and designs #1 and #13), the first story that builds
   the `mode-toggle` module, whose criteria carry this entry with its id.
+  *(R-341, 2026-12-10: was "Story 9.1". **Ruled at Story 9.1's Create, owner, 2026-12-10:** R-342 (Question 2, option 1) — one inline head script applies a saved choice before first paint, NFR-2 (3)'s one exception, on a theme whose header has the switch on; R-343 (Question 3, option 1) — two states as drawn, and a press that would save the device's own mode forgets the choice. Story 9.1a builds both.)*
 location: `research-section-js-libraries.md` §2.1 row 28 and the module table (`mode-toggle`: "a tiny inline head script
   to avoid the flash"; "Three states (Auto/Light/Dark) as a radio group, not a two-state switch") · `prd.md` NFR-2 (3)
   ("no render-blocking JS — every theme script is `defer`red or `type="module"`") · the A1 frames' two-state toggle
@@ -9270,8 +9282,9 @@ plain: The photo check draws each design on its default background, and on Contr
 status: open
 severity: medium
 origin: Story 6.5's Review (2026-10-05), the Verification Gap reviewer and the Acceptance Auditor
-owner: Story 9.1 (A1 — the content model, the stylesheet and designs #1, #3, #4 and #13), the first story that authors
+owner: Story 9.1a (A1 — the content model, the stylesheet and designs #1 and #13), the first story that authors
   designs against `mode-scoped-rule`, whose criteria carry this entry with its id.
+  *(R-341, owner, 2026-12-10: Story 9.1 split in three; was "Story 9.1".)*
 location: `tools/matrix/cases.mjs` (`onContrast`, the default-controls cases) · `tools/keyboard/mode.spec.mjs` (its sweep
   compares the theme's way with the canvas's way, both drawn from the SAME stylesheet, so it has no oracle for which
   token a ground should carry) · `packages/library/src/validate.ts` (`disabledBy.control` may name a mode-scoped control)
@@ -9961,9 +9974,9 @@ origin: Story 7.11's Create (2026-10-14), read in source: `@tryghost/comments-ui
   `style` attribute changes, never on `<html>`'s `data-mode` or a `prefers-color-scheme` change. Its parser also reads the
   colour as `rgb(…)` only, so a parent whose computed colour is `color(srgb …)` or `oklch(…)` leaves it light.
 owner: Story 10.93 (A28's first designs), whose card carries this entry with its id — the first story with a comments block on
-  a page that Story 9.1's `mode-toggle` can recolour: after a mode change the comments block's parent is nudged (a class
+  a page that Story 9.1a's `mode-toggle` can recolour: after a mode change the comments block's parent is nudged (a class
   touched) so the box re-reads its colour, and the block's parent computes its text colour as `rgb()`.
-location: `packages/library/modules/` (`mode-toggle`, Story 9.1) · A28's designs and stylesheet
+location: `packages/library/modules/` (`mode-toggle`, Story 9.1a) · A28's designs and stylesheet
 reason: no design carries `{{comments}}` before Story 10.93, so neither the fix nor its test has anything to run on.
 
 ## Deferred from: code review of spec-7-11-the-three-dark-built-ins-always-declared-and-always-referenced (2026-10-14)
@@ -11300,9 +11313,10 @@ origin: Story 7.27b's Review (2026-11-30), the Edge Case Hunter. A custom settin
   (`{ kind: 'control', instanceId, controlKey }`, `packages/section-runtime/src/custom-settings.ts:289`); `migrateDoc` carries the
   stored value to the new name, but nothing carries `bound_to.controlKey`, which then names no declared control (`:383`). Latent:
   no design ships a map.
-owner: Story 9.1 (A1's content model — the first category story, re-authoring the A1 pilot, so the first that may ship a map,
+owner: Story 9.1a (A1's content model — the first category story, re-authoring the A1 pilot, so the first that may ship a map,
   AD-35) — carry `bound_to` through `migratePair` where the settings are read (`lib/theme-settings.ts`), or have the guard refuse
   a rename or drop of a control until it does.
+  *(R-341, owner, 2026-12-10: Story 9.1 split in three; was "Story 9.1".)*
 location: `packages/section-runtime/src/custom-settings.ts`, `apps/web/lib/theme-settings.ts`, `packages/library/src/contract.ts`
 reason: no map exists yet; the fix belongs with the first release that needs one.
 
@@ -11332,9 +11346,10 @@ origin: Story 7.27c's Review (2026-11-30), the Edge Case Hunter. `activateHeld` 
   Pre-existing since Story 7.18a/7.23a for the lock holder (an `uploaded` row followed by a Deploy only); 7.27c lets a session
   without the lock re-activate a `compat_redeploy` job (`deploy/route.ts`, `row.kind`), so the holder's newer, edited upload could
   go live from a reading tab. Unreachable on production until a real compatibility fix exists (R-304).
-owner: Story 9.1 (the first real compatibility fix, whose end-to-end Review on production R-304 moved there) — before that fix
+owner: Story 9.1c (the first real compatibility fix, whose end-to-end Review on production R-304 moved there) — before that fix
   reaches a customer, refuse a Re-activate whose deploy is not the newest accepted upload for its project × site (for the holder and
   the reader alike), with its own sentence for the wizard.
+  *(R-341, owner, 2026-12-10: Story 9.1 split in three; the watch, R-304's first Redeploy the fix and this entry moved to Story 9.1c. Was "Story 9.1".)*
 location: `apps/web/server/deploy/run.ts` (`activate`, `activateHeld`, `goLive`), `apps/web/app/(app)/app/(authed)/projects/[id]/deploy/route.ts` (the `row.kind` door)
 reason: the root is pre-existing and needs a new refusal with words of its own; the 7.27c path cannot be reached until Story 9.1.
 
@@ -11410,8 +11425,9 @@ origin: Story 7.29's Review (2026-12-01), the Verification Gap layer: in `compil
   each untested as wired. Removing any one of them leaves every test green: `deploy-input.test.ts` drives `pictureIdsIn` and
   `readPictures` directly, and its `compileInputOf` tests place only designs with no `image` prop. `compileInputOf` reads the
   library from disk (`libraryReader`, `pilot`), so a test can place a picture only once a library design declares one.
-owner: Story 9.1 (the first headers, A1's authored logo, DW-150), whose card carries this entry word for word with its id
+owner: Story 9.1a (the first headers, A1's authored logo, DW-150), whose card carries this entry word for word with its id
   (R-195).
+  *(R-341, owner, 2026-12-10: Story 9.1 split in three; was "Story 9.1".)*
 location: `apps/web/server/deploy/project-input.ts` (`compileInputOf`, `readPictures`) · `apps/web/deploy-input.test.ts`
 reason: a picture replaced under its id must make the artefact stale, and the guard must stop a project before any download.
   Neither is held end to end until a design with an `image` prop exists. The criterion: a `compileInputOf` test places Story
@@ -11656,7 +11672,8 @@ plain: On a shipped site in dark mode, the scroll bar at the edge of the page is
 status: open
 severity: low
 origin: Story 7.35's Review (2026-12-08), in the gate's picture of Home at Color scheme Dark; no file of the theme declares `color-scheme`.
-owner: Story 9.1, which authors the `mode-toggle` module and its whole category on both modes, and whose card carries it with its id (R-195).
+owner: Story 9.1a, which authors the `mode-toggle` module and its whole category on both modes, and whose card carries it with its id (R-195).
+  *(R-341, owner, 2026-12-10: Story 9.1 split in three; was "Story 9.1".)*
 location: `packages/section-runtime/src/tokens.ts` `packTokensCss`
 reason: the token block is one emitter line that moves every design's photographs and snapshots at once (AD-35), so it goes with the next work on it.
 
@@ -11761,7 +11778,8 @@ severity: low
 origin: Story 8.4's Review (2026-12-09), the blind and acceptance reviewers. `editor.tsx`'s look listens to the window's `focus` and to
   `visibilitychange`: a return to the tab fires both, and focus coming back from the canvas's iframe to the panel fires `focus` too. Only a
   project whose docs name one of the owner's images asks anything, and none can before Story 9.1 (A1's logo).
-owner: Story 9.1, the first design that places a customer's image, whose card carries it with its id (R-195).
+owner: Story 9.1a, the first design that places a customer's image, whose card carries it with its id (R-195).
+  *(R-341, owner, 2026-12-10: Story 9.1 split in three; was "Story 9.1".)*
 location: `apps/web/app/(app)/app/(authed)/projects/[id]/(editor)/editor.tsx` (the Story 8.4 `look` effect) · `tools/keyboard/assets.spec.mjs` (the open-editor journey)
 reason: no real project names an image yet, so no request is made today; telling "came back from another window" from "came back from the
   canvas" needs `document.hasFocus()` read after the window's `blur`, which the journey's synthetic events cannot show — worth building where
@@ -11776,14 +11794,14 @@ plain: The header's sun-and-moon button for visitors hides itself on your live s
   always shows the switch as if your site were on Auto.
 status: open
 severity: low
-origin: Story 9.1's Create (2026-12-10), planning A1's Dark mode toggle row against `A1 Headers - Spec.md` §0·4 ("not drawn
+origin: Story 9.1a's Create (2026-12-10; Story 9.1's until R-341), planning A1's Dark mode toggle row against `A1 Headers - Spec.md` §0·4 ("not drawn
   at all when the site's colour scheme is pinned, with the reason in the panel"). Ghost's `color_scheme` is a theme setting the
   site's owner changes in Ghost Admin after a ship; a Light + Dark project starts it on Auto (`SCHEME_START`), and nothing in
   `apps/web` reads `custom_theme_settings`.
 owner: Story 9.4 (A1 — the owner gate), whose Create asks the owner (R-83) whether the panel reads the linked site's pin
-  through Ghost's Admin API (Ask First in Story 9.1's spec), or keeps the Auto state with the module's own rule (R-239).
+  through Ghost's Admin API (Ask First in Story 9.1a's spec), or keeps the Auto state with the module's own rule (R-239).
 location: `apps/web/components/controls/sidebar.tsx` (the Dark mode toggle row) · `packages/section-runtime/src/custom-settings.ts`
-  (`SCHEME_START`) · `packages/library/modules/mode-toggle.js` (Story 9.1)
+  (`SCHEME_START`) · `packages/library/modules/mode-toggle.js` (Story 9.1a)
 reason: what a visitor sees is already right — the module draws nothing on a page whose body carries `scheme-light` or
   `scheme-dark` (R-239) — and reading Ghost's Admin API from the editor is a new read with its own failure states, which is
   not Story 9.1's to add unasked.

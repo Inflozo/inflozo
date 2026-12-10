@@ -353,7 +353,7 @@ import type { Confirmed, SwitchAnswer } from '@/lib/site-switch'
    ABSENT, NOT GREYED (UX-DR3), each until its story: the name's rename underline (no story yet)
    (R-118); S4's own "Dark mode / Readers get a moon toggle" sidebar row, which is the
    VISITOR's `mode-toggle` and a different setting (`EXPERIENCE.md:652`) whose refusal has nothing to read before
-   Epic 7 (R-118 a third time); clicking an icon on the canvas, its empty slot and a button's icon (9.1, R-121), P0-1's
+   Epic 7 (R-118 a third time); clicking an icon on the canvas, its empty slot and a button's icon (9.1b, R-121, R-341), P0-1's
    docked bar at 390 (R-87), the lock pill on a text prop promoted to Ghost Admin (7.10) and P0-2's filled-slot
    popover. S4a's posts-per-page note, S4c's pinned Quick Controls card
    (FR-Q1, R-113) and a "preview in a new tab" (B3's notes: the deploy preview URL's job) are never built. */

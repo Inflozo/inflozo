@@ -12,8 +12,8 @@
 // Three photos go up through the app's own Upload — harbour.jpg, street.jpg and portrait.jpg — so every tile is real. Two projects,
 // Orbit Weekly and Field Notes, are seeded as the editor's fixture is (`seed-editor-project.mjs`), and their Home pages are saved
 // THROUGH THE APP'S OWN SAVE (`/projects/<id>/sync`), naming harbour.jpg in both and street.jpg in Field Notes: so the usage index is
-// written by the code under test, never by this script. No library design declares an image prop before Story 9.1, so the ids sit in a
-// section's content where the index reads every id (`imagesNamed`) and the canvas draws nothing (R-328 moved that hand test to 9.1).
+// written by the code under test, never by this script. No library design declares an image prop before Story 9.1a, so the ids sit in a
+// section's content where the index reads every id (`imagesNamed`) and the canvas draws nothing (R-328 moved that hand test to 9.1, now 9.1a by R-341).
 // Then the harbour's counted size is raised, so the library is over its limit and a delete of the harbour brings it back under (the
 // bytes counted are not the bytes stored, which only a plant may do). The controls: the index's rows read back, the chips and the
 // greyed Upload on the page itself.

@@ -170,7 +170,7 @@ export type SidebarProps = {
   /** the site's time zone name, printed under a date (the value itself is never converted) */
   timezone: string
   links: LinkResources
-  /** Story 8.2 — the Image Picker's library. Absent (`/pilots`, whose designs take no image before Story 9.1), no image field. */
+  /** Story 8.2 — the Image Picker's library. Absent (`/pilots`, whose designs take no image before Story 9.1a), no image field. */
   images?: ImageSource
   /** each Ghost-sourced query's rows as the canvas shows them — Story 5.19: a hand-picked list's picks are read against
    *  them, so a pick the source in force does not hold says so on its row */

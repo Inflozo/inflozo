@@ -8,7 +8,7 @@
 // is the walk's — Storage, the row, and the content-security policy, which `next dev` relaxes.
 //
 // Story 8.2 adds the library's search, filter and sort, and the editor's Image Picker, in the real editor (`harness/editor`, whose
-// fixture section holds a picture). No section of a real project does before Story 9.1, so this is the only place the two meet.
+// fixture section holds a picture). No section of a real project does before Story 9.1a, so this is the only place the two meet.
 //
 // Story 8.4 adds where an image is used and its delete: S10a's chip and ⋯, S10c's window in each of its states, this browser's own
 // unsaved copy read from IndexedDB, and an open editor letting go of an image deleted elsewhere. `serve` answers `assets/usage` from

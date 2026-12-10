@@ -747,7 +747,7 @@ try {
   check('… and 401, with no redirect, signed out or signed in as somebody else', (await listed(null)).status === 401 && (await listed(B, `?owner=${A.id}`)).status === 401)
   await admin.from('assets').delete().eq('user_id', B.id)
 
-  // ── Story 8.2: the Image Picker, on the Controls review page (no section of a real project takes an image before Story 9.1)
+  // ── Story 8.2: the Image Picker, on the Controls review page (no section of a real project takes an image before Story 9.1a)
   const panel = await context(A)
   await panel.page.goto(at('/controls'), { waitUntil: 'load' })
   const sample = () => panel.page.evaluate(() => {

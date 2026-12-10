@@ -1309,7 +1309,7 @@ export function compileTheme(doc: RuntimeDocument, input: CompileInput): Compile
   const credited = input.credit && footers.length === 0
   const bands = [
     ...site.filter((p) => !isSiteFooter(p.entry.id)).map(section),
-    // Story 7.3 (DW-150, §7.4): `<main>` wraps `{{{body}}}` alone, once — Story 9.1's skip link lands on `#site-main`
+    // Story 7.3 (DW-150, §7.4): `<main>` wraps `{{{body}}}` alone, once — Story 9.1a's skip link lands on `#site-main`
     '<main id="site-main">\n  {{{body}}}\n</main>',
     ...footers.map(section),
     ...(credited ? [CREDIT_FOOTER] : []),

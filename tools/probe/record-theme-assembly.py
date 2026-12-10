@@ -3798,7 +3798,7 @@ def section(rec, gates, files, c, pay, probes, local, q, promoted, built, loc, c
             'page 1 did not; the tag\'s page 2, which has a feed, carried none. Ghost\'s own canonical on that page 2 is '
             'the page\'s own URL, so a theme canonical "to page 1" would have been a second, contradicting one.',
             '- **`<main id="site-main">` wraps the page alone**, once on every page, with the header outside it — Story '
-            '9.1\'s skip link lands there.',
+            '9.1a\'s skip link lands there.',
             '- **A missing `error.hbs` is Ghost\'s own error page**, served with a 404 and none of the theme\'s styles '
             '(Question 1, until Epic 10 brings an error design).',
             "- **The paywall partial wins whenever a template invokes any partial**, with no explicit `{{> \"content-cta\"}}`; "

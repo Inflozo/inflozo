@@ -80,7 +80,9 @@ export const membersOff = (members: Members | null | undefined): boolean => memb
  * line says the facts that stop an ask the section makes, in the same sentence — so the two can never word one fact two
  * ways. In the Sites screen's order. Members off STANDS ALONE (the others hold only while members are on, since it already
  * says nothing can sign up) and stops every ask; on the panel it keeps 5.20's line about "this section" (`panel`). Invite-
- * only stops a paid ask in Portal too, and no Sites sentence says so yet — DW-305, Story 9.1.
+ * only lets a signed-in free member's upgrade (`account/plans`) through Portal (R-346, read in Portal 2.69.339 and 2.72.58),
+ * so it stops a free ask alone here; a stranger's paid sign-up it does stop, and no Sites sentence says so yet — DW-305,
+ * Story 10.14.
  */
 const FACTS: readonly { holds: (m: Members) => boolean; stops: readonly MemberAsk[]; sites: (site: string) => string; panel?: (site: string) => string }[] = [
   {

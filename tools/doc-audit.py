@@ -2367,6 +2367,9 @@ def plan_failures(epics):
                              f"the story builds #{', #'.join(map(str, sorted(builds[k])))} — retitle it (R-225)")
         want = MODULE_LINE.format(spec=v['spec'])
         for k, card in stories:
+            # R-341: a story in a category's run that builds no design (Story 9.1c, the Ghost release watch) declares no module
+            if not builds[k] and not any('the behaviour modules these designs declare' in l for l in card.split('\n')):
+                continue
             if [l for l in card.split('\n') if 'the behaviour modules these designs declare' in l] != [want]:
                 fails.append(f"PLAN: Story {k}'s module line is not the one sentence pointing at each design's own "
                              f"Behaviour module line in `{v['spec']}` — it lists modules, or names none (DW-164)")

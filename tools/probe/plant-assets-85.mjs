@@ -13,8 +13,8 @@
 // own file (`source_mime`, `source_bytes`: S10d's "optimized from JPG" and the size struck). Two projects, Orbit Weekly and Field Notes,
 // are seeded as the editor's fixture is (`seed-editor-project.mjs`), and their Home pages are saved THROUGH THE APP'S OWN SAVE
 // (`/projects/<id>/sync`), each naming harbour.jpg: so the usage index is written by the code under test, never by this script. No
-// library design declares an image prop before Story 9.1, so the id sits in a section's content where the index reads every id
-// (`imagesNamed`) and the canvas draws nothing (R-331 moved that hand test to 9.1). The files his steps pick — lighthouse.jpg and
+// library design declares an image prop before Story 9.1a, so the id sits in a section's content where the index reads every id
+// (`imagesNamed`) and the canvas draws nothing (R-331 moved that hand test to 9.1, now 9.1a by R-341). The files his steps pick — lighthouse.jpg and
 // photo.jpg — are only checked to be there. The controls: the rows' sources, the index's rows, the chip, and S10d opened on the harbour.
 // It prints each file's size, which the manual test's "1.3 MB crossed out" and "4.2 MB" are filled in from at Deploy.
 import { statSync } from 'node:fs'

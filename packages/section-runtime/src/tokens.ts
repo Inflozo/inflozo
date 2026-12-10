@@ -416,7 +416,7 @@ export const GROUND_LINKS: Readonly<Record<string, string>> = {
 /** STORY 6.5 — FR-E4'S THREE INPUTS AS ONE DECLARED LIST OF MODE CONDITIONS, in the precedence the owner ruled (R-239,
  *  2026-10-05, Story 6.5's Question 1, option 1): THE OWNER'S PIN — Ghost's `color_scheme` setting as the body class
  *  `scheme-light` / `scheme-dark` (AD-17; Auto emits none); then, ON AUTO, THE VISITOR'S CHOICE — `data-mode` on
- *  `<html>`, written by Epic 9's `mode-toggle` module (Story 9.1); then THE DEVICE — `prefers-color-scheme`, pure CSS,
+ *  `<html>`, written by Epic 9's `mode-toggle` module (Story 9.1a); then THE DEVICE — `prefers-color-scheme`, pure CSS,
  *  so Auto works with JavaScript off. A visitor's choice saved under Auto waits while the site is pinned and applies
  *  again once it is back on Auto: the token block, not the module, makes the pin win.
  *

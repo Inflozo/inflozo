@@ -431,7 +431,7 @@ const STRANGER = '00000000-0000-4000-8000-0000000000dd'
 const PIC = '6f1c2b0a-0000-4000-8000-00000000a729'
 const THEIRS = '6f1c2b0a-0000-4000-8000-00000000beef'
 const OTHER = '6f1c2b0a-0000-4000-8000-00000000c0de'
-/** a stand-in design with a picture prop and an authored array of pictures — no library design declares one before Story 9.1 */
+/** a stand-in design with a picture prop and an authored array of pictures — no library design declares one before Story 9.1a */
 const PICTURED = { id: 'a4/77', contentSchema: { hero: { type: 'image', label: 'Hero' }, 'logos[].src': { type: 'image', label: 'Logo' }, title: { type: 'text', label: 'Title' } } } as unknown as SectionRegistryEntry
 const pictureDoc = (content: Record<string, unknown>, over: Record<string, unknown> = {}) => ({ schemaVersion: 1, instances: [{ instanceId: `pic-${++n}-x9q`, layerName: 'P', designId: 'a4/77', content, controls: {}, data: {}, darkOverrides: {}, hidden: false, ...over }] }) as never
 

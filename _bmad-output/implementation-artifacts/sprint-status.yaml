@@ -184,7 +184,9 @@ development_status:
   epic-8-retrospective: optional
 
   epic-9: backlog
-  9-1-a1-the-content-model-the-stylesheet-and-designs-1-4: ready-for-dev
+  9-1a-a1-the-content-model-the-stylesheet-and-designs-1-and-13: ready-for-dev  # R-341: Story 9.1 split into three, run in order
+  9-1b-a1-designs-3-and-4-and-the-icons-on-buttons: backlog
+  9-1c-the-ghost-release-watch: backlog
   9-2-a1-designs-5-8: backlog
   9-3-a1-designs-9-12: backlog
   9-4-a1-designs-13-15-owner-gate: backlog

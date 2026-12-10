@@ -318,8 +318,8 @@ export const HBS_COMMENT = /\{\{~?!--[^]*?--~?\}\}|\{\{~?![^]*?\}\}/g
 /** DW-134 over every `.hbs`, its Handlebars comments removed first: each `<script …>…</script>` is `MAIN_JS_TAG` in
  *  `default.hbs`, exactly once; `CARDS_JS_TAG` in `default.hbs`, exactly once when `assets/js/cards.js` ships and never
  *  otherwise; or, in `default.hbs` alone, a bare `<script>` whose body equals a value of `inline` — a repo source handed in
- *  by name, byte for byte (empty today; DW-328 decides at Story 9.1 whether that door ever opens, and its candidate is a
- *  head script, so the door is the shell's only — review, 2026-10-08). A `<script` that never closes is a sentence.
+ *  by name, byte for byte (empty today; R-342, owner, 2026-12-10, opens it for `mode-toggle`'s head script alone, which
+ *  Story 9.1a builds; a head script, so the door is the shell's only — review, 2026-10-08). A `<script` that never closes is a sentence.
  *  Returns sentences, each naming the file and the tag. */
 export function checkThemeScripts(files: Readonly<Record<string, string>>, inline: Readonly<Record<string, string>> = {}): string[] {
   const out: string[] = []

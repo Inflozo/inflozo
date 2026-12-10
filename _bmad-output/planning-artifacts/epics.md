@@ -5568,6 +5568,13 @@ button, link column, social row, inline newsletter form.
 > Story 9.1 overruns, resize the *later* stories of each run rather than the first, and say so on the board —
 > do not discover it silently thirty categories in.
 >
+> **Story 9.1 is split in three (R-341, owner, 2026-12-10, its Question 1).** Almost every piece A1's first story needed was new —
+> the menu partial, the member-aware action cards, the capped stepper, Search, the dark switch, nested children, four of the modules A1
+> declares — so **Story 9.1a** keeps the content model, the stylesheet, the owner's [Free] pair (#1 Rail, #13 Centre Nav), the menu,
+> those pieces and the hand tests that need a logo; **Story 9.1b**, straight after, takes #3 Stacked Masthead, #4 Overlay and R-121's
+> icons; **Story 9.1c**, after it, the compatibility watch, the first Redeploy the fix (R-304) and DW-418 — each criterion word for
+> word. Stories 9.2–9.4 keep four designs each.
+>
 > **Moved in from Story 5.19 by R-195 (owner, 2026-09-25), word for word, so none is missed.** Story 5.19 builds the
 > main-feed designation and the Data group (P0·5's Source, the tag or author select, the hand-picked list, Count and
 > Order). Three of its requirements need designs that arrive in Epics 9 and 10, and are built with them:
@@ -5597,7 +5604,7 @@ button, link column, social row, inline newsletter form.
 > **Moved in from Story 7.10 by its Question 4 (owner, 2026-10-10), word for word, so none is missed (R-195).** Story
 > 7.10 builds picture promotion — a picture field handed to the site's owner as a Ghost theme setting — and proves it by
 > machine, but no design on a real project takes a picture the customer chooses until A1's authored logo (DW-150), so its
-> hand test cannot run on the live site before it. **Story 9.1** carries that hand test, word for word, as part of its own.
+> hand test cannot run on the live site before it. **Story 9.1a** carries that hand test, word for word, as part of its own (R-341).
 >
 > **Moved in from Story 7.17 by its Question 3 (owner, 2026-10-18, R-256), word for word, so none is missed (R-195).** FR-I5's
 > two routes emitted on demand — all-tags and all-authors — go to **Story 9.12**, the first story whose design (A3 #13 Tags,
@@ -5605,7 +5612,7 @@ button, link column, social row, inline newsletter form.
 >
 > **Moved in from Story 7.27c by its Question 1 (owner, 2026-11-30, R-304), word for word, so none is missed (R-195).** Story
 > 7.27c builds FR-C5's compatibility redeploy and proves it by machine, but no project can show it on the live site until a
-> real compatibility fix exists, and this story's watch is what finds the first. **Story 9.1** carries the owner's first test of
+> real compatibility fix exists, and this story's watch is what finds the first. **Story 9.1c** (R-341) carries the owner's first test of
 > **Redeploy the fix**, and the compatibility redeploy end to end on production (R-82), on the first real compatibility fix.
 >
 > **Moved in from Story 7.28 by its Question 3 (owner, 2026-12-01, R-308), word for word, so none is missed (R-195).**
@@ -5615,28 +5622,30 @@ button, link column, social row, inline newsletter form.
 >
 > **Moved in from Story 7.29 by its Question 1 (owner, 2026-12-01, R-309), word for word, so none is missed (R-195).** Story
 > 7.29 bundles the customer's images into the theme and stops a theme over the 45 MB limit (R-310) in Pre-flight, proven by
-> machine, but no section takes an image of the customer's until A1's authored logo: **Story 9.1** carries the owner's hand test of
+> machine, but no section takes an image of the customer's until A1's authored logo: **Story 9.1a** carries the owner's hand test of
 > both — his logo served from inside the theme, and the planted **Too big** project stopped in Pre-flight naming its image.
 >
 > **Moved in from Story 8.4 by its Question 1 (owner, 2026-12-09, R-328), word for word, so none is missed (R-195).** Story 8.4
 > deletes an image a project uses, draws that spot unset and blocks Pre-flight and the export on it, proven by machine, but no
-> section takes an image of the customer's until A1's authored logo: **Story 9.1** carries the owner's hand test of the empty
+> section takes an image of the customer's until A1's authored logo: **Story 9.1a** carries the owner's hand test of the empty
 > spot, the editor's way to fix it and the blocked Pre-flight.
 >
 > **Moved in from Story 8.5 by its Question 3 (owner, 2026-12-09, R-331), word for word, so none is missed (R-195).** Story 8.5
 > replaces an image's file behind every project that uses it, proven by machine, but no section takes an image of the customer's
-> until A1's authored logo. **Story 9.1** carries the owner's hand test of a replaced logo reaching two projects' canvases and the
+> until A1's authored logo. **Story 9.1a** carries the owner's hand test of a replaced logo reaching two projects' canvases and the
 > live site.
 >
 > **Each category's Layers picture — DW-281 (Story 5.24e's Dev, 2026-10-02).** A category's first story adds its Layers picture,
 > extrapolated from S4 and D8's five (R-74); A1, A3, A4, A17 and A22 have theirs (Story 5.24e), and A2's nearest is
 > B7's announcement glyph. Until a category's first story lands, its rows and rail tiles draw Hero's.
 
-### A1 · Headers — 15 designs, 4 stories
+### A1 · Headers — 15 designs, 6 stories
 
 *Per-design specs: `A1 Headers - Spec.md` in the export. Frames: `A1-<n> <Name>.dc.html` and `A1-0 Category Proof.dc.html`. The category's story run opens only once `python3 tools/inventory-gen.py --check` prints "current" for it.*
 
-#### Story 9.1: A1 — the content model, the stylesheet and designs #1, #3, #4 and #13
+#### Story 9.1a: A1 — the content model, the stylesheet and designs #1 and #13
+
+*(Story 9.1 split in three by its Question 1 — owner, 2026-12-10, **R-341**. This card keeps the content model, the stylesheet, the owner's two [Free] picks, the menu, the editor pieces A1 is the first to need, the modules they declare and the hand tests that need a logo; **Story 9.1b**, straight after it, takes #3 Stacked Masthead, #4 Overlay and R-121's icons, and **Story 9.1c**, after it, the compatibility watch, the first Redeploy the fix and DW-418 — each criterion word for word.)*
 
 As a user choosing how this part of my site looks,
 I want this category to exist with its first designs,
@@ -5648,7 +5657,7 @@ So that I can start using Headers on my own site.
 **When** this story lands
 **Then** the category's **shared content model** is authored once — the `contentSchema` union every design in A1 remaps against — and it is the domain FR-D19's park-and-restore rule operates over
 **And** the category's **stylesheet** is authored as plain CSS consuming Style Pack custom properties only, outside the app's build pipeline and excluded from Tailwind
-**And** designs #1 Rail · #3 Stacked Masthead · #4 Overlay · #13 Centre Nav are built against that model — **the category's two [Free] designs, the owner's picks (#1 and #13), plus two Pro designs (#3 and #4)** (owner, 2026-09-04; **R-212**, 2026-09-28), so a Free user has something placeable in this category from its very first story — #13 Centre Nav trades places with #2 Split Rail, which Story 9.4 builds (R-212)
+**And** designs #1 Rail · #13 Centre Nav are built against that model — **the category's two [Free] designs, the owner's picks (#1 and #13)** (owner, 2026-09-04; **R-212**, 2026-09-28), so a Free user has something placeable in this category from its very first story — #13 Centre Nav trades places with #2 Split Rail, which Story 9.4 builds (R-212); the two Pro designs this line also carried, #3 Stacked Masthead and #4 Overlay, are Story 9.1b's (R-341)
 **And** each carries its **own per-design control schema**, every control in the accordion its role names — read from `packages/library/control-groups.json` — and drawn as pills only for short choices (R-113, R-114; `docs/section-authoring.md` § 2)
 **And** the category's responsive collapse behaviour follows its **structural archetypes** at 1440 / 834 / 390, with no horizontal overflow
 **And** the behaviour modules these designs declare — those each design's own **Behaviour module** line in `A1 Headers - Spec.md` names, never `core` (FR-G7(4)), with each module's edit-safe value read from `registry.json` (research §7) — are **authored beside them in this story**, never deferred to a module project, and **the story is not done while a declared module is missing its no-JS degradation statement**
@@ -5657,28 +5666,19 @@ So that I can start using Headers on my own site.
 **And** each design declares its `bindingContext`, `compileTarget`, `ghostCompat`, `darkCapabilities` and `previewSeed`, and `compileTarget` is a **refusal, not a hint**
 **And** each renders in the NFR-6(a) matrix, compiles into a sample theme passing gscan, holds a screenshot baseline, and passes the FR-G8 Baseline checks in **both CSS and JS**
 **And** each design **matches its frame** — `A1-<n> <Name>.dc.html` — and the category's `A1-0 Category Proof.dc.html` tokenisation proof, stress frame and roster
-**And** every button in these designs can carry an **icon before or after its words**, chosen from the Icon Picker while the button is selected — always Small and in the label's colour, as P0-2 draws button icons *(owner's ruling **R-121**, 2026-09-17: no earlier story has a design with a button to try it on)*
-**And** clicking an **icon slot** on the canvas — a button's icon included — filled or empty, opens the **Icon Picker** anchored to it, the component Story 4.5 built, mounted rather than drawn again, and an empty slot shows as P0-2's dashed placeholder only while its section is selected *(R-121; moved from Story 5.3, DW-115)*
 **And** every header menu renders through **Inflozo's own `partials/navigation.hbs`**, recorded on T1 and T3 before it is built on, carrying both dropdown sources of `A1 Headers - Spec.md` §0·5 — children authored in Inflozo and Ghost's `+`/`-` prefixes — each dropdown a native `<details>` that opens without JavaScript, with the current page marked from Ghost's `current`; no header builds dropdowns on Ghost's default `{{navigation}}` markup *(owner's ruling **R-111**, 2026-09-15; **DW-150**)*
-**And** **FR-C5's compatibility watch is built here** *(moved from Story 3.7 by the owner's ruling, 2026-09-10; **DW-87**)*, because this is the first story in which any design declares `ghostCompat` and therefore the first story in which the broadcast has anything to verify: on each Ghost release, **one broadcast to every account on every plan** — normally a confirmation that the library was verified against it using each design's `ghostCompat`, and where the release does affect shipped designs, a notice naming the affected categories and recommending a redeploy through FR-J14. It is the **one carve-out FR-P2 allows to reach email** and it **rides the "Reconnect needed" channel Story 3.7 already built** — the `notifications` rows, the email shell and the send path all exist, so this story adds a trigger and a template and no mechanism. The rows are the `ghost_compat` kind, which **AD-25 now names E9's** rather than E3's. **If this story overruns its session, this is the piece that moves to Story 9.4** — A1's owner gate — never a design: the epic's own sizing note says to resize the later stories of a run, and this is not a design
-**And** #3 Stacked Masthead's date prints written out in the site's language as its frame draws it ('Thursday, 19 August'), by one rule both emitters share with the site's locale and timezone handed in (AD-1), never the stored YYYY-MM-DD (DW-106).
-**And** #4 Overlay asks whether the section BELOW it carries a loadable image through a below-facing `ADJACENCY_NEEDS` value this story adds, answered by AD-37's compiler from the placement list (R-8, DW-110).
 **And** A1's Nav children is declared on the design's `dataBindings` and drawn as a Data-group row — the first category query setting `dataRows` draws (DW-165).
-**And** before A1's social rows are built, the owner rules (R-83) whether social icons follow the platform Ghost names — the 29 August ruling for footers, library-wide — or are picked per row, and Story 10.50 builds the same answer (DW-178).
-**And** the owner's test includes a design change on A1's ring in his own editor, where he sees the 180 ms settle and approves it (DW-214); the navigation partial's classes are recorded on an archive's page 2 as well, where Ghost adds `nav-current-parent`, and `navigationItems` draws exactly the partial's classes (DW-231); and a dark override a design only remembers (R-205) is counted by the row, the moon and D6a, or named where they say 'Nothing to clear' — asked of the owner first (R-83, DW-286).
+**And** before A1's social rows are built, the owner rules (R-83) whether social icons follow the platform Ghost names — the 29 August ruling for footers, library-wide — or are picked per row, and Story 10.50 builds the same answer (DW-178). — **ruled R-345** (owner, 2026-12-10, Question 5, option 1): every design follows the platform Ghost names, from Ghost's social accounts, with nothing picked per row and no rows of Inflozo's own, so A1's content model carries no social prop
+**And** the owner's test includes a design change on A1's ring in his own editor, where he sees the 180 ms settle and approves it (DW-214); the navigation partial's classes are recorded on an archive's page 2 as well, where Ghost adds `nav-current-parent`, and `navigationItems` draws exactly the partial's classes (DW-231); and a dark override a design only remembers (R-205) is counted by the row, the moon and D6a, or named where they say 'Nothing to clear' — asked of the owner first (R-83, DW-286). *(DW-286 ruled **R-344**, owner, 2026-12-10, Question 4, option 1: a dark override a design only remembers is counted — "1 section carries a dark override (1 kept for another design)" — and both Clears offer and remove it.)*
 **And** the live-content walk reads a ring tile under a selected A1 section drawing the linked site's newest post on production — the half of DW-251 a ring of one design could not show (Story 5.24d's Create, 2026-10-01; the capped lines are 5.24d's).
-**And** a paid member ask on an invite-only site — A1's free-member upgrade ask (`account/plans`) is the first a design can carry — gets the settings line R-216 gives a free one, or is ruled out: Portal blocks every sign-up there, and no Sites sentence covers a paid ask, so this story's Create asks the owner (R-83) for its words (DW-305, from Story 5.24e's Create, 2026-10-02).
-**And** the `mode-toggle` module, where an A1 design declares it: "The module offers no control on a page whose body carries `scheme-light` or `scheme-dark` (R-34) and keeps a choice saved under Auto; the token block, not the module, makes the pin win, so the choice applies again once the site is on Auto." (R-239, owner, 2026-10-05; from Story 6.5's Dev) — and its two open questions, the flash before a deferred script and two states against three, are asked of the owner at this story's Create (DW-328).
+**And** *(ruled **R-346**, owner, 2026-12-10, Question 6, option 1)* A1's free-member upgrade ask (`account/plans`) carries no invite-only line: Ghost's Portal lets a signed-in free member upgrade on an invite-only site (`account-plan-page.jsx`, read in Portal 2.69.339 and 2.72.58), so the criterion this line held — a paid ask on an invite-only site — moved word for word to Story 10.14, the first story whose designs ask a stranger to sign up to a paid tier (DW-305)
+**And** the `mode-toggle` module, where an A1 design declares it: "The module offers no control on a page whose body carries `scheme-light` or `scheme-dark` (R-34) and keeps a choice saved under Auto; the token block, not the module, makes the pin win, so the choice applies again once the site is on Auto." (R-239, owner, 2026-10-05; from Story 6.5's Dev) — and its two open questions, the flash before a deferred script and two states against three, are asked of the owner at this story's Create (DW-328). — ruled at this story's Create (owner, 2026-12-10): **R-342** (Question 2, option 1), a site whose header has the switch on carries one tiny inline head script that applies a visitor's saved choice before the page is drawn, NFR-2 (3)'s one exception; **R-343** (Question 3, option 1), two states as the frames draw them, and a press that would save the mode the device already shows forgets the choice instead, so the page follows the device again
 **And** the checks Story 6.5's Review left to the first story that authors designs against the mode-scoped rule (DW-330, 2026-10-05): the render matrix draws one case for every Background value a design offers, not the default alone, so a wrong token on Surface or Contrast is photographed; and a control that another, mode-scoped control switches off (`disabledBy` naming `bg` or a `darkOverride` control) is either refused by the validator or proven to reach a visitor, asked of the owner if a design needs it (R-83).
 **And** the category stylesheet meets AD-30's authoring rule (`mode-scoped-rule`): a mode-scoped control — Background role, or a design's own `darkOverride` control — is selected on the root alone, each value one rule declaring the root's own custom properties, every value the same set, every other rule reading them, so a dark override reaches a visitor through the token block (DW-195, Story 6.5; `docs/section-authoring.md`).
 **And** the header's skip link lands on **`#site-main`** — the `<main id="site-main">` that Story 7.3's `default.hbs` wraps around `{{{body}}}` alone, once *(Story 7.3, 2026-10-06; DW-150)*.
 **And** *(given an owner by Story 7.27b's Review, 2026-11-30)* before any release ships a control map (`migrations`) that renames
 or drops a control, a custom setting bound to that control (`bound_to.controlKey`) is carried through the map where the settings are
 read, or the release guard refuses the map until it is — so a promoted Ghost setting never silently stops driving its section (DW-416)
-**And** *(given an owner by Story 7.27c's Review, 2026-11-30)* before the first real compatibility fix reaches a customer, a
-Re-activate whose deploy is not the newest accepted upload for its project × site is refused with a sentence of its own — for the
-lock holder and for a tab reading along on a `compat_redeploy` job alike — since Ghost keeps one file per theme name and an older row
-re-activated would put the newer upload live while History records the older one (DW-418)
 **And** *(given an owner by Story 7.35's Review, 2026-12-08)* a shipped page in dark mode tells the browser it is dark (`color-scheme`, beside the tokens, on
 canvas and theme alike), so its scroll bar and its own controls are dark too (DW-436)
 **And** *(moved from Story 7.10 by its Question 4, ruled option 1, owner, 2026-10-10, word for word — R-195)* the owner's test includes the hand test of **promoting a picture** — Story 7.10 builds it and proves it by machine, but no design on a real project takes a picture the customer chooses until A1's authored logo (DW-150), so it cannot run on the live site before this story. It runs on a header from this story that shows its own logo (if none of this story's four prints the authored `logo`, the hand test travels with it to the story that does, word for word), on the real site after this story's Deploy, on a laptop at full width:
@@ -5689,15 +5689,6 @@ canvas and theme alike), so its scroll bar and its own controls are dark too (DW
 | 2 | the same page | Theme settings | Press **Promote**. | — | A row **Logo · {the header} · Logo → logo · image**, with no "starts" — a picture setting starts empty in Ghost. |
 | 3 | `https://app.inflozo.com/projects/<id>` | Editor | Click the header again. | — | Logo shows the small grey **In Ghost** tag where the ↗ was, and the canvas still shows the header's own logo. |
 | 4 | `https://app.inflozo.com/projects/<id>/settings` | Theme settings | Delete **Logo** (it asks first), then go back to the editor and click the header. | — | Logo shows its ↗ button again. |
-
-**And** *(moved from Story 7.27c by its Question 1, ruled option 1, owner, 2026-11-30, word for word — R-304, R-195)* "You
-press Redeploy the fix for the first time on the first real fix, and Story 9.1's card carries that test, word for word": on the
-first real compatibility fix (a library release whose entry is a `compatibility fix`, filed for a design the watch finds a Ghost
-release affects), the owner's test includes, on the real site after Deploy, a project whose site carries that design and holds no
-edit since its last ship — its card says **Compatibility fix ready** with **Redeploy the fix**, the Ship it window opens with no
-Updates step and names the fix on its first screen, a second tab's Ship it opens that window without taking over, and the shipped
-row's kind is `compat_redeploy`; this story's Review runs the compatibility redeploy end to end on production and T1 (R-82). If no
-real compatibility fix exists by this story's owner test, its Create says so and asks the owner where the test goes (R-83).
 
 **And** *(moved from Story 7.29 by its Question 1, ruled option 1, owner, 2026-12-01, word for word — R-309, R-195)* the owner's
 test includes the hand test of **an image packed into the theme, and a theme too big to send** — Story 7.29 builds both and proves
@@ -5758,8 +5749,64 @@ exist only when the tab or window is come back to — once per return — and ne
 `/controls` does. And in a list, the panel knows an item by its place: an image uploaded into one while an undo moves the items would land in another, so the first design with an image
 in a list keys the item.)*
 
-**FRs:** FR-G1, FR-G4, FR-G5, FR-G6 (for A1); FR-C5 (the compatibility watch), FR-P2's compatibility carve-out (the one email that watch may send), FR-B7 (the `ghost_compat` rows); FR-F1 (button icons and the Icon Picker's canvas entry, R-121). · **Frame:** `A1-<n> <Name>.dc.html` · `A1-0 Category Proof.dc.html` · `P0-2 Icon Slot and Picker.dc.html` (the icon slot and button icons, as R-104 reshapes the picker). The compatibility notice is a transactional send and an in-app row, not a drawn surface; `S3 Dashboard.dc.html` S3e + `B Missing Surfaces.dc.html` B21 are Story 13.4's reader over it. · **Owner test:** yes. · **Verification:** deployed and rendered on T1 and T3 (R-82), plus a real Resend send for the broadcast.
+**FRs:** FR-G1, FR-G4, FR-G5, FR-G6 (for A1). · **Frame:** `A1-1 Rail.dc.html` · `A1-13 Centre Nav.dc.html` · `A1-0 Category Proof.dc.html` · `P0-3 Item List Controls.dc.html` · `P0-4 Member Action Editor.dc.html` · `P0-5 Populate From Panel.dc.html` · `P0-0 Greyed Control Pattern.dc.html`. · **Owner test:** yes. · **Verification:** deployed and rendered on T1 (R-82; T1 only by R-238, the Ghost 5 half DW-326's).
 
+#### Story 9.1b: A1 — designs #3 and #4, and the icons on buttons
+
+*(Split from Story 9.1 by its Question 1 — owner, 2026-12-10, **R-341**. Every criterion below moved here word for word, but the design line and the "all of them are Pro" line, which are R-341's own; it runs straight after Story 9.1a, whose content model, stylesheet, menu and modules it builds on.)*
+
+As a user choosing how this part of my site looks,
+I want the next designs in this category,
+So that I can choose more widely within Headers on my own site.
+
+**Acceptance Criteria:**
+
+**Given** the shared content model and stylesheet delivered by this category's first story
+**When** this story lands
+**Then** designs #3 Stacked Masthead · #4 Overlay are built **against that same model**, each with its own per-design control schema
+**And** all of them are **Pro**, because `[Free]` is exactly the two designs the owner picked for the category (R-17 as amended, **R-212**) and nothing else, and both shipped in its first story
+**And** each carries its **own per-design control schema**, every control in the accordion its role names — read from `packages/library/control-groups.json` — and drawn as pills only for short choices (R-113, R-114; `docs/section-authoring.md` § 2)
+**And** the category's responsive collapse behaviour follows its **structural archetypes** at 1440 / 834 / 390, with no horizontal overflow
+**And** the behaviour modules these designs declare — those each design's own **Behaviour module** line in `A1 Headers - Spec.md` names, never `core` (FR-G7(4)), with each module's edit-safe value read from `registry.json` (research §7) — are **authored beside them in this story**, never deferred to a module project, and **the story is not done while a declared module is missing its no-JS degradation statement**
+**And** every design is **token-driven only**, **functional with JavaScript disabled** — the server-rendered state is the real one — and passes **WCAG 2.1 AA**
+**And** each design declares a **structural descriptor tuple** whose first five slots are closed vocabularies, and **no two designs in this category share one**, asserted by `tools/tuple-check.py`
+**And** each design declares its `bindingContext`, `compileTarget`, `ghostCompat`, `darkCapabilities` and `previewSeed`, and `compileTarget` is a **refusal, not a hint**
+**And** each renders in the NFR-6(a) matrix, compiles into a sample theme passing gscan, holds a screenshot baseline, and passes the FR-G8 Baseline checks in **both CSS and JS**
+**And** each design **matches its frame** — `A1-<n> <Name>.dc.html` — and the category's `A1-0 Category Proof.dc.html` tokenisation proof, stress frame and roster
+**And** every button in these designs can carry an **icon before or after its words**, chosen from the Icon Picker while the button is selected — always Small and in the label's colour, as P0-2 draws button icons *(owner's ruling **R-121**, 2026-09-17: no earlier story has a design with a button to try it on)*
+**And** clicking an **icon slot** on the canvas — a button's icon included — filled or empty, opens the **Icon Picker** anchored to it, the component Story 4.5 built, mounted rather than drawn again, and an empty slot shows as P0-2's dashed placeholder only while its section is selected *(R-121; moved from Story 5.3, DW-115)*
+**And** #3 Stacked Masthead's date prints written out in the site's language as its frame draws it ('Thursday, 19 August'), by one rule both emitters share with the site's locale and timezone handed in (AD-1), never the stored YYYY-MM-DD (DW-106).
+**And** #4 Overlay asks whether the section BELOW it carries a loadable image through a below-facing `ADJACENCY_NEEDS` value this story adds, answered by AD-37's compiler from the placement list (R-8, DW-110).
+
+**FRs:** FR-G1, FR-G4, FR-G5, FR-G6 (for A1); FR-F1 (button icons and the Icon Picker's canvas entry, R-121). · **Frame:** `A1-3 Stacked Masthead.dc.html` · `A1-4 Overlay.dc.html` · `A1-0 Category Proof.dc.html` · `P0-2 Icon Slot and Picker.dc.html` (the icon slot and button icons, as R-104 reshapes the picker). · **Owner test:** yes. · **Verification:** deployed and rendered on T1 (R-82; T1 only by R-238, the Ghost 5 half DW-326's).
+
+#### Story 9.1c: The Ghost release watch
+
+*(Split from Story 9.1 by its Question 1 — owner, 2026-12-10, **R-341**. Every criterion below moved here word for word; it runs after Story 9.1b and builds no design. Its Create asks the owner how Inflozo learns of a Ghost release and who presses send — nothing reads Ghost's releases today, AD-33's cron set is closed, no broadcast path exists, and `ghost_compat` has no data shape beside the enum (AD-25) — and, if no real compatibility fix exists by its owner test, where that test goes (R-304).)*
+
+As a customer whose live site runs on a Ghost I do not run,
+I want to be told when a Ghost release affects the designs I shipped,
+So that I can redeploy before my site breaks.
+
+**Acceptance Criteria:**
+
+**Given** A1's first designs, which declare `ghostCompat` (Story 9.1a)
+**When** this story lands
+**Then** **FR-C5's compatibility watch is built here** *(moved from Story 3.7 by the owner's ruling, 2026-09-10; **DW-87**)*, because this is the first story in which any design declares `ghostCompat` and therefore the first story in which the broadcast has anything to verify: on each Ghost release, **one broadcast to every account on every plan** — normally a confirmation that the library was verified against it using each design's `ghostCompat`, and where the release does affect shipped designs, a notice naming the affected categories and recommending a redeploy through FR-J14. It is the **one carve-out FR-P2 allows to reach email** and it **rides the "Reconnect needed" channel Story 3.7 already built** — the `notifications` rows, the email shell and the send path all exist, so this story adds a trigger and a template and no mechanism. The rows are the `ghost_compat` kind, which **AD-25 now names E9's** rather than E3's. **If this story overruns its session, this is the piece that moves to Story 9.4** — A1's owner gate — never a design: the epic's own sizing note says to resize the later stories of a run, and this is not a design
+**And** *(given an owner by Story 7.27c's Review, 2026-11-30)* before the first real compatibility fix reaches a customer, a
+Re-activate whose deploy is not the newest accepted upload for its project × site is refused with a sentence of its own — for the
+lock holder and for a tab reading along on a `compat_redeploy` job alike — since Ghost keeps one file per theme name and an older row
+re-activated would put the newer upload live while History records the older one (DW-418)
+**And** *(moved from Story 7.27c by its Question 1, ruled option 1, owner, 2026-11-30, word for word — R-304, R-195)* "You
+press Redeploy the fix for the first time on the first real fix, and Story 9.1's card carries that test, word for word": on the
+first real compatibility fix (a library release whose entry is a `compatibility fix`, filed for a design the watch finds a Ghost
+release affects), the owner's test includes, on the real site after Deploy, a project whose site carries that design and holds no
+edit since its last ship — its card says **Compatibility fix ready** with **Redeploy the fix**, the Ship it window opens with no
+Updates step and names the fix on its first screen, a second tab's Ship it opens that window without taking over, and the shipped
+row's kind is `compat_redeploy`; this story's Review runs the compatibility redeploy end to end on production and T1 (R-82). If no
+real compatibility fix exists by this story's owner test, its Create says so and asks the owner where the test goes (R-83).
+
+**FRs:** FR-C5 (the compatibility watch), FR-P2's compatibility carve-out (the one email that watch may send), FR-B7 (the `ghost_compat` rows). · **Frame:** none drawn — the compatibility notice is a transactional send and an in-app row; `S3 Dashboard.dc.html` S3e + `B Missing Surfaces.dc.html` B21 are Story 13.4's reader over it. · **Owner test:** yes. · **Verification:** a real Resend send for the broadcast, and the compatibility redeploy end to end on production and T1 (R-82, R-304).
 #### Story 9.2: A1 — designs #5–8
 
 As a user choosing how this part of my site looks,
@@ -5842,6 +5889,8 @@ result changes as designed, and approves
 **And** **the automated sheet is a precondition for the owner's review, never a substitute for it — and his
 review is never a substitute for the sheet**
 **And** **the next category does not begin until this gate passes.**
+
+**And** *(from Story 9.1a's Create, 2026-12-10 — DW-442)* this story's Create asks the owner (R-83) whether A1's Dark mode toggle row reads the linked site's colour-scheme pin through Ghost's Admin API, so the panel can draw the frames' pinned state with its reason, or keeps the Auto state while `mode-toggle` hides the switch on a pinned page (R-239)
 
 **FRs:** FR-G1, FR-G4, FR-G5, FR-G6 (for A1). · **Frame:** `A1-<n> <Name>.dc.html` · `A1-0 Category Proof.dc.html`. · **Owner test:** yes. · **Verification:** deployed and rendered on T1 and T3 (R-82).
 
@@ -6568,6 +6617,7 @@ So that I can start using Pricing and Tiers on my own site.
 **And** *(Story 5.20, DW-264)* this category is the first to print a tier's price and its benefits, so it builds both:
 the shim's `{{price}}` (a tier's prices arrive in the smallest currency unit) and a repeatable `benefits` in the tier
 scope (`packages/library/contexts/matrix.json` types it a `list` with no `of`, so no design can repeat it today)
+**And** *(moved from Story 9.1 by its Question 6, ruled option 1, owner, 2026-12-10, word for word — R-346, R-195)* "a paid member ask on an invite-only site [...] gets the settings line R-216 gives a free one, or is ruled out: Portal blocks every sign-up there, and no Sites sentence covers a paid ask, so this story's Create asks the owner (R-83) for its words (DW-305, from Story 5.24e's Create, 2026-10-02)" — here, a stranger's sign-up to a paid tier (`signup/{tier}`), the first such ask the library carries; a free member's upgrade (`account/plans`) is not one, since Portal lets it through on an invite-only site (R-346)
 **FRs:** FR-G1, FR-G4, FR-G5, FR-G6 (for A7). · **Frame:** `A7-<n> <Name>.dc.html` · `A7-0 Category Proof.dc.html`. · **Owner test:** yes. · **Verification:** deployed and rendered on T1 and T3 (R-82).
 
 #### Story 10.15: A7 — designs #5–8
@@ -7535,7 +7585,7 @@ So that I can start using Contact on my own site.
 **And** each design declares its `bindingContext`, `compileTarget`, `ghostCompat`, `darkCapabilities` and `previewSeed`, and `compileTarget` is a **refusal, not a hint**
 **And** each renders in the NFR-6(a) matrix, compiles into a sample theme passing gscan, holds a screenshot baseline, and passes the FR-G8 Baseline checks in **both CSS and JS**
 **And** each design **matches its frame** — `A16-<n> <Name>.dc.html` — and the category's `A16-0 Category Proof.dc.html` tokenisation proof, stress frame and roster
-**And** A16's `socials[]` rows follow the answer Story 9.1 asks of the owner for A1's social glyphs — the platform Ghost names, or picked per row — the same question, not a second one (R-83, DW-178).
+**And** A16's `socials[]` rows follow the answer Story 9.1 asks of the owner for A1's social glyphs — the platform Ghost names, or picked per row — the same question, not a second one (R-83, DW-178) — ruled **R-345** (owner, 2026-12-10, at Story 9.1a's Create): the platform Ghost names, from Ghost's social accounts, nothing picked per row and no rows of Inflozo's own.
 
 **FRs:** FR-G1, FR-G4, FR-G5, FR-G6 (for A16). · **Frame:** `A16-<n> <Name>.dc.html` · `A16-0 Category Proof.dc.html`. · **Owner test:** yes. · **Verification:** deployed and rendered on T1 and T3 (R-82).
 

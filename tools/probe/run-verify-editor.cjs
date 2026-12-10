@@ -559,7 +559,7 @@
 // the control's; (c) Download theme 202 on both, the zip drawing Grid as Three Up; (d) an edit and ⌘S store `a17/1` with
 // `parkedControls['a17/99']`, and a reload shows no note. `STEP128_PLANT=<address>` is Deploy's plant instead.
 // Story 7.27c adds step 129, WRITING TO T1 and to production, so it runs only with `T1_WRITES=1` on the owner's in-session go: THE
-// COMPATIBILITY REDEPLOY'S RECORD AND ITS NARROWNESS (FR-C5, R-304 — no real fix exists, so the press is Story 9.1's). A throwaway
+// COMPATIBILITY REDEPLOY'S RECORD AND ITS NARROWNESS (FR-C5, R-304 — no real fix exists, so the press is Story 9.1c's, R-341). A throwaway
 // Free account U (`editor-harness-lc-…`) connects T1 with "Compat test" and ships it once: (a) its row `normal` with `edits_sha256`
 // equal to `editsNow` over its stored rows; (b) the control — unedited, a Run checks without `library` is 202 and its artefact
 // carries the same fingerprint; then that deploy recorded as release 1 carrying `a17/1`: (c) `compatOn` over these rows with a
@@ -19231,7 +19231,7 @@ async function main() {
        Runs only with `T1_WRITES=1`, on the owner's in-session go worded for the whole run: one ship of "Compat test" to T1 through
        the product (the first deploy's Safety net answered with the staff token, its Backup confirmed), three Run checks posted and
        cancelled at rest, one deploy row rewritten and the project renamed with the service key, and the put-back of T1. No real
-       compatibility fix exists (R-304), so the press itself is Story 9.1's: this step holds what production can show today.
+       compatibility fix exists (R-304), so the press itself is Story 9.1c's (R-341): this step holds what production can show today.
        (a) THE RECORD: the ship's row reads kind `normal` with `edits_sha256` equal to `editsHash` over its stored rows (`editsNow` on
            the service key — the one read `compileInputOf` itself reads through). And (the review) THE DOORS' READ: every door that
            judges compat (the route, the editor, Projects) reads the fingerprint on the customer's OWN session, so `editsNow` over a

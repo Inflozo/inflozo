@@ -150,6 +150,13 @@ Every site-wide chrome design ships: Headers & Navigation (A1), Announcement Bar
     - P0·4 draws action labels as plain text, so `ctaLabel` stays `text` and the release contract holds.
     - Ghost's Portal (2.69.339 and 2.72.58) lets a free member upgrade on an invite-only site (Q6).
     - The editor cannot see a colour-scheme pin set in Ghost (DW-442, Story 9.4).
+  - **Ruled by the owner, 2026-12-10 (all option 1):**
+    - **R-341:** Story 9.1 is split in three, run in order. **9.1a** has the content model, #1 Rail and #13 Centre Nav, the menu, the editor pieces, four modules and the logo hand tests. **9.1b** has #3, #4 and R-121's icons (DW-106, DW-110, DW-115). **9.1c** has the watch (DW-87), R-304's first Redeploy the fix and DW-418. Each criterion moved word for word. A library story that builds no design carries no module line (`tools/doc-audit.py`).
+    - **R-342:** one inline head script applies a saved Dark before first paint. It is NFR-2 (3)'s one exception, through `modules.ts`' door.
+    - **R-343:** the switch has two states, as drawn. A press that would save the device's own mode forgets the choice instead.
+    - **R-344:** a dark override a section only remembers is counted ("1 kept for another design"), and Clear removes it.
+    - **R-345:** social icons are the platform's own, from Ghost, in every library design. A1's and A16's content models carry no social prop.
+    - **R-346:** A1's Upgrade carries no invite-only line. DW-305, a stranger's paid sign-up, moves to Story 10.14.
 - **Social glyphs (DW-178).** The owner rules before A1's social rows: do they follow Ghost's platform, or are they picked per row? Story 10.50 builds the same answer.
 - **Data group (from 5.19, R-195).**
   - 9.2: #6 uses single-post mode. #7 is the first design with several queries; it names each one (DW-165) and declares its cap.

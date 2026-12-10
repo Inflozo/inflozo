@@ -1043,8 +1043,8 @@ excluded with no `cards.js` is a sentence too, because excluding a card switches
 **Templates carry no other script** *(Story 7.5, DW-134)*. `checkThemeScripts(files, inline = {})` reads every emitted
 `.hbs`, its Handlebars comments removed first, and refuses any `<script>` but the two tags in `default.hbs` — `main.js`'s
 once, `cards.js`'s once exactly when `cards.js` ships — or, in `default.hbs` alone, a bare inline `<script>` whose bytes
-equal a repo source handed to it by name. That door is empty today; DW-328 decides at Story 9.1 whether `mode-toggle`'s
-head script ever opens it, and a head script is the shell's, so no other template may carry one. The compile runs both checks over its own output and throws on any sentence; CI and the stress fixture run
+equal a repo source handed to it by name. That door is empty today; R-342 (owner, 2026-12-10, DW-328) opens it for
+`mode-toggle`'s head script alone, which Story 9.1a builds, and a head script is the shell's, so no other template may carry one. The compile runs both checks over its own output and throws on any sentence; CI and the stress fixture run
 the same two functions.
 
 **The licence filter**, for any future proposal to bundle code Inflozo did not write: **MIT,
