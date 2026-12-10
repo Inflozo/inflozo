@@ -1118,7 +1118,12 @@ async function main() {
        design at `default.hbs`, whose address is `/`, so its header marks Home. That ONE class is DW-230's whole
        difference: it is taken off both sides for the comparison, and asserted on its own below — the editor's header
        on Post marks nothing, /pilots' marks Home — so the equality still covers every other byte. */
-    const unmarked = (html) => html.replace(/ nav-current(?=["\s])/g, '')
+    // Story 9.1a's Review: the page's address decides two more things on A1, both Ghost's own rule on the canvas too — the current
+    // link carries `aria-current` beside its `nav-current`, and the wordmark is the page's <h1> on Home and a link elsewhere
+    // (`data-is`); each is taken off both sides with `nav-current` and asserted on its own below
+    const unmarked = (html) => html.replace(/ nav-current(?=["\s])/g, '').replace(/ aria-current="page"/g, '')
+      .replace(/<(h1|a) class="(a1-\d+__brand)"[^>]*>([\s\S]*?)<\/\1>/g, '<brand class="$2">$3</brand>')
+    const brandIn = (html) => [...html.matchAll(/<(h1|a) class="a1-\d+__brand"/g)].map((m) => m[1])
     const currentIn = (html) => [...html.matchAll(/class="nav-([a-z0-9-]+)[^"]*\bnav-current\b/g)].map((m) => m[1])
     for (const [key, designs] of ['home', 'post'].map((k) => [k, stackOf(k).map(([id]) => id)])) {
       check(`step 4 — ${key}: one root per section, in stack order`, editorRoots[key].length === designs.length, `${editorRoots[key].length} roots`)
@@ -1132,6 +1137,8 @@ async function main() {
         if (addressed) {
           check(`step 4 — DW-230: on the ${key} canvas the header marks NO menu item current, as Ghost marks none on a post's own address — where /pilots' header, drawn at \`/\`, marks ${currentIn(want).join(', ')}`,
             currentIn(got).length === 0, JSON.stringify({ editor: currentIn(got), pilots: currentIn(want) }))
+          if (brandIn(want ?? '').length > 0) check(`step 4 — the ${key} canvas's wordmark is a link, never a heading, where /pilots' header, drawn at \`/\`, makes it the page's <h1> (Story 9.1a, \`data-is\`)`,
+            brandIn(got).join() === 'a' && brandIn(want).join() === 'h1', JSON.stringify({ editor: brandIn(got), pilots: brandIn(want) }))
         }
       }
     }
@@ -22506,6 +22513,28 @@ async function main() {
         theme135 = await productThemeName(DEP135, { projectId: P135, siteId: site, slug })
         if (!check(`step 135b — the fixture: A's edits sent (⌘S, Synced), T1 connected through the wizard, "Pilot sections" linked (theme ${theme135}), the token stored through Manage keys and Backup confirmed`,
           sent && token && theme135 === base135, JSON.stringify({ sent, token, theme135 }))) throw new Error('step 135: the fixture did not hold')
+        // Story 9.1a's Review: the editor half's child hangs under the SAMPLE's first item, an address T1's menu does not hold, so the
+        // live theme rightly draws it nowhere (the I/O row: a child whose parent left the navigation is kept, not drawn). Linked now,
+        // the editor reads T1's own menu, and the child is added under ITS first item through the panel, then sent
+        const settings135 = (await staff135('GET', 'settings/'))?.body?.settings ?? []
+        const firstT1 = (() => { try { return JSON.parse(settings135.find((s) => s.key === 'navigation')?.value ?? '[]')[0]?.label ?? null } catch { return null } })()
+        await page.goto(editorUrl(), { waitUntil: 'load' })
+        await painted('home')
+        await clickOn(HEADER)
+        for (let g = 0; g < 16; g++) {
+          const c = controlsAside().locator('button[id][aria-expanded="false"]')
+          if ((await c.count()) === 0) break
+          await c.first().click()
+          await page.waitForTimeout(150)
+        }
+        const add135 = controlsAside().locator('[data-nav-authored] button[id*="-nav-add-"]').first()
+        const under = await until135(() => add135.innerText().catch(() => ''), (s) => firstT1 !== null && s.includes(`under ${firstT1}`), 30000)
+        await add135.click()
+        await page.waitForTimeout(400)
+        await page.keyboard.press('ControlOrMeta+s')
+        const sent2 = await page.waitForFunction((s) => document.querySelector('#editor-save-state [data-sync-state]')?.getAttribute('data-sync-state') === s, synced, { timeout: 20000 }).then(() => true, () => false)
+        if (!check(`step 135b — linked, the panel lists T1's own menu, and a child added under its first item (${firstT1 ?? 'unread'}) is sent (⌘S, Synced)`,
+          firstT1 !== null && under.includes(`under ${firstT1}`) && sent2, JSON.stringify({ firstT1, under, sent2 }))) throw new Error('step 135: the child under T1\'s own menu did not hold')
 
         // ── 135c — Ship it ──
         // T1 asked again: the fixture took a while, and a Fidelity run or a person may have started since
@@ -22526,7 +22555,7 @@ async function main() {
         const r = home.rail
         check('step 135d — T1\'s /: Rail one <header> holding one labelled <nav>, stamped as set (Search Button, the toggle On, the fold at 5), sticky, and Search Ghost\'s own trigger',
           r !== null && r.tag === 'HEADER' && r.navs === 1 && r.search === 'button' && r.toggle === 'on' && r.fold === '5' && r.position === 'sticky' && r.ghostSearch >= 1, JSON.stringify(r))
-        check('step 135d — the menu partial: the first item a native <details> holding the child authored under it (R-111)', r?.dropdown !== null && r?.dropdown?.children >= 1, JSON.stringify(r?.dropdown ?? null))
+        check(`step 135d — the menu partial: T1's first item (${firstT1}) a native <details> holding the child authored under it (R-111)`, r?.dropdown !== null && r?.dropdown?.summary === firstT1 && r?.dropdown?.children >= 1, JSON.stringify(r?.dropdown ?? null))
         const post = r?.card ? { status: await go135(guest, r.card), rail: await rail135(guest) } : null
         check('step 135d — the wordmark is the <h1> on Home and a link on a post (`data-is`, `{{#is "home"}}`), the post\'s own the control',
           r?.h1 === 1 && r.link === 0 && post?.status === 200 && post.rail?.h1 === 0 && post.rail?.link === 1, JSON.stringify({ home: r && [r.h1, r.link], post: post && { status: post.status, h1: post.rail?.h1, link: post.rail?.link } }))

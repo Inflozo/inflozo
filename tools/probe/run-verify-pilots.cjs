@@ -250,7 +250,8 @@ async function main() {
       await at(name)
       const id = await iframe.getAttribute('data-pilot')
       const design = designOf(id)
-      const heads = await aside.evaluate((a) => [...a.querySelectorAll('button[aria-expanded][aria-controls$="-body"]')].map((b) => b.textContent.trim()))
+      // Story 9.1a's Review: a P0·4 member card (`data-member-action`) folds open inside its group, which is not one of the panel's groups
+      const heads = await aside.evaluate((a) => [...a.querySelectorAll('button[aria-expanded][aria-controls$="-body"]')].filter((b) => b.closest('[data-member-action]') === null).map((b) => b.textContent.trim()))
       check(`R-113 · ${name} — the accordions in the panel's order`, heads.length > 0 && heads.join(' · ') === ORDER.filter((t) => heads.includes(t)).join(' · ') && heads.every((t) => ORDER.includes(t)), heads.join(' · '))
       for (const t of heads) await openGroup(t)
       const placed = await aside.evaluate((a) => [...a.querySelectorAll('[id$="-label"]')].map((e) => {

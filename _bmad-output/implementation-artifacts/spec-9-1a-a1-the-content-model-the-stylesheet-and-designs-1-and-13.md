@@ -467,7 +467,26 @@ Every new check went red against the code before it, or a planted reversion, the
   - Then the T1 run: PASS on the first run. The control printed Ghost's flat list; AUTHORED and GHOST equalled the canvas, node for node, on all four pages.
   - T1 put back and read back: `casper` active, every probe theme deleted, the navigation the original.
   - MEASUREMENTS §100 rewritten in place. Keys by name: `GHOST6_URL`, `GHOST6_STAFF_ACCESS_TOKEN`, `GHOST6_CONTENT_API_KEY`.
-- **The deployed walks** (`run-verify-editor.cjs` steps 1–5 and 135 with `T1_WRITES=1` on the owner's go, `run-verify-pilots.cjs`, `run-verify-live-content.cjs` with `MAJORS=6 NO_429=1`) run on the Review's deployment, and their results follow in a second Review commit.
+- **The deployed walks, on `app.inflozo.com` serving a83c365f** (`dpl_CsVJvsWF2ZweJXcagwbTjYcEN3LC` READY; CI's check, rls, deploy, matrix and themes all green). Each ran from a detached worktree at that commit, with its keys read in-process by name (`SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `VERCEL_TOKEN`, `VERCEL_TEAM_ID`, `GHOST6_*`).
+  - **`run-verify-editor.cjs`, steps 1–5 and 135, `T1_WRITES=1`, on the owner's in-session go (two of the three runs he allowed).**
+    - Run 1: 3 FAIL, 55 PASS. All three failures were the walk's, written at Dev and never run before.
+      - Step 4 compared the Post canvas's Rail with /pilots' drawn at `/`. Only Ghost's `nav-current` was taken off, but this story's `aria-current` and its wordmark (`<h1>` on Home, a link elsewhere) differ by the same address. The 6-character gap is exactly that.
+      - Steps 135d and 135e: the editor half adds its child under the sample's first item, before T1 is linked, and T1's menu holds no such address. So the live theme rightly drew no drop-down: the I/O row's "parent left the navigation" rule.
+      - T1 was put back by that run's `finally` (read back).
+    - The walk now takes `aria-current` and the wordmark off both sides, with their own check, and adds the child under T1's own first item (Essay) through the panel once linked.
+    - Run 2, the same deployment: **0 FAIL, 60 PASS.**
+      - Ship it went "Live!" with R-326's one warning.
+      - T1's `/`: one `<header>`, one labelled `<nav>`, Search Button, the toggle On, the fold at 5, sticky, Essay a `<details>` holding its child; the wordmark the `<h1>` on Home and a link on a post.
+      - At 390 the drawer opened with the page inert (5) and Escape shut it onto the button. Scripts off, the list stacked with its `<details>` and no menu button.
+      - The sun-and-moon stored Dark, the head script set it again before paint on a reload (R-342), and the press back forgot it (R-343).
+      - Finally: `casper` active, every `inflozo-pilot-sections*` theme deleted, read back; no object left; T1 disconnected; users 29 → 29.
+  - **`run-verify-pilots.cjs`.**
+    - Run 1: 1 FAIL, 129 PASS, then a harness error. R-113's accordion-order read counted P0·4's two member cards, which fold open inside Content, as panel groups, and then tried to open "Sign in" as one. The walk now leaves `[data-member-action]` out.
+    - Run 2: **0 FAIL, 183 PASS**, Rail and Centre Nav included, with 9.1a's image-library row.
+  - **`run-verify-live-content.cjs`, `MAJORS=6 NO_429=1`, on the owner's in-session go.** **0 FAIL, 95 PASS.**
+    - DW-251: the Centre Nav tile under the selected header draws T1's own title ("Ghost6") and menu (Essay, Notes, Inflozo), not the sample's.
+    - T1's Portal button and announcement visibility were switched for the walk's own steps, then put back and read back from Ghost.
+  - Not run at this Review: the editor walk's steps 6–134. The story's surfaces are steps 1–5 and 135; the whole keyboard gate covered the rest locally.
 
 ## Questions for the owner
 
@@ -614,6 +633,8 @@ Rail and Centre Nav are the first pair where you can do this.
 - the planted project **Too big**, whose header logo is a planted 46 MB image;
 - the deployment id.
 
+**One change to the test site first** (found at Review: `ghost6.inflozo.com`'s menu is only Essay, Notes and Inflozo, too short for More, and it has no About). Open `https://ghost6.inflozo.com/ghost/#/settings/navigation` (Ghost Admin, Navigation), add two items at the end — `About` (link `/about/`) and `Archive` (link `/tag/craft/`) — and save. Step 13 takes them out again.
+
 Use a laptop at full width unless a step says otherwise. Steps 11–13 change the test site in Ghost Admin and put it back. The words in step 9 are R-344's, and step 10's sun-and-moon follows R-343.
 
 1. **URL:** `https://app.inflozo.com/sign-in`. **Screen:** Sign in.
@@ -624,7 +645,7 @@ Use a laptop at full width unless a step says otherwise. Steps 11–13 change th
    - **See:** two cards, **Rail** and **Centre Nav**, neither marked Pro.
    - **Then do:** click **Rail**.
    - **See:**
-     - a header with the test site's title, its first four menu items and **More**, plus **Sign in** and **Subscribe**;
+     - a header with the test site's title, its first four menu items (Essay, Notes, Inflozo, About) and **More** holding Archive, plus **Sign in** and **Subscribe**;
      - the right-hand panel showing an **Actions** group with two switches, **Nav items before More** (3 to 6) with **Fit to width** above it, **Search**, and **Dark mode toggle**.
 3. **URL:** the same page. **Screen:** Editor.
    - **Do:** set **Nav items before More** to 3. Then turn **Fit to width** on.
@@ -671,7 +692,7 @@ Use a laptop at full width unless a step says otherwise. Steps 11–13 change th
 13. **URL:** `https://ghost6.inflozo.com/ghost/#/settings/design`. **Screen:** Ghost Admin, Design.
     - **Do:** set **Color scheme** to *Dark* and save. Open `https://ghost6.inflozo.com`.
     - **See:** the page is dark and the sun-and-moon button is gone.
-    - **Then:** set it back to *Auto*.
+    - **Then:** set it back to *Auto*, and in `https://ghost6.inflozo.com/ghost/#/settings/navigation` remove **About** and **Archive** (added before step 1) and save.
 14. **The hand test moved from Story 7.10** (R-195), word for word. It runs on Rail, the header from this story that shows its own logo:
 
 | # | URL | Screen | What to do | Dummy data | What you should see |
