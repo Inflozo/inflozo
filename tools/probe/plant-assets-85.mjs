@@ -150,7 +150,8 @@ try {
   const said = (await details.innerText()).replace(/\s+/g, ' ')
   const struck = shrunkFrom(harbour.source_bytes, harbour.bytes)
   check('S10d on the harbour: WebP optimized from JPG, its size with the JPG’s struck, both projects, and the four buttons',
-    said.includes(W.optimizedFrom('JPG')) && struck !== null && said.includes(struck) && said.includes(W.used(2)) && said.includes('Orbit Weekly') && said.includes('Field Notes') &&
+    // (Story 8.5's Deploy) the list's heading is CSS `uppercase` and innerText returns it upper-cased: run 1's only FAIL was this comparison
+    said.includes(W.optimizedFrom('JPG')) && struck !== null && said.includes(struck) && said.toLowerCase().includes(W.used(2).toLowerCase()) && said.includes('Orbit Weekly') && said.includes('Field Notes') &&
       [W.copyUrl, W.download, W.replaceFile, W.delete].every((b) => said.includes(b)), said.slice(0, 400))
   console.log(`note  for the manual test: harbour.jpg is ${bytesLabel(harbour.source_bytes)} (struck) and ${bytesLabel(harbour.bytes)} stored; photo.jpg is ${bytesLabel(sizes['photo.jpg'])}`)
   await page.screenshot({ path: join(process.env.OUT_DIR || tmpdir(), 'plant-details-85.png') })

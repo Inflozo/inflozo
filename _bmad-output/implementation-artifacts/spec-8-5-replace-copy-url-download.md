@@ -507,6 +507,34 @@ What run 3's 8.5 lines returned:
   - Copy URL after a delete, a second time: 200 from Storage's CDN (`HIT`, `age: 6`) straight after; 400 at 16 s.
 - **Not touched:** Resend, Dodo and T1. No real project can place an image before Story 9.1 (Question 3, R-331).
 
+### Deploy — what ran (2026-12-10)
+
+**Deployment: `dpl_3Lv6CLGdr6quJ5rtAs9VWpHvcbRF`** (`5d6c6d69`, the head of `main`), READY, target production, and what `app.inflozo.com` and `inflozo.com` both serve
+(Vercel's alias lookup, `GET v2/deployments/<id>/aliases`).
+- Read with `VERCEL_TOKEN`, `VERCEL_TEAM_ID` and `VERCEL_PROJECT`, none printed. `5d6c6d69` changes no file under `apps/`, `packages/` or `supabase/` since the Review's
+  last commit `79ea68c9` (`dpl_6L5UXpt2XZgsnhZmCPxKKo5inAa6`): only the audit's planning files. Signed out, `POST https://app.inflozo.com/assets/link` and
+  `/assets/rename` answer 401, `GET /assets/download` 303 to `/sign-in`; `https://app.inflozo.com/sign-in` and `https://inflozo.com/` 200.
+- **CI** (`GITHUB_TOKEN`, read only): run 48450372060 on `5d6c6d69` green — `rls`, `check` with the whole keyboard gate, and `deploy`. The Render matrix on it green too.
+- **Schema:** both of the story's migrations were applied to production at their Schema phases and read back there (`9d723792`, and R-332's `29cea79c`). The RLS gate
+  ran again at Deploy, `bash supabase/tests/run-rls-gate.sh`: exit 0, 16 `PASS (8.5` lines, R-332's block among them, no FAIL; and green in CI's `rls` on `5d6c6d69`.
+- **The walk was not run again:** it was 284 PASS, 0 FAIL on the Review's database and code, and this deployment serves the same code.
+
+**The owner's test plant, on his in-session go ("Yes, set it up now (RECOMMENDED)"), at about 7:28 AM his time:**
+- **How:** `node --env-file=tools/probe/.env tools/probe/plant-assets-85.mjs umngkmr+replace85@gmail.com` (Node 24; `SUPABASE_URL`, `SUPABASE_SECRET_KEY`,
+  `SUPABASE_PUBLISHABLE_KEY`, none printed). Before the ask, the same with `--check`, read only: production held 29 users and not that address, and every file his
+  steps pick was in `~/Downloads/inflozo-images/` (harbour.jpg 1.3 MB, garden.jpg 207 KB, lighthouse.jpg 860 KB, photo.jpg 4.2 MB).
+- **Run 1: planted, 4 PASS and 1 FAIL, and the FAIL was the check's own.** `umngkmr+replace85@gmail.com` (`54b50fe9-6e43-44cc-86b2-82b0f328162b`):
+  - `harbour.jpg` and `garden.jpg` uploaded through the app's own Upload; each row keeps a JPG source of the size on disk (1330779 and 211757 bytes);
+  - **Orbit Weekly** and **Field Notes** seeded, each Home saved through the app's own `/projects/<id>/sync` naming `harbour.jpg` in "Hero — Latest Post";
+    `asset_usages` read back with harbour in both projects and garden in none; the harbour's tile says "Used in 2 projects";
+  - S10d on the harbour printed "Format WebP optimized from JPG · Size 653 KB was 1.3 MB · Dimensions 2400 × 1600 · Uploaded Dec 10, 2026 · USED IN 2 PROJECTS ·
+    Field Notes · Orbit Weekly · Copy URL · Download · Replace file · Delete". The FAIL compared that with "Used in 2 projects" case by case, and the list's
+    heading is CSS `uppercase`, which `innerText` applies. The plant now compares that line ignoring case (a comment beside it says why); the fixed
+    predicate, run on run 1's printed text, is true, and the old one false. Not run a second time: the account exists, and the script refuses one that does.
+  - **S10d's large preview** was still loading when the plant's picture was taken. A read-only check signed in as the account (a magic-link token from
+    `generate_link`, no email sent) and opened the harbour: the preview's `<img>` loaded at 800 × 533 after about 2 s, from `/canvas?image=<harbour>&w=800&hash=…`.
+- **Owed after the owner's test, on his go:** the account deleted through the Auth Admin API, its folder emptied first (a cascade removes no bytes, AD-32).
+
 ## Questions for the owner
 
 ### Question 1 — What should Copy URL copy?
@@ -577,7 +605,7 @@ It runs on a header from Story 9.1 that shows its own logo, on the real site aft
 
 ## Owner's manual test
 
-**Before you start:** these steps use a test account that Deploy plants on your go: `umngkmr+replace85@gmail.com`. Its sign-in email comes to your own inbox. It holds `harbour.jpg` and `garden.jpg`, both uploaded through the app, and two projects, **Orbit Weekly** and **Field Notes**, whose pages use `harbour.jpg`. The files to pick are in `~/Downloads/inflozo-images/` on this computer. The story is live at `https://app.inflozo.com` (`<deployment, filled at Deploy>`). The words in steps 4 and 6 are your rulings (R-329, R-330).
+**Before you start:** these steps use a test account Deploy made on your go (2026-12-10, about 7:28 AM your time): `umngkmr+replace85@gmail.com`. Its sign-in email comes to your own inbox. It holds `harbour.jpg` and `garden.jpg`, both uploaded through the app, and two projects, **Orbit Weekly** and **Field Notes**, whose pages use `harbour.jpg`. The files to pick are in `~/Downloads/inflozo-images/` on this computer. The story is live at `https://app.inflozo.com` (`dpl_3Lv6CLGdr6quJ5rtAs9VWpHvcbRF`). The words in steps 4 and 6 are your rulings (R-329, R-330).
 
 1. **URL:** `https://app.inflozo.com/sign-in`. **Do:** sign out of your own account first (your name at the bottom of the side menu → **Sign out**). Then sign in and open the link that arrives. **Type:** `umngkmr+replace85@gmail.com`. Then go to
    `https://app.inflozo.com/assets`. **See:** two photos. Moving the mouse over the harbour (boats) shows "Used in 2 projects".
@@ -588,15 +616,15 @@ It runs on a header from Story 9.1 that shows its own logo, on the real site aft
    - Dimensions, and Uploaded with today's date;
    - "USED IN 2 PROJECTS", listing **Orbit Weekly** and **Field Notes**;
    - the buttons **Copy URL**, **Download**, **Replace file** and **Delete**.
-3. **Screen:** the same window. **Do:** press **Download**. **See:** "Preparing…" for a moment, then `harbour.webp` in your Downloads folder. It opens as the boats.
-4. **Screen:** the same window. **Do:** press **Copy URL**. **See:** "Copied. Anyone with this URL can see the image for 7 days." **Do:** open a private window, paste the URL into the address bar and press Enter. **See:** the boats, with no sign-in.
-5. **Screen:** the same window. **Do:** click the name, select it all, type the new name, and press Enter. **Type:** `boats.jpg`. **See:** the window's title says `boats.jpg`. Press **×**: the tile says `boats.jpg` too.
-6. **Screen:** Assets. **Do:** click the boats again and press **Replace file**. **Pick:** `lighthouse.jpg`. **See:**
+3. **URL:** `https://app.inflozo.com/assets`. **Screen:** the harbour's window, still open. **Do:** press **Download**. **See:** "Preparing…" for a moment, then `harbour.webp` in your Downloads folder. It opens as the boats.
+4. **URL:** `https://app.inflozo.com/assets`. **Screen:** the same window. **Do:** press **Copy URL**. **See:** "Copied. Anyone with this URL can see the image for 7 days." **Do:** open a private window, paste the URL into the address bar and press Enter. **See:** the boats, with no sign-in.
+5. **URL:** `https://app.inflozo.com/assets`. **Screen:** the same window. **Do:** click the name, select it all, type the new name, and press Enter. **Type:** `boats.jpg`. **See:** the window's title says `boats.jpg`. Press **×**: the tile says `boats.jpg` too.
+6. **URL:** `https://app.inflozo.com/assets`. **Screen:** Assets. **Do:** click the boats again and press **Replace file**. **Pick:** `lighthouse.jpg`. **See:**
    - "Replacing…", then the picture is the lighthouse;
    - the size and dimensions change, and Uploaded adds "· replaced" with today's date;
    - the name is still `boats.jpg`, and the list still shows both projects;
    - the sentence "boats.jpg is replaced. Your projects show the new image now, and your live sites after their next ship."
    Close the window: the tile is the lighthouse and still says "Used in 2 projects", and the number under Assets in the side menu has moved a little.
-7. **Screen:** Assets. **Do:** click the garden photo and press **Replace file**. **Pick:** `lighthouse.jpg` again. **See:** "lighthouse.jpg is already in your library, as boats.jpg." The garden photo stays as it was.
-8. **Screen:** the boats' window. **Do:** click **Orbit Weekly** in its list. **See:** Orbit Weekly's editor opens.
+7. **URL:** `https://app.inflozo.com/assets`. **Screen:** Assets. **Do:** click the garden photo and press **Replace file**. **Pick:** `lighthouse.jpg` again. **See:** "lighthouse.jpg is already in your library, as boats.jpg." The garden photo stays as it was.
+8. **URL:** `https://app.inflozo.com/assets`. **Screen:** the boats' window. **Do:** click **Orbit Weekly** in its list. **See:** Orbit Weekly's editor opens.
 9. **URL:** `https://app.inflozo.com/assets`. **Do:** press **Upload** and pick `photo.jpg`. When "Optimized: 4.2 MB → …" appears at the bottom, press **View**. **See:** photo.jpg's window, with "optimized from JPG" and "4.2 MB" crossed out, as in the design.
