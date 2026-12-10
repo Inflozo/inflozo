@@ -1,0 +1,539 @@
+---
+title: 'Story 9.1 — A1 Headers: the content model, the stylesheet, and the two free headers, Rail and Centre Nav'
+type: 'feature'
+created: '2026-12-10'
+status: 'ready-for-dev'
+owner_test: pending
+review_loop_iteration: 0
+context: ['{project-root}/_bmad-output/implementation-artifacts/epic-9-context.md', '{project-root}/docs/section-authoring.md']
+---
+
+## In plain English
+
+You can now put a real header on your site, **Rail** (your logo on the left, the menu beside it) or **Centre Nav** (the menu centred on the page), both free, and swap between them with `[` and `]` without losing anything you set.
+Each shows your own uploaded logo (and a second one for dark backgrounds), Ghost's menu with drop-downs you add either in Inflozo or with `+` and `-` in Ghost, Sign in and Subscribe buttons whose words and links you set separately for visitors, free members and paid members, a search button, and, when your project ships both modes, a sun-and-moon button for visitors.
+On a phone the menu folds into a drawer, the header can stick to the top and shrink as the page scrolls, and its drop-downs still open on a visitor's browser with JavaScript switched off.
+
+<frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
+
+## Intent
+
+**Problem:** the library has one header, the provisional Rail pilot (AD-35). It has Ghost's sealed menu with no drop-downs, the site's own logo only, no drawer, no motion, no search, no visitor dark switch, and fixed English for Sign in, Account and More. No section takes an image a customer uploaded, so the four hand tests moved here from Stories 7.10, 7.29, 8.4 and 8.5 (R-195) cannot run anywhere.
+
+**Approach:** author A1's shared content model once. Re-author Rail and build Centre Nav against it, both on Inflozo's own `partials/navigation.hbs` (R-111), recorded on T1 first. Build the editor pieces A1 is the first to need:
+- P0·4's member-aware action cards, behind P0·4a's Actions toggles;
+- a capped stepper with Fit to width;
+- the standing Search control;
+- a Dark mode toggle row that the project's mode decides;
+- nested item lists for drop-down children;
+- the Nav children row in the Data group.
+
+Write the four behaviour modules the two designs declare beside them. Ship the whole as one library release.
+
+**Planned as 9.1a.** This spec follows Question 1's recommended split. #3 Stacked Masthead, #4 Overlay and R-121's icons belong to 9.1b. The compatibility watch (FR-C5, DW-87), the first Redeploy the fix (R-304) and DW-418 belong to 9.1c. **Every question below is needed before Dev.**
+
+## Boundaries & Constraints
+
+**Always:**
+- **The frames are the authority (R-74).** Rail is `A1-1 Rail.dc.html` and Centre Nav is `A1-13 Centre Nav.dc.html`, both checked against `A1-0 Category Proof.dc.html` (tokenisation proof, stress frame, roster, field list).
+  - The panel pieces are P0's, mounted by name and never redrawn: `P0-3 Item List Controls`, `P0-4 Member Action Editor` with P0·4a's group, `P0-0 Greyed Control Pattern` and `P0-5 Populate From Panel` (the Data group), all inside `Editor Sidebar Kit.dc.html`.
+  - Read a narrowing off the drawn panel, never off the spec table (DW-111).
+  - Measurements come from A1 spec §0's shared components: logo lockup, nav item, the 248 px drop-down panel, primary button, ghost action, overflow menu, drawer, search affordance and mode toggle.
+- **The menu is Inflozo's own `partials/navigation.hbs` (R-111).** The compiler writes it for every theme that carries an A1 header.
+  - It is recorded on T1 before anything is built on it (AD-23; T1 only, R-238). The Ghost 5 half is DW-326's, at Story 15.7.
+  - It nests both §0·5 sources on the server, and every drop-down is a native `<details>` that opens with no script. The two sources are children authored in Inflozo, and Ghost's `+`/`-` prefixes.
+  - **Executed at this Create** against Ghost 6.58.0's own `foreach`, `match` (`~^`), `split` and `concat` helpers, on Handlebars 4.7.9. The look-ahead is `(lookup ../navigation @number)`; the control without it gives different output (Design Notes).
+  - So research §2.1 row 29's claim that "Handlebars cannot strip a +/−/| label prefix server-side" is false on Ghost 6, and the export's JavaScript-only ruling (D2) rested on it. The T1 recording is what turns it into a fact.
+  - `split` is in gscan's v6 spec only. A theme compiled for a Ghost 5 site (`reads.major`) carries no `split`. There the prefix source prints Ghost's flat list as it stands, which is the export's own sentence for that case (§0·5), and the panel's Nav children row says so on a Ghost 5 site.
+- **Current page and parent classes.** The current page comes from Ghost's `current`. `nav-current-parent` is computed exactly as Ghost's `_urlParentMatch` computes it, quirk included: it compares only the item's last path part. Record it on an archive's page 2 on T1. The shim's `navigationItems` draws exactly the partial's classes (DW-231).
+- **The canvas draws what the theme ships.** Both emitters render the menu from one description, held by `agreement.test.ts`. The canvas never runs Ghost.
+- **The four modules** — `nav-drawer`, `header-scroll`, `accordion` and `mode-toggle` — are written in `packages/library/modules/` the way core's are (`docs/section-authoring.md` § Behaviour modules):
+  - one exported function each;
+  - edit-safe and `movesByItself` as `registry.json` says;
+  - no words of their own (`ctx.t`);
+  - each with its no-JS line quoted from research §7;
+  - each imported into `apps/web/lib/behaviours.ts`' `FILES`;
+  - each with its own `*.test.mjs`.
+  A design is not done while a module it declares lacks its no-JS statement.
+- **Stylesheets.** Every rule uses tokens only, is root-scoped (`a1-1__…`, `a1-13__…`), meets AD-30's `mode-scoped-rule` (DW-195), and meets FR-G8's floor. Motion is 160 ms ease-out, and none plays under reduced motion.
+- **A1 #1 keeps every promise release 1 made (`contract.ts`):**
+  - every control and value it offered lands through its `migrations` map;
+  - its `bg` narrowing only grows;
+  - `compileTarget` and `bindingContext` lose nothing;
+  - every content prop keeps its type.
+
+  `ctaLabel` stays `text`. P0·4 draws every action label plain ("the P0·1 toolbar never appears on action labels"), which is the narrowing DW-179's rule allows. A custom setting bound to a control that the map renames or drops is carried through the map where the settings are read (DW-416).
+- **Words (R-170).** "Sign in", "Account", "Subscribe", "Upgrade" and "More" are `text` props whose defaults are the catalog's: `member.signin_cta`, `member.account`, `member.signup_cta`, `member.upgrade` and `nav.more`. The three not yet marked `prop` are marked here, in the release's strings unit. "Skip to content", "Dark mode", the drawer's group labels and its search line are catalog strings (§0·7).
+- **R-98.** Any control this story adds that starts server work uses `Submit`'s `busy` or `useSubmitting`. `busy.test.ts` walks the tree.
+- **R-82.** Review runs on production and T1. Every T1 write is asked of the owner in that session and run in the main session, never through a subagent.
+
+**Ask First:**
+- a new package;
+- a migration (none is planned, so this story has no Schema phase);
+- a new module name, or retiring `nav-transform`;
+- any change to a frame's control list beyond what the questions rule;
+- reading Ghost's Admin API from the editor.
+
+**Never:**
+- #3 Stacked Masthead, #4 Overlay, a button's icon or the canvas icon slot (9.1b, Question 1). The compatibility watch or its email (9.1c).
+- Drop-downs built on Ghost's default `{{navigation}}` markup. A search overlay, results panel, search module or ⌘K binding (R-24). A section-level Member visibility on A1 (§0·3).
+- Swapping member state in the browser. Every per-audience action is a server-side `{{#if @member…}}` (P0·4).
+- Presenting a state only a script reaches as the real one. With no script the header is its resting bar, drop-downs are `<details>`, and the drawer is a stacked list.
+- Editing the export. Hand-editing a snapshot, a baseline or a generated board. Running anything against T3.
+
+## I/O & Edge-Case Matrix
+
+| Scenario | Input / State | Expected Output / Behavior | Error Handling |
+|---|---|---|---|
+| Authored children | Ghost nav is Home · Field Notes · About · Archive. Under About, an Inflozo child Team → `/team/` (description "Who writes here") with a grandchild Alumni → `/alumni/` | About carries a caret. Its `<details>` opens a 248 px panel showing Team, with Alumni indented under it against a hairline. Canvas and theme give the same markup | A child's parent is keyed by the Ghost item's URL. If the parent leaves Ghost's navigation, its children stay stored but are not drawn, and the panel names them: "About is no longer in your Ghost navigation, so its 1 child is not shown." |
+| Ghost prefixes | Nav children: From Ghost navigation. Ghost holds `Home · +Topics · -Craft · -Tooling · About` | Topics is a drop-down holding Craft and Tooling, with the prefixes gone. The panel lists the rows read-only (`+ parent`, `- child`) under one "Edit navigation in Ghost" row, never an Add button | A `-` run with no `+` before it hangs under the item before it, as if that item were a `+`. A theme for a Ghost 5 site prints the flat list as it stands (§0·5), and the row says so |
+| More | 7 Ghost items, Nav items before More set to 4 | Four in the bar, and More (`moreLabel`) holding three. With 4 items or fewer, More is absent | The stepper runs from 3 to the design's cap, with the cap's reason. Fit to width on greys the stepper, with its reason (P0·0) |
+| Empty nav | Ghost navigation empty | Rail: logo and actions at full height, hairline kept. Centre Nav: centre column removed; logo left, actions right | N/A |
+| Actions | Sign in On, Subscribe On. Subscribe's Free member state: Show on, "Upgrade" → `account/plans` | Logged out: Sign in → `signin`, Subscribe → `signup`. Free member: Account → `account`, Upgrade → `account/plans`. Paid member: Account. All rendered on the server | Both off is the old None, and siblings close up. Members off in Ghost: each card collapses to one Label + Link with its sentence (P0·4). Self-signup off: Sign in and Subscribe do not render, and Account still does (`a1/1`'s fix) |
+| Logo | Content → Logo → an uploaded `harbour.jpg` | The canvas draws it at the lockup's height. The theme ships it under `assets/images/` (7.29) | No logo set: Ghost's `@site.logo`, then the wordmark as text, never a broken image. Image deleted: the slot reads "No image" and Pre-flight blocks (8.4). On a dark ground: `logoLight` where set, else the site's Dark logo (7.11's stamp) |
+| Search | Search: Icon · Button · Bar · Off | Each form opens Ghost's own search (`data-ghost-search`). Off leaves no gap | With no script the trigger renders and does nothing (§0·4) |
+| Dark switch | Project is Light + Dark; Dark mode toggle On | A 38 px button beside search, `aria-pressed`, named "Dark mode", plus a switch row in the drawer, kept in sync. Q2 and Q3 decide its first paint and its states | Light only project: the row is absent, not greyed. On a page whose body carries `scheme-light` or `scheme-dark`, the module draws nothing and keeps a saved choice (R-239). No script: `prefers-color-scheme` drives Auto |
+| Scroll | On scroll: Shrink | It sticks. Past 80 px the bar goes 76 → 56, the wordmark 19 → 16, the hairline becomes a shadow, and Sign in drops | While editing: the resting bar (not edit-safe, R-174). No script, or reduced motion: the resting bar, still sticky |
+| Phone | 390 wide | The nav moves to the drawer: focus trapped, page inert, focus returned to the toggle. Subscribe stays in the bar, using `ctaLabelShort` if set | No script: the items stack under the wordmark, with no hamburger |
+| Ring | Rail selected; press `]` | Centre Nav, with every content prop and control value carried, parked or defaulted (FR-D17/D19, R-205), fading in over 180 ms (DW-214) | `[` returns to Rail exactly as it was |
+| Home | The home page | The wordmark is the page's `<h1>`; on every other page it is a link, never a heading. The skip link is first in focus order and lands on `#site-main` | N/A |
+
+</frozen-after-approval>
+
+## Code Map
+
+**The designs and the contract**
+- `packages/library/designs/a1/content.json` — the category union. Today it has four props (`signInUrl`, `accountUrl`, `ctaUrl` and `ctaLabel` with catalog `member.signup_cta`). It becomes A1's whole authored field list (A1 spec §18).
+- `packages/library/designs/a1/1/` — the provisional pilot (`"provisional": true`).
+  - `index.html:10,13` uses `data-helper="navigation"` twice.
+  - The Account/asks wrapper at `:17-22` hard-codes per-state anchors.
+  - `style.css` carries the `ponytail` note about Shrink.
+  - It is re-authored here and the flag drops.
+- `packages/library/designs/a1/13/` — new (Centre Nav).
+- `packages/library/src/vocabulary.ts`:
+  - `CONTROL_TYPES` `:217` (segmented · stepper · toggle · named-select · swatch-row) and the control cap `:318,:341`;
+  - `PROP_TYPES` `:283`;
+  - `PORTAL_ACTIONS` `:387`, with `account/plans` = Upgrade;
+  - `GHOST_OWN_PARTIALS` `:127`, which lists `navigation` and makes `data-partial` refuse it (`:840`);
+  - `data-ghost-search` `:1008`.
+- `packages/library/src/registry.ts` — `ControlDef` and `disabledBy` `:31`, the universal narrowing reason `:40`, `AbsentNote` `:44`, `Link` `:50`, `DataBinding` `~:107`, `provisional` `:161,203,268`.
+- `packages/library/src/validate.ts`:
+  - `disabledBy` `:712-756`;
+  - the refusal of a control in group `data` `:685` (the twin is in `tools/check-snapshots.mjs:297`);
+  - `ghostCompat` `:822-829`;
+  - descriptor slots present `:835` (no cross-design uniqueness);
+  - `mode-scoped-rule` `:1010,1176,1225`.
+- `packages/library/src/contract.ts` — the rules `:4-18`, prop type kept `:98`, `migratePair` `:37`, `migrateDoc` `:170`. `tools/check-library-release.mjs` runs it.
+- `packages/library/CHANGELOG.json` — `a1` and `a1/1` sit in release 1. This story adds the next release, with `modules`, `strings` and `a1` units and a `schema migration` entry if a map changes.
+- `packages/library/control-groups.json` — `:16` already files "Fit to width"; `:21` files "Nav children" under data. `check-snapshots.mjs:293-299` requires every new label to be filed here.
+- `packages/library/strings/catalog.json`:
+  - `member.signup_cta` `:51` and `member.upgrade` `:72` are already marked `prop`;
+  - `member.signin_cta` `:53`, `member.account` `:69` and `nav.more` `:143` are not;
+  - `nav.menu` `:141`, `nav.close` `:142` and `a11y.*` `:145-150` exist;
+  - there are no keys yet for "Dark mode", the drawer's group labels, or the drawer search line.
+- `packages/library/modules/` — `core.js` is the only module (its shape: `:6-12`, `:34-59`, `:112-139`). `registry.json` names the four modules. `core.test.mjs` is the test pattern; `run-verify-core.py` is its Chromium twin.
+- `packages/library/src/modules.ts` — `bundle` `:127-152`, the shape check `:419-432`, `checkThemeJs` `:244-312`, and the inline-script door `:318-324`, which DW-328 decides (Questions 2 and 3).
+
+**The runtime and the compiler**
+- `packages/section-runtime/src/core.ts`:
+  - `data-helper` navigation `:1086-1110` (theme `{{navigation}}`; canvas `<ul class="nav">`);
+  - `RENDERED_DIRECTIVES` `:441`;
+  - nested `data-items` refused `:1581-1593`;
+  - `data-members` `:1787`;
+  - the site-logo stamp `:1039`.
+- `packages/section-runtime/src/controls.ts`:
+  - disabledBy grey `:128-133`;
+  - `DataControl` `:234` and `DataRow` `:240-265`;
+  - `darkOverridesInForce` `:288`;
+  - `dataRows` `:427-500`, `:565`, `:695`.
+- `packages/section-runtime/src/doc-edit.ts` — the clear walk `:167-176`, `holdsDarkOverride` `:190` and `darkOverrideCount` `:198` (DW-286, Question 4).
+- `packages/section-runtime/src/tokens.ts` — `MODE_SELECTORS` `:434`, `SITE_LOGO_ATTR` `:449`, and `packTokensCss` `:474`, where DW-436's `color-scheme` goes beside the tokens.
+- `packages/section-runtime/src/custom-settings.ts` — `color_scheme` and `SCHEME_START` `:41-71`; `bound_to` `:289` and the lookups at `:383,:395` (DW-416).
+- `packages/ghost-shim/src/index.ts` — `navigationItems` `:478-518` computes `current` alone (DW-231).
+- `packages/theme-compiler/src/compile.ts`:
+  - section partials `:1250-1266`;
+  - root partials and registration `:520-527`, `:1236-1244`;
+  - `pictureBytes` `:159,232,1465`;
+  - the token block `:1111`;
+  - the scheme class `:1367`.
+
+**The app**
+- `apps/web/components/controls/sidebar.tsx`:
+  - the control rows `:261-312` (a stepper's bounds are only `values`' ends);
+  - the image field `:417-418`;
+  - the Data group `:583`;
+  - Clear dark overrides and "Nothing to clear" `:640-660`.
+- `apps/web/components/controls/item-list.tsx` — one level only, keyed `key={i}` `:136`. The Ghost-sourced card was removed in 5.19 (`:33-36`).
+- `apps/web/components/controls/data-group.tsx` `:107-168`, `link-picker.tsx` and `image-picker.tsx` `:52`.
+- `apps/web/app/(app)/app/(authed)/pilots/review.tsx:279-291` — its `<Sidebar>` gets no `images` (Story 8.2's note). `/controls` passes them (`controls/review.tsx:68,76,387`).
+- `apps/web/app/(app)/app/(authed)/projects/[id]/(editor)/editor.tsx`:
+  - the `look` effect `:4766-4781`, with its `focus` and `visibilitychange` listeners (DW-441);
+  - the PAUSED chips `:5147-5161`;
+  - `darkEnabled` `:888`.
+- `apps/web/app/(app)/app/(authed)/projects/[id]/settings/theme-settings.tsx:745-800` — "{n} sections carry a dark override" and its Clear (DW-286).
+- `apps/web/lib/behaviours.ts` — `FILES` `:26` is empty; a missing file gets a no-op stand-in.
+- `apps/web/lib/paywall.ts` — `FACTS` `:85-99`, whose comment names DW-305 (Question 6).
+- `apps/web/server/deploy/project-input.ts`:
+  - `pictureIdsIn` `:97`, `readPictures` `:140`, `tooBig` `:175`;
+  - `compileInputOf` `:314`, with `reads.major` `:419`.
+  
+  DW-422's test lives in `apps/web/deploy-input.test.ts`.
+
+**The checks and the walks**
+- `tools/tuple-check.py` reads the export only, so library descriptors need their own check.
+- The render matrix: `tools/matrix/cases.mjs:131,160-190`, with `onContrast` and DW-330.
+- Baselines: `packages/library/baselines/a1/…` (`docs/render-matrix.md:133-154`).
+- Fidelity: `tools/fidelity/cases.mjs:23-40` and `approved.json`.
+- The keyboard gate: `tools/keyboard/journey.spec.mjs` names `a1/1` ten times.
+- The editor walk: `tools/probe/run-verify-editor.cjs`, last step 134; its plant pattern is at `:50`.
+- Other walks: `run-verify-pilots.cjs` and `run-verify-live-content.cjs` (DW-251).
+
+## Tasks & Acceptance
+
+**Execution:**
+- [ ] `tools/probe/record-navigation-partial.py` (new; it gets a catalogue row in `tools/doc-audit.py`) — on the owner's in-session go:
+  - upload a probe theme carrying a `partials/navigation.hbs` that nests authored children and Ghost's `+`/`-` prefixes, with `current` and `nav-current-parent`;
+  - set T1's navigation to a prefixed list;
+  - read Home, a post, a tag page and a tag's page 2, each behind its control (the default partial's flat markup);
+  - put T1's navigation and theme back and read them back;
+  - write MEASUREMENTS §100.
+  
+  This is the fact everything below is built on (R-111, AD-23).
+- [ ] `packages/library/src/vocabulary.ts`, `registry.ts`, `validate.ts` — add the declaration pieces A1 needs, each refused when malformed and each documented in `docs/section-authoring.md`:
+  - the compiler's own `navigation` partial (a design still never authors `data-partial="navigation"`);
+  - a labelled group of toggles, where both off is None;
+  - a stepper's cap with its reason;
+  - Fit to width through `disabledBy`;
+  - a standing control outside the cap (Search);
+  - a control offered only on a Light + Dark project, absent otherwise;
+  - a non-`{{#get}}` Data row (Nav children: Authored · From Ghost navigation);
+  - per-audience action records (P0·4: Show · Label · Link for Logged out · Free · Paid);
+  - authored children keyed to a Ghost item's URL, two levels deep.
+- [ ] `packages/section-runtime/src/` (core, controls, marks) and `packages/ghost-shim/src/index.ts` — make both emitters render one menu description:
+  - the canvas draws the partial's markup, the theme invokes the partial;
+  - the per-audience actions are server-side member blocks;
+  - nested children are allowed under the menu alone;
+  - the shim's classes include `nav-current-parent` as recorded.
+  
+  `agreement.test.ts` and `ad36.test.ts` gain the cases, including a label carrying markup inert in both emitters and an authored child URL through `safeUrl`.
+- [ ] `packages/theme-compiler/src/compile.ts` — write `partials/navigation.hbs` for a theme with an A1 header:
+  - the authored children are compiled in, keyed by their parent's URL;
+  - the `+`/`-` source is nested with `match`/`lookup`/`split`/`concat` on Ghost 6 and printed flat on Ghost 5 (`reads.major`);
+  - gscan stays 0 · 0 on both specs (`pnpm themes`).
+- [ ] `packages/library/modules/{nav-drawer,header-scroll,accordion,mode-toggle}.js` and `.test.mjs` — the four modules, written to research §2.1/§7 and A1 spec §0, then imported into `apps/web/lib/behaviours.ts`:
+  - **`header-scroll`**: Sticky and Shrink fire once at 80 px.
+  - **`accordion`**: drives `<details>` with `aria-expanded`, Escape, click-outside and hover intent.
+  - **`nav-drawer`**: focus trap, inert page, scroll lock, focus returned to the toggle.
+  - **`mode-toggle`**: R-239's rule word for word, plus Questions 2 and 3 as ruled. Q2's head script, if ruled, opens `modules.ts`' inline door for exactly that script.
+- [ ] `packages/library/strings/catalog.json` — mark `member.signin_cta`, `member.account` and `nav.more` as `prop`. Add "Dark mode", the drawer's group labels and its search line ("Search {site}"), in every catalog language the file carries.
+- [ ] `packages/library/designs/a1/content.json` — A1's whole authored field list from spec §18:
+  - `logo` and `logoLight` (image);
+  - `tagline` and `customDate`, for 9.1b's #3;
+  - the per-audience action records, `ctaLabelShort`, `moreLabel`, `menuLabel`/`closeLabel`;
+  - the headings 9.2 draws;
+  - authored children with `description`;
+  - `stripNote`/`stripItems[]`;
+  - social extras only if Question 5 says so.
+  
+  Every existing prop keeps its type. Ghost-owned lists and the post queries arrive with their designs as `dataBindings`.
+- [ ] `packages/library/designs/a1/1/` (re-authored) and `packages/library/designs/a1/13/` (new):
+  - `index.html`, `style.css` and `design.json` per their frames;
+  - each with descriptor, `bindingContext` `["none"]`, `compileTarget` `["default.hbs"]`, `ghostCompat`, derived `darkCapabilities`, and `previewSeed`;
+  - `a1/1` gets its `migrations` map for any control renamed or re-valued since release 1, and `"provisional"` drops.
+- [ ] `apps/web/components/controls/` — the panel pieces, as P0 draws them:
+  - the member action card (new);
+  - the Actions group;
+  - the capped stepper with Fit to width;
+  - Search;
+  - the Dark mode row (absent on a Light only project);
+  - the nested item list (P0·3, two levels, Remove never greyed, the floor sentence "A dropdown needs at least one child. Remove the parent instead, or point it at a page.");
+  - the Ghost-sourced read-only card with "Edit navigation in Ghost";
+  - the Data group's Nav children row.
+  
+  Also: `/pilots`' `<Sidebar>` gets the image library, as `/controls` has.
+- [ ] `apps/web/…/(editor)/editor.tsx` — the image look runs once per return to the tab or window, never when focus moves between the canvas and the panel (DW-441).
+- [ ] `packages/section-runtime/src/tokens.ts` — a dark page declares `color-scheme: dark` beside the tokens, a light one `light`, on canvas and theme alike (DW-436).
+- [ ] `packages/section-runtime/src/custom-settings.ts` (+ `contract.ts`) — carry `bound_to.controlKey` through the design's map wherever custom settings are read (DW-416), with a red-first test.
+- [ ] `apps/web/components/controls/sidebar.tsx`, `theme-settings.tsx`, `doc-edit.ts` — Question 4 as ruled (DW-286).
+- [ ] `apps/web/lib/paywall.ts` — Question 6 as ruled (DW-305): under option 1, the comment's DW-305 line names Story 10.14 and the evidence.
+- [ ] `apps/web/deploy-input.test.ts` — DW-422's `compileInputOf` test over Story 9.1's logo header, each assertion red under its planted reversion.
+- [ ] `tools/matrix/cases.mjs` — one case per Background value each design offers (DW-330).
+  - `a1/13` gets its first baselines with `--update`.
+  - `a1/1`'s re-baseline is its own baselines-only commit, after the owner's sampled side-by-side approval (`docs/render-matrix.md` § The rebaseline rule).
+  - `tools/fidelity/approved.json` gains only what the owner approves.
+- [ ] `tools/check-snapshots.mjs` — snapshots for `a1/1` and `a1/13` (`--update`). Add a library check that each design's `descriptor` equals the export's tuple and that no two designs in a category share one.
+- [ ] `tools/keyboard/journey.spec.mjs` (and `floor.spec.mjs` for pointer rows) — the drawer's trap and return, a drop-down opened and closed by keyboard, the per-audience card's tabs, the stepper and Fit to width, the ring's `[`/`]` with the 180 ms mark. Each behind a control.
+- [ ] `tools/probe/run-verify-editor.cjs` (new steps from 135), `run-verify-pilots.cjs` and `run-verify-live-content.cjs`:
+  - the deployed walk places Rail and Centre Nav, sets every new control, ships to T1, and reads the live page (T1 writes on the owner's go);
+  - the live-content walk reads a ring tile under a selected A1 section drawing the linked site's own title and menu. DW-251's "newest post" is no A1 9.1 design's; the tile is the same `SectionPreview` handed the same `live`.
+  
+  Deploy's plant (Owner's manual test) is a `STEP135_PLANT` cut copy.
+- [ ] Documents:
+  - `docs/section-authoring.md` — the menu partial, the action records, standing controls, the absent-by-mode row, nested children;
+  - research §2.1 row 29 — corrected with MEASUREMENTS §100;
+  - `epic-9-context.md` — sub-bullets;
+  - DW-87, DW-115, DW-150, DW-165, DW-178, DW-214, DW-231, DW-251, DW-286, DW-305, DW-328, DW-330, DW-416, DW-422, DW-436, DW-441 and DW-442 — each closed, or its owner moved as ruled.
+
+**Acceptance Criteria:**
+- **Frames.** Given each design's frame, when Rail and Centre Nav are drawn at 1440, 834 and 390 in light and dark, then each matches its frame: `A1-1 Rail.dc.html` and `A1-13 Centre Nav.dc.html`. Each also matches `A1-0 Category Proof.dc.html`'s tokenisation proof, stress frame and roster, with no horizontal overflow. The panels match P0-3, P0-4, P0-0, P0-5 and the Editor Sidebar Kit (R-74).
+- **Free pair.** Given the export's `**[Free] designs:** 1 Rail · 13 Centre Nav`, when the library is read, then both are `free`, and `tools/doc-audit.py` holds this story to the export (R-212).
+- **No script.** Given JavaScript off on a deployed page, when a visitor uses the header, then:
+  - every drop-down and More opens as a `<details>`;
+  - the nav stacks under the wordmark below 767 px;
+  - the bar rests at its height with `position: sticky` intact;
+  - the Search trigger and Portal asks render and do nothing.
+  
+  Each declared module carries its research §7 sentence (`python3 tools/derive-module-reach.py --check`).
+- **Accessibility.** Given the axe scan and the keyboard gate, when they run over both designs in every pack and mode, then there are zero violations. There is one `<header>` and one `<nav aria-label>`. The skip link comes first and lands on `#site-main`. The focus ring is a 2 px accent at 2 px offset.
+- **Descriptors.** Given the two designs' descriptor tuples, when the library check runs, then each equals the export's §19 row, and no two A1 designs share one.
+- **Gates.** Given the release, when `node tools/check-library-release.mjs`, `pnpm themes a1` and the matrix run, then all are green: `a1/1`'s map is total and not live, gscan is 0 · 0 on both specs per design, and every Background value has a case.
+- **Busy.** Given any new control that starts work, when it is pressed, then it swaps to its present-tense label and goes `aria-busy` + `aria-disabled` until the work lands (R-98).
+- **Owner's test.** Given the deployed story, when the owner runs `## Owner's manual test` on production and T1, then every step shows what it says. That includes the four hand tests moved word for word from Stories 7.10, 7.29, 8.4 and 8.5, and his approval of the ring's 180 ms settle (DW-214).
+
+## Spec Change Log
+
+## Design Notes
+
+**What the split puts where (Question 1, recommended).** Under option 3 this table is re-planned in this spec before Dev.
+
+| Part | Carries |
+|---|---|
+| 9.1a (this spec) | A1's content model and stylesheet convention. #1 Rail and #13 Centre Nav. The menu partial (R-111, DW-150, DW-231). The editor pieces above, with the Nav children Data row (DW-165). The four modules, with DW-328 per Questions 2–3. The authored logo and `logoLight` (DW-150). The hand tests of 7.10, 7.29, 8.4 and 8.5. DW-214, DW-251, DW-286, DW-305, DW-178 (the content model), DW-330, DW-195, DW-416, DW-422, DW-436, DW-441 |
+| 9.1b, straight after | #3 Stacked Masthead: `carousel`, `reading-progress`, the written-out date (DW-106; Ghost's `{{date format="dddd, D MMMM"}}` takes `@site.timezone` and `@site.locale`, read in 6.58.0's `date.js:29-63`). #4 Overlay: the below-facing `ADJACENCY_NEEDS` value, answered nowhere today (`core.ts:441,472-477`), so the whole path, compiler and canvas, is built (DW-110). R-121's button icons and canvas icon slot (DW-115) |
+| 9.1c, after it | FR-C5's watch (DW-87). There is no release detection, no broadcast path and no `ghost_compat` data shape today: `ghost_compat` is in the enum (`20260904120000_complete_schema.sql:674`), and AD-33's cron set is closed. Its Create asks how a release is learned and who presses send. Also R-304's first Redeploy the fix, and DW-418 |
+
+**The menu, as executed at this Create** (a scratch run over `ghost@6.58.0`'s own helper files, not kept; its `<li>` is Ghost's own default `helpers/tpl/navigation.hbs`; the T1 recording is the fact):
+
+```hbs
+{{#foreach navigation}}
+  {{#match label "~^" "+"}}<li><details><summary>{{concat (split label separator="+") separator="+"}}</summary><ul>
+  {{else}}<li class="{{link_class for=(url) class=(concat "nav-" slug)}}"><a href="{{url absolute="true"}}">{{label}}</a></li>{{/match}}
+  {{!-- close a group when the NEXT item is not a "-" child: @number is the next item's 0-based index --}}
+  {{#with (lookup ../navigation @number)}}{{#match label "~^" "-"}}{{else}}</ul></details></li>{{/match}}{{else}}</ul></details></li>{{/with}}
+{{/foreach}}
+```
+
+The real partial guards the close so that it runs only inside a group. `split` drops empty pieces, so `-Long--form` prints `Long-form`; record that. Authored children need no look-ahead: the compiler writes each parent's `<details>` behind `{{#match url "=" "/about/"}}`.
+
+**The dark switch's pin, which the editor cannot see (DW-442).** A Light + Dark project starts Ghost's `color_scheme` on Auto (`SCHEME_START`), and a pin is chosen later in Ghost Admin. Nothing in `apps/web` reads it. So the panel draws the row as the frame's Auto state, and the module hides the button on a pinned page (R-239). Drawing the frame's pinned panel state needs the linked site's settings read through the Admin API, which is Ask First. Story 9.4 asks the owner.
+
+**Per-audience actions are content, not controls.** Show, Label and Link per audience are what the customer writes, so they live in `content.json` as action records. The Actions toggles are controls (one attribute each). Both off renders nothing, and the record is kept.
+
+**Sizing.** This is the calibration point the epic names. If 9.1a still overruns its session, the board says so. The later A1 stories reuse every piece built here and keep four designs each.
+
+**Questions, as planned.** The spec builds each recommended option: Q1 1 · Q2 1 · Q3 1 · Q4 1 · Q5 1 · Q6 1. A different ruling changes the row it names above, and the Record step amends this spec before Dev.
+
+## Verification
+
+**Commands:**
+- `pnpm check` — expected: lint, typecheck and every package test green, including:
+  - `agreement.test.ts`, `ad36.test.ts` and the modules' `*.test.mjs`;
+  - `check-snapshots.mjs` and `check-baseline.mjs` (NFR-2's bundle);
+  - `derive-module-reach.py --check`.
+- `node tools/check-library-release.mjs` — expected: the new release passes; `a1/1`'s map is total and not live; no prop changed type.
+- `python3 tools/doc-audit.py --check` (twice) — expected: green, including `tuple-check.py` and `inventory-gen.py --check`.
+- `python3 tools/verify-design-pass.py` — expected: green.
+- `pnpm themes a1` (Node 24) — expected: every A1 design's sample theme 0 errors / 0 warnings on both gscan specs.
+- `pnpm matrix` with `MATRIX_DESIGNS=a1` — expected: green, including a case per Background value. New `a1/13` baselines; `a1/1` re-baselined only after the owner's sampled approval.
+- `pnpm keyboard` — expected: the new journeys pass, each behind its control.
+- `pnpm fidelity a1` — on the owner's go (T1 writes). Expected: canvas against real Ghost green under the stated exclusions.
+
+**Real infrastructure (R-82; T1 only, R-238):**
+- `tools/probe/record-navigation-partial.py` on T1 (owner's go) — expected: §100 recorded, the control red, and T1 put back.
+- The deployed walk (`run-verify-editor.cjs` steps 135+, `T1_WRITES=1`, owner's go) on `app.inflozo.com` — expected: 0 FAIL, with each ship's theme read on `ghost6.inflozo.com`.
+- `run-verify-pilots.cjs` and `run-verify-live-content.cjs` on production — expected: 0 FAIL, including the ring tile (DW-251).
+
+## Questions for the owner
+
+All six are needed before Dev. The spec is written to each recommended option.
+
+### Question 1 — This story is three stories. May I split it?
+
+**In plain English.** The card asks for four headers and everything around them. Almost every piece is new; only the Rail pilot exists today. Among the new pieces:
+- the menu file with drop-downs;
+- the button editor that differs for visitors and members;
+- the search control and the dark switch;
+- drop-down children in the panel's lists;
+- four of the six small scripts headers use.
+
+#3 Stacked Masthead adds two more scripts and a written-out date. #4 Overlay needs Inflozo to look at the section below it when it builds the theme, and nothing does that yet. The button icons and the Ghost release email are two more projects. As one story it would be the largest yet by far, and the epic itself says to measure exactly this here.
+
+**An example.** After 9.1a you place Rail or Centre Nav, with your own logo and drop-downs, and ship it to your site. After 9.1b you can also choose Stacked Masthead or Overlay, and give any header button an icon. After 9.1c, when Ghost releases a new version, every customer gets one email saying the designs were checked against it.
+
+1. **(RECOMMENDED) Split it in three, run in order.**
+   - **9.1a** (this spec): the content model, Rail and Centre Nav (your two free picks), the menu file, the editor pieces, four scripts, your logo, and the four hand tests that need a logo.
+   - **9.1b**, straight after: #3 Stacked Masthead and #4 Overlay with their scripts, the date and the look at the section below, plus the button icons and clicking an icon on the page (R-121).
+   - **9.1c**, after it: the Ghost release watch and its email, your first press of Redeploy the fix (its Create asks where that test goes if no real fix exists yet, R-304), and the Re-activate fix (DW-418).
+
+   Every moved sentence goes word for word to its new story. Stories 9.2–9.4 keep four designs each.
+2. **Split it in two.** 9.1a as above; 9.1b takes #3, #4, the icons and the watch.
+3. **Keep one story**, as the card says. The watch alone may still move to Story 9.4 if the story overruns, as the epic allows. I re-plan this spec for all four headers first.
+
+**Ruled:** _(awaiting the owner)_
+
+### Question 2 — When a visitor has chosen Dark, should your pages avoid flashing light first?
+
+**In plain English.** The sun-and-moon button remembers a visitor's choice in their browser. Every Inflozo theme script runs after the page first appears, so that no script ever holds a page up. The cost is that a visitor who picked Dark on a phone set to Light sees the light page for a split second before it turns dark. A tiny script at the very top of the page can apply the choice before anything is drawn. It would be the only script that runs that early.
+
+**An example.** Priya reads your site at night and pressed the moon last week. With option 1, each page opens dark. With option 2, each page shows white for about a tenth of a second, then turns dark.
+
+1. **(RECOMMENDED) Add the tiny script** (a few lines, nothing downloaded) at the top of each page of a site whose header has the switch on, so the choice applies before the page is drawn. Sites without the switch carry nothing.
+2. **Accept the brief flash.** Every script stays as it is: run after the page appears.
+
+**Ruled:** _(awaiting the owner)_
+
+### Question 3 — Should visitors get two choices (Light, Dark) or three (also "match my device")?
+
+**In plain English.** The designs draw the switch as one button that is on or off. The research for this script suggested three choices instead. With two plain choices, a visitor who has pressed the button can never get back to simply following their device. Option 1 keeps the drawn button and fixes that: choosing the mode the device already shows forgets the choice.
+
+**An example.** Tom's laptop turns dark at sunset. At noon he presses the button for Dark, then presses it again for Light. With option 1, Light is what his laptop shows at noon, so his choice is forgotten, and at sunset your site turns dark with his laptop. With option 2, your site stays Light for Tom until he presses again. With option 3, he picks Auto from a small menu.
+
+1. **(RECOMMENDED) Two states, as drawn.** Picking the mode the device already shows forgets the choice, so the site follows the device again.
+2. **Two states, as drawn.** The choice is kept until the visitor presses again.
+3. **Three states** (Auto · Light · Dark) as a small menu. No frame draws it, so Claude Design draws it first (R-74), and the switch waits for that.
+
+**Ruled:** _(awaiting the owner)_
+
+### Question 4 — Dark settings a section only remembers: should they count?
+
+**In plain English.** Since R-205 a section remembers each design's settings when you switch it to another design, and that includes its dark ones. Suppose every dark setting is remembered that way and none is on the design in use. Then:
+- Theme settings says "No sections carry a dark override";
+- the section's Clear dark overrides button says "Nothing to clear";
+- switching back brings the dark setting back.
+
+Rail and Centre Nav are the first pair where you can do this.
+
+**An example.** You set Rail's dark Background to Surface, then press `]` for Centre Nav, which has no dark setting. Theme settings says no section carries a dark override. You press `[`, and Rail's Surface is back.
+
+1. **(RECOMMENDED) Count them.** Theme settings says "1 section carries a dark override (1 kept for another design)". Both Clear buttons are offered and clear it, so nothing comes back afterwards.
+2. **Count only what is in use.** When the count is zero but something is remembered, a sentence says so under it: "1 section remembers a dark override for a design it is not using. Clear removes it." Clear is offered.
+3. **Leave it as it is.** A remembered setting stays out of sight until the section goes back to that design.
+
+**Ruled:** _(awaiting the owner)_
+
+### Question 5 — Social icons in headers: always the platform's own logo, or chosen per row?
+
+**In plain English.** A few header designs in later stories show social icons. The header notes say each icon can be swapped in the Icon Picker, and that you can add rows Ghost does not have. The footer notes say the opposite, by your ruling of 29 August: one source, Ghost, with each platform's own logo and nothing picked per row. The header's list of fields is written in this story, so it needs your answer now. Contact (Story 10.50) will build the same answer.
+
+**An example.** Your Ghost site lists Facebook, X and Instagram. With option 1, the header shows those three logos, always the brands' own; to add Bluesky you add it in Ghost. With option 2, you could also swap X's logo for another icon, and add a row for your podcast page.
+
+1. **(RECOMMENDED) Follow the footers' rule everywhere.** Each platform's own logo, from Ghost's social accounts. Nothing is picked per row, and there are no extra rows.
+2. **Each row's icon can be swapped** (it starts as the platform's), and you can add rows of your own with any icon.
+3. **Platform logos from Ghost**, not swappable, but you can add rows of your own with an icon you pick.
+
+**Ruled:** _(awaiting the owner)_
+
+### Question 6 — The Upgrade button for free members, on a site that lets in only people you invite
+
+**In plain English.** When your site lets in only people you invite, Ghost refuses every sign-up, and the panel already warns on a free sign-up section (R-216). The card asked me to word a warning for a paid ask on such a site. A1's only paid ask is the Upgrade button shown to free members, and they are members already. Ghost's upgrade window lets them pay on an invite-only site. I read this in Ghost's Portal source, versions 2.69.339 (what Ghost 6.58 loads) and 2.72.58: the plan page checks only that a member is signed in. So a warning would be wrong here. A stranger's paid sign-up is still blocked, and the first design with one is a pricing table (Story 10.14).
+
+**An example.** Your site is invite-only. A free member clicks Upgrade in your header: Ghost shows your plans and takes payment. A stranger clicking "Choose Pro" on a pricing table gets Ghost's invite-only message instead.
+
+1. **(RECOMMENDED) No warning on the Upgrade button.** The warning for a stranger's paid sign-up on an invite-only site moves word for word to Story 10.14, which asks you for its words.
+2. **Warn on the Upgrade button anyway**, with a sentence you give me.
+
+**Ruled:** _(awaiting the owner)_
+
+## Owner's manual test
+
+**Before you start.** Deploy fills in this paragraph:
+- the planted test account `<filled at Deploy>`, whose sign-in email comes to your own inbox;
+- two projects linked to the test site `ghost6.inflozo.com`, **Harbour Notes** and **Field Notes**;
+- `harbour.jpg` and `lighthouse.jpg` uploaded through the app;
+- the planted project **Too big**, whose header logo is a planted 46 MB image;
+- the deployment id.
+
+Use a laptop at full width unless a step says otherwise. Steps 11–13 change the test site in Ghost Admin and put it back. The words in steps 9 and 10 follow Questions 4 and 3 as ruled.
+
+1. **URL:** `https://app.inflozo.com/sign-in`. **Screen:** Sign in.
+   - **Do:** sign out of your own account first, then sign in and open the link that arrives. **Type:** `<filled at Deploy>`.
+   - **See:** Projects, with Harbour Notes and Field Notes.
+2. **URL:** `https://app.inflozo.com/projects/<Harbour Notes' id>`. **Screen:** Editor.
+   - **Do:** press **Add section** and open **Headers**.
+   - **See:** two cards, **Rail** and **Centre Nav**, neither marked Pro.
+   - **Then do:** click **Rail**.
+   - **See:**
+     - a header with the test site's title, its first four menu items and **More**, plus **Sign in** and **Subscribe**;
+     - the right-hand panel showing an **Actions** group with two switches, **Nav items before More** (3 to 6) with **Fit to width** above it, **Search**, and **Dark mode toggle**.
+3. **URL:** the same page. **Screen:** Editor.
+   - **Do:** set **Nav items before More** to 3. Then turn **Fit to width** on.
+   - **See:** three items before More. With Fit to width on, the number greys out with a sentence saying why.
+4. **URL:** the same page. **Screen:** Editor.
+   - **Do:** in the panel's Data group, leave **Nav children** on *Authored in Inflozo*. Under **About**, press **Add child**.
+   - **Type:** `Team`, link `/team/`.
+   - **See:** About gets a small caret in the header.
+5. **URL:** the same page. **Screen:** Editor.
+   - **Do:** open the **Subscribe** card and choose its **Free** tab. Turn **Show** on; it reads "Upgrade" → Portal · Upgrade. Then in the top bar choose **View as → Free member**.
+   - **See:** the header shows **Account** and **Upgrade**. With **View as → Logged out** it shows **Sign in** and **Subscribe** again.
+6. **URL:** the same page. **Screen:** Editor.
+   - **Do:** in **Content → Logo** press **Choose** and pick the harbour.
+   - **Pick:** `harbour.jpg`.
+   - **See:** the header's logo is the harbour at the wordmark's height.
+7. **URL:** the same page. **Screen:** Editor.
+   - **Do:** set **Search** to *Button* and **Dark mode toggle** to *On*.
+   - **See:** a labelled Search button, and a sun-and-moon button beside it.
+8. **URL:** the same page. **Screen:** Editor.
+   - **Do:** with the header selected, press `]`, wait, then press `[`.
+   - **See:** Centre Nav fades in over about a fifth of a second, with the same menu, Team child, logo and buttons, and its menu centred on the page. `[` brings Rail back exactly as it was.
+   - **Tell me** whether you approve the fade (DW-214).
+9. **URL:** the same page, then `https://app.inflozo.com/projects/<Harbour Notes' id>/settings`. **Screen:** Editor, then Theme settings.
+   - **Do:** switch the canvas to **Dark**. On Rail set **Background** to *Surface*, press `]` for Centre Nav, then open Theme settings.
+   - **See:** "1 section carries a dark override (1 kept for another design)". Go back and press `[`: Rail is Surface again.
+10. **URL:** the same page. **Screen:** Deploy.
+    - **Do:** go back to Rail, then press **Deploy**, choose `ghost6.inflozo.com`, press **Run checks**, then **Ship it**. Open `https://ghost6.inflozo.com`.
+    - **See:**
+      - the harbour logo and the menu;
+      - **About** opens a drop-down holding **Team**;
+      - **Search** opens Ghost's own search;
+      - the sun-and-moon switches the page between dark and light;
+      - scrolling down, the header stays at the top and gets slimmer;
+      - narrowing the window to phone width turns the menu into a button that opens a drawer, and **Esc** closes it.
+11. **URL:** `https://ghost6.inflozo.com/ghost/#/settings/navigation`. **Screen:** Ghost Admin, Navigation.
+    - **Do:** add three items at the end and save.
+    - **Type:** `+Topics` (link `#`), `-Craft` (link `/tag/craft/`), `-Tooling` (link `/tag/tooling/`).
+    - **Then:** in the editor, set **Nav children** to *From Ghost navigation*.
+    - **See:** the panel lists Ghost's rows as read-only, marked `+ parent` and `- child`, under **Edit navigation in Ghost**, and the header shows a **Topics** drop-down.
+12. **URL:** the same. **Screen:** Deploy, then the live site.
+    - **Do:** **Run checks**, **Ship it**, then open `https://ghost6.inflozo.com`.
+    - **See:** **Topics** opens a drop-down holding **Craft** and **Tooling**, with no `+` or `-` anywhere.
+    - **Then:** remove the three items in Ghost Admin and set Nav children back to *Authored in Inflozo*.
+13. **URL:** `https://ghost6.inflozo.com/ghost/#/settings/design`. **Screen:** Ghost Admin, Design.
+    - **Do:** set **Color scheme** to *Dark* and save. Open `https://ghost6.inflozo.com`.
+    - **See:** the page is dark and the sun-and-moon button is gone.
+    - **Then:** set it back to *Auto*.
+14. **The hand test moved from Story 7.10** (R-195), word for word. It runs on Rail, the header from this story that shows its own logo:
+
+| # | URL | Screen | What to do | Dummy data | What you should see |
+|---|-----|--------|------------|------------|---------------------|
+| 1 | `https://app.inflozo.com/projects/<id>` | Editor | Click a header from this story that shows its own logo. In the right-hand panel's **Content** group find **Logo**; beside its name is a small ↗ button. Hover it, then click it. | — | The hover reads "Let your site's owner change Logo in Ghost". Clicking opens **Theme settings** with **Promote a control** already on Logo (that header): Label "Logo", Key `logo`, Group **Site wide**, and the box saying your site's owner will see "Logo", an empty picture slot, and that until they choose one the section shows its own picture. |
+| 2 | the same page | Theme settings | Press **Promote**. | — | A row **Logo · {the header} · Logo → logo · image**, with no "starts" — a picture setting starts empty in Ghost. |
+| 3 | `https://app.inflozo.com/projects/<id>` | Editor | Click the header again. | — | Logo shows the small grey **In Ghost** tag where the ↗ was, and the canvas still shows the header's own logo. |
+| 4 | `https://app.inflozo.com/projects/<id>/settings` | Theme settings | Delete **Logo** (it asks first), then go back to the editor and click the header. | — | Logo shows its ↗ button again. |
+
+15. **The hand test moved from Story 7.29** (R-309, R-195), word for word, on Rail:
+
+| # | URL | Screen | What to do | Dummy data | What you should see |
+|---|-----|--------|------------|------------|---------------------|
+| 1 | `https://app.inflozo.com/projects/<your project's id>` | Editor | Click a header from Story 9.1 that shows its own logo, and choose one of your uploaded images as its **Logo**. | any image you uploaded | The canvas shows your image at once. |
+| 2 | the same page | Deploy | Press **Deploy**, choose the test site `ghost6.inflozo.com`, press **Run checks**, then **Ship it**. Open the live site, right-click the logo and choose **Open image in new tab**. | — | Pre-flight passes, and **Theme compiled** shows a size under 45.0 MB. The new tab's address is on `ghost6.inflozo.com` and contains `/assets/images/`: the image travels inside your theme, not from Inflozo. |
+| 3 | `https://app.inflozo.com/projects/<Too big's id>` | Deploy | Open the planted project **Too big**, press **Deploy**, choose `ghost6.inflozo.com`, press **Run checks**. | — | Pre-flight stops on a red row: "Your theme is 46.0 MB, and a theme can be at most 45.0 MB." Under it: "These take the most room: Huge logo — 46.0 MB. Use smaller or fewer images, then run the checks again." **Fix in editor** sits on the row, and **Ship it** is greyed. |
+| 4 | the same | Editor | Press **Fix in editor**, remove the header's logo, then **Deploy** → **Run checks** again. | — | The editor opens on the page with that header. After the logo is gone, Pre-flight passes. |
+
+16. **The hand test moved from Story 8.4** (R-328, R-195), word for word, on Rail:
+
+| # | URL | Screen | What to do | Dummy data | What you should see |
+|---|-----|--------|------------|------------|---------------------|
+| 1 | `https://app.inflozo.com/projects/<your project's id>` | Editor | Click a header from Story 9.1 that shows its own logo, and choose an image you uploaded as its **Logo**. | any image you uploaded | The canvas shows your image. |
+| 2 | `https://app.inflozo.com/assets` | Assets | In a second tab, move the mouse over that image. Press its **⋯**, then **Delete**, then **Delete image**. | — | The window lists this project before you delete. The image then leaves the page. |
+| 3 | the editor's tab | Editor | Click back into the first tab. | — | The logo spot is empty. In the right-hand panel, **Logo** says "No image". |
+| 4 | the same page | Deploy | Press **Deploy**, choose `ghost6.inflozo.com`, and press **Run checks**. | — | Pre-flight stops on a red row: "An image your site uses was deleted from your library." **Fix in editor** sits on the row, and **Ship it** is greyed. |
+| 5 | the same page | Editor | Press **Fix in editor**. At **Logo** press **Choose** and pick another image, then press **Run checks** again. | another image you uploaded | The red row is gone. |
+
+17. **The hand test moved from Story 8.5** (R-331, R-195), word for word, on Rail in Harbour Notes and Field Notes:
+
+| # | URL | Screen | What to do | Dummy data | What you should see |
+|---|-----|--------|------------|------------|---------------------|
+| 1 | `https://app.inflozo.com/projects/<project A's id>`, then project B's | Editor | In two projects, click a header from Story 9.1 that shows its own logo, and choose the same uploaded image as its **Logo**. | `harbour.jpg` | Both canvases show the harbour. |
+| 2 | `https://app.inflozo.com/assets` | Assets | In another tab, click the harbour. Press **Replace file** and pick another image. | `lighthouse.jpg` | The details list both projects. The picture becomes the lighthouse. |
+| 3 | each editor's tab | Editor | Click back into each tab. | — | Both logos are the lighthouse. |
+| 4 | project A | Deploy | Press **Deploy**, choose `ghost6.inflozo.com`, then **Run checks** and **Ship it**. Open the live site. | — | The live site's logo is the lighthouse. |

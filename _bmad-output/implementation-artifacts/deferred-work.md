@@ -11766,3 +11766,24 @@ location: `apps/web/app/(app)/app/(authed)/projects/[id]/(editor)/editor.tsx` (t
 reason: no real project names an image yet, so no request is made today; telling "came back from another window" from "came back from the
   canvas" needs `document.hasFocus()` read after the window's `blur`, which the journey's synthetic events cannot show — worth building where
   a real logo makes the traffic real.
+
+## Deferred from: Story 9.1's Create (2026-12-10)
+
+### DW-442: the editor cannot see a colour-scheme pin set in Ghost, so the dark switch's pinned panel state is never drawn
+
+plain: The header's sun-and-moon button for visitors hides itself on your live site when you pin the colour scheme to Light
+  or Dark in Ghost. The editor's panel is drawn for both cases, but Inflozo never reads that Ghost setting, so the panel
+  always shows the switch as if your site were on Auto.
+status: open
+severity: low
+origin: Story 9.1's Create (2026-12-10), planning A1's Dark mode toggle row against `A1 Headers - Spec.md` §0·4 ("not drawn
+  at all when the site's colour scheme is pinned, with the reason in the panel"). Ghost's `color_scheme` is a theme setting the
+  site's owner changes in Ghost Admin after a ship; a Light + Dark project starts it on Auto (`SCHEME_START`), and nothing in
+  `apps/web` reads `custom_theme_settings`.
+owner: Story 9.4 (A1 — the owner gate), whose Create asks the owner (R-83) whether the panel reads the linked site's pin
+  through Ghost's Admin API (Ask First in Story 9.1's spec), or keeps the Auto state with the module's own rule (R-239).
+location: `apps/web/components/controls/sidebar.tsx` (the Dark mode toggle row) · `packages/section-runtime/src/custom-settings.ts`
+  (`SCHEME_START`) · `packages/library/modules/mode-toggle.js` (Story 9.1)
+reason: what a visitor sees is already right — the module draws nothing on a page whose body carries `scheme-light` or
+  `scheme-dark` (R-239) — and reading Ghost's Admin API from the editor is a new read with its own failure states, which is
+  not Story 9.1's to add unasked.
