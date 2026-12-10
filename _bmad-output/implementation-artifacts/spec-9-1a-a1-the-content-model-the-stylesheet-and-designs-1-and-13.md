@@ -303,6 +303,9 @@ Write the four behaviour modules the two designs declare beside them. Ship the w
 - **2026-12-10 (Review) — the phone bar and drawer follow the 390 frames.** At ≤767 with scripts on, the closed bar is the logo, Subscribe (`ctaLabelShort` where set) and the menu button; search is a "Search {site}" row after the items for every form, as A1-13's 390 frame draws it, where A1 spec §0 puts Bar's row at the drawer's head (the drawn frame decides, DW-111's rule); Sign in (Account for members) and Subscribe are the drawer's foot, in reading order so focus follows sight (the frames stack Subscribe first; WCAG 2.4.3); the toggle crosses into × and is named "Close menu"; the drawer slides in over 160 ms, at once under reduced motion. Rail's frames draw no search at all, so Rail's drawer is Centre Nav's, the nearest drawn. Every menu item is listed at ≤767, scripts on or off: the phone rule had lost to the fold's specificity. No script is unchanged.
 - **2026-12-10 (Review) — the menu partial marks the current page and leaves Ghost's second menu alone.** `aria-current="page"` rides `link_class`'s `nav-current` on both emitters (A1-13's accessibility frame), and the partial prints Ghost's own default markup when `isSecondary` is set — both majors' `navigation` helper runs one template for both menus (`helpers/navigation.js`, read in 6.58.0 and 5.130.6) — so A3's footers find Ghost's secondary menu as it was. Re-recorded on T1 at this Review (MEASUREMENTS §100).
 - **2026-12-10 (Review) — routine calls in the panel.** The P0·4 cards keep the titles "Sign in" and "Subscribe" where P0-4's frame says "Ghost action" and "Primary action" (R-170: one name per thing); the Actions group is P0·4a's bordered card; the selected tab carries View as's dot and "Not viewed" while View as shows another visitor. In a read-only editor a card's fold and tabs and a child's opener stay live and only the editing controls are disabled (R-192, EXPERIENCE.md). A drop-down holds eight children ("≤ 8 per parent"), Add greyed at the cap with "A dropdown holds eight links. Remove one to add another.", the pattern of the strip's own sentence.
+- **2026-12-10 (Deploy) — the plant links Harbour Notes alone.** The plant written at Dev linked Harbour Notes, Field Notes and Too big all to T1, which
+  one-project-per-site refuses (DW-69, `projects_linked_site_id_key`; run 1's 409). Harbour Notes is linked; Field Notes and Too big are not. Too big's Deploy in
+  step 15 moves the site on the picker's confirm, and Harbour Notes' Deploy in step 16 moves it back. A routine call, recorded under Verification's Deploy.
 - **2026-12-10 (Dev) — the Actions caption is not drawn.** A1-1's frame annotates its Actions group "Each is a P0·4 member-aware card. Both off is the old None…", a builder's note naming a primitive and a retired option; P0-4's own sidebar frame, the authority for the piece, draws the group with no caption.
 
 ## Design Notes
@@ -488,6 +491,58 @@ Every new check went red against the code before it, or a planted reversion, the
     - T1's Portal button and announcement visibility were switched for the walk's own steps, then put back and read back from Ghost.
   - Not run at this Review: the editor walk's steps 6–134. The story's surfaces are steps 1–5 and 135; the whole keyboard gate covered the rest locally.
 
+### Deploy — what ran (2026-12-10)
+
+**Deployment: `dpl_CsVJvsWF2ZweJXcagwbTjYcEN3LC`** (`a83c365f`), READY, target production, and what `app.inflozo.com` and `inflozo.com` both serve
+(Vercel's `GET v13/deployments/<host>` for each host, and `v6/deployments?target=production`; `VERCEL_TOKEN`, `VERCEL_TEAM_ID`, `VERCEL_PROJECT`, none printed).
+- The head of `main` before this commit, `d4bfd044` (the Review's last), changes no file under `apps/` or `packages/` since `a83c365f`: only this spec, the board
+  and two walks under `tools/probe/`. So this deployment serves every line of the story's app code. `https://app.inflozo.com/sign-in` 200, `https://inflozo.com/` 200.
+- **CI** (`GITHUB_TOKEN`, read only): run 48554694199 on `a83c365f` green: `check`, `rls` and `deploy`, and the Render matrix. Run 48565451317 on `d4bfd044` went red
+  in `check`'s `playwright install --with-deps chromium`, before any of our code ran. That runner's apt read only Microsoft's package list, not Ubuntu's mirror, so
+  seven font packages were "Unable to locate". The same image (`ubuntu26/20261207.23`) installed them on `a83c365f`'s run an hour earlier, after reading
+  `file:/etc/apt/apt-mirrors.txt`. It was a runner fault, not this story's. `deploy` was skipped, so production stayed on `a83c365f`. This commit's push runs CI
+  again over the same app code.
+- **Schema:** none. No file under `supabase/` changed since the baseline `315ea0df`, so there is no Schema phase (R-99) and no RLS run is owed.
+
+**The owner's test plant, on his in-session go, twice** (run 1 "Yes, plant it (RECOMMENDED)"; run 2 "Yes, run it again (RECOMMENDED)", asked with the fix below):
+- **Before the ask, read only:** production held 29 users and not `umngkmr+headers91a@gmail.com` (Auth Admin `GET /admin/users`; `SUPABASE_URL`, `SUPABASE_SECRET_KEY`).
+  T1 was at rest: `casper` active (`GET admin/themes/`, `GHOST6_STAFF_ACCESS_TOKEN`), with the navigation Essay · Notes · Inflozo (Content API `settings/`,
+  `GHOST6_CONTENT_API_KEY`). `harbour.jpg` and `lighthouse.jpg` were in `~/Downloads/inflozo-images/`.
+- **How:** a cut copy of `run-verify-editor.cjs` (steps 1–5 and 135, then `finally`; the Review's cut builder) built from this commit's walk into `tools/probe-debug/`
+  of a detached worktree at the deployed `a83c365f`. Its `node_modules` were hard-linked and `tools/probe/.env` symlinked. Run as
+  `STEP135_PLANT=umngkmr+headers91a@gmail.com T1_WRITES=1` on Node 24, with keys read in-process by name (`SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `VERCEL_TOKEN`,
+  `VERCEL_TEAM_ID`, `GHOST6_URL`, `GHOST6_ADMIN_API_KEY`, `GHOST6_CONTENT_API_KEY`, `GHOST6_STAFF_ACCESS_TOKEN`). The cut is not committed.
+- **Run 1: 2 FAIL, 47 PASS, and both FAILs were the plant's own, written at Dev and never run before.**
+  - Steps 1–5 and 135's editor half passed. The plant stopped at "a row was not set (HTTP 409)": it linked Harbour Notes, Field Notes and Too big all to T1's one
+    site, and `projects_linked_site_id_key` (`20260911100000_sweep_constraints.sql`) holds one project per site (DW-69).
+  - Its `finally` closed the browser before disconnecting T1 through it, so the account went with T1 still connected. Deleting the account cascaded the site
+    row, and `site_credentials_drop_vault_secrets` dropped its Vault secrets. Read back: no site row without its user.
+  - It also emptied the pictures' folder one level deep, while every picture is a folder of renditions, so 8 files were left under the deleted account's id.
+    They were found by listing `assets` against production's user ids, deleted (8 × 200), and read back: no folder without its user.
+  - Nothing was written to T1.
+- **The walk, fixed** (this commit):
+  - The plant links Harbour Notes alone; Field Notes and Too big are unlinked, and its check demands exactly that.
+  - The step's `finally` closes its browsers last.
+  - A failed plant's pictures are emptied through a walk down every folder (`tree135`), which the leftover count reads too. Run 1's eight files are its control.
+- **Run 2: 0 FAIL, 48 PASS**, ended about 7:56 PM his time. `umngkmr+headers91a@gmail.com` (Pro) holds:
+  - T1 connected, with its staff token stored and its Backup confirmed;
+  - **Harbour Notes** `9a476159-e5f2-4d3b-81cc-7dbb59e7ecef`, linked to T1;
+  - **Field Notes** `4fa1c78c-59e0-443e-83ff-5b6dedff6b49`, not linked;
+  - **Too big** `47378b75-8351-4582-a57f-d5f62405d8ee`, not linked, its Rail's Logo the 46 MiB "Huge logo" row, named through the app's own `/sync` (200, applied);
+  - `harbour.jpg` and `lighthouse.jpg`, uploaded through Assets.
+
+  Nothing was uploaded to T1. The walk's own accounts were deleted, and the counts went from 29 to 30 users and from 22 to 25 projects (only the plant's kept).
+- **The owner's test text, routine calls made at Deploy:**
+  - "Before you start" names the plant and the Switch that one-project-per-site asks for in steps 15 and 16.
+  - Step 13's address is `#/settings/design/edit`, the Theme tab, where Ghost 6 shows Color scheme (Story 7.35's step; `#/settings/design` is the settings list).
+  - Step 16 names `lighthouse.jpg` as the image deleted. Step 17's Replace with `lighthouse.jpg` is otherwise refused as "already in your library"
+    (`upload-queue.ts:320`, `ASSET_WORDS.alreadyAs`), because the plant uploads it.
+  - Step 17 adds Rail to Field Notes first. The moved tables are unchanged apart from their addresses.
+- **Owed after the owner's test, on his go:**
+  - T1 back on `casper`, with every `inflozo-*` theme his ships leave deleted and read back;
+  - T1's navigation as found (Essay · Notes · Inflozo; the test's own step 13 removes About and Archive) and Color scheme on Auto;
+  - the account deleted through the Auth Admin API, its `assets` folder emptied first, every level (AD-32).
+
 ## Questions for the owner
 
 Questions 1–6 were ruled option 1 by the owner on 2026-12-10 at the Create, in his words *"1, 1, 1, 1, 1, 1 - All option 1 for all 6 ques"*; Questions 7 and 8 were asked and ruled at Dev, and 9 and 10 at Review. The spec builds each ruling.
@@ -626,52 +681,54 @@ Rail and Centre Nav are the first pair where you can do this.
 
 ## Owner's manual test
 
-**Before you start.** Deploy fills in this paragraph:
-- the planted test account `<filled at Deploy>`, whose sign-in email comes to your own inbox;
-- two projects linked to the test site `ghost6.inflozo.com`, **Harbour Notes** and **Field Notes**;
-- `harbour.jpg` and `lighthouse.jpg` uploaded through the app;
-- the planted project **Too big**, whose header logo is a planted 46 MB image;
-- the deployment id.
+**Before you start.** Deploy made this on your go (2026-12-10, about 7:56 PM your time). The story is live at `https://app.inflozo.com` (`dpl_CsVJvsWF2ZweJXcagwbTjYcEN3LC`).
+- the test account `umngkmr+headers91a@gmail.com` (on Pro), whose sign-in email comes to your own inbox. It is connected to the test site `ghost6.inflozo.com`, with its Staff Access Token stored and its backup confirmed;
+- **Harbour Notes** (Light + Dark), linked to `ghost6.inflozo.com`: `https://app.inflozo.com/projects/9a476159-e5f2-4d3b-81cc-7dbb59e7ecef`;
+- **Field Notes**, not linked to a site: `https://app.inflozo.com/projects/4fa1c78c-59e0-443e-83ff-5b6dedff6b49`;
+- `harbour.jpg` and `lighthouse.jpg`, uploaded through the app (the same files are in `~/Downloads/inflozo-images/` on this computer);
+- **Too big**, not linked to a site, whose Rail's logo is a planted 46 MB image named "Huge logo": `https://app.inflozo.com/projects/47378b75-8351-4582-a57f-d5f62405d8ee`.
+
+**A site belongs to one project at a time** (DW-69). So when Too big's Deploy (step 15) and Harbour Notes' next Deploy (step 16) choose `ghost6.inflozo.com`, Inflozo first asks "Switch to ghost6.inflozo.com?", saying the site is the other project's now. Press **Switch** each time.
 
 **One change to the test site first** (found at Review: `ghost6.inflozo.com`'s menu is only Essay, Notes and Inflozo, too short for More, and it has no About). Open `https://ghost6.inflozo.com/ghost/#/settings/navigation` (Ghost Admin, Navigation), add two items at the end — `About` (link `/about/`) and `Archive` (link `/tag/craft/`) — and save. Step 13 takes them out again.
 
 Use a laptop at full width unless a step says otherwise. Steps 11–13 change the test site in Ghost Admin and put it back. The words in step 9 are R-344's, and step 10's sun-and-moon follows R-343.
 
 1. **URL:** `https://app.inflozo.com/sign-in`. **Screen:** Sign in.
-   - **Do:** sign out of your own account first, then sign in and open the link that arrives. **Type:** `<filled at Deploy>`.
-   - **See:** Projects, with Harbour Notes and Field Notes.
-2. **URL:** `https://app.inflozo.com/projects/<Harbour Notes' id>`. **Screen:** Editor.
+   - **Do:** sign out of your own account first, then sign in and open the link that arrives. **Type:** `umngkmr+headers91a@gmail.com`.
+   - **See:** Projects, with Harbour Notes, Field Notes and Too big.
+2. **URL:** `https://app.inflozo.com/projects/9a476159-e5f2-4d3b-81cc-7dbb59e7ecef`. **Screen:** Editor.
    - **Do:** press **Add section** and open **Headers**.
    - **See:** two cards, **Rail** and **Centre Nav**, neither marked Pro.
    - **Then do:** click **Rail**.
    - **See:**
      - a header with the test site's title, its first four menu items (Essay, Notes, Inflozo, About) and **More** holding Archive, plus **Sign in** and **Subscribe**;
      - the right-hand panel showing an **Actions** group with two switches, **Nav items before More** (3 to 6) with **Fit to width** above it, **Search**, and **Dark mode toggle**.
-3. **URL:** the same page. **Screen:** Editor.
+3. **URL:** `https://app.inflozo.com/projects/9a476159-e5f2-4d3b-81cc-7dbb59e7ecef`. **Screen:** Editor.
    - **Do:** set **Nav items before More** to 3. Then turn **Fit to width** on.
    - **See:** three items before More. With Fit to width on, the number greys out with a sentence saying why.
-4. **URL:** the same page. **Screen:** Editor.
+4. **URL:** `https://app.inflozo.com/projects/9a476159-e5f2-4d3b-81cc-7dbb59e7ecef`. **Screen:** Editor.
    - **Do:** in the panel's Data group, leave **Nav children** on *Authored in Inflozo*. Under **About**, press **Add child**.
    - **Type:** `Team`, link `/team/`.
    - **See:** About gets a small caret in the header.
-5. **URL:** the same page. **Screen:** Editor.
+5. **URL:** `https://app.inflozo.com/projects/9a476159-e5f2-4d3b-81cc-7dbb59e7ecef`. **Screen:** Editor.
    - **Do:** open the **Subscribe** card and choose its **Free** tab. Turn **Show** on; it reads "Upgrade" → Portal · Upgrade. Then in the top bar choose **View as → Free member**.
    - **See:** the header shows **Account** and **Upgrade**. With **View as → Logged out** it shows **Sign in** and **Subscribe** again.
-6. **URL:** the same page. **Screen:** Editor.
+6. **URL:** `https://app.inflozo.com/projects/9a476159-e5f2-4d3b-81cc-7dbb59e7ecef`. **Screen:** Editor.
    - **Do:** in **Content → Logo** press **Choose** and pick the harbour.
    - **Pick:** `harbour.jpg`.
    - **See:** the header's logo is the harbour at the wordmark's height.
-7. **URL:** the same page. **Screen:** Editor.
+7. **URL:** `https://app.inflozo.com/projects/9a476159-e5f2-4d3b-81cc-7dbb59e7ecef`. **Screen:** Editor.
    - **Do:** set **Search** to *Button* and **Dark mode toggle** to *On*.
    - **See:** a labelled Search button, and a sun-and-moon button beside it.
-8. **URL:** the same page. **Screen:** Editor.
+8. **URL:** `https://app.inflozo.com/projects/9a476159-e5f2-4d3b-81cc-7dbb59e7ecef`. **Screen:** Editor.
    - **Do:** with the header selected, press `]`, wait, then press `[`.
    - **See:** Centre Nav fades in over about a fifth of a second, with the same menu, Team child, logo and buttons, and its menu centred on the page. `[` brings Rail back exactly as it was.
    - **Tell me** whether you approve the fade (DW-214).
-9. **URL:** the same page, then `https://app.inflozo.com/projects/<Harbour Notes' id>/settings`. **Screen:** Editor, then Theme settings.
+9. **URL:** `https://app.inflozo.com/projects/9a476159-e5f2-4d3b-81cc-7dbb59e7ecef`, then `https://app.inflozo.com/projects/9a476159-e5f2-4d3b-81cc-7dbb59e7ecef/settings`. **Screen:** Editor, then Theme settings.
    - **Do:** switch the canvas to **Dark**. On Rail set **Background** to *Surface*, press `]` for Centre Nav, then open Theme settings.
    - **See:** "1 section carries a dark override (1 kept for another design)". Go back and press `[`: Rail is Surface again.
-10. **URL:** the same page. **Screen:** Deploy.
+10. **URL:** `https://app.inflozo.com/projects/9a476159-e5f2-4d3b-81cc-7dbb59e7ecef`. **Screen:** Deploy.
     - **Do:** go back to Rail, then press **Deploy**, choose `ghost6.inflozo.com`, press **Run checks**, then **Ship it**. Open `https://ghost6.inflozo.com`.
     - **See:**
       - the harbour logo and the menu;
@@ -685,11 +742,11 @@ Use a laptop at full width unless a step says otherwise. Steps 11–13 change th
     - **Type:** `+Topics` (link `#`), `-Craft` (link `/tag/craft/`), `-Tooling` (link `/tag/tooling/`).
     - **Then:** in the editor, set **Nav children** to *From Ghost navigation*.
     - **See:** the panel lists Ghost's rows as read-only, marked `+ parent` and `- child`, under **Edit navigation in Ghost**, and the header shows a **Topics** drop-down.
-12. **URL:** the same. **Screen:** Deploy, then the live site.
+12. **URL:** `https://app.inflozo.com/projects/9a476159-e5f2-4d3b-81cc-7dbb59e7ecef`. **Screen:** Deploy, then the live site.
     - **Do:** **Run checks**, **Ship it**, then open `https://ghost6.inflozo.com`.
     - **See:** **Topics** opens a drop-down holding **Craft** and **Tooling**, with no `+` or `-` anywhere.
     - **Then:** remove the three items in Ghost Admin and set Nav children back to *Authored in Inflozo*.
-13. **URL:** `https://ghost6.inflozo.com/ghost/#/settings/design`. **Screen:** Ghost Admin, Design.
+13. **URL:** `https://ghost6.inflozo.com/ghost/#/settings/design/edit`. **Screen:** Ghost's design settings, the **Theme** tab.
     - **Do:** set **Color scheme** to *Dark* and save. Open `https://ghost6.inflozo.com`.
     - **See:** the page is dark and the sun-and-moon button is gone.
     - **Then:** set it back to *Auto*, and in `https://ghost6.inflozo.com/ghost/#/settings/navigation` remove **About** and **Archive** (added before step 1) and save.
@@ -697,35 +754,35 @@ Use a laptop at full width unless a step says otherwise. Steps 11–13 change th
 
 | # | URL | Screen | What to do | Dummy data | What you should see |
 |---|-----|--------|------------|------------|---------------------|
-| 1 | `https://app.inflozo.com/projects/<id>` | Editor | Click a header from this story that shows its own logo. In the right-hand panel's **Content** group find **Logo**; beside its name is a small ↗ button. Hover it, then click it. | — | The hover reads "Let your site's owner change Logo in Ghost". Clicking opens **Theme settings** with **Promote a control** already on Logo (that header): Label "Logo", Key `logo`, Group **Site wide**, and the box saying your site's owner will see "Logo", an empty picture slot, and that until they choose one the section shows its own picture. |
+| 1 | `https://app.inflozo.com/projects/9a476159-e5f2-4d3b-81cc-7dbb59e7ecef` | Editor | Click a header from this story that shows its own logo. In the right-hand panel's **Content** group find **Logo**; beside its name is a small ↗ button. Hover it, then click it. | — | The hover reads "Let your site's owner change Logo in Ghost". Clicking opens **Theme settings** with **Promote a control** already on Logo (that header): Label "Logo", Key `logo`, Group **Site wide**, and the box saying your site's owner will see "Logo", an empty picture slot, and that until they choose one the section shows its own picture. |
 | 2 | the same page | Theme settings | Press **Promote**. | — | A row **Logo · {the header} · Logo → logo · image**, with no "starts" — a picture setting starts empty in Ghost. |
-| 3 | `https://app.inflozo.com/projects/<id>` | Editor | Click the header again. | — | Logo shows the small grey **In Ghost** tag where the ↗ was, and the canvas still shows the header's own logo. |
-| 4 | `https://app.inflozo.com/projects/<id>/settings` | Theme settings | Delete **Logo** (it asks first), then go back to the editor and click the header. | — | Logo shows its ↗ button again. |
+| 3 | `https://app.inflozo.com/projects/9a476159-e5f2-4d3b-81cc-7dbb59e7ecef` | Editor | Click the header again. | — | Logo shows the small grey **In Ghost** tag where the ↗ was, and the canvas still shows the header's own logo. |
+| 4 | `https://app.inflozo.com/projects/9a476159-e5f2-4d3b-81cc-7dbb59e7ecef/settings` | Theme settings | Delete **Logo** (it asks first), then go back to the editor and click the header. | — | Logo shows its ↗ button again. |
 
-15. **The hand test moved from Story 7.29** (R-309, R-195), word for word, on Rail:
+15. **The hand test moved from Story 7.29** (R-309, R-195), word for word, on Rail. "Your project" is Harbour Notes. In row 3, choosing `ghost6.inflozo.com` asks to move it from Harbour Notes: press **Switch**.
 
 | # | URL | Screen | What to do | Dummy data | What you should see |
 |---|-----|--------|------------|------------|---------------------|
-| 1 | `https://app.inflozo.com/projects/<your project's id>` | Editor | Click a header from Story 9.1 that shows its own logo, and choose one of your uploaded images as its **Logo**. | any image you uploaded | The canvas shows your image at once. |
+| 1 | `https://app.inflozo.com/projects/9a476159-e5f2-4d3b-81cc-7dbb59e7ecef` | Editor | Click a header from Story 9.1 that shows its own logo, and choose one of your uploaded images as its **Logo**. | any image you uploaded | The canvas shows your image at once. |
 | 2 | the same page | Deploy | Press **Deploy**, choose the test site `ghost6.inflozo.com`, press **Run checks**, then **Ship it**. Open the live site, right-click the logo and choose **Open image in new tab**. | — | Pre-flight passes, and **Theme compiled** shows a size under 45.0 MB. The new tab's address is on `ghost6.inflozo.com` and contains `/assets/images/`: the image travels inside your theme, not from Inflozo. |
-| 3 | `https://app.inflozo.com/projects/<Too big's id>` | Deploy | Open the planted project **Too big**, press **Deploy**, choose `ghost6.inflozo.com`, press **Run checks**. | — | Pre-flight stops on a red row: "Your theme is 46.0 MB, and a theme can be at most 45.0 MB." Under it: "These take the most room: Huge logo — 46.0 MB. Use smaller or fewer images, then run the checks again." **Fix in editor** sits on the row, and **Ship it** is greyed. |
+| 3 | `https://app.inflozo.com/projects/47378b75-8351-4582-a57f-d5f62405d8ee` | Deploy | Open the planted project **Too big**, press **Deploy**, choose `ghost6.inflozo.com`, press **Run checks**. | — | Pre-flight stops on a red row: "Your theme is 46.0 MB, and a theme can be at most 45.0 MB." Under it: "These take the most room: Huge logo — 46.0 MB. Use smaller or fewer images, then run the checks again." **Fix in editor** sits on the row, and **Ship it** is greyed. |
 | 4 | the same | Editor | Press **Fix in editor**, remove the header's logo, then **Deploy** → **Run checks** again. | — | The editor opens on the page with that header. After the logo is gone, Pre-flight passes. |
 
-16. **The hand test moved from Story 8.4** (R-328, R-195), word for word, on Rail:
+16. **The hand test moved from Story 8.4** (R-328, R-195), word for word, on Rail. "Your project" is Harbour Notes. **In row 1 choose `lighthouse.jpg`** (that is the image you delete in row 2), and in row 5 pick `harbour.jpg`: step 17 replaces the harbour with `lighthouse.jpg` from your computer, and Inflozo refuses a replacement that is already in your library. In row 4, choosing `ghost6.inflozo.com` asks to move it back from Too big: press **Switch**.
 
 | # | URL | Screen | What to do | Dummy data | What you should see |
 |---|-----|--------|------------|------------|---------------------|
-| 1 | `https://app.inflozo.com/projects/<your project's id>` | Editor | Click a header from Story 9.1 that shows its own logo, and choose an image you uploaded as its **Logo**. | any image you uploaded | The canvas shows your image. |
+| 1 | `https://app.inflozo.com/projects/9a476159-e5f2-4d3b-81cc-7dbb59e7ecef` | Editor | Click a header from Story 9.1 that shows its own logo, and choose an image you uploaded as its **Logo**. | any image you uploaded | The canvas shows your image. |
 | 2 | `https://app.inflozo.com/assets` | Assets | In a second tab, move the mouse over that image. Press its **⋯**, then **Delete**, then **Delete image**. | — | The window lists this project before you delete. The image then leaves the page. |
 | 3 | the editor's tab | Editor | Click back into the first tab. | — | The logo spot is empty. In the right-hand panel, **Logo** says "No image". |
 | 4 | the same page | Deploy | Press **Deploy**, choose `ghost6.inflozo.com`, and press **Run checks**. | — | Pre-flight stops on a red row: "An image your site uses was deleted from your library." **Fix in editor** sits on the row, and **Ship it** is greyed. |
 | 5 | the same page | Editor | Press **Fix in editor**. At **Logo** press **Choose** and pick another image, then press **Run checks** again. | another image you uploaded | The red row is gone. |
 
-17. **The hand test moved from Story 8.5** (R-331, R-195), word for word, on Rail in Harbour Notes and Field Notes:
+17. **The hand test moved from Story 8.5** (R-331, R-195), word for word, on Rail in Harbour Notes (project A) and Field Notes (project B). Field Notes has no header yet: first press **Add section** there, open **Headers** and click **Rail**.
 
 | # | URL | Screen | What to do | Dummy data | What you should see |
 |---|-----|--------|------------|------------|---------------------|
-| 1 | `https://app.inflozo.com/projects/<project A's id>`, then project B's | Editor | In two projects, click a header from Story 9.1 that shows its own logo, and choose the same uploaded image as its **Logo**. | `harbour.jpg` | Both canvases show the harbour. |
+| 1 | `https://app.inflozo.com/projects/9a476159-e5f2-4d3b-81cc-7dbb59e7ecef`, then `https://app.inflozo.com/projects/4fa1c78c-59e0-443e-83ff-5b6dedff6b49` | Editor | In two projects, click a header from Story 9.1 that shows its own logo, and choose the same uploaded image as its **Logo**. | `harbour.jpg` | Both canvases show the harbour. |
 | 2 | `https://app.inflozo.com/assets` | Assets | In another tab, click the harbour. Press **Replace file** and pick another image. | `lighthouse.jpg` | The details list both projects. The picture becomes the lighthouse. |
 | 3 | each editor's tab | Editor | Click back into each tab. | — | Both logos are the lighthouse. |
-| 4 | project A | Deploy | Press **Deploy**, choose `ghost6.inflozo.com`, then **Run checks** and **Ship it**. Open the live site. | — | The live site's logo is the lighthouse. |
+| 4 | `https://app.inflozo.com/projects/9a476159-e5f2-4d3b-81cc-7dbb59e7ecef` (project A) | Deploy | Press **Deploy**, choose `ghost6.inflozo.com`, then **Run checks** and **Ship it**. Open the live site. | — | The live site's logo is the lighthouse. |

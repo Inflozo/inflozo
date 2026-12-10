@@ -53,9 +53,9 @@
 //   (Story 9.1a) step 135 runs on account A with no T1 write: A1's headers in the editor, every new control and panel piece;
 //                   its T1 half, under T1_WRITES=1, ships A's "Pilot sections" to T1, reads Rail there and puts T1 back
 //   STEP135_PLANT=<email> T1_WRITES=1 …   # Story 9.1a: step 135 as Deploy's plant, in a cut copy (steps 1–5 and 135): a NEW
-//                   address made Pro — T1 connected, its Staff Access Token stored and Backup confirmed; Harbour Notes and Field
-//                   Notes linked; harbour.jpg and lighthouse.jpg uploaded; Too big linked, its Rail's Logo a planted 46 MiB
-//                   "Huge logo" row. NOTHING is uploaded to T1
+//                   address made Pro — T1 connected, its Staff Access Token stored and Backup confirmed; Harbour Notes linked
+//                   (one project per site, DW-69), Field Notes bare; harbour.jpg and lighthouse.jpg uploaded; Too big unlinked, its
+//                   Rail's Logo a planted 46 MiB "Huge logo" row. NOTHING is uploaded to T1
 //   STEP124_PLANT=<a email>,<b email> T1_WRITES=1 …   # Story 7.24: step 124 as Deploy's plant, in a cut copy (steps 1–5 and 124):
 //                   two NEW addresses — A's "Name test" shipped Deploy only (`inflozo-name-test` on T1, unused); B's "Name test" linked
 //                   to T1, nothing shipped, its staff token stored through Manage keys and its Backup confirmed — B's Destination
@@ -22239,10 +22239,12 @@ async function main() {
          removed and T1 disconnected. A and its rows go with the walk's own `finally`.
          `STEP135_PLANT=<email>` (with `T1_WRITES=1`, in a cut copy of steps 1–5 and this one) is Deploy's plant for the owner's test
          instead, and uploads NOTHING to T1: a NEW address made Pro, T1 connected through the wizard with its staff token stored and its
-         Backup confirmed; Harbour Notes (Light + Dark) and Field Notes, bare and linked; harbour.jpg and lighthouse.jpg uploaded through
-         Assets from ~/Downloads/inflozo-images; and Too big, seeded and linked, its Rail's Logo a planted "Huge logo" row of 46 MiB
-         with no bytes stored (R-311's guard weighs the row, before any download), named through the app's own save. Keys are read
-         in-process by NAME and scrubbed; never printed, and no address is but the plant's. */
+         Backup confirmed; Harbour Notes (Light + Dark) and Field Notes, bare, with ONLY Harbour Notes linked — a site has one project
+         (DW-69, `projects_linked_site_id_key`; the Deploy's first run met its 409 linking a second); harbour.jpg and lighthouse.jpg
+         uploaded through Assets from ~/Downloads/inflozo-images; and Too big, seeded and NOT linked (its Deploy moves T1 from Harbour
+         Notes on the picker's confirm), its Rail's Logo a planted "Huge logo" row of 46 MiB with no bytes stored (R-311's guard weighs
+         the row, before any download), named through the app's own save. Keys are read in-process by NAME and scrubbed; never
+         printed, and no address is but the plant's. */
       const imp135 = (f) => import(require('node:url').pathToFileURL(path.join(REPO, f)).href)
       const [DEP135, CR135, PR135, AR135, FID135, SP135, PJ135, JR135] = await Promise.all([
         imp135('apps/web/lib/deploy.ts'), imp135('apps/web/lib/connect-rule.ts'), imp135('apps/web/lib/probe-rule.ts'),
@@ -22296,6 +22298,21 @@ async function main() {
       const storage135 = { apikey: SECRET, Authorization: `Bearer ${SECRET}` }
       const listed135 = (bucket, prefix) => fetch(`${SB}/storage/v1/object/list/${bucket}`, { method: 'POST', headers: { ...storage135, 'Content-Type': 'application/json' }, body: JSON.stringify({ prefix, limit: 100, offset: 0 }) })
         .then((r) => r.json()).then((l) => (Array.isArray(l) ? l.filter((o) => typeof o?.name === 'string' && o.id !== null) : null)).catch(() => null)   // null: unread, which is not "none left"
+      /** every FILE under a prefix, folders walked down; null when any level is unread */
+      const tree135 = async (bucket, prefix) => {
+        const level = await fetch(`${SB}/storage/v1/object/list/${bucket}`, { method: 'POST', headers: { ...storage135, 'Content-Type': 'application/json' }, body: JSON.stringify({ prefix, limit: 1000, offset: 0 }) })
+          .then((r) => r.json()).catch(() => null)
+        if (!Array.isArray(level)) return null
+        const out = []
+        for (const o of level) {
+          if (typeof o?.name !== 'string') continue
+          if (o.id !== null) { out.push(`${prefix}/${o.name}`); continue }
+          const below = await tree135(bucket, `${prefix}/${o.name}`)
+          if (below === null) return null
+          out.push(...below)
+        }
+        return out
+      }
       const removeObject135 = (bucket, key) => fetch(`${SB}/storage/v1/object/${bucket}/${key}`, { method: 'DELETE', headers: storage135 }).then((r) => r.status).catch(() => 0)
 
       /** T1 connected through the wizard as the account `pg` is signed in as (step 134's way): its site, Backup confirmed and the staff
@@ -22430,17 +22447,17 @@ async function main() {
           await U135.pg.locator('#asset-files').setInputFiles(PHOTOS135.map((f) => path.join(FILES135, f)))
           const photos = await until135(async () => (await call('/rest/v1', `/assets?user_id=eq.${U135.id}&select=id,display_name`)).body, (rows) => Array.isArray(rows) && PHOTOS135.every((f) => rows.some((r) => r.display_name === f)), 180000)
 
-          // Harbour Notes (Light + Dark, the column's default) and Field Notes, bare as `createProject` makes them, and linked
-          const bare = async (name) => {
-            const r = await call('/rest/v1', '/projects', { method: 'POST', body: JSON.stringify({ user_id: U135.id, name, slug: PJ135.slugify(name), style_pack: SP135.defaultStylePack(), linked_site_id: site }) })
+          // Harbour Notes (Light + Dark, the column's default) and Field Notes, bare as `createProject` makes them; Harbour Notes
+          // alone linked, since a site has one project (DW-69)
+          const bare = async (name, linked) => {
+            const r = await call('/rest/v1', '/projects', { method: 'POST', body: JSON.stringify({ user_id: U135.id, name, slug: PJ135.slugify(name), style_pack: SP135.defaultStylePack(), linked_site_id: linked }) })
             return r.status === 201 ? r.body[0]?.id ?? null : null
           }
-          const harbour = await bare('Harbour Notes')
-          const field = await bare('Field Notes')
-          // Too big: the seed's Rail, linked, its Logo the planted 46 MiB row — no bytes stored, as R-311's guard weighs the row
+          const harbour = await bare('Harbour Notes', site)
+          const field = await bare('Field Notes', null)
+          // Too big: the seed's Rail, unlinked, its Logo the planted 46 MiB row — no bytes stored, as R-311's guard weighs the row
           const tooBig = (await seed({ email: PLANT135, name: 'Too big' }))?.id ?? null
           if (tooBig === null) throw new Error('step 135: "Too big" was not seeded')
-          await patch135(`/projects?id=eq.${tooBig}`, { linked_site_id: site })
           const object = `${U135.id}/huge-logo`
           const huge = await call('/rest/v1', '/assets', { method: 'POST', body: JSON.stringify({ user_id: U135.id, path: object, display_name: 'Huge logo', bytes: 46 * 1024 * 1024, stored_bytes: 1, mime: 'image/webp', w: 1, h: 1, hash: require('node:crypto').createHash('sha256').update(`huge-logo-${stamp}`).digest('hex'), renditions: { original: object } }) })
           const hugeId = huge.status === 201 ? huge.body[0]?.id ?? null : null
@@ -22458,15 +22475,15 @@ async function main() {
           const logo = (await row135(`/project_templates?project_id=eq.${tooBig}&template_key=eq.site&select=doc`))?.doc?.instances.find((i) => i.designId === 'a1/1')?.content?.logo ?? null
           const projects = (await call('/rest/v1', `/projects?user_id=eq.${U135.id}&select=id,name,linked_site_id,dark_enabled&order=name`)).body
           const named = Array.isArray(projects) ? projects.map((p) => `${p.name}${p.linked_site_id === site ? '' : ' (not linked)'}${p.dark_enabled ? ' · Light + Dark' : ''}`) : null
-          const ok = check('step 135 — PLANT: Pro, T1 connected with its staff token stored and Backup confirmed; Harbour Notes, Field Notes and Too big linked to it; harbour.jpg and lighthouse.jpg in Assets; Too big\'s Rail naming the 46 MiB "Huge logo" through the app\'s own save',
-            token && harbour !== null && field !== null && Array.isArray(projects) && projects.length === 3 && projects.every((p) => p.linked_site_id === site) && projects.find((p) => p.name === 'Harbour Notes')?.dark_enabled === true &&
+          const ok = check('step 135 — PLANT: Pro, T1 connected with its staff token stored and Backup confirmed; Harbour Notes linked to it, Field Notes and Too big not (one project per site, DW-69); harbour.jpg and lighthouse.jpg in Assets; Too big\'s Rail naming the 46 MiB "Huge logo" through the app\'s own save',
+            token && harbour !== null && field !== null && Array.isArray(projects) && projects.length === 3 && projects.every((p) => p.linked_site_id === (p.id === harbour ? site : null)) && projects.find((p) => p.name === 'Harbour Notes')?.dark_enabled === true &&
               Array.isArray(photos) && PHOTOS135.every((f) => photos.some((r) => r.display_name === f)) && saved.status === 200 && saved.applied && logo === hugeId,
             JSON.stringify({ token, projects: named, photos: Array.isArray(photos) ? photos.map((r) => r.display_name) : null, saved, logo: logo === hugeId }))
           if (!ok) throw new Error('step 135: the plant did not hold')
           planted135 = true
           plantKept.users += 1
           plantKept.projects += 3
-          note('step 135 — PLANT for the owner\'s test', `${PLANT135} (Pro) · Harbour Notes ${at(`/projects/${harbour}`)} · Field Notes ${at(`/projects/${field}`)} · Too big ${at(`/projects/${tooBig}`)} · all linked to ${ORIGIN135}, its Staff Access Token stored and Backup confirmed · harbour.jpg and lighthouse.jpg in Assets · NOTHING uploaded to T1`)
+          note('step 135 — PLANT for the owner\'s test', `${PLANT135} (Pro) · Harbour Notes ${at(`/projects/${harbour}`)} · Field Notes ${at(`/projects/${field}`)} · Too big ${at(`/projects/${tooBig}`)} · Harbour Notes alone linked to ${ORIGIN135}, its Staff Access Token stored and Backup confirmed · harbour.jpg and lighthouse.jpg in Assets · NOTHING uploaded to T1`)
           throw STOP135
         }
 
@@ -22600,8 +22617,11 @@ async function main() {
       } catch (e) {
         if (e !== STOP135) check('step 135 — the T1 half ran to its end', false, said135(e))
       } finally {
-        for (const ctx of ctxs135) await ctx.close().catch(() => {})
+        // the contexts close LAST: a failed plant disconnects T1 through its own page, which lives in one (the Deploy's first run
+        // closed it first, so T1 stayed connected until the account's delete cascaded)
+        const close135 = async () => { for (const ctx of ctxs135) await ctx.close().catch(() => {}) }
         if (planted135) {
+          await close135()
           note('step 135 — the plant is left in place', `${PLANT135} keeps T1's site record, its three projects and its pictures; T1 was not written to; the owner's test ships and puts T1 back, and the account goes at Done, its folder emptied first, on his go`)
         } else {
           if (!PLANT135) await until135(() => moving135(P), (m) => !m, 330000)
@@ -22618,8 +22638,10 @@ async function main() {
           if (U135.id !== null && U135.site !== null) for (const o of (await listed135('site-snapshots', `${U135.id}/${U135.site}`)) ?? []) await removeObject135('site-snapshots', `${U135.id}/${U135.site}/${o.name}`)
           for (const prefix of prefixes) for (const o of (await listed135(DEP135.ARTIFACT_BUCKET, prefix)) ?? []) await removeObject135(DEP135.ARTIFACT_BUCKET, `${prefix}/${o.name}`)
           if (PLANT135 && U135.id !== null) {
-            // a failed plant's pictures: the folder emptied before its account goes (a cascade removes no bytes, AD-32)
-            for (const o of (await listed135('assets', U135.id)) ?? []) await removeObject135('assets', `${U135.id}/${o.name}`)
+            // a failed plant's pictures: the folder emptied before its account goes (a cascade removes no bytes, AD-32). Every
+            // picture is a FOLDER of renditions (`<user>/<asset>/<w>.webp`), so the walk goes down — the Deploy's first run listed
+            // one level, found no file and left eight
+            for (const key of (await tree135('assets', U135.id)) ?? []) await removeObject135('assets', key)
           }
           const siteRow = U135.site === null ? null : await row135(`/sites?id=eq.${U135.site}&select=disconnected_at`).catch(() => null)
           if (siteRow !== null && siteRow.disconnected_at === null && U135.pg !== null) {
@@ -22631,7 +22653,9 @@ async function main() {
               }
             } catch {}
           }
-          const listings = await Promise.all([...(U135.id === null || U135.site === null ? [] : [listed135('site-snapshots', `${U135.id}/${U135.site}`)]), ...prefixes.map((p) => listed135(DEP135.ARTIFACT_BUCKET, p))])
+          const listings = await Promise.all([...(U135.id === null || U135.site === null ? [] : [listed135('site-snapshots', `${U135.id}/${U135.site}`)]), ...prefixes.map((p) => listed135(DEP135.ARTIFACT_BUCKET, p)),
+            ...(PLANT135 && U135.id !== null ? [tree135('assets', U135.id)] : [])])
+          await close135()
           const leftObjects = listings.includes(null) ? null : listings.flat().length
           const disconnected = U135.site === null || (await row135(`/sites?id=eq.${U135.site}&select=disconnected_at`).catch(() => null))?.disconnected_at != null
           // A goes with the walk's own `finally`; a failed plant's account goes here
