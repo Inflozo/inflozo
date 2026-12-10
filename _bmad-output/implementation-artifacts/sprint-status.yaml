@@ -184,7 +184,7 @@ development_status:
   epic-8-retrospective: optional
 
   epic-9: in-progress
-  9-1a-a1-the-content-model-the-stylesheet-and-designs-1-and-13: review  # R-341: Story 9.1 split into three, run in order
+  9-1a-a1-the-content-model-the-stylesheet-and-designs-1-and-13: done  # R-341: Story 9.1 split into three, run in order
   9-1b-a1-designs-3-and-4-and-the-icons-on-buttons: backlog
   9-1c-the-ghost-release-watch: backlog
   9-2-a1-designs-5-8: backlog

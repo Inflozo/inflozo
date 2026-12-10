@@ -2,8 +2,8 @@
 title: 'Story 9.1a — A1 Headers: the content model, the stylesheet, and the two free headers, Rail and Centre Nav'
 type: 'feature'
 created: '2026-12-10'
-status: 'in-review'
-owner_test: pending
+status: 'done'
+owner_test: passed
 review_loop_iteration: 1
 baseline_commit: '315ea0dffc68e7ba93437aeb5d8b9c01570641d9'
 context: ['{project-root}/_bmad-output/implementation-artifacts/epic-9-context.md', '{project-root}/docs/section-authoring.md']
@@ -790,3 +790,20 @@ Use a laptop at full width unless a step says otherwise. Steps 11–13 change th
 | 2 | `https://app.inflozo.com/assets` | Assets | In another tab, click the harbour. Press **Replace file** and pick another image. | `lighthouse.jpg` | The details list both projects. The picture becomes the lighthouse. |
 | 3 | each editor's tab | Editor | Click back into each tab. | — | Both logos are the lighthouse. |
 | 4 | `https://app.inflozo.com/projects/9a476159-e5f2-4d3b-81cc-7dbb59e7ecef` (project A) | Deploy | Press **Deploy**, choose `ghost6.inflozo.com`, then **Run checks** and **Ship it**. Open the live site. | — | The live site's logo is the lighthouse. |
+
+## Owner's test findings
+
+**Owner's test (owner, 2026-12-10): passed.** The owner replied *"passed"* on the deployed site, `https://app.inflozo.com`
+(`dpl_CsVJvsWF2ZweJXcagwbTjYcEN3LC`). No findings. **Step 8's fade (DW-214): approved** — asked whether "passed" included it, he
+chose *"Yes, I approve it"*.
+
+**What the test site showed before the record** (T1's public home page, `https://ghost6.inflozo.com/`, read at 14:45 UTC; no
+production read was made): Rail (`a1-1`) is live with Fit to width on, Search as a button, the Dark mode toggle, Sign in and
+Subscribe, About's drop-down holding Team (`https://ghost6.inflozo.com/team/`), and the logo shipped inside the theme as
+`/assets/images/e39ee4d772d630fd.webp` — the harbour. So steps 3, 4, 6, 7 and 10 left their mark. Steps 12–17 did not: the logo is
+not the lighthouse step 17 ships, and Ghost's menu still carries About and Archive, which step 13 removes. Asked in R-83's shape
+(walk the rest / read production / record anyway), **he chose "Record passed anyway"**, so it is recorded on his word.
+
+**Left on T1 for the next walk:** Rail is the live theme, and Ghost's menu still has About and Archive. Both need putting back
+(Casper, and the menu Essay, Notes, Inflozo) before a walk that expects T1's own state; each is a T1 write that needs his go. The
+plant account `umngkmr+headers91a@gmail.com` and its three projects are still on production.

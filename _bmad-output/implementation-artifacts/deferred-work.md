@@ -6256,7 +6256,9 @@ reason: The honest fix is a validator rule — one `data-items-limit` per path, 
 
 ### DW-214: the swap's 180ms settle is drawn in the editor, where no ring exists yet, and not on `/controls`, where one does
 
-status: open — the look is the owner's: step 8 of Story 9.1a's manual test
+status: done 2026-12-10 (Story 9.1a)
+closed: Story 9.1a's owner test (2026-12-10) — asked whether his "passed" included step 8's fade, the owner chose
+  "Yes, I approve it": the 180 ms settle stays as it is.
 story-9-1a: Story 9.1a's Dev (2026-12-10): A1 is the first shipped ring in the editor — the keyboard harness's site header is Rail,
   and `journey.spec.mjs`' "9.1a (DW-214)" walks `]` to Centre Nav with the settle seen on the incoming header and gone within its fade,
   and `[` back. What no machine proves is how the 180 ms fade looks: the owner approves it at step 8.
@@ -7274,7 +7276,10 @@ location: `apps/web/lib/canvas.ts` (`sitePage`) · `apps/web/lib/live-content.ts
 plain: Two things the code does are checked by the small tests but have not been watched on the live site: the little
   design tiles under a selected section drawing your own posts, and the line that says "Showing your newest 100
   posts" — which neither test site can show, because each holds 33 posts.
-status: open — the step is written; it runs at Story 9.1a's Review, on production and T1
+status: done 2026-12-10 (Story 9.1a)
+closed: Story 9.1a's Review (2026-12-10, at a83c365f) — `run-verify-live-content.cjs`, `MAJORS=6 NO_429=1`, on the owner's
+  in-session go: 0 FAIL, 95 PASS; the Centre Nav tile under the selected Rail drew T1's own title ("Ghost6") and menu
+  (Essay, Notes, Inflozo), not the sample's. The spec's `## Verification` is the record; the entry closed at the story's Done.
 story-9-1a: Story 9.1a's Dev (2026-12-10): `run-verify-live-content.cjs` selects the linked project's header (Rail) and reads its ring's
   Centre Nav tile for the site's own title and first menu labels, never the sample's (DW-251). Written and syntax-checked, not run.
 severity: low
